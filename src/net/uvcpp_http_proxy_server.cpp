@@ -1,4 +1,4 @@
-/**
+﻿/**
  * @file src/net/uvcpp_http_proxy_server.cpp
  * @brief HTTP/1.1 正向代理服务端（CONNECT + absolute-URI）。
  *
@@ -323,7 +323,7 @@ void http_proxy_conn::on_ctrl_read(uvcpp_buf* buf) {
   }
   if (phase_ == stage::CLOSED) return;
   in_.append(buf->get_const_data(), buf->size());
-  if (in_.size() > std::min(opts_.max_header_bytes, kMaxHandshakeBytes)) {
+  if (in_.size() > (std::min)(opts_.max_header_bytes, kMaxHandshakeBytes)) {
     send_error(431, "Request Header Fields Too Large", UV_EPROTO);
     return;
   }

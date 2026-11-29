@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #ifndef SRC_NET_UVCPP_HTTP_PROXY_SERVER_H
 #define SRC_NET_UVCPP_HTTP_PROXY_SERVER_H
 
