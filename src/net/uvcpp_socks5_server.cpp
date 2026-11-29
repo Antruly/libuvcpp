@@ -668,8 +668,12 @@ void socks5_server_conn::begin_connect() {
       send_reply(uvcpp_socks5_reply::GENERAL_FAILURE, empty_endpoint(), true);
       return;
     }
-    const int proxy_rc = upstream_->set_socks5_proxy(
-        route.host, route.port, route.username, route.password);
+    const int proxy_rc =
+        route.kind == uvcpp_socks5_upstream_kind::HTTP
+            ? upstream_->set_http_proxy(route.host, route.port, route.username,
+                                        route.password)
+            : upstream_->set_socks5_proxy(route.host, route.port, route.username,
+                                          route.password);
     if (proxy_rc != 0) {
       delete upstream_;
       upstream_ = nullptr;

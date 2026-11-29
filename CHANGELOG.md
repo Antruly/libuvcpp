@@ -1498,6 +1498,12 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
 
 ### HTTP 与 WebSocket 语义
 
+- **`route_target` 的 HTTP 上游**（`1.13.1-dev`）：`uvcpp_socks5_upstream`
+  新增 `kind`（默认 `SOCKS5`）。设成 `uvcpp_socks5_upstream_kind::HTTP` 时，
+  服务端那条腿改用 `uvcpp_tcp_client::set_http_proxy()` 连上游——目标名照样
+  以域名交给上游，REP 取自 CONNECT 的结果。用例
+  `socks5_server_func::route_target_http_upstream` 串起
+  SOCKS5 服务端 → HTTP CONNECT 代理 → echo。
 - **HTTP CONNECT 代理客户端**（`1.13.1-dev`）：`uvcpp_tcp_client` 与
   `uvcpp_http_client` 新增 `set_http_proxy(host, port, username, password)`。
   连上代理后先发 `CONNECT 目标:端口 HTTP/1.1`，20x 之后同一条连接就是隧道；

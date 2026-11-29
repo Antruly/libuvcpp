@@ -511,7 +511,7 @@ class uvcpp_socks5_server {
 
 ### 6.7 每条 CONNECT 的上游路由
 
-`route_target` 让服务端按目标决定"直连"还是"经上游 SOCKS5"。返回 `true` 时把
+`route_target` 让服务端按目标决定"直连"还是"经上游代理"。返回 `true` 时把
 上游地址填进 `uvcpp_socks5_upstream`：
 
 ```cpp
@@ -521,12 +521,15 @@ opts.route_target = [](const uvcpp::uvcpp_socks5_endpoint& target,
   if (target.port != 443) return false;     // 直连
   upstream->host = "127.0.0.1";
   upstream->port = 1080;
-  return true;
+  return true;                              // kind 默认 SOCKS5
 };
 ```
 
-- 上游目前只支持 SOCKS5：服务端复用 `uvcpp_tcp_client::set_socks5_proxy()`，
-  "连代理 → 认证 → CONNECT 目标"由那条腿完成，客户端收到的 REP 取自最终结果；
+- 上游协议由 `upstream->kind` 选：默认 `SOCKS5`（`set_socks5_proxy()`）；
+  设成 `uvcpp_socks5_upstream_kind::HTTP` 时走 `set_http_proxy()`，即
+  `CONNECT 目标:端口 HTTP/1.1` 的 HTTP 代理（可选 Basic 认证，407 与
+  "连不上代理"分别可读）。两条腿都由 `uvcpp_tcp_client` 完成
+  "连代理 → 协商 → CONNECT 目标"，客户端收到的 REP 取自最终结果；
 - 域名目标以 `ATYP=DOMAIN` 交给上游解析，服务端不替调用方解析；
 - 回调抛异常按直连处理；BIND / UDP ASSOCIATE 不经过这个钩子；
 - 成功应答里的 `BND.ADDR` 是**到上游代理**那条连接的本端地址（不是到目标的）。

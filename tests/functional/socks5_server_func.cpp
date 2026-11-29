@@ -8,6 +8,7 @@
  */
 
 #include <net/uvcpp_socks5_client.h>
+#include <net/uvcpp_http_proxy_server.h>
 #include <net/uvcpp_socks5_server.h>
 #include <net/uvcpp_tcp_client.h>
 #include <net/uvcpp_tcp_server.h>
@@ -18,6 +19,7 @@
 #include <chrono>
 #include <deque>
 #include <memory>
+#include <mutex>
 #include <iostream>
 #include <string>
 #include <thread>
@@ -399,6 +401,53 @@ struct EchoTarget {
   }
 };
 
+
+// 一个真实的上游 HTTP CONNECT 代理（服务端组件自己），用来钉 `kind = HTTP`。
+struct HttpProxyUpstream {
+  std::thread thread;
+  std::atomic<bool> ready{false};
+  std::atomic<bool> stop{false};
+  std::atomic<int> sessions{0};
+  std::atomic<int> last_status{0};
+  std::mutex mutex;
+  std::string last_target;
+  int port = 0;
+
+  void start() {
+    thread = std::thread([this]() {
+      uvcpp::uvcpp_http_proxy_server srv;
+      srv.bind("127.0.0.1", 0);
+      port = srv.port();
+      srv.listen([this](const uvcpp::uvcpp_http_proxy_session_info& info) {
+        {
+          std::lock_guard<std::mutex> lock(mutex);
+          last_target = info.target;
+        }
+        last_status.store(info.status);
+        sessions.fetch_add(1);
+      });
+      ready.store(true);
+      while (!stop.load()) {
+        srv.run(UV_RUN_NOWAIT);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+      }
+      srv.close();
+      for (int i = 0; i < 50; ++i) {
+        srv.run(UV_RUN_NOWAIT);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+      }
+    });
+    while (!ready.load()) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+  }
+
+  ~HttpProxyUpstream() {
+    stop.store(true);
+    if (thread.joinable()) thread.join();
+  }
+};
+
 bool test_route_target_upstream() {
   std::cout << "[socks5-server] route_target_upstream start\n";
 
@@ -491,6 +540,73 @@ bool test_route_target_upstream() {
 }  // namespace
 
 
+
+bool test_route_target_http_upstream() {
+  std::cout << "[socks5-server] route_target_http_upstream start\n";
+
+  EchoTarget via_http;
+  via_http.start();
+  HttpProxyUpstream upstream;
+  upstream.start();
+
+  std::atomic<int> route_calls{0};
+  SocksServer proxy;
+  proxy.opts.route_target =
+      [&](const uvcpp::uvcpp_socks5_endpoint& target,
+          uvcpp::uvcpp_socks5_upstream* out) {
+        route_calls.fetch_add(1);
+        if (target.port != via_http.port) return false;
+        out->host = "127.0.0.1";
+        out->port = upstream.port;
+        out->kind = uvcpp::uvcpp_socks5_upstream_kind::HTTP;
+        return true;
+      };
+  proxy.start();
+
+  uvcpp::uvcpp_loop loop;
+  uvcpp::uvcpp_socks5_client client(&loop);
+  int rc = client.connect_wait("127.0.0.1", proxy.port, 5000);
+  if (rc == 0) {
+    rc = client.connect_target_wait("127.0.0.1", via_http.port, 5000);
+  }
+  if (rc != 0) {
+    std::cout << "[socks5-server] http upstream connect failed: "
+              << uv_strerror(rc) << "\n";
+    return false;
+  }
+  std::string got;
+  client.read_start([&got](uvcpp::uvcpp_buf* b) {
+    if (b != nullptr && b->size() > 0) {
+      got.append(b->get_const_data(), b->size());
+    }
+  });
+  rc = client.write_wait("http-up", 7, 5000);
+  if (rc != 0 ||
+      !pump_until(&loop, [&got]() { return got == "http-up"; }, 5000)) {
+    std::cout << "[socks5-server] http upstream echo failed, got '" << got
+              << "'\n";
+    return false;
+  }
+  client.close();
+  pump_for(&loop, 20);
+
+  std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  {
+    std::lock_guard<std::mutex> lock(upstream.mutex);
+    const std::string expected =
+        "127.0.0.1:" + std::to_string(via_http.port);
+    if (upstream.sessions.load() < 1 || upstream.last_status.load() != 0 ||
+        upstream.last_target != expected) {
+      std::cout << "[socks5-server] http upstream session wrong: target='"
+                << upstream.last_target << "' status="
+                << upstream.last_status.load() << "\n";
+      return false;
+    }
+  }
+  std::cout << "[socks5-server] route_target_http_upstream ok\n";
+  return true;
+}
+
 int main() {
   bool ok = true;
   ok = test_refused_mapping() && ok;
@@ -500,6 +616,7 @@ int main() {
   ok = test_slot_release_raw() && ok;
   ok = test_max_connections() && ok;
   ok = test_route_target_upstream() && ok;
+  ok = test_route_target_http_upstream() && ok;
 
   if (!ok) {
     std::cout << "[socks5-server] FAILED\n";
