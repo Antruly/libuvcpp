@@ -1507,6 +1507,12 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   与 `set_socks5_proxy()` 互斥，最后设置的那个生效；TLS 仍在隧道**之后**做，
   SNI/证书校验用目标主机名。用例 `http_proxy_client_func`（同步/异步隧道、
   407、不可达代理分类）。
+- **HTTP 正向代理服务端**（`1.13.1-dev`）：`uvcpp_http_proxy_server` 支持
+  `CONNECT` 隧道与 absolute-URI 的正向请求（请求行改写为 origin-form，去掉
+  `Proxy-Connection` / `Proxy-Authorization` 逐跳头）；可选 RFC 7617 Basic
+  认证（407 + `Proxy-Authenticate`）；请求头上限、握手 / 连上游超时与会话
+  上限；会话与结束统计与 `uvcpp_socks5_server` 同形（命令、目标、状态、
+  双向字节数）。用例 `http_proxy_server_func`（CONNECT、absolute-URI、认证）。
 - **查询参数零分配视图**（`1.13.0`，#125）：`uvcpp_web_request::query_param_view()`
   按名字取一个查询参数，未编码的查询串直接返回指向 `query_string()` 的
   `(const char*, size_t)` 视图，不建 `query_params()` 的 vector，也不为键值各建
