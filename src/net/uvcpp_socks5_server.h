@@ -53,13 +53,21 @@ class uvcpp_tcp_server;
 /**
  * @brief 一条 CONNECT 选中的人上游代理。
  */
+/** @brief `route_target` 选出的上游协议。 */
+enum class uvcpp_socks5_upstream_kind : std::uint8_t {
+  SOCKS5 = 0,  ///< RFC 1928 / 1929
+  HTTP = 1     ///< HTTP CONNECT 代理（Basic 认证可选）
+};
+
 struct uvcpp_socks5_upstream {
-  uvcpp_socks5_upstream() : port(0) {}
+  uvcpp_socks5_upstream()
+      : port(0), kind(uvcpp_socks5_upstream_kind::SOCKS5) {}
 
   std::string host;
   int         port;
   std::string username;
   std::string password;
+  uvcpp_socks5_upstream_kind kind;
 };
 
 /**
@@ -106,10 +114,11 @@ struct uvcpp_socks5_server_options {
   /**
    * @brief 每条 CONNECT 的目标路由；返回 true 表示经 `upstream` 转发。
    *
-   * 上游目前只支持 SOCKS5：服务端用 `uvcpp_tcp_client::set_socks5_proxy()`
-   * 完成"连代理 + 对目标协商"，最终 REP 取自协商结果。域名目标原样交给上游
-   * 解析（ATYP=DOMAIN），不在服务端替调用方解析。回调抛异常按直连处理。
-   * BIND 与 UDP ASSOCIATE 不经过这个钩子。
+   * 上游协议由 `uvcpp_socks5_upstream::kind` 选择：SOCKS5 走
+   * `set_socks5_proxy()`，HTTP 走 `set_http_proxy()`（CONNECT）。两者都由
+   * `uvcpp_tcp_client` 完成"连代理 + 对目标协商"，最终 REP 取自协商结果。
+   * 域名目标原样交给上游解析，不在服务端替调用方解析。回调抛异常按直连
+   * 处理。BIND 与 UDP ASSOCIATE 不经过这个钩子。
    */
   std::function<bool(const uvcpp_socks5_endpoint& target,
                      uvcpp_socks5_upstream* upstream)>
