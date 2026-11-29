@@ -38,6 +38,28 @@ namespace uvcpp {
 
 namespace {
 
+// Base64 for Proxy-Authorization (RFC 7617).
+std::string base64_encode(const std::string& input) {
+  static const char table[] =
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  std::string out;
+  int value = 0;
+  int bits = -6;
+  for (unsigned char c : input) {
+    value = (value << 8) + c;
+    bits += 8;
+    while (bits >= 0) {
+      out.push_back(table[(value >> bits) & 0x3f]);
+      bits -= 6;
+    }
+  }
+  if (bits > -6) {
+    out.push_back(table[((value << 8) >> (bits + 8)) & 0x3f]);
+  }
+  while ((out.size() % 4) != 0) out.push_back('=');
+  return out;
+}
+
 /**
  * @brief 每线程一张的**读缓冲**自由表（按精确尺寸取还，只服务大块）。
  *
@@ -893,6 +915,14 @@ int uvcpp_tcp_client::connect(const char* ip, int port,
     return socks5_connect_async(ip, port, std::move(cb));
   }
 
+  if (http_proxy_enabled_) {
+    if (ip == nullptr) return UV_EINVAL;
+    if (cb == nullptr) {
+      return connect_wait(ip, port, 30000);
+    }
+    return http_connect_async(ip, port, std::move(cb));
+  }
+
   return connect_transport(ip, port, std::move(cb));
 }
 
@@ -1157,9 +1187,11 @@ int uvcpp_tcp_client::connect_wait(const char* ip, int port, int timeout_ms) {
         "async connect callback was registered");
   }
 
-  // 配了 SOCKS5：`ip` 是**目标**，实际要拨的是代理。目标名不做本地解析。
+  // 配了代理：`ip` 是**目标**，实际要拨的是代理。目标名不做本地解析。
   const bool via_socks5 = socks5_proxy_enabled_;
-  if (via_socks5) {
+  const bool via_http   = !via_socks5 && http_proxy_enabled_;
+  const bool via_proxy  = via_socks5 || via_http;
+  if (via_proxy) {
     if (ip == nullptr) {
       last_error_code_ = UV_EINVAL;
       return UV_EINVAL;
@@ -1170,18 +1202,26 @@ int uvcpp_tcp_client::connect_wait(const char* ip, int port, int timeout_ms) {
     socks5_plain_.clear();
     socks5_last_error_.clear();
     socks5_proxy_connect_failed_ = false;
+    http_in_.clear();
+    http_last_error_.clear();
+    http_proxy_connect_failed_ = false;
+    http_phase_      = http_proxy_phase::NONE;
     socks5_phase_    = socks5_phase::NONE;
+    proxy_is_http_   = via_http;
     socks5_pending_  = true;
   }
 
   // 解析主机名（数字 IP 快速路径 + DNS 回退），**AF_UNSPEC** —— A 与 AAAA
   // 都要：IPv6-only 的主机今天连不上，双栈主机也没有回退（#44）。
   std::vector<sockaddr_storage> addrs;
-  int rc = resolve_host_sync_all(via_socks5 ? socks5_proxy_host_.c_str() : ip,
-                                 via_socks5 ? socks5_proxy_port_ : port,
-                                 addrs, timeout_ms);
+  int rc = resolve_host_sync_all(
+      via_socks5 ? socks5_proxy_host_.c_str()
+                 : (via_http ? http_proxy_host_.c_str() : ip),
+      via_socks5 ? socks5_proxy_port_ : (via_http ? http_proxy_port_ : port),
+      addrs, timeout_ms);
   if (rc != 0) {
     if (via_socks5) socks5_proxy_connect_failed_ = true;
+    if (via_http) http_proxy_connect_failed_ = true;
     socks5_pending_ = false;
     set_status(TCP_CLIENT_ERROR);
     last_error_code_ = rc;
@@ -1265,14 +1305,16 @@ int uvcpp_tcp_client::connect_wait(const char* ip, int port, int timeout_ms) {
 
   if (!connected) {
     if (via_socks5) socks5_proxy_connect_failed_ = true;
+    if (via_http) http_proxy_connect_failed_ = true;
     socks5_pending_ = false;
     set_status(TCP_CLIENT_ERROR);
     last_error_code_ = last_err != 0 ? last_err : UV_EAI_NONAME;
     return last_error_code_;
   }
   if (via_socks5) socks5_proxy_connect_failed_ = false;
+  if (via_http) http_proxy_connect_failed_ = false;
 
-  if (via_socks5) {
+  if (via_proxy) {
     // 协商要在循环里推进：arm_async_read 装的那个回调会在 nread>0 时先看
     // `socks5_phase_`，把字节喂给状态机。
     if (!read_started_) {
@@ -1284,7 +1326,7 @@ int uvcpp_tcp_client::connect_wait(const char* ip, int port, int timeout_ms) {
         return arc;
       }
     }
-    rc = socks5_run_sync(timeout_ms);
+    rc = via_http ? http_run_sync(timeout_ms) : socks5_run_sync(timeout_ms);
     socks5_pending_ = false;
     if (rc != 0) {
       set_status(TCP_CLIENT_ERROR);
@@ -1378,11 +1420,19 @@ int uvcpp_tcp_client::connect_async(const struct sockaddr* addr,
         } else {
           set_status(TCP_CLIENT_ERROR);
           last_error_code_ = status;
-          if (socks5_pending_) socks5_proxy_connect_failed_ = true;
-          // 配了代理却连不上代理：把这句也记进 `socks5_last_error()`。
-          // 否则调用方只能看到一个裸的 ECONNREFUSED，还得自己去猜"是目标
-          // 还是代理"。协商阶段的失败由 `socks5_finish()` 负责写。
-          if (socks5_enabled() && socks5_last_error_.empty()) {
+          if (socks5_pending_) {
+            if (proxy_is_http_) {
+              http_proxy_connect_failed_ = true;
+            } else {
+              socks5_proxy_connect_failed_ = true;
+            }
+          }
+          // 配了代理却连不上代理：把这句也记进代理的错误串。否则调用方
+          // 只能看到一个裸的 ECONNREFUSED，还得自己去猜"是目标还是代理"。
+          // 协商阶段的失败由 `*_finish()` 负责写。
+          if (proxy_is_http_) {
+            if (http_last_error_.empty()) http_last_error_ = uv_strerror(status);
+          } else if (socks5_enabled() && socks5_last_error_.empty()) {
             socks5_last_error_ = uv_strerror(status);
           }
         }
@@ -1393,11 +1443,22 @@ int uvcpp_tcp_client::connect_async(const struct sockaddr* addr,
           //
           // 阶段标志到此为止：多地址重试里前一个代理地址失败过，这一笔成功
           // 之后就不再是"连代理失败"了 —— 后面的认证 / REP 失败会重新判。
-          socks5_proxy_connect_failed_ = false;
+          if (proxy_is_http_) {
+            http_proxy_connect_failed_ = false;
+          } else {
+            socks5_proxy_connect_failed_ = false;
+          }
           socks5_pending_ = false;
           if (!read_started_) arm_async_read();
-          const int hrc = socks5_begin_handshake(life);
-          if (hrc != 0 && token_alive(life)) socks5_finish(hrc, life);
+          const int hrc = proxy_is_http_ ? http_begin_handshake(life)
+                                         : socks5_begin_handshake(life);
+          if (hrc != 0 && token_alive(life)) {
+            if (proxy_is_http_) {
+              http_finish(hrc, life);
+            } else {
+              socks5_finish(hrc, life);
+            }
+          }
           return;
         }
 
@@ -1463,6 +1524,7 @@ int uvcpp_tcp_client::set_socks5_proxy(const std::string& host, int port,
   }
 
   socks5_proxy_enabled_ = true;
+  http_proxy_enabled_   = false;  // 最后设置的那个生效
   socks5_proxy_host_    = host;
   socks5_proxy_port_    = port;
   socks5_proxy_user_    = username;
@@ -1495,6 +1557,187 @@ const std::string& uvcpp_tcp_client::socks5_last_error() const {
 
 bool uvcpp_tcp_client::socks5_proxy_connect_failed() const {
   return socks5_proxy_connect_failed_;
+}
+
+// -------------------------------------------------------------------------
+// HTTP CONNECT 代理
+// -------------------------------------------------------------------------
+
+int uvcpp_tcp_client::set_http_proxy(const std::string& host, int port,
+                                     const std::string& username,
+                                     const std::string& password) {
+  if (host.empty()) return UV_EINVAL;
+  if (port <= 0 || port > 65535) return UV_EINVAL;
+  if (username.size() > 255 || password.size() > 255) return UV_EINVAL;
+  if (has_status(TCP_CLIENT_CONNECTING) || has_status(TCP_CLIENT_CONNECTED) ||
+      has_async_connect_cb_ || socks5_phase_ != socks5_phase::NONE ||
+      http_phase_ != http_proxy_phase::NONE || socks5_pending_) {
+    last_error_code_ = UV_EBUSY;
+    return UV_EBUSY;
+  }
+  http_proxy_enabled_ = true;
+  socks5_proxy_enabled_ = false;  // 最后设置的那个生效
+  http_proxy_host_ = host;
+  http_proxy_port_ = port;
+  http_proxy_user_ = username;
+  http_proxy_pass_ = password;
+  http_last_error_.clear();
+  return 0;
+}
+
+void uvcpp_tcp_client::clear_http_proxy() {
+  if (has_status(TCP_CLIENT_CONNECTING) || has_status(TCP_CLIENT_CONNECTED) ||
+      has_async_connect_cb_ || socks5_phase_ != socks5_phase::NONE ||
+      http_phase_ != http_proxy_phase::NONE || socks5_pending_) {
+    return;
+  }
+  http_proxy_enabled_ = false;
+  http_proxy_host_.clear();
+  http_proxy_port_ = 0;
+  http_proxy_user_.clear();
+  http_proxy_pass_.clear();
+  http_last_error_.clear();
+}
+
+bool uvcpp_tcp_client::http_proxy_enabled() const {
+  return http_proxy_enabled_;
+}
+
+const std::string& uvcpp_tcp_client::http_proxy_last_error() const {
+  return http_last_error_;
+}
+
+bool uvcpp_tcp_client::http_proxy_connect_failed() const {
+  return http_proxy_connect_failed_;
+}
+
+int uvcpp_tcp_client::http_connect_async(const std::string& target_host,
+                                         int target_port,
+                                         std::function<void(int)> cb) {
+  socks5_target_host_ = target_host;
+  socks5_target_port_ = target_port;
+  http_in_.clear();
+  socks5_plain_.clear();
+  http_last_error_.clear();
+  http_proxy_connect_failed_ = false;
+  http_phase_ = http_proxy_phase::NONE;
+  socks5_sync_ = false;
+  socks5_pending_ = true;
+  proxy_is_http_ = true;
+
+  // 只解析代理主机；目标主机名原样写进 CONNECT（代理侧做 DNS）。
+  const int rc = connect_transport(http_proxy_host_.c_str(),
+                                   http_proxy_port_, std::move(cb));
+  if (rc != 0) {
+    http_proxy_connect_failed_ = true;
+    socks5_pending_ = false;
+  }
+  return rc;
+}
+
+int uvcpp_tcp_client::http_begin_handshake(
+    const ::std::shared_ptr<char>& life) {
+  http_in_.clear();
+  http_phase_ = http_proxy_phase::RESPONSE;
+
+  std::string target = socks5_target_host_;
+  if (target.find(':') != std::string::npos && target.front() != '[') {
+    target = "[" + target + "]";
+  }
+  const std::string authority =
+      target + ":" + std::to_string(socks5_target_port_);
+  std::string request = "CONNECT " + authority + " HTTP/1.1\r\nHost: " +
+                        authority + "\r\nProxy-Connection: keep-alive\r\n";
+  if (!http_proxy_user_.empty()) {
+    request += "Proxy-Authorization: Basic " +
+               base64_encode(http_proxy_user_ + ":" + http_proxy_pass_) +
+               "\r\n";
+  }
+  request += "\r\n";
+  return socks5_send(request, life);
+}
+
+void uvcpp_tcp_client::http_feed(const char* data, std::size_t len,
+                                 const ::std::shared_ptr<char>& life) {
+  if (http_phase_ != http_proxy_phase::RESPONSE) return;
+  http_in_.append(data, len);
+  if (http_in_.size() > 65536) {
+    http_last_error_ = "HTTP proxy response is too large";
+    http_finish(UV_EPROTO, life);
+    return;
+  }
+  const std::size_t head_end = http_in_.find("\r\n\r\n");
+  if (head_end == std::string::npos) return;
+  const std::string head = http_in_.substr(0, head_end);
+  const std::size_t space = head.find(' ');
+  int status = 0;
+  if (space != std::string::npos) {
+    status = std::atoi(head.c_str() + space + 1);
+  }
+  if (status >= 200 && status < 300) {
+    // 同一段里可能已经带来了隧道里的应用字节（例如目标先说话的协议）。
+    const std::string leftover = http_in_.substr(head_end + 4);
+    http_in_.clear();
+    socks5_plain_.append(leftover);
+    http_finish(0, life);
+    return;
+  }
+  http_last_error_ =
+      status == 407 ? "HTTP proxy requires authentication (407)"
+                    : "HTTP proxy refused CONNECT (" + std::to_string(status) + ")";
+  http_finish(status == 407 ? UV_EACCES : UV_EPROTO, life);
+}
+
+void uvcpp_tcp_client::http_finish(int error,
+                                   const ::std::shared_ptr<char>& life) {
+  if (!token_alive(life)) return;
+  if (error == 0) {
+    http_phase_ = http_proxy_phase::NONE;
+    if (socks5_sync_) return;
+    continue_after_connect(0, life);
+    return;
+  }
+
+  http_phase_ = http_proxy_phase::NONE;
+  socks5_pending_ = false;
+  clear_status(TCP_CLIENT_CONNECTING);
+  set_status(TCP_CLIENT_ERROR);
+  last_error_code_ = error;
+  if (http_last_error_.empty()) http_last_error_ = uv_strerror(error);
+
+  if (socks5_sync_) return;
+  connect_callback_t fn = connect_fn_;
+  void* arg = connect_arg_;
+  connect_fn_ = nullptr;
+  connect_arg_ = nullptr;
+  has_async_connect_cb_ = false;
+  if (fn != nullptr) fn(error, arg);
+}
+
+int uvcpp_tcp_client::http_run_sync(int timeout_ms) {
+  socks5_sync_ = true;
+  const int rc = http_begin_handshake(alive_token());
+  if (rc != 0) {
+    socks5_sync_ = false;
+    http_phase_ = http_proxy_phase::NONE;
+    socks5_pending_ = false;
+    if (http_last_error_.empty()) http_last_error_ = uv_strerror(rc);
+    last_error_code_ = rc;
+    return rc;
+  }
+  const bool done = wait_for_condition(
+      [this]() { return http_phase_ == http_proxy_phase::NONE; }, timeout_ms);
+  socks5_sync_ = false;
+  if (!done) {
+    http_phase_ = http_proxy_phase::NONE;
+    http_last_error_ = "HTTP proxy handshake timed out";
+    last_error_code_ = UV_ETIMEDOUT;
+    return UV_ETIMEDOUT;
+  }
+  if (has_status(TCP_CLIENT_ERROR)) {
+    return last_error_code_ != 0 ? last_error_code_ : UV_EPROTO;
+  }
+  return 0;
 }
 
 int uvcpp_tcp_client::socks5_connect_async(const std::string& target_host,
@@ -2767,6 +3010,12 @@ int uvcpp_tcp_client::arm_async_read() {
           // `socks5_feed` 收尾时可能触发用户的连接回调，而那个回调里最自然的
           // 写法就是把这条客户端删掉，所以调完只能碰 `buf`（局部），不许再碰
           // 任何成员。
+          if (http_phase_ == http_proxy_phase::RESPONSE) {
+            ::std::shared_ptr<char> life_h = alive_token();
+            http_feed(buf->base, static_cast<size_t>(nread), life_h);
+            free_read_buf(buf);
+            return;
+          }
           if (socks5_phase_ == socks5_phase::GREETING ||
               socks5_phase_ == socks5_phase::AUTH ||
               socks5_phase_ == socks5_phase::REQUEST) {

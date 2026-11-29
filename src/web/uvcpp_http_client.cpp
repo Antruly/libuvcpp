@@ -2692,6 +2692,40 @@ bool uvcpp_http_client::socks5_proxy_connect_failed() const {
   return tcp_ != nullptr && tcp_->socks5_proxy_connect_failed();
 }
 
+int uvcpp_http_client::set_http_proxy(const std::string& host, int port,
+                                      const std::string& username,
+                                      const std::string& password) {
+#if UVCPP_HTTP3_ENABLE
+  if (http3_enabled_) {
+    last_error_code_ = UV_ENOTSUP;
+    return UV_ENOTSUP;
+  }
+#endif
+  if (tcp_ == nullptr) return UV_EINVAL;
+  const int rc = tcp_->set_http_proxy(host, port, username, password);
+  last_error_code_ = rc;
+  return rc;
+}
+
+void uvcpp_http_client::clear_http_proxy() {
+  if (tcp_ != nullptr) tcp_->clear_http_proxy();
+}
+
+bool uvcpp_http_client::http_proxy_enabled() const {
+  return tcp_ != nullptr && tcp_->http_proxy_enabled();
+}
+
+namespace { const std::string kEmptyHttpProxyError; }
+
+const std::string& uvcpp_http_client::http_proxy_last_error() const {
+  if (tcp_ == nullptr) return kEmptyHttpProxyError;
+  return tcp_->http_proxy_last_error();
+}
+
+bool uvcpp_http_client::http_proxy_connect_failed() const {
+  return tcp_ != nullptr && tcp_->http_proxy_connect_failed();
+}
+
 }  // namespace uvcpp
 
 #endif  // UVCPP_WEB_ENABLE
