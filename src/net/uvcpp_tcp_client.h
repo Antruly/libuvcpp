@@ -459,6 +459,39 @@ class UVCPP_API uvcpp_tcp_client {
    */
   bool socks5_proxy_connect_failed() const;
 
+  // -------------------------------------------------------------------
+  // HTTP CONNECT 代理 —— 默认关
+  // -------------------------------------------------------------------
+
+  /**
+   * @brief 让后续连接经 HTTP CONNECT 代理建立。**必须在 `connect()` 之前调**。
+   *
+   * 打开后 `connect()` / `connect_wait()` 只连代理，控制连接上先发
+   * `CONNECT 目标:端口 HTTP/1.1`，20x 之后这条连接就是隧道；TLS（如果开了）
+   * 在隧道**之后**做，SNI/证书校验用的仍是**目标**主机名。目标主机名不做
+   * 本地解析，原样写进 CONNECT（代理侧解析）。
+   *
+   * `username`/`password` 都为空 ⇒ 不发 `Proxy-Authorization`；否则发
+   * Basic 认证（RFC 7617）。与 `set_socks5_proxy()` 互斥：最后设置的那个生效。
+   *
+   * @return 0 成功；`UV_EINVAL` 参数非法；`UV_EBUSY` 连接已建立/正在建立。
+   */
+  int set_http_proxy(const std::string& host, int port,
+                     const std::string& username = std::string(),
+                     const std::string& password = std::string());
+
+  /** @brief 关掉 HTTP CONNECT 代理（只能在连接之前调用）。 */
+  void clear_http_proxy();
+
+  /** @brief 是否配置了 HTTP CONNECT 代理。 */
+  bool http_proxy_enabled() const;
+
+  /** @brief 上一次 HTTP 代理失败的人类可读原因（代理拒绝、认证失败等）。 */
+  const std::string& http_proxy_last_error() const;
+
+  /** @brief 上一次失败是否发生在"连代理"阶段；见 `socks5_proxy_connect_failed()`。 */
+  bool http_proxy_connect_failed() const;
+
   // -----------------------------------------------------------------
   // Write
   // -----------------------------------------------------------------
@@ -1032,6 +1065,15 @@ class UVCPP_API uvcpp_tcp_client {
   /** @brief 同步路径用：在循环里把握手推完。 */
   int socks5_run_sync(int timeout_ms);
 
+  // HTTP CONNECT 代理的私有实现（与 SOCKS5 同一套接入点）。
+  int http_connect_async(const std::string& target_host, int target_port,
+                         std::function<void(int)> cb);
+  int http_begin_handshake(const ::std::shared_ptr<char>& life);
+  void http_feed(const char* data, size_t len,
+                 const ::std::shared_ptr<char>& life);
+  void http_finish(int error, const ::std::shared_ptr<char>& life);
+  int http_run_sync(int timeout_ms);
+
   /**
    * @brief 把"握手之后、消费者出现之前"到达的应用字节补投出去。
    *
@@ -1071,6 +1113,20 @@ class UVCPP_API uvcpp_tcp_client {
   std::string  socks5_in_;    ///< 握手期间的入站累积
   std::string  socks5_plain_; ///< 握手后、消费者出现前的应用字节
   std::string  socks5_last_error_;
+
+  // HTTP CONNECT 代理。与 SOCKS5 共用 `socks5_pending_`（"代理握手在途"）
+  // 与 `socks5_plain_`（握手后同一段里带来的应用字节）。
+  enum class http_proxy_phase { NONE, RESPONSE };
+  bool http_proxy_enabled_ = false;
+  std::string http_proxy_host_;
+  int         http_proxy_port_ = 0;
+  std::string http_proxy_user_;
+  std::string http_proxy_pass_;
+  http_proxy_phase http_phase_ = http_proxy_phase::NONE;
+  std::string http_in_;
+  std::string http_last_error_;
+  bool        http_proxy_connect_failed_ = false;
+  bool        proxy_is_http_ = false;
 
   // -----------------------------------------------------------------
   // Member variables

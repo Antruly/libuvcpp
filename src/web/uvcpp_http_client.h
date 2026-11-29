@@ -170,6 +170,16 @@ class UVCPP_API uvcpp_http_client {
   /** @brief 上一次失败是否发生在"连代理"阶段；见 `uvcpp_tcp_client`. */
   bool socks5_proxy_connect_failed() const;
 
+  // HTTP CONNECT 代理（见 `uvcpp_tcp_client::set_http_proxy`）。与 SOCKS5
+  // 互斥：最后设置的那个生效。与 h3 同样互斥。
+  int set_http_proxy(const std::string& host, int port,
+                     const std::string& username = std::string(),
+                     const std::string& password = std::string());
+  void clear_http_proxy();
+  bool http_proxy_enabled() const;
+  const std::string& http_proxy_last_error() const;
+  bool http_proxy_connect_failed() const;
+
   // -------------------------------------------------------------------
   // Send request
   // -------------------------------------------------------------------
