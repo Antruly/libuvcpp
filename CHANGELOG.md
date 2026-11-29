@@ -1498,6 +1498,15 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
 
 ### HTTP 与 WebSocket 语义
 
+- **HTTP CONNECT 代理客户端**（`1.13.1-dev`）：`uvcpp_tcp_client` 与
+  `uvcpp_http_client` 新增 `set_http_proxy(host, port, username, password)`。
+  连上代理后先发 `CONNECT 目标:端口 HTTP/1.1`，20x 之后同一条连接就是隧道；
+  目标主机名不做本地解析（写进 CONNECT 交给代理）；可选 Basic 认证（RFC 7617）。
+  失败分两类：`http_proxy_last_error()` 是代理侧原话（407 等），
+  `http_proxy_connect_failed()` 区分"连不上代理"与"代理已应答但拒绝"。
+  与 `set_socks5_proxy()` 互斥，最后设置的那个生效；TLS 仍在隧道**之后**做，
+  SNI/证书校验用目标主机名。用例 `http_proxy_client_func`（同步/异步隧道、
+  407、不可达代理分类）。
 - **查询参数零分配视图**（`1.13.0`，#125）：`uvcpp_web_request::query_param_view()`
   按名字取一个查询参数，未编码的查询串直接返回指向 `query_string()` 的
   `(const char*, size_t)` 视图，不建 `query_params()` 的 vector，也不为键值各建
