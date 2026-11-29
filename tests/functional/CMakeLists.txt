@@ -4,11 +4,12 @@ project(uvcpp_functional_tests)
 
 file(GLOB FUNC_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp)
 
-# The HTTP CONNECT proxy client test drives plain POSIX sockets for its proxy
-# and echo peers; Windows keeps the CI leg without it (the library code itself
-# is platform neutral and is covered by the Linux/macOS legs).
+# Both HTTP proxy tests drive plain POSIX sockets for their proxy/echo/origin
+# peers; the Windows leg keeps the library build without them (the library code
+# itself is platform neutral and is covered by Linux/macOS).
 if(WIN32)
   list(FILTER FUNC_SOURCES EXCLUDE REGEX "/http_proxy_client_func\\.cpp$")
+  list(FILTER FUNC_SOURCES EXCLUDE REGEX "/http_proxy_server_func\\.cpp$")
 endif()
 
 # Exclude web tests when web module is not built
