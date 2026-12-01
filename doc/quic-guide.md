@@ -414,6 +414,11 @@ int start_quic_server(uvcpp_ssl_context& tls, uvcpp_quic_server& srv) {
 - **socket 是在 `listen()` 里建的，不是 `bind()` 里。** 所以 `bind()` 返回 0 仍然
   **不等于**"这个端口归我了"—— 端口冲突要到 `listen()` 才暴露。访问器叫
   `configured_ip()` / `configured_port()` 而不是 `bound_*`，正是为了名字上不撒谎。
+- **UDP 收发 buffer 默认请求 4 MiB**（`set_udp_buffer_sizes(recv, send)` 可覆盖，`0`
+  表示保持系统默认）。这个值不是协议参数：高包速率的 H3 listener 如果沿用约
+  212 KiB 的系统默认值，事件循环忙时内核会先丢包，再把重传/流收尾的代价推迟到
+  压测窗口尾部。内核会按 `net.core.rmem_max` / `wmem_max` 截断，设不上只打一行
+  stderr，不影响监听。
 - 但 `configured_port()` 在 `listen()` **之后**报的是**内核实际分配**的端口：
   写 `bind("127.0.0.1", 0)` 让内核挑一个，然后拿这个访问器问出是哪一号 ——
   测试里没它就没法发现端口。
