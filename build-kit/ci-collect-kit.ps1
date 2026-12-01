@@ -33,7 +33,12 @@ foreach ($sub in @("libuv\include", "openssl\include", "zlib\include")) {
   }
 }
 
-$out = "uvcpp-kit-$Target.zip"
+$versionHeader = Get-Content "src\uvcpp\uvcpp_version.h" -Raw
+$major = [regex]::Match($versionHeader, '#define\s+UVCPP_VERSION_MAJOR\s+(\d+)').Groups[1].Value
+$minor = [regex]::Match($versionHeader, '#define\s+UVCPP_VERSION_MINOR\s+(\d+)').Groups[1].Value
+$patch = [regex]::Match($versionHeader, '#define\s+UVCPP_VERSION_PATCH\s+(\d+)').Groups[1].Value
+if (-not $major -or -not $minor -or -not $patch) { throw "cannot read version from src\uvcpp\uvcpp_version.h" }
+$out = "uvcpp-kit-$major.$minor.$patch-$Target.zip"
 if (Get-Command py -ErrorAction SilentlyContinue) {
   & py -3 packaging\make_build_kit.py --deps kit-deps --target $Target --out $out --prebuilt stage
 } elseif (Get-Command python -ErrorAction SilentlyContinue) {
