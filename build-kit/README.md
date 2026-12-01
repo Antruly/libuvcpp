@@ -90,7 +90,9 @@ test residue. Run it from a clean checkout (or at least after `git status`
 shows nothing you would not ship) — otherwise a local `.exe`, a `consumer.cpp`
 or a stray test directory rides along in the zip.
 
-`.appveyor.yml` performs the same steps for the VS2013 and VS2015 jobs and
+`.appveyor.yml` performs the same steps for the VS2015 and MinGW jobs. The
+VS2013 kit recipe is kept only for reproducing the frozen **1.8.5** artifact;
+1.13.x CI does not build it. The file also
 uploads the kit zips. It passes `--prebuilt stage`, so the kit also contains a
 ready-to-use build under `prebuilt/` (consume it directly, or rebuild with
 `build-kit\build.cmd`). The VS2013 kit uses the same recipe with the

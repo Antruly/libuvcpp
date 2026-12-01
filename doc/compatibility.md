@@ -69,18 +69,20 @@ into libuv's `winapi.h`) for the Win7 MinGW artifacts. The Linux-only
 `legacy-profiles.yml` workflow does not attempt the MinGW cross build for
 this reason.
 
-### Portable build kits (recommended for VS2013)
+### Portable build kits (VS2013: frozen at 1.8.5)
 
 A kit zip carries the source tree plus a **prebuilt dependency prefix**
 (OpenSSL 1.1.1w, libuv 1.33/1.40 with the CVE patch, zlib, llhttp) and a
-`build-kit\build.cmd` that knows the target paths. A VS2013 user extracts the
-kit and runs `build-kit\build.cmd vs2013-x86`; no manual OpenSSL/libuv build
-is needed. The MSVC compiler itself is not in the kit (it is not
-redistributable), so the matching Visual Studio must be installed.
+`build-kit\build.cmd` that knows the target paths. The **1.8.5** VS2013 kit is
+the last one that supports `vs2013-x86`; there is no 1.13.1 VS2013 kit. The
+current 1.13.1 kits cover VS2015 x86/x64 and MinGW32/64 only. The MSVC compiler
+itself is not in a kit (it is not redistributable), so the matching Visual Studio
+must be installed.
 
-Kits are produced by the AppVeyor jobs (`.appveyor.yml`) and assembled with
-`packaging/make_build_kit.py`; see [`build-kit/README.md`](../build-kit/README.md)
-for the layout and the maintainer recipe.
+Current and historical kits are produced by the AppVeyor jobs (`.appveyor.yml`)
+and assembled with `packaging/make_build_kit.py`; see
+[`build-kit/README.md`](../build-kit/README.md) for the layout and the maintainer
+recipe.
 
 ### Building the MinGW artifacts natively
 
