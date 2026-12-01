@@ -55,7 +55,9 @@ jobs:
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y \
-            gcc-8 g++-8 cmake ninja-build libssl-dev zlib1g-dev git
+            gcc-8 g++-8 ninja-build libssl-dev zlib1g-dev git python3-pip
+          # focal ships CMake 3.16; the tree requires >= 3.20.
+          python3 -m pip install --no-cache-dir 'cmake>=3.20'
       - name: Configure
         env:
           CC: gcc-8
