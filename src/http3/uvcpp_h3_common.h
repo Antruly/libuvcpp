@@ -60,11 +60,7 @@ const uint64_t H3_DEFAULT_MAX_FIELD_SECTION_SIZE = 64u * 1024u;
 const size_t H3_MAX_SEND_HEADER_BLOCK = 64u * 1024u;
 
 /// QPACK 动态表容量上限（我们宣告出去的 `SETTINGS_QPACK_MAX_TABLE_CAPACITY`）。
-///
-/// 0 = 不使用动态表。高并发下动态表会让极少数头块等待尚未到达的插入，
-/// 流在 h2load 的 duration-over 收尾时干净关闭却没有 `:status`；静态表 +
-/// 字面量的额外字节远小于一次无法归因的 failed。
-const size_t H3_DEFAULT_QPACK_MAX_DTABLE_CAPACITY = 0;
+const size_t H3_DEFAULT_QPACK_MAX_DTABLE_CAPACITY = 4096;
 
 /**
  * @brief 本端 QPACK **编码器**允许使用的动态表上限。
@@ -82,7 +78,7 @@ const size_t H3_DEFAULT_QPACK_ENCODER_MAX_DTABLE_CAPACITY = 0;
  * 对端可以故意让很多条流都引用一个还没到的动态表条目，把内存钉住 —— 这个数就是
  * 那件事的上界（`SETTINGS_QPACK_BLOCKED_STREAMS`）。
  */
-const size_t H3_DEFAULT_QPACK_BLOCKED_STREAMS = 0;
+const size_t H3_DEFAULT_QPACK_BLOCKED_STREAMS = 100;
 
 /**
  * @brief 单个**请求体/响应体**在内存里最多攒多少字节。
