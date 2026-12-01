@@ -19,6 +19,26 @@
 
 **libuvcpp** 是一个基于 libuv 的现代 C++ 封装库，提供简洁的面向对象接口来使用 libuv 的异步 I/O 功能。
 
+## v1.13.1 重点 (Highlights)
+
+> **状态：1.13.1 发布版。** 本版补齐 1.13.0 之后的 HTTP 代理能力，并把 Windows 7
+> 官方包更新到 1.13.1：VS2015 x86/x64（v140）与 MinGW32/MinGW64（GCC 8.1）。
+> **VS2013 只支持到 v1.8.5，本版不再构建。**
+
+- **HTTP CONNECT 代理客户端**：`uvcpp_tcp_client` / `uvcpp_http_client` 新增
+  `set_http_proxy(host, port, username, password)`。先向代理发 `CONNECT`，20x 后
+  同一条连接成为隧道；目标域名不做本地解析，TLS 在隧道之后做，SNI/证书校验仍用
+  目标主机名；可选 RFC 7617 Basic 认证。代理侧拒绝与连不上代理分开报告。
+- **HTTP 正向代理服务端**：`uvcpp_http_proxy_server` 支持 CONNECT 隧道和
+  absolute-URI 正向请求，可选 Basic 认证、请求头上限、握手/上游超时与会话上限；
+  `Proxy-Connection` / `Proxy-Authorization` 逐跳头会被移除。
+- **SOCKS5 的 HTTP 上游**：`uvcpp_socks5_upstream` 新增 `kind`，设为
+  `HTTP` 时复用 `set_http_proxy()`，目标仍以域名交给上游。
+- **Windows 7 x86 包**：四份 1.13.1 包（VS2015 x86/x64、MinGW32/MinGW64）与对应
+  kit；均带 `full` 档（web + webapp），不含 HTTP/2、QUIC、HTTP/3。VS2013 的
+  1.8.5 包保留在原 Release，不再更新。
+- 没有删除或改名现有公开符号；补丁版，二进制可替换 1.13.0。
+
 ## v1.13.0 重点 (Highlights)
 
 > **状态：1.13.0 已发布。** 本版交付查询参数零分配视图，并在 50 核本机
