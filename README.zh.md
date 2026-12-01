@@ -2,7 +2,7 @@
   <img src="./uvcpp.svg" alt="libuvcpp logo" width="160" height="160">
 </p>
 
-[![版本](https://img.shields.io/badge/version-1.13.0-blue.svg)](./RELEASE.md)
+[![版本](https://img.shields.io/badge/version-1.13.1-blue.svg)](./RELEASE.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 [![CI · Linux · Ubuntu](https://github.com/Antruly/libuvcpp/actions/workflows/ci-linux-ubuntu.yml/badge.svg)](https://github.com/Antruly/libuvcpp/actions/workflows/ci-linux-ubuntu.yml)
 [![CI · Windows · MSVC](https://github.com/Antruly/libuvcpp/actions/workflows/ci-windows-msvc.yml/badge.svg)](https://github.com/Antruly/libuvcpp/actions/workflows/ci-windows-msvc.yml)
@@ -14,7 +14,7 @@
 🔧 基于 [libuv](https://github.com/libuv/libuv) 的现代 C++11 封装库 — 面向对象的异步 I/O，
 支持双模式（异步回调/同步等待）、HTTP/1.1、WebSocket（RFC 6455）和 SSL/TLS。
 
-- **版本**：`1.13.0` — **作者**：`zhuweiye` — **许可证**：`MIT`
+- **版本**：`1.13.1` — **作者**：`zhuweiye` — **许可证**：`MIT`
 - **语言**：[English](./README.md) · [中文](./README.zh.md)
 
 ## 下载
@@ -39,38 +39,37 @@
 
 ### Windows 7 二进制包
 
-五份包由 Windows CI（`.appveyor.yml`）面向 Windows 7 SP1 构建：自包含的 DLL + 导入库、
-公开头与 CMake 配置。HTTP/1.1 server/client、WebSocket、静态文件、gzip、TLS 全都有；
-**VS2015 与 MinGW 的四份包还带 webapp（`full` 档）**，VS2013 那份是 `web` 档。
-`uvcpp.dll` 只导入 Windows 自带的系统 DLL。**VS2013（v120）与 v140+
-的 ABI 不兼容**，请选与你程序所用编译器匹配的那份。
+四份 **1.13.1** 包由 Windows CI（`.appveyor.yml`）面向 Windows 7 SP1 构建：自包含的
+DLL + 导入库、公开头与 CMake 配置。HTTP/1.1 server/client、WebSocket、静态文件、
+gzip、TLS 与 webapp（`full` 档）全都有；`uvcpp.dll` 只导入 Windows 自带的系统 DLL。
+
+**VS2013 只更新到 v1.8.5。** v120 与 v140+ 的 ABI 不兼容，1.13.x 发布线不再构建、
+也不再支持 VS2013；用 VS2015 或 MinGW 的 1.13.1 包，只有应用程序本身仍用 VS2013
+编译时才继续用 1.8.5 的旧包。
 
 | 目标 | 编译器 | 包 |
 |---|---|---|
-| Windows 7 x86 | VS2013 (v120, libuv 1.33) | [uvcpp-win7-x86-msvc2013.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.8.5/uvcpp-win7-x86-msvc2013.zip) · 3.7 MB |
-| Windows 7 x86 | VS2015 Update 3 (v140) | [uvcpp-win7-x86-msvc2015.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.8.5/uvcpp-win7-x86-msvc2015.zip) · 4.6 MB |
-| Windows 7 x64 | VS2015 Update 3 (v140) | [uvcpp-win7-x64-msvc2015.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.8.5/uvcpp-win7-x64-msvc2015.zip) · 5.4 MB |
-| Windows 7 x86 | GCC 8.1 | [uvcpp-win7-x86-mingw32.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.8.5/uvcpp-win7-x86-mingw32.zip) · 6.8 MB |
-| Windows 7 x64 | GCC 8.1 | [uvcpp-win7-x64-mingw64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.8.5/uvcpp-win7-x64-mingw64.zip) · 6.6 MB |
+| Windows 7 x86 | VS2015 Update 3 (v140) | [uvcpp-win7-x86-msvc2015.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.13.1/uvcpp-win7-x86-msvc2015.zip) |
+| Windows 7 x64 | VS2015 Update 3 (v140) | [uvcpp-win7-x64-msvc2015.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.13.1/uvcpp-win7-x64-msvc2015.zip) |
+| Windows 7 x86 | GCC 8.1 | [uvcpp-win7-x86-mingw32.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.13.1/uvcpp-win7-x86-mingw32.zip) |
+| Windows 7 x64 | GCC 8.1 | [uvcpp-win7-x64-mingw64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.13.1/uvcpp-win7-x64-mingw64.zip) |
 
-**这些包里没有**：HTTP/2、HTTP/3、QUIC（整条线都没有），以及只有 VS2013 包缺 webapp ——
-其余四份都带。
+**这些包里没有**：HTTP/2、HTTP/3、QUIC（整条线都没有）。
 
 ### 便携构建 kit（要改库 / 要重编时用）
 
-每个目标还提供一份 **kit**：1.8.5 源码树 + 预编译依赖前缀（OpenSSL 1.1.1w、libuv、
+每个目标还提供一份 **kit**：1.13.1 源码树 + 预编译依赖前缀（OpenSSL 1.1.1w、libuv、
 zlib、llhttp、CMake；MinGW 那份还带 GCC 8.1）+ `build-kit\build.cmd`。需要修改库、
 换档位重编或静态链接时用它；其中的 `prebuilt\` 与上面的二进制包一致。
 
 | 目标 | kit |
 |---|---|
-| Windows 7 x86 · VS2013（`web`） | [uvcpp-kit-1.8.5-vs2013-x86.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.8.5/uvcpp-kit-1.8.5-vs2013-x86.zip) · 78.0 MB |
-| Windows 7 x86 · VS2015（`full`） | [uvcpp-kit-1.8.5-vs2015-x86.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.8.5/uvcpp-kit-1.8.5-vs2015-x86.zip) · 80.7 MB |
-| Windows 7 x64 · VS2015（`full`） | [uvcpp-kit-1.8.5-vs2015-x64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.8.5/uvcpp-kit-1.8.5-vs2015-x64.zip) · 82.4 MB |
-| Windows 7 x86 · GCC 8.1（`full`） | [uvcpp-kit-1.8.5-mingw32.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.8.5/uvcpp-kit-1.8.5-mingw32.zip) · 188.6 MB |
-| Windows 7 x64 · GCC 8.1（`full`） | [uvcpp-kit-1.8.5-mingw64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.8.5/uvcpp-kit-1.8.5-mingw64.zip) · 194.0 MB |
+| Windows 7 x86 · VS2015（`full`） | [uvcpp-kit-1.13.1-vs2015-x86.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.13.1/uvcpp-kit-1.13.1-vs2015-x86.zip) |
+| Windows 7 x64 · VS2015（`full`） | [uvcpp-kit-1.13.1-vs2015-x64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.13.1/uvcpp-kit-1.13.1-vs2015-x64.zip) |
+| Windows 7 x86 · GCC 8.1（`full`） | [uvcpp-kit-1.13.1-mingw32.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.13.1/uvcpp-kit-1.13.1-mingw32.zip) |
+| Windows 7 x64 · GCC 8.1（`full`） | [uvcpp-kit-1.13.1-mingw64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.13.1/uvcpp-kit-1.13.1-mingw64.zip) |
 
-详见 [doc/compatibility.md](doc/compatibility.md)。
+VS2013 的 kit 冻结在 1.8.5，不再随 1.13.x 更新。详见 [doc/compatibility.md](doc/compatibility.md)。
 
 
 ## 安装

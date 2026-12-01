@@ -2,7 +2,7 @@
   <img src="./uvcpp.svg" alt="libuvcpp logo" width="160" height="160">
 </p>
 
-[![version](https://img.shields.io/badge/version-1.13.0-blue.svg)](./RELEASE.md)
+[![version](https://img.shields.io/badge/version-1.13.1-blue.svg)](./RELEASE.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 [![CI · Linux · Ubuntu](https://github.com/Antruly/libuvcpp/actions/workflows/ci-linux-ubuntu.yml/badge.svg)](https://github.com/Antruly/libuvcpp/actions/workflows/ci-linux-ubuntu.yml)
 [![CI · Windows · MSVC](https://github.com/Antruly/libuvcpp/actions/workflows/ci-windows-msvc.yml/badge.svg)](https://github.com/Antruly/libuvcpp/actions/workflows/ci-windows-msvc.yml)
@@ -14,7 +14,7 @@
 🔧 Modern C++11 wrapper for [libuv](https://github.com/libuv/libuv) — event-driven I/O with
 object-oriented APIs, dual-mode async/sync support, HTTP/1.1, WebSocket (RFC 6455), and SSL/TLS.
 
-- **Version**: `1.13.0` — **Author**: `zhuweiye` — **License**: `MIT`
+- **Version**: `1.13.1` — **Author**: `zhuweiye` — **License**: `MIT`
 - **Languages**: [English](./README.md) · [中文](./README.zh.md)
 
 ## Download
@@ -41,27 +41,28 @@ What a package contains, and why it is laid out that way:
 
 ### Windows 7 binaries
 
-Five packages built by the Windows CI (`.appveyor.yml`) against Windows 7 SP1: a
-self-contained DLL plus its import library, the public headers and the CMake config. All of
-them ship HTTP/1.1 server and client, WebSocket, static files and gzip over TLS; **the VS2015
-and MinGW packages also carry webapp** (the `full` profile), while the VS2013 one is `web`
-only. `uvcpp.dll` imports only Windows' own DLLs. **VS2013 (v120) is ABI
-incompatible with v140+**, so pick the package that matches the compiler your application
-uses.
+Four packages built by the Windows CI (`.appveyor.yml`) against Windows 7 SP1 for
+**1.13.1**: a self-contained DLL plus its import library, the public headers and the
+CMake config. All of them ship HTTP/1.1 server and client, WebSocket, static files,
+gzip and webapp (`full` profile) over TLS. `uvcpp.dll` imports only Windows' own DLLs.
+
+**VS2013 is frozen at v1.8.5.** The v120 line is ABI-incompatible with v140+, and
+the 1.13.x release line does not rebuild or support it. Use VS2015 or MinGW for
+1.13.1; use the 1.8.5 package only when your application is built with VS2013.
 
 | Target | Compiler | Package |
 |---|---|---|
-| Windows 7 x86 | VS2013 (v120, libuv 1.33) | [uvcpp-win7-x86-msvc2013.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.8.5/uvcpp-win7-x86-msvc2013.zip) · 3.7 MB |
-| Windows 7 x86 | VS2015 Update 3 (v140) | [uvcpp-win7-x86-msvc2015.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.8.5/uvcpp-win7-x86-msvc2015.zip) · 4.6 MB |
-| Windows 7 x64 | VS2015 Update 3 (v140) | [uvcpp-win7-x64-msvc2015.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.8.5/uvcpp-win7-x64-msvc2015.zip) · 5.4 MB |
-| Windows 7 x86 | GCC 8.1 | [uvcpp-win7-x86-mingw32.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.8.5/uvcpp-win7-x86-mingw32.zip) · 6.8 MB |
-| Windows 7 x64 | GCC 8.1 | [uvcpp-win7-x64-mingw64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.8.5/uvcpp-win7-x64-mingw64.zip) · 6.6 MB |
+| Windows 7 x86 | VS2015 Update 3 (v140) | [uvcpp-win7-x86-msvc2015.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.13.1/uvcpp-win7-x86-msvc2015.zip) |
+| Windows 7 x64 | VS2015 Update 3 (v140) | [uvcpp-win7-x64-msvc2015.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.13.1/uvcpp-win7-x64-msvc2015.zip) |
+| Windows 7 x86 | GCC 8.1 | [uvcpp-win7-x86-mingw32.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.13.1/uvcpp-win7-x86-mingw32.zip) |
+| Windows 7 x64 | GCC 8.1 | [uvcpp-win7-x64-mingw64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.13.1/uvcpp-win7-x64-mingw64.zip) |
 
-| Windows 7 x86 · VS2013 (`web`) | [uvcpp-kit-1.8.5-vs2013-x86.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.8.5/uvcpp-kit-1.8.5-vs2013-x86.zip) · 78.0 MB |
-| Windows 7 x86 · VS2015 (`full`) | [uvcpp-kit-1.8.5-vs2015-x86.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.8.5/uvcpp-kit-1.8.5-vs2015-x86.zip) · 80.7 MB |
-| Windows 7 x64 · VS2015 (`full`) | [uvcpp-kit-1.8.5-vs2015-x64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.8.5/uvcpp-kit-1.8.5-vs2015-x64.zip) · 82.4 MB |
-| Windows 7 x86 · GCC 8.1 (`full`) | [uvcpp-kit-1.8.5-mingw32.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.8.5/uvcpp-kit-1.8.5-mingw32.zip) · 188.6 MB |
-| Windows 7 x64 · GCC 8.1 (`full`) | [uvcpp-kit-1.8.5-mingw64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.8.5/uvcpp-kit-1.8.5-mingw64.zip) · 194.0 MB |
+| Target | Kit |
+|---|---|
+| Windows 7 x86 · VS2015 (`full`) | [uvcpp-kit-1.13.1-vs2015-x86.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.13.1/uvcpp-kit-1.13.1-vs2015-x86.zip) |
+| Windows 7 x64 · VS2015 (`full`) | [uvcpp-kit-1.13.1-vs2015-x64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.13.1/uvcpp-kit-1.13.1-vs2015-x64.zip) |
+| Windows 7 x86 · GCC 8.1 (`full`) | [uvcpp-kit-1.13.1-mingw32.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.13.1/uvcpp-kit-1.13.1-mingw32.zip) |
+| Windows 7 x64 · GCC 8.1 (`full`) | [uvcpp-kit-1.13.1-mingw64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.13.1/uvcpp-kit-1.13.1-mingw64.zip) |
 
 
 ## Install

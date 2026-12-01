@@ -37,3 +37,40 @@ jobs:
         run: cmake --preset linux-${{ matrix.profile }}
       - name: Build
         run: cmake --build build-legacy-${{ matrix.profile }} --parallel 4
+
+  # The old source line is still advertised for GCC 8.1 consumers. Ubuntu 22.04
+  # no longer carries gcc-8, so build it in the last LTS image that does; the
+  # cache variables mirror the `linux-web` preset exactly (CMake 3.16 in focal
+  # has no presets support).
+  linux-gcc8:
+    name: Linux · GCC 8 · web
+    runs-on: ubuntu-22.04
+    container: ubuntu:20.04
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install GCC 8 and deps
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y \
+            gcc-8 g++-8 cmake ninja-build libssl-dev zlib1g-dev git
+      - name: Configure
+        env:
+          CC: gcc-8
+          CXX: g++-8
+        run: |
+          cmake -S . -B build-legacy-web-gcc8 -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DUVCPP_BUILD_TESTS=OFF \
+            -DUVCPP_FEATURES=web \
+            -DUVCPP_REQUIRE_FEATURES='net;ssl;web-server;web-client;web-ws;web-static;http-compress' \
+            -DUVCPP_BUILD_LIBUV_FROM_SOURCE=ON \
+            -DLIBUV_VERSION=v1.40.0 \
+            -DUVCPP_BUILD_SHARED=ON \
+            -DUVCPP_BUILD_STATIC=OFF \
+            -DCMAKE_POSITION_INDEPENDENT_CODE=ON
+      - name: Build
+        run: cmake --build build-legacy-web-gcc8 --parallel 4

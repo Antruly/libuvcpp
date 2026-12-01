@@ -6,28 +6,31 @@ authoritative answer for *one built artifact*: it tells a consumer exactly which
 sub-features are inside that binary. Do not hand-define those macros; the generated header
 turns a mismatch into a compile-time `#error`.
 
-## 1. Official Windows 7 binaries (5)
+## 1. Official Windows 7 binaries (4)
 
-These are the five artifacts the official CI (AppVeyor, `.appveyor.yml`) builds. They all
-target **Windows 7 SP1 or later**, use **OpenSSL 1.1.1w** and **zlib**, and expose the `web`
-feature set; the VS2013 leg pins **libuv 1.33.0** (the last release v120 can build), the
-others **libuv 1.40.0**.
+These are the four artifacts the current official CI (AppVeyor, `.appveyor.yml`) builds for
+1.13.1. They all target **Windows 7 SP1 or later**, use **OpenSSL 1.1.1w**, **libuv 1.40.0**
+and **zlib**, and expose the `full` feature set (`web` plus webapp).
 
 | Artifact | Compiler | Arch | ABI |
 |---|---|---|---|
-| `win7-x86-msvc2013` | VS2013 (v120) | x86 | **v120; not ABI-compatible with v140+** |
 | `win7-x86-msvc2015` | VS2015 Update 3 (v140) | x86 | MSVC v140; consumable by VS2015–VS2022 |
 | `win7-x64-msvc2015` | VS2015 Update 3 (v140) | x64 | MSVC v140; consumable by VS2015–VS2022 |
 | `win7-x86-mingw` | GCC 8.1 (i686, posix-dwarf) | x86 | GCC 5+ C++11 ABI (new ABI) |
 | `win7-x64-mingw` | GCC 8.1 (x86_64) | x64 | GCC 5+ C++11 ABI (new ABI) |
 
+**VS2013 is frozen at v1.8.5.** The v120 artifact was last shipped in 1.8.5 and is
+deliberately not rebuilt by the 1.13.x CI: v120 and v140+ are not ABI-compatible, and the
+1.13.x source line is not validated against VS2013. Keep using the 1.8.5 package if the
+consumer is a VS2013 application; do not expect a 1.13.1 `msvc2013` artifact.
+
 Common configuration:
 
 ```text
-UVCPP_FEATURES=full        # web for the VS2013 leg
+UVCPP_FEATURES=full
 UVCPP_REQUIRE_FEATURES=net;ssl;web-server;web-client;web-ws;web-static;http-compress;webapp
 UVCPP_WINVER=0x0601
-LIBUV_VERSION=v1.40.0        # v1.33.0 for the VS2013 leg
+LIBUV_VERSION=v1.40.0
 UVCPP_BUILD_LIBUV_FROM_SOURCE=ON
 UVCPP_BUILD_TESTS=OFF
 BUILD_SHARED_LIBS=OFF          # libuv is linked statically into uvcpp
@@ -36,10 +39,10 @@ UVCPP_BUILD_STATIC=OFF
 OPENSSL_ROOT_DIR=<OpenSSL 1.1.1w prefix>
 ```
 
-- `web` = HTTP/1.1 server and client, WebSocket, static-file server, gzip. The VS2015 and MinGW
-  legs build **`full`** (`web` + webapp); VS2013 builds `web` only.
+- `web` = HTTP/1.1 server and client, WebSocket, static-file server, gzip. All four current
+  legs build **`full`** (`web` + webapp).
 - **Not included:** HTTP/2, QUIC, HTTP/3, database, yyjson, C ABI, compile-time expand.
-  **webapp** is in the VS2015/MinGW packages, not in the VS2013 one (see §9).
+  The 1.8.5 VS2013 artifact was `web` only; it is frozen and not part of the current matrix.
 - MSVC: `/MT` is recommended (`-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded`), and the OpenSSL
   static libraries must use the same runtime.
 - MinGW: `UVCPP_STATIC_RUNTIME=ON` and the `mingw{32,64}-win7.cmake` toolchains add
@@ -108,19 +111,20 @@ Build OpenSSL 1.1.1w with `perl Configure mingw no-shared no-asm` (32-bit) or
 
 | Level | Toolchain | libuv | Modules | Notes |
 |---|---|---|---|---|
-| **L0** | VS2013 Update 5, x86 | 1.33.0 | net + ssl | lowest supported source profile |
-| **L1** | VS2013 Update 5, x86 | 1.33.0 | net + ssl + web-lite (HTTP server/client) | no WS/static/gzip/webapp |
-| **L2** | VS2015 Update 3+, GCC 5.3+ | 1.40.0 for Win7 | net + ssl + web (+ webapp optional) | the official binary configuration |
+| **L0** | VS2013 Update 5, x86 | 1.33.0 | net + ssl | historical 1.8.5 only; not supported by 1.13.x |
+| **L1** | VS2013 Update 5, x86 | 1.33.0 | net + ssl + web-lite (HTTP server/client) | historical 1.8.5 only; no WS/static/gzip/webapp |
+| **L2** | VS2015 Update 3+, GCC 5.3+ | 1.40.0 for Win7 | net + ssl + web (+ webapp optional) | the current official binary configuration |
 | **L3** | VS2019 16.5+, GCC 11+ | 1.51.0 | modern line; HTTP/2 / QUIC / HTTP/3 available | Windows 10+ for QUIC |
 
 - **GCC 4.8 is not supported**, from source or as a binary. GCC 5 changed the libstdc++
   `std::string` ABI; a library built with 4.8 cannot be linked into a GCC 5+ consumer without
   `-D_GLIBCXX_USE_CXX11_ABI=0` for the entire program. The minimum GCC is **5.3**; official
   MinGW binaries use **GCC 8.1**.
-- **VS2013 has no official binary.** MSVC v120 and v140 are not binary compatible for C++.
-  A VS2013 application must build the source tree itself; a VS2015-built C++ DLL is not a
-  substitute. (A C-ABI DLL built with `UVCPP_ENABLE_CAPI=ON` is the only possible bridge, and
-  it is not part of the default Win7 feature set.)
+- **VS2013 is frozen at 1.8.5.** MSVC v120 and v140 are not binary compatible for C++.
+  The last official VS2013 package is `v1.8.5`; 1.13.x does not build or validate a v120
+  binary. A VS2015-built C++ DLL is not a substitute. (A C-ABI DLL built with
+  `UVCPP_ENABLE_CAPI=ON` is the only possible bridge, and it is not part of the default
+  Win7 feature set.)
 - **`UVCPP_JSON_FIELDS` / `uvcpp_from_json<T>`** needs a conforming MSVC preprocessor:
   `_MSC_VER >= 1925` (VS2019 16.5) or clang-cl. The webapp *library* builds on VS2015, but a
   consumer translation unit that expands the reflection macro does not.
@@ -294,14 +298,15 @@ Every automatic disable appends a `name: reason` line to the end-of-configure su
 - 32-bit processes have a smaller address space; test with realistic concurrency and
   `--large-address-aware` (MinGW) / `/LARGEADDRESSAWARE` (MSVC).
 
-### Builds and measurement (1.8.4)
+### Builds and measurement (1.13.1 line)
 
-AppVeyor produces all five artifacts on every push (`.appveyor.yml`): the VS2013/VS2015 legs
-build OpenSSL 1.1.1w with `nmake`, the MinGW legs use a prebuilt GCC 8.1 toolchain and
-OpenSSL prefix hosted as release assets (`mingw{32,64}-gcc8.1.0-toolchain.7z`,
-`openssl-1.1.1w-mingw{32,64}.7z`) because OpenSSL's `Configure` on a Windows host only
-accepts nmake/dmake. The import-table check rejects any Win8+/Win10 API in `uvcpp.dll` /
-`libuvcpp.dll`.
+AppVeyor produces the four current artifacts on every push (`.appveyor.yml`): the two
+VS2015 legs build OpenSSL 1.1.1w with `nmake`, the MinGW legs use a prebuilt GCC 8.1
+toolchain and OpenSSL prefix hosted as release assets
+(`mingw{32,64}-gcc8.1.0-toolchain.7z`, `openssl-1.1.1w-mingw{32,64}.7z`) because
+OpenSSL's `Configure` on a Windows host only accepts nmake/dmake. The import-table check
+rejects any Win8+/Win10 API in `uvcpp.dll` / `libuvcpp.dll`. VS2013 is not part of this
+pipeline; its last build was 1.8.5.
 
 ### Measured on Windows 7 SP1 x86 (2026-10-24)
 
@@ -336,7 +341,8 @@ the full analysis is in `src/expand/uvcpp_page_heap.cpp:558-576`.
   The 2021-era code should also be reviewed against later security fixes.
 - **VS2015 CI**: GitHub-hosted runners do not ship the v140 toolset. `.appveyor.yml`
   builds the two VS2015 Win7 artifacts on AppVeyor's "Visual Studio 2015" image; connect
-  the repository to AppVeyor to run it.
+  the repository to AppVeyor to run it. The same file builds the MinGW32/MinGW64 GCC 8.1
+  legs. The VS2013 leg was removed for 1.13.x — its last artifact is 1.8.5.
 - **HTTP/2 is not part of the Win7 line.** It would require pinning nghttp2 ≤ 1.66 for MSVC
   (1.68+ uses C99 designated initializers that MSVC 2015 cannot compile).
 - **QUIC/HTTP/3 are not part of the Win7 line.** They need a C11 toolchain, OpenSSL ≥ 3.2 and

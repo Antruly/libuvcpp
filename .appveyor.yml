@@ -5,15 +5,16 @@
 # 2015" image is the supported way to build these artifacts. Enable the
 # project in AppVeyor; this file is not used by GitHub Actions.
 #
-# Builds five artifacts (binary zip + kit zip each):
-#   vs2013-x86  : v120, libuv 1.33, web-lite (HTTP server/client)
-#   vs2015-x86  : v140, libuv 1.40, web
-#   vs2015-x64  : v140, libuv 1.40, web
-#   mingw32     : GCC 8.1 i686, libuv 1.40, web
-#   mingw64     : GCC 8.1 x86_64, libuv 1.40, web
+# Builds four artifacts (binary zip + kit zip each):
+#   vs2015-x86  : v140, libuv 1.40, full (web + webapp)
+#   vs2015-x64  : v140, libuv 1.40, full (web + webapp)
+#   mingw32     : GCC 8.1 i686, libuv 1.40, full (web + webapp)
+#   mingw64     : GCC 8.1 x86_64, libuv 1.40, full (web + webapp)
 #
-# The "web" profile is HTTP server/client + WebSocket + static + gzip.
-# No webapp, HTTP/2 or QUIC.
+# VS2013 (v120) is frozen at v1.8.5 and is deliberately not built here: v120 and
+# v140+ are not ABI-compatible, and the 1.13.x line is not validated against it.
+#
+# No HTTP/2 or QUIC on this Windows 7 line.
 
 version: '{build}'
 image: Visual Studio 2015
@@ -40,17 +41,6 @@ environment:
       KIT_TARGET: vs2015-x64
       PACKAGE_TAG: msvc2015
       VCVARS: C:\Program Files (x86)\Microsoft Visual Studio 14.0\VC\vcvarsall.bat
-
-    - TOOLCHAIN: msvc
-      APPVEYOR_BUILD_WORKER_IMAGE: Visual Studio 2013
-      ARCH: x86
-      VCARCH: x86
-      OPENSSL_TARGET: VC-WIN32
-      PRESET: vs2013-web
-      BUILD_DIR: build-vs2013-web
-      KIT_TARGET: vs2013-x86
-      PACKAGE_TAG: msvc2013
-      VCVARS: C:\Program Files (x86)\Microsoft Visual Studio 12.0\VC\vcvarsall.bat
 
     - TOOLCHAIN: mingw
       ARCH: x86
