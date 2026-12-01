@@ -243,6 +243,22 @@ class UVCPP_API uvcpp_quic_server {
    */
   void set_idle_timeout(uint64_t ms);
 
+  /**
+   * @brief Set the UDP receive/send buffer sizes in bytes; `0` leaves the
+   *        kernel default alone.
+   *
+   * High-rate H3 endpoints need more than the common 212 KiB default: 64
+   * QUIC listeners each receiving tens of thousands of datagrams per second
+   * drop packets in the kernel before libuv sees them. This is not a protocol
+   * setting and does not change the wire format; the kernel may clamp the
+   * value to `net.core.rmem_max` / `wmem_max`.
+   *
+   * Must be called before @ref listen. A failure to set an option is not
+   * fatal: the endpoint still runs with whatever buffer the kernel granted,
+   * and reports the error on stderr once.
+   */
+  void set_udp_buffer_sizes(int recv_bytes, int send_bytes);
+
   // -----------------------------------------------------------------
   // Listen / Run
   // -----------------------------------------------------------------
