@@ -60,13 +60,17 @@ const uint64_t H3_DEFAULT_MAX_FIELD_SECTION_SIZE = 64u * 1024u;
 const size_t H3_MAX_SEND_HEADER_BLOCK = 64u * 1024u;
 
 /// QPACK 动态表容量上限（我们宣告出去的 `SETTINGS_QPACK_MAX_TABLE_CAPACITY`）。
-const size_t H3_DEFAULT_QPACK_MAX_DTABLE_CAPACITY = 4096;
+///
+/// 0 = 不使用动态表。高并发下动态表会让极少数头块等待尚未到达的插入，
+/// 流在 h2load 的 duration-over 收尾时干净关闭却没有 `:status`；静态表 +
+/// 字面量的额外字节远小于一次无法归因的 failed。
+const size_t H3_DEFAULT_QPACK_MAX_DTABLE_CAPACITY = 0;
 
 /**
  * @brief 本端 QPACK **编码器**允许使用的动态表上限。
  *
- * 这个值为 0 时，响应头只用 QPACK 静态表 + 字面量，不产生\"引用尚未到达的
- * 动态表条目\"的头块。高并发下动态表会把极少数响应头块阻塞到流收尾之后，
+ * 这个值为 0 时，响应头只用 QPACK 静态表 + 字面量，不产生引用尚未到达的
+ * 动态表条目的头块。高并发下动态表会把极少数响应头块阻塞到流收尾之后，
  * h2load 会把该流记成 failed（success=true 但没看到 :status）；关掉编码端
  * 动态表换来的是几个字节的头，而不是一次无法归因的失败。
  */
@@ -78,7 +82,7 @@ const size_t H3_DEFAULT_QPACK_ENCODER_MAX_DTABLE_CAPACITY = 0;
  * 对端可以故意让很多条流都引用一个还没到的动态表条目，把内存钉住 —— 这个数就是
  * 那件事的上界（`SETTINGS_QPACK_BLOCKED_STREAMS`）。
  */
-const size_t H3_DEFAULT_QPACK_BLOCKED_STREAMS = 100;
+const size_t H3_DEFAULT_QPACK_BLOCKED_STREAMS = 0;
 
 /**
  * @brief 单个**请求体/响应体**在内存里最多攒多少字节。
