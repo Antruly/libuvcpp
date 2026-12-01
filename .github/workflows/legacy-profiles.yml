@@ -56,8 +56,10 @@ jobs:
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y \
             gcc-8 g++-8 ninja-build libssl-dev zlib1g-dev git python3-pip
-          # focal ships CMake 3.16; the tree requires >= 3.20.
-          python3 -m pip install --no-cache-dir 'cmake>=3.20'
+          # focal ships CMake 3.16; the tree requires >= 3.20. Keep it below 4:
+          # libuv 1.40 still declares cmake_minimum_required(VERSION 2.8),
+          # which CMake 4 rejects.
+          python3 -m pip install --no-cache-dir 'cmake>=3.20,<4'
       - name: Configure
         env:
           CC: gcc-8
