@@ -193,6 +193,11 @@ int uvcpp_h3_session::init(const callbacks& cbs,
   settings.max_field_section_size = max_field_section_size;
   settings.qpack_max_dtable_capacity = qpack_max_dtable_capacity;
   settings.qpack_blocked_streams     = qpack_blocked_streams;
+  // 响应头不要走动态表。默认值是 4096，高并发下会让 h2load 的极少数流在
+  // 动态表同步完成前就干净收尾，看到 success=true 但没有 :status，记成 failed。
+  // 关掉编码端动态表（静态表 + 字面量仍在）把这条竞态从根上去掉。
+  settings.qpack_encoder_max_dtable_capacity =
+      H3_DEFAULT_QPACK_ENCODER_MAX_DTABLE_CAPACITY;
   // extended CONNECT（RFC 8441 / RFC 9220，#53）：告诉对端我们接受
   // `:protocol`。**只打开能力，不替应用决定协议名**。
   settings.enable_connect_protocol   = 1;
