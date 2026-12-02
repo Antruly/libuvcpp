@@ -250,10 +250,10 @@ class UVCPP_API h3_header_budget {
 /**
  * @brief 本端 QPACK **编码器**允许使用的动态表上限。
  *
- * 这个值为 0 时，响应头只用 QPACK 静态表 + 字面量，不产生引用尚未到达的
- * 动态表条目的头块。高并发下动态表会把极少数响应头块阻塞到流收尾之后，
- * h2load 会把该流记成 failed（success=true 但没看到 :status）；关掉编码端
- * 动态表换来的是几个字节的头，而不是一次无法归因的失败。
+ * 0 表示只用 QPACK 静态表 + 字面量；这里保留一个 **256 字节的小表**，足以
+ * 缓存 date/content-length 这类重复值，同时把"等表同步"的窗口压到很小。
+ * 4096 的大表在官方 128 核、-m 64 下曾把极少数响应头块拖到流收尾之后，
+ * h2load 因此把该流记成 failed（success=true 但没看到 :status）。
  */
 const size_t H3_DEFAULT_QPACK_ENCODER_MAX_DTABLE_CAPACITY = 256;
 
