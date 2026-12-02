@@ -956,6 +956,12 @@ void uvcpp_http_server::set_h3_extended_connect_handler(
     h3_extended_connect_handler_t handler) {
   h3_extended_connect_handler_ = std::move(handler);
 }
+
+void uvcpp_http_server::set_h3_qpack_encoder_table_policy(
+    h3_qpack_encoder_table_policy policy, size_t capacity) {
+  h3_qpack_encoder_table_policy_ = policy;
+  h3_qpack_encoder_table_capacity_ = capacity;
+}
 #endif
 
 std::string uvcpp_http_server::take_upgrade_leftover(uvcpp_tcp_client* client) {
@@ -3312,6 +3318,10 @@ void uvcpp_http_server::on_quic_connection(uvcpp_quic_connection* conn) {
   const int li = quic_loop_index_here();
 
   uvcpp_h3_connection* h3 = new uvcpp_h3_connection(conn, /*server_side=*/true);
+  // 本连接建立时把服务器级策略落下去。setter 在 `start()` 前调用，h3 会话还在
+  // 等 `on_alpn` 的 `init()`，此时只记意图，不会改到已发出的 SETTINGS。
+  h3->set_qpack_encoder_table_policy(h3_qpack_encoder_table_policy_,
+                                     h3_qpack_encoder_table_capacity_);
   // **先登记、再 start**：`start()` 会同步冲一轮待发字节（三条关键流），那一轮
   // 随时可能把对端触发的回调跑起来 —— 那时表里必须已经有这一项，否则一个立刻
   // 到达的请求会在一张空表上查不到连接（被静默丢掉）。
