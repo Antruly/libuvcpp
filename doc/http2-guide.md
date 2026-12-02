@@ -193,7 +193,7 @@ struct callbacks {
    （`src/http2/uvcpp_h2_connection.cpp:56` 只存指针），但头文件的参数说明要求它
    （`src/http2/uvcpp_h2_connection.h:54`）。谁建谁自己判：
    `client->is_tls() && client->tls_alpn_selected() == "h2"`
-   （照 `src/web/uvcpp_http_server.cpp:1035-1035`）。
+   （照 `src/web/uvcpp_http_server.cpp:1041-1041`）。
 3. **`on_disconnect` 里必须销毁这个对象。** 头文件写得很直白：
    "回调返回后**不要**再碰本对象 —— 持有者应当在这里把它销毁"
    （`src/http2/uvcpp_h2_connection.h:46-51`）。
@@ -219,14 +219,14 @@ TLS 与 ALPN 全是 `uvcpp_tcp_client` 内部的事，这一层只读一个字�
 那四个 `send_*` 是"`submit_*` + `flush()`"的合并 —— 忘了 `flush()` 就是
 "响应提交了但一个字节都没发"这种最难查的静默失败（`src/http2/uvcpp_h2_connection.h:74`）。
 
-库内那份接好的实现（`src/web/uvcpp_http_server.cpp:3070-3070` 起）的调用序列：
+库内那份接好的实现（`src/web/uvcpp_http_server.cpp:3076-3076` 起）的调用序列：
 
-1. 分流点判 ALPN，是 h2 就走另一条路（`src/web/uvcpp_http_server.cpp:1035-1035`）；
-2. `new uvcpp_h2_connection(client, /*server_side=*/true)`（`src/web/uvcpp_http_server.cpp:3070-3070`）；
-3. 装 `uvcpp_h2_session::callbacks`（`src/web/uvcpp_http_server.cpp:3075-3075`）与 `uvcpp_h2_connection::callbacks`（`src/web/uvcpp_http_server.cpp:3158-3158`）；
-4. 挂框架自己的关闭回调 —— **最终 `delete` 在那里**（`src/web/uvcpp_http_server.cpp:3165-3165`）；
-5. `h2->start(h2c, cc)`（`src/web/uvcpp_http_server.cpp:3165-3165`）；失败就 `h2->close_now()`（`src/web/uvcpp_http_server.cpp:3168-3168`）；
-6. 业务处理完之后 `h2->send_response(stream_id, resp, omit_body)`（`src/web/uvcpp_http_server.cpp:3249-3249` 起）。
+1. 分流点判 ALPN，是 h2 就走另一条路（`src/web/uvcpp_http_server.cpp:1041-1041`）；
+2. `new uvcpp_h2_connection(client, /*server_side=*/true)`（`src/web/uvcpp_http_server.cpp:3076-3076`）；
+3. 装 `uvcpp_h2_session::callbacks`（`src/web/uvcpp_http_server.cpp:3081-3081`）与 `uvcpp_h2_connection::callbacks`（`src/web/uvcpp_http_server.cpp:3164-3164`）；
+4. 挂框架自己的关闭回调 —— **最终 `delete` 在那里**（`src/web/uvcpp_http_server.cpp:3171-3171`）；
+5. `h2->start(h2c, cc)`（`src/web/uvcpp_http_server.cpp:3171-3171`）；失败就 `h2->close_now()`（`src/web/uvcpp_http_server.cpp:3174-3174`）；
+6. 业务处理完之后 `h2->send_response(stream_id, resp, omit_body)`（`src/web/uvcpp_http_server.cpp:3255-3255` 起）。
 
 一个能编的最小响应侧写法：
 
@@ -320,7 +320,7 @@ void doc_h2_client_submit(uvcpp::uvcpp_h2_connection* conn) {
 → `h2_->start(sc, cc)`（`src/web/uvcpp_http_client.cpp:2091-2091`）→ `send()` 分流到 `send_h2`（`src/web/uvcpp_http_client.cpp:489-489`）。
 
 **`set_http2_enabled` 默认是关的**（`src/web/uvcpp_http_client.h:696-696`、
-`src/web/uvcpp_http_server.h:357-357`）—— 低层的两条线都要显式打开，
+`src/web/uvcpp_http_server.h:364-364`）—— 低层的两条线都要显式打开，
 只有 `webapp/` 框架层是零配置自动协商。
 
 ---
@@ -343,7 +343,7 @@ void doc_h2_client_submit(uvcpp::uvcpp_h2_connection* conn) {
 `on_request_end` 的触发条件是**「这条流的 END_STREAM 到了」**，不是"有请求体才算"
 （`src/http2/uvcpp_h2_session.cpp:597-597`）。HEADERS 自带 END_STREAM 的请求（也就是
 绝大多数 GET）**也会触发**，而且是紧接着 `on_request` 同步来的 —— 库内自己就依赖
-这一点：`src/web/uvcpp_http_server.cpp:3098-3099` 明说那里**不能** `erase` 流状态，
+这一点：`src/web/uvcpp_http_server.cpp:3104-3105` 明说那里**不能** `erase` 流状态，
 无 body 的请求这两下是背靠背的，擦掉之后那条请求就没人派发了。
 
 **二、客户端交付响应只能放 `on_response_end`。** 带 body 的响应里 `on_response` 的
@@ -391,7 +391,7 @@ void doc_h2_client_submit(uvcpp::uvcpp_h2_connection* conn) {
 | `:scheme` 与实际传输层一致 | TLS 只接受 `https`、明文只接受 `http`，不符即 RST（两个都收等于给混淆代理开门，RFC 9113 §8.1.1） | `src/http2/uvcpp_h2_session.cpp:384-387` |
 
 **没有闲置超时**（`src/http2/` 里 grep `idle|timeout|keepalive` 零命中）。
-`src/web/uvcpp_http_server.h:1454-1457` 提到的那个 idle sweep 属于 **webapp 层**
+`src/web/uvcpp_http_server.h:1474-1477` 提到的那个 idle sweep 属于 **webapp 层**
 （默认 60 s），既不是 h1 服务器自带的，也不覆盖 h2 连接。
 
 对端的观测口：`peer_max_concurrent_streams()`（`src/http2/uvcpp_h2_session.h:447-447`）、

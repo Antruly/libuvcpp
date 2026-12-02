@@ -1186,6 +1186,12 @@ void uvcpp_h3_connection::set_h3_datagram_enabled(bool on) {
   if (session_) session_->set_h3_datagram_enabled(on);
 }
 
+void uvcpp_h3_connection::set_qpack_encoder_table_policy(
+    h3_qpack_encoder_table_policy policy, size_t capacity) {
+  // 与 datagram 同理：会话已存在，init() 尚未跑；这里只是把意图转交。
+  if (session_) session_->set_qpack_encoder_table_policy(policy, capacity);
+}
+
 bool uvcpp_h3_connection::peer_h3_datagram() const {
   return h3_datagram_enabled_ && have_remote_settings_ &&
          remote_settings_.h3_datagram;

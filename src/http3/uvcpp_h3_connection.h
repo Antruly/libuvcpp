@@ -344,6 +344,16 @@ class UVCPP_API uvcpp_h3_connection {
   void set_h3_datagram_enabled(bool on);
   bool h3_datagram_enabled() const { return h3_datagram_enabled_; }
 
+  /**
+   * @brief 设置本连接的 QPACK **响应编码端**动态表策略。**在 `start()` 之前调。**
+   *
+   * 默认 `disabled`（容量 0），与官方已验证的 H3 形态一致。`automatic`
+   * 保留 nghttp3 默认值；`fixed` 使用给定容量。该设置只影响本端响应头编码，
+   * 不影响对端 SETTINGS 中的接收表容量。
+   */
+  void set_qpack_encoder_table_policy(h3_qpack_encoder_table_policy policy,
+                                      size_t capacity = 0);
+
   /// 对端宣告了 `SETTINGS_H3_DATAGRAM`（且本端也开着）。
   bool peer_h3_datagram() const;
 
