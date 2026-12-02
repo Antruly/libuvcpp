@@ -255,7 +255,7 @@ class UVCPP_API h3_header_budget {
  * h2load 会把该流记成 failed（success=true 但没看到 :status）；关掉编码端
  * 动态表换来的是几个字节的头，而不是一次无法归因的失败。
  */
-const size_t H3_DEFAULT_QPACK_ENCODER_MAX_DTABLE_CAPACITY = 0;
+const size_t H3_DEFAULT_QPACK_ENCODER_MAX_DTABLE_CAPACITY = 256;
 
 // =========================================================================
 // 流状态
