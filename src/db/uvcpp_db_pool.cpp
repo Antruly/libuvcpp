@@ -4,22 +4,22 @@
  * @author zhuweiye
  * @version 1.0.0
  *
- * 一把互斥锁 + 一个条件变量管三样东西：
+ * 控制面和异步热路径分开：
  *
  * ```
- * owned_   池子拥有的每一条连接（在借的 + 空闲的都在这里，所有权在这）
- * idle_    空闲表（存的是 owned_ 里的裸指针 + 各自的空闲起始时刻）
- * opening_ 正在开的条数（名额先占住，开的过程在锁外）
+ * mu_ / cv_        init/close、同步借还、分片创建；不进入每条异步查询
+ * owned_            同步池拥有的连接（在借的 + 空闲的）
+ * idle_             同步池的空闲表
+ * owned_count_      sync + async 的总名额（CAS 预留，含正在 open 的）
+ * async_shard       每个 uv 循环一块：own/free/in_flight + MPSC 无锁待办栈
  * ```
  *
- * `size() = owned_.size()`、`in_use() = owned_.size() - idle_.size()`。**在借的
- * 连接留在 `owned_` 里** —— 正因为如此，`release()` 才能认出"这条指针不是我的"。
+ * 异步查询在分片自己的循环线程上 drain：提交走 Treiber 栈，连接从分片 free
+ * 表取，开连接用 `owned_count_` 的 CAS 抢名额；完成时也只动分片自己的状态。
+ * 全局锁只在创建分片、init/close 和同步 `acquire/release` 上用。
  *
- * 开连接（1.9~2.4 ms）**在锁外**做：先占一个名额（`opening_`）再解锁去开，开完
- * 回来填表。名额**先占后开**，所以两条线程同时借也开不出超过 `max` 条。
- *
- * 析构那一段的顺序是承重的，且**分在 `~uvcpp_db_pool()` 与 `~impl()` 两处** ——
- * 「等 work 相归零」必须在 `impl_` 还活着的时候做，见那两个析构函数的注释。
+ * **收尾顺序仍是承重的**：析构第一段必须在 `impl_` 还活着时等 work 相归零，
+ * 见 `~uvcpp_db_pool()` 与 `~impl()` 的注释。
  */
 
 #include "db/uvcpp_db_pool.h"
@@ -79,6 +79,16 @@ struct pool_counters {
 
 struct pool_job;
 using pool_job_ptr = std::shared_ptr<pool_job>;
+
+/// 一条待跑的真异步活。链表节点由提交方分配、消费方释放；节点一旦被
+/// `exchange` 摘下来就归消费方，提交方 CAS 成功后不再碰它 —— 所以不需要
+/// hazard pointer，也没有 ABA 回收窗口。
+struct async_job_node {
+  pool_job_ptr job;
+  async_job_node* next = nullptr;
+
+  explicit async_job_node(const pool_job_ptr& j) : job(j) {}
+};
 
 struct pool_job {
   enum kind_t { K_QUERY, K_EXECUTE, K_INSERT, K_TRANSACTION };
@@ -361,24 +371,30 @@ struct uvcpp_db_pool::impl {
   std::condition_variable cv_;
 
   std::string url_;
-  std::vector<std::unique_ptr<uvcpp_db_client>> owned_;  ///< 池子拥有的全部连接
+  std::vector<std::unique_ptr<uvcpp_db_client>> owned_;  ///< 同步池拥有的连接
   std::vector<idle_entry> idle_;                         ///< owned_ 里的空闲子集
-  size_t opening_ = 0;                                   ///< 正在开的条数（占着名额）
 
   size_t min_ = 1;
-  size_t max_ = 8;
+  std::atomic<size_t> max_{8};
   int acquire_timeout_ms_ = 5000;
   int idle_timeout_ms_ = 60000;
   bool check_on_acquire_ = false;
   int client_timeout_ms_ = 0;
-  bool closed_ = true;
+  /// 控制面（init/close/同步借还）仍在 mu_ 下；异步热路径只读这个原子，
+  /// 不再为了看一个布尔值去抢全局锁。
+  std::atomic<bool> closed_{true};
 
   std::string last_error_;
   /// 最近一次 `acquire` 失败该报的返回码：借不出到底是"满了"还是"开不起来"。
   uvcpp_db_status acquire_status_ = uvcpp_db_status::NO_CONNECTION;
 
-  uint64_t created_total_ = 0;
-  uint64_t reused_total_ = 0;
+  std::atomic<uint64_t> created_total_{0};
+  std::atomic<uint64_t> reused_total_{0};
+  /// sync + async 一共拥有的连接数（含正在 open 的预留名额）。异步分片
+  /// 通过 CAS 预留名额，不再为了 owned_.size() 去拿全局锁。
+  std::atomic<size_t> owned_count_{0};
+  /// 分片空闲表里的连接数；只用于 size()/in_use()/idle() 的观测。
+  std::atomic<size_t> async_free_count_{0};
 
   // ---- 异步 ----
   std::shared_ptr<char> alive_ = std::make_shared<char>(0);
@@ -399,30 +415,28 @@ struct uvcpp_db_pool::impl {
     /// 跨循环唤醒。**堆上单独一块**：`detach_loop` 之后 libuv 还会碰它，直到
     /// 关闭回调跑完 —— 而那时分片对象已经没了。
     uv_async_t* wake = nullptr;
-    bool wake_ready = false;
+    std::atomic<bool> wake_ready{false};
     /// 正在用 `uv_queue_work` 把唤醒句柄建起来（建句柄必须在循环线程上）。
-    bool bootstrapping = false;
+    std::atomic<bool> bootstrapping{false};
+    std::atomic<bool> closed{false};
 
-    bool thread_known = false;
-    uv_thread_t thread;
+    /// 只由循环线程读写；其他线程不碰。
+    std::vector<std::unique_ptr<uvcpp_db_client>> owned;  ///< 分片自己的连接
+    std::vector<uvcpp_db_client*> free;                   ///< owned 里当前空闲的
+    std::vector<std::unique_ptr<uvcpp_db_client>> retired;  ///< 完成栈里不能析构的
+    std::atomic<size_t> in_flight{0};                      ///< 在飞的异步查询
 
-    std::vector<uvcpp_db_client*> conns;  ///< 归这个循环用的（都在 owned_ 里）
-    std::vector<uvcpp_db_client*> free;   ///< conns 里当前空闲的
-    std::deque<pool_job_ptr> pending;     ///< 排队的活
-    size_t in_flight = 0;                 ///< 在飞的异步查询
+    /// MPSC 无锁栈：任何线程 push，只有循环线程 drain。节点不回收进池，
+    /// 所以 Treiber 栈的 ABA 不成立（每个节点只发布一次、只会被摘一次）。
+    std::atomic<async_job_node*> pending{nullptr};
+    std::atomic<size_t> pending_count{0};
 
     std::weak_ptr<char> alive;
   };
 
-  /// 一个分片闲下来时最多留几条连接（多了就还回全局空闲表）。
-  static const size_t kKeepFree = 1;
-
   std::atomic<bool> async_capable_{false};
-  bool native_async_ = true;
+  std::atomic<bool> native_async_{true};
   std::map<uvcpp_loop*, std::unique_ptr<async_shard>> shards_;
-  /// 已经 `close()` 但还不能析构的连接（不能在同一条查询自己的完成栈里
-  /// `PQfinish`）。下次 `drain_shard` / `close()` 顺手清掉。
-  std::deque<std::unique_ptr<uvcpp_db_client>> retired_;
 
   /// 收尾第一段：断回调、叫醒在等的 `acquire`、**等 work 相归零**。
   ///
@@ -465,12 +479,18 @@ struct uvcpp_db_pool::impl {
     std::lock_guard<std::mutex> lk(mu_);
     idle_.clear();
     owned_.clear();
-    retired_.clear();
     // 唤醒句柄还挂在循环上的分片**连对象一起泄漏**：关它要拨循环，而析构时
     // 那些循环多半已经停了（`uv_close` 的回调永远发不出来）。泄漏一个几十字节
     // 的分片，换掉一个"关到一半的句柄指着已释放内存"。要干净就用 `detach_loop`。
     for (auto& kv : shards_) {
-      if (kv.second->wake_ready) {
+      // 分片连接已经不在 owned_ 里了；析构这里必须自己关，否则
+      // 每个带 wake 句柄的分片会把 PG 会话一起泄漏到进程退出。
+      for (size_t i = 0; i < kv.second->owned.size(); ++i) {
+        kv.second->owned[i]->close();
+      }
+      kv.second->owned.clear();
+      kv.second->retired.clear();
+      if (kv.second->wake_ready.load(std::memory_order_acquire)) {
         (void)kv.second.release();
       }
     }
@@ -504,6 +524,7 @@ struct uvcpp_db_pool::impl {
     for (auto it = owned_.begin(); it != owned_.end(); ++it) {
       if (it->get() == c) {
         owned_.erase(it);
+        release_slot();
         return;
       }
     }
@@ -532,9 +553,28 @@ struct uvcpp_db_pool::impl {
     return closed;
   }
 
+  /// 预留一个连接名额。同步开连接也走它，所以异步分片看到的 `owned_count_`
+  /// 已经包含“正在 open”的那一条，不会两条线程同时越过 max。
+  bool reserve_slot() {
+    size_t cur = owned_count_.load(std::memory_order_relaxed);
+    const size_t limit = max_.load(std::memory_order_acquire);
+    while (cur < limit) {
+      if (owned_count_.compare_exchange_weak(cur, cur + 1,
+                                             std::memory_order_acq_rel,
+                                             std::memory_order_relaxed)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  void release_slot() {
+    owned_count_.fetch_sub(1, std::memory_order_acq_rel);
+  }
+
   /// 开一条新的塞进 `owned_`。**返回时 `lk` 仍然是锁着的。** 开的过程在锁外。
   uvcpp_db_status open_into_locked(std::unique_lock<std::mutex>& lk) {
-    ++opening_;  // 名额先占住，别的线程据此算"总数"
+    if (!reserve_slot()) return uvcpp_db_status::NO_CONNECTION;
     const std::string url = url_;
     const int tmo = client_timeout_ms_;
     lk.unlock();
@@ -545,13 +585,13 @@ struct uvcpp_db_pool::impl {
     const std::string err = c->last_error();
 
     lk.lock();
-    --opening_;
     if (!uvcpp_db_ok(st)) {
+      release_slot();
       last_error_ = err.empty() ? uvcpp_db_status_name(st) : err;
       return st;
     }
     owned_.push_back(std::move(c));
-    ++created_total_;
+    created_total_.fetch_add(1, std::memory_order_relaxed);
     return uvcpp_db_status::OK;
   }
 
@@ -574,7 +614,7 @@ struct uvcpp_db_pool::impl {
       if (!idle_.empty()) {
         uvcpp_db_client* c = idle_.back().c;
         idle_.pop_back();
-        ++reused_total_;
+        reused_total_.fetch_add(1, std::memory_order_relaxed);
         const bool check = check_on_acquire_;
         lk.unlock();
         // 健康检查按需：默认关着（ping 一次约 20 µs，每次借出都付会把池子省下的
@@ -590,20 +630,27 @@ struct uvcpp_db_pool::impl {
         continue;  // 再走一遍：也许还有别的空闲的，也许能新开一条
       }
 
-      if (owned_.size() + opening_ < max_) {
-        if (uvcpp_db_ok(open_into_locked(lk))) {
+      if (owned_count_.load(std::memory_order_acquire) <
+          max_.load(std::memory_order_acquire)) {
+        const uvcpp_db_status st = open_into_locked(lk);
+        if (uvcpp_db_ok(st)) {
           acquire_status_ = uvcpp_db_status::OK;
           return owned_.back().get();  // 刚开出来的直接算借出，不进空闲表
         }
-        acquire_status_ = uvcpp_db_status::OPEN_FAILED;
-        return nullptr;
+        if (st == uvcpp_db_status::NO_CONNECTION) {
+          // 另一条线程刚好把最后一个名额拿走了：回到等待分支，不把它
+          // 当成 OPEN_FAILED（连接本身没有问题）。
+        } else {
+          acquire_status_ = uvcpp_db_status::OPEN_FAILED;
+          return nullptr;
+        }
       }
 
       // 到上限了，等别人还。
       if (timeout_ms == 0) {
         acquire_status_ = uvcpp_db_status::NO_CONNECTION;
         last_error_ =
-            "池子已满（" + size_desc(owned_.size(), max_) + "）且借出超时为 0";
+            "池子已满（" + size_desc(owned_count_.load(), max_.load()) + "）且借出超时为 0";
         return nullptr;
       }
       const bool timed_out =
@@ -612,7 +659,7 @@ struct uvcpp_db_pool::impl {
       if (timed_out) {
         acquire_status_ = uvcpp_db_status::NO_CONNECTION;
         last_error_ = "借出超时 " + std::to_string(timeout_ms) + " ms：池子 " +
-                      size_desc(owned_.size(), max_) + " 全在外借";
+                      size_desc(owned_count_.load(), max_.load()) + " 全在外借";
         return nullptr;
       }
       // 被叫醒之后整个重判一遍：closed_ 可能变了，也可能空出一条。
@@ -712,6 +759,15 @@ struct uvcpp_db_pool::impl {
   }
 
   // -- 真异步 --
+  //
+  // 热路径上不再有全局互斥量：
+  //   * 每个循环一个 shard，shard 自己的 owned/free/in_flight 只由该循环线程
+  //     读写；
+  //   * 提交队列是 MPSC Treiber 栈，节点一次发布、一次摘取，不回收，因此没有
+  //     ABA 问题，也不需要 hazard pointer；
+  //   * 连接名额是 owned_count_ 的 CAS，开连接失败才回退到控制面的 last_error_；
+  //   * 全局 mu_ 只用来创建/查找 shard、init/close 和同步借还，不再进入每条
+  //     异步查询。
 
   static void wake_close_cb(uv_handle_t* h) {
     delete reinterpret_cast<uv_async_t*>(h);
@@ -719,8 +775,8 @@ struct uvcpp_db_pool::impl {
 
   static void wake_cb(uv_async_t* h) {
     async_shard* s = static_cast<async_shard*>(h->data);
-    // 池子已经销毁、而这条循环还活着：句柄还挂在循环上（析构时我们**故意**
-    // 泄漏了分片，见 `~impl`），这里什么都不做就对了。
+    // 池子已经销毁、而这条循环还活着：句柄还挂在循环上（析构时我们故意泄漏
+    // 分片，见 ~impl），这里什么都不做就对了。
     if (!s->alive.lock()) return;
     s->pool->on_wake(s);
   }
@@ -753,67 +809,137 @@ struct uvcpp_db_pool::impl {
     return raw;
   }
 
-  /// 把一条连接从分片里摘掉、关掉会话，并把它挪进 `retired_`。
-  ///
-  /// **不在调用栈里析构它**：调用点往往就在这条连接自己那条查询的完成回调里，
-  /// 而 `~uvcpp_db_client` 会跑驱动的析构。`close()` 立刻把服务端那条会话放掉
-  /// （那才是要紧的：它占着 PG 的一个 `max_connections` 名额），对象本身晚点再死。
-  /// **调用方持锁**。
-  void retire_conn_locked(async_shard* s, uvcpp_db_client* c) {
-    for (auto it = s->free.begin(); it != s->free.end(); ++it) {
-      if (*it == c) {
-        s->free.erase(it);
+  // thread-local：只有在本分片的循环线程上才会被 mark_owner 置真。这样
+  // submit_native() 的热路径既不用比较 uv_thread_t，也不用抢 mu_。
+  using shard_key = std::pair<const impl*, uvcpp_loop*>;
+  static std::map<shard_key, bool>& tl_owner_map() {
+    static thread_local std::map<shard_key, bool> m;
+    return m;
+  }
+  static std::map<shard_key, async_shard*>& tl_shard_map() {
+    static thread_local std::map<shard_key, async_shard*> m;
+    return m;
+  }
+
+  bool is_owner(uvcpp_loop* loop) const {
+    const shard_key key(this, loop);
+    std::map<shard_key, bool>& m = tl_owner_map();
+    std::map<shard_key, bool>::const_iterator it = m.find(key);
+    return it != m.end() && it->second;
+  }
+
+  void mark_owner(uvcpp_loop* loop, async_shard* s) {
+    const shard_key key(this, loop);
+    tl_owner_map()[key] = true;
+    tl_shard_map()[key] = s;
+  }
+
+  void forget_owner(uvcpp_loop* loop) {
+    const shard_key key(this, loop);
+    tl_owner_map().erase(key);
+    tl_shard_map().erase(key);
+  }
+
+  async_shard* shard_for_submit(uvcpp_loop* loop) {
+    if (is_owner(loop)) {
+      const shard_key key(this, loop);
+      std::map<shard_key, async_shard*>::iterator it = tl_shard_map().find(key);
+      if (it != tl_shard_map().end() && it->second) return it->second;
+    }
+    std::lock_guard<std::mutex> lk(mu_);
+    return shard_locked(loop);
+  }
+
+  /// MPSC 入队。节点由调用方分配；分配失败按投递失败处理。
+  bool push_job(async_shard* s, const pool_job_ptr& job) {
+    async_job_node* n = new (std::nothrow) async_job_node(job);
+    if (n == nullptr) return false;
+    // 先把数量记上、再发布节点：消费方可能在 CAS 成功后立刻 exchange，
+    // 若计数在发布之后才加，take_jobs 会短暂看到“有节点但计数为 0”。
+    s->pending_count.fetch_add(1, std::memory_order_relaxed);
+    async_job_node* old = s->pending.load(std::memory_order_relaxed);
+    do {
+      n->next = old;
+    } while (!s->pending.compare_exchange_weak(
+        old, n, std::memory_order_release, std::memory_order_relaxed));
+    return true;
+  }
+
+  /// 只在分片循环线程上调用。返回的 vector 拥有这一批 job。
+  std::vector<pool_job_ptr> take_jobs(async_shard* s) {
+    async_job_node* n = s->pending.exchange(nullptr, std::memory_order_acquire);
+    std::vector<pool_job_ptr> jobs;
+    while (n != nullptr) {
+      async_job_node* next = n->next;
+      jobs.push_back(std::move(n->job));
+      delete n;
+      n = next;
+    }
+    if (!jobs.empty()) {
+      s->pending_count.fetch_sub(jobs.size(), std::memory_order_relaxed);
+    }
+    return jobs;
+  }
+
+  void retire_conn(async_shard* s, uvcpp_db_client* c) {
+    for (size_t i = 0; i < s->free.size(); ++i) {
+      if (s->free[i] == c) {
+        s->free.erase(s->free.begin() + static_cast<std::ptrdiff_t>(i));
+        async_free_count_.fetch_sub(1, std::memory_order_relaxed);
         break;
       }
     }
-    for (auto it = s->conns.begin(); it != s->conns.end(); ++it) {
-      if (*it == c) {
-        s->conns.erase(it);
-        break;
-      }
-    }
-    for (auto it = owned_.begin(); it != owned_.end(); ++it) {
-      if (it->get() == c) {
+    for (size_t i = 0; i < s->owned.size(); ++i) {
+      if (s->owned[i].get() == c) {
         c->close();
-        retired_.push_back(std::move(*it));
-        owned_.erase(it);
+        s->retired.push_back(std::move(s->owned[i]));
+        s->owned.erase(s->owned.begin() + static_cast<std::ptrdiff_t>(i));
+        release_slot();
         return;
       }
     }
   }
 
-  /// 分片手里闲着太多就还一批给池子。**调用方持锁**；返回值是"该叫醒哪个排队
-  /// 的兄弟分片"（没有就是 nullptr），唤醒本身在锁外做。
-  async_shard* return_extras_locked(async_shard* s) {
-    while (s->free.size() > kKeepFree) {
-      uvcpp_db_client* c = s->free.back();
+  void reap_retired(async_shard* s) { s->retired.clear(); }
+
+  /// 取一条分片连接。返回 OK 时 *out 有效；NO_CONNECTION 表示名额满了，
+  /// 应该把 job 留到下次；OPEN_FAILED 表示新连接打不开。
+  uvcpp_db_status acquire_shard_conn(async_shard* s, uvcpp_db_client** out) {
+    *out = nullptr;
+    if (!s->free.empty()) {
+      *out = s->free.back();
       s->free.pop_back();
-      for (auto it = s->conns.begin(); it != s->conns.end(); ++it) {
-        if (*it == c) {
-          s->conns.erase(it);
-          break;
-        }
-      }
-      put_back_locked(c, false);
+      async_free_count_.fetch_sub(1, std::memory_order_relaxed);
+      reused_total_.fetch_add(1, std::memory_order_relaxed);
+      return uvcpp_db_status::OK;
     }
-    for (auto& kv : shards_) {
-      async_shard* other = kv.second.get();
-      if (other != s && other->wake_ready && !other->pending.empty()) {
-        return other;
-      }
+    if (!reserve_slot()) return uvcpp_db_status::NO_CONNECTION;
+
+    std::unique_ptr<uvcpp_db_client> c(new (std::nothrow) uvcpp_db_client());
+    if (!c) {
+      release_slot();
+      return uvcpp_db_status::OPEN_FAILED;
     }
-    return nullptr;
+    if (client_timeout_ms_ > 0) c->set_timeout_ms(client_timeout_ms_);
+    const uvcpp_db_status st = c->open(url_);
+    if (!uvcpp_db_ok(st)) {
+      release_slot();
+      std::lock_guard<std::mutex> lk(mu_);
+      last_error_ = c->last_error().empty()
+                        ? uvcpp_db_status_name(st)
+                        : c->last_error();
+      return uvcpp_db_status::OPEN_FAILED;
+    }
+    created_total_.fetch_add(1, std::memory_order_relaxed);
+    s->owned.push_back(std::move(c));
+    *out = s->owned.back().get();
+    return uvcpp_db_status::OK;
   }
 
-  /// 把一个分片的待办全部以失败交付（投递已经不可能了）。**调用方不能持锁。**
+  /// 一个分片的待办全部以失败交付。调用方不能持锁。
   void fail_shard_pending(async_shard* s, uvcpp_db_status st,
                           const std::string& err) {
-    std::vector<pool_job_ptr> jobs;
-    {
-      std::lock_guard<std::mutex> lk(mu_);
-      jobs.assign(s->pending.begin(), s->pending.end());
-      s->pending.clear();
-    }
+    std::vector<pool_job_ptr> jobs = take_jobs(s);
     for (size_t i = 0; i < jobs.size(); ++i) {
       jobs[i]->status = st;
       jobs[i]->error = err;
@@ -823,110 +949,81 @@ struct uvcpp_db_pool::impl {
     }
   }
 
-  /// 在 `loop` 的线程上把唤醒句柄建起来，然后开工。`boot_after` 调进来。
+  /// 在 `loop` 的线程上把唤醒句柄建起来，然后开工。
   void on_bootstrap(async_shard* s) {
+    s->bootstrapping.store(false, std::memory_order_release);
     bool ready = false;
-    {
-      std::lock_guard<std::mutex> lk(mu_);
-      s->bootstrapping = false;
-      if (s->wake_ready) {
-        ready = true;
-      } else if (!closed_) {
-        uv_async_t* h = new (std::nothrow) uv_async_t();
-        if (h != nullptr) {
-          uv_loop_t* l = reinterpret_cast<uv_loop_t*>(s->loop->get_handle());
-          if (uv_async_init(l, h, wake_cb) == 0) {
-            // **必须 unref**：否则只要这个池子在某条循环上用过一次，那条循环的
-            // `uv_run(UV_RUN_DEFAULT)` 就再也回不来了（`uv_async_t` 默认是
-            // referenced 的）。libuv 自己的线程池唤醒句柄
-            // （`loop->wq_async`）也是这么处理的 —— `unix/loop.c` 里
-            // `uv__handle_unref` + `UV_HANDLE_INTERNAL` 紧挨着 `uv_async_init`。
-            //
-            // 于是"谁让循环活着"这件事与 `uvcpp_db_async` 完全一致：被唤醒的
-            // 那条查询一旦真发出去，它的 `uv_poll_t` 是 referenced 的，循环会
-            // 一直转到它落地；而**排队中**的那一段不保活（与 `uv_queue_work`
-            // 同一个口径）。
-            uv_unref(reinterpret_cast<uv_handle_t*>(h));
-            h->data = s;
-            s->wake = h;
-            s->wake_ready = true;
-            s->thread = uv_thread_self();
-            s->thread_known = true;
-            ready = true;
-          } else {
-            delete h;
-          }
+    if (!closed_.load(std::memory_order_acquire) &&
+        !s->closed.load(std::memory_order_acquire)) {
+      uv_async_t* h = new (std::nothrow) uv_async_t();
+      if (h != nullptr) {
+        uv_loop_t* l = reinterpret_cast<uv_loop_t*>(s->loop->get_handle());
+        if (uv_async_init(l, h, wake_cb) == 0) {
+          uv_unref(reinterpret_cast<uv_handle_t*>(h));
+          h->data = s;
+          s->wake = h;
+          s->wake_ready.store(true, std::memory_order_release);
+          mark_owner(s->loop, s);
+          ready = true;
+        } else {
+          delete h;
         }
       }
-      if (ready) reap_retired_locked();
     }
-    if (ready) {
-      drain_shard(s);
+    if (!ready) {
+      s->closed.store(true, std::memory_order_release);
+      fail_shard_pending(s, uvcpp_db_status::MISUSE,
+                         "池子已经关了（或建不出唤醒句柄），这条异步查询没跑");
       return;
-    }
-    fail_shard_pending(s, uvcpp_db_status::MISUSE,
-                       "池子已经关了（或建不出唤醒句柄），这条异步查询没跑");
-  }
-
-  void on_wake(async_shard* s) {
-    {
-      std::lock_guard<std::mutex> lk(mu_);
-      s->thread = uv_thread_self();
-      s->thread_known = true;
-      reap_retired_locked();
     }
     drain_shard(s);
   }
 
-  /// `retired_` 里的连接只是"晚点死"，这里让它们死。**调用方持锁** ——
-  /// `close()` 早就跑过了，剩下的只是析构，不再碰网络。
-  void reap_retired_locked() { retired_.clear(); }
+  void on_wake(async_shard* s) {
+    mark_owner(s->loop, s);
+    reap_retired(s);
+    drain_shard(s);
+  }
 
-  /// 在**本分片自己的循环线程上**把排队的活发出去。
-  ///
-  /// 一环一个连接：有空闲的就用，没有就从全局空闲表拿，还不够（且没到 `max`）
-  /// 就**当场开一条**（2 ms，只在每循环头一次 / 长歪的时候付）。到 `max` 了就
-  /// 老老实实返回 —— 本分片的完成回调会再进来把队往前推。
+  /// 在分片自己的循环线程上把排队的活发出去。
   void drain_shard(async_shard* s) {
-    {
-      std::lock_guard<std::mutex> lk(mu_);
-      reap_retired_locked();
+    if (s->closed.load(std::memory_order_acquire) ||
+        closed_.load(std::memory_order_acquire)) {
+      return;
     }
-    for (;;) {
-      std::unique_lock<std::mutex> lk(mu_);
-      if (closed_ || s->pending.empty()) return;
-      uvcpp_db_client* c = nullptr;
-      if (!s->free.empty()) {
-        c = s->free.back();
-        s->free.pop_back();
-      } else if (!idle_.empty()) {
-        c = idle_.back().c;
-        idle_.pop_back();
-        ++reused_total_;
-        s->conns.push_back(c);
-      } else if (owned_.size() + opening_ < max_) {
-        const uvcpp_db_status st = open_into_locked(lk);  // 内部会解锁再锁
-        if (!uvcpp_db_ok(st)) {
-          lk.unlock();
-          fail_shard_pending(s, uvcpp_db_status::OPEN_FAILED,
-                             last_error_.empty() ? std::string("开连接失败")
-                                                 : last_error_);
-          return;
+    reap_retired(s);
+    std::vector<pool_job_ptr> jobs = take_jobs(s);
+    for (size_t i = 0; i < jobs.size(); ++i) {
+      if (s->closed.load(std::memory_order_acquire) ||
+          closed_.load(std::memory_order_acquire)) {
+        for (size_t j = i; j < jobs.size(); ++j) {
+          push_job(s, jobs[j]);
         }
-        c = owned_.back().get();
-        s->conns.push_back(c);
-      } else {
-        return;  // 到上限了：等本分片的完成，或者别的分片还连接时的唤醒
+        return;
       }
-      pool_job_ptr job = s->pending.front();
-      s->pending.pop_front();
-      ++s->in_flight;
-      lk.unlock();
-      start_native(s, c, job);
+      uvcpp_db_client* c = nullptr;
+      const uvcpp_db_status st = acquire_shard_conn(s, &c);
+      if (st == uvcpp_db_status::NO_CONNECTION) {
+        for (size_t j = i; j < jobs.size(); ++j) push_job(s, jobs[j]);
+        return;
+      }
+      if (!uvcpp_db_ok(st)) {
+        for (size_t j = i; j < jobs.size(); ++j) push_job(s, jobs[j]);
+        std::string err;
+        {
+          std::lock_guard<std::mutex> lk(mu_);
+          err = last_error_;
+        }
+        fail_shard_pending(s, uvcpp_db_status::OPEN_FAILED,
+                           err.empty() ? std::string("开连接失败") : err);
+        return;
+      }
+      s->in_flight.fetch_add(1, std::memory_order_relaxed);
+      start_native(s, c, jobs[i]);
     }
   }
 
-  /// 把一条活挂到 `c` 上。**必须在分片的循环线程上**（`uv_poll_init` 的规矩）。
+  /// 把一条活挂到 `c` 上。必须在分片的循环线程上（uv_poll_init 的规矩）。
   void start_native(async_shard* s, uvcpp_db_client* c,
                     const pool_job_ptr& job) {
     const bool ok = c->query_async(
@@ -936,28 +1033,18 @@ struct uvcpp_db_pool::impl {
         });
     if (ok) return;
 
-    // 没投出去：连接大概是坏的（或这条连接上已经有一条在飞 —— 不该发生，
-    // 分片保证了不并发用一条连接）。丢掉它，把这条活按失败交付。
     std::string err = c->last_error();
     if (err.empty()) err = "异步查询没投出去";
-    {
-      std::lock_guard<std::mutex> lk(mu_);
-      --s->in_flight;
-      retire_conn_locked(s, c);
-    }
+    s->in_flight.fetch_sub(1, std::memory_order_relaxed);
+    retire_conn(s, c);
     job->status = uvcpp_db_status::NOT_CONNECTED;
     job->error = err;
     job->pool = nullptr;
     if (job->counters) job->counters->work_in_flight.fetch_sub(1);
     complete_pool_job(job, 0);
-    // 队列由外层 `drain_shard` 的循环接着推，这里不递归。
   }
 
-  /// 一条异步查询落地。**在本分片自己的循环线程上。**
-  ///
-  /// 顺序是承重的：先把连接归位、把下一条活发出去（池子的账），再还 work 相的
-  /// 账，**最后**才调用户回调 —— 与 `run_pool_job` 那一侧同一条规矩（回调里
-  /// 可以再投一条，那时池子的状态必须已经是自洽的）。
+  /// 一条异步查询落地。在本分片自己的循环线程上。
   void on_async_done(async_shard* s, uvcpp_db_client* c,
                      const pool_job_ptr& job, uvcpp_db_status st,
                      uvcpp_db_table table) {
@@ -971,21 +1058,15 @@ struct uvcpp_db_pool::impl {
       if (job->error.empty()) job->error = uvcpp_db_status_name(st);
     }
 
-    async_shard* wake = nullptr;
-    {
-      std::lock_guard<std::mutex> lk(mu_);
-      --s->in_flight;
-      s->thread = uv_thread_self();
-      s->thread_known = true;
-      if (st == uvcpp_db_status::NOT_CONNECTED || closed_) {
-        retire_conn_locked(s, c);
-      } else {
-        s->free.push_back(c);
-      }
-      reap_retired_locked();
-      wake = return_extras_locked(s);
+    s->in_flight.fetch_sub(1, std::memory_order_relaxed);
+    if (st == uvcpp_db_status::NOT_CONNECTED ||
+        closed_.load(std::memory_order_acquire)) {
+      retire_conn(s, c);
+    } else {
+      s->free.push_back(c);
+      async_free_count_.fetch_add(1, std::memory_order_relaxed);
     }
-    if (wake != nullptr) uv_async_send(wake->wake);
+    reap_retired(s);
     drain_shard(s);
 
     job->pool = nullptr;
@@ -993,58 +1074,49 @@ struct uvcpp_db_pool::impl {
     complete_pool_job(job, 0);
   }
 
-  /// 投到真异步那条路上。返回 0 或负的错误码（= 没投出去、回调不会来）。
+  /// 投到真异步那条路。返回 0 或负的错误码（= 没投出去、回调不会来）。
   int submit_native(const pool_job_ptr& job, uvcpp_loop* loop) {
-    async_shard* s = nullptr;
-    bool run_inline = false;
-    {
-      std::lock_guard<std::mutex> lk(mu_);
-      if (closed_) return UV_EINVAL;
-      job->pool = owner_;
-      job->counters = counters_;
-      job->alive = alive_;
-      counters_->work_in_flight.fetch_add(1);
-      s = shard_locked(loop);
-      s->pending.push_back(job);
-      if (s->wake_ready && s->thread_known) {
-        uv_thread_t me = uv_thread_self();
-        run_inline = uv_thread_equal(&s->thread, &me) != 0;
-      }
+    if (loop == nullptr || closed_.load(std::memory_order_acquire)) {
+      return UV_EINVAL;
     }
-    // 在循环线程上投的（入口与量具都是这样）就走快路：直接发，不写 eventfd。
-    if (run_inline) {
+    job->pool = owner_;
+    job->counters = counters_;
+    job->alive = alive_;
+
+    async_shard* s = shard_for_submit(loop);
+    if (s == nullptr || s->closed.load(std::memory_order_acquire)) {
+      return UV_EINVAL;
+    }
+    counters_->work_in_flight.fetch_add(1, std::memory_order_relaxed);
+    if (!push_job(s, job)) {
+      counters_->work_in_flight.fetch_sub(1, std::memory_order_relaxed);
+      job->pool = nullptr;
+      return UV_ENOMEM;
+    }
+
+    if (is_owner(loop)) {
       drain_shard(s);
-      return 0;
+    } else {
+      wake_shard(s);
     }
-    wake_shard(s);
     return 0;
   }
 
-  /// 从别的线程投过来：叫醒那条循环。唤醒句柄还没建就先建（必须在循环线程上，
-  /// 所以借一次 `uv_queue_work` —— 每条循环只付这一次）。
+  /// 从别的线程投过来：叫醒那条循环。唤醒句柄还没建就先建（必须在循环
+  /// 线程上，所以借一次 uv_queue_work —— 每条循环只付这一次）。
   void wake_shard(async_shard* s) {
-    bool send = false;
-    bool bootstrap = false;
-    {
-      std::lock_guard<std::mutex> lk(mu_);
-      if (s->wake_ready) {
-        send = true;
-      } else if (!s->bootstrapping) {
-        s->bootstrapping = true;
-        bootstrap = true;
-      }
-    }
-    if (send) {
+    if (s->wake_ready.load(std::memory_order_acquire)) {
       uv_async_send(s->wake);
       return;
     }
-    if (!bootstrap) return;  // 已经有人在建了，它建好会 drain
+    bool expected = false;
+    if (!s->bootstrapping.compare_exchange_strong(
+            expected, true, std::memory_order_acq_rel)) {
+      return;  // 已经有人在建了，它建好会 drain
+    }
     boot_req* b = new (std::nothrow) boot_req();
     if (b == nullptr) {
-      {
-        std::lock_guard<std::mutex> lk(mu_);
-        s->bootstrapping = false;
-      }
+      s->bootstrapping.store(false, std::memory_order_release);
       fail_shard_pending(s, uvcpp_db_status::MISUSE, "分配唤醒请求失败");
       return;
     }
@@ -1054,10 +1126,7 @@ struct uvcpp_db_pool::impl {
     uv_loop_t* l = reinterpret_cast<uv_loop_t*>(s->loop->get_handle());
     if (uv_queue_work(l, &b->req, boot_work, boot_after) != 0) {
       delete b;
-      {
-        std::lock_guard<std::mutex> lk(mu_);
-        s->bootstrapping = false;
-      }
+      s->bootstrapping.store(false, std::memory_order_release);
       fail_shard_pending(s, uvcpp_db_status::MISUSE,
                          "把唤醒请求投到循环上失败");
     }
@@ -1125,11 +1194,11 @@ uvcpp_db_status uvcpp_db_pool::init(const std::string& url, size_t min, size_t m
     std::lock_guard<std::mutex> lk(impl_->mu_);
     impl_->url_ = url;
     impl_->min_ = min;
-    impl_->max_ = max;
-    impl_->closed_ = false;
+    impl_->max_.store(max, std::memory_order_release);
+    impl_->closed_.store(false, std::memory_order_release);
     impl_->last_error_.clear();
-    impl_->created_total_ = 0;
-    impl_->reused_total_ = 0;
+    impl_->created_total_.store(0, std::memory_order_relaxed);
+    impl_->reused_total_.store(0, std::memory_order_relaxed);
     // 后端能不能真异步，问一次（造个一次性驱动，不开连接）。不能就一直走
     // 线程池那条老路。
     impl_->async_capable_.store(impl::url_supports_native_async(url));
@@ -1143,7 +1212,7 @@ uvcpp_db_status uvcpp_db_pool::init(const std::string& url, size_t min, size_t m
     if (!uvcpp_db_ok(st)) {
       // 起不来就退回"空的、没 init"：修好问题可以再 init 一次（此时池子是空的，
       // 不会留下半开的连接）。
-      impl_->closed_ = true;
+      impl_->closed_.store(true, std::memory_order_release);
       return st;
     }
     impl_->put_back_locked(impl_->owned_.back().get(), false);
@@ -1154,7 +1223,7 @@ uvcpp_db_status uvcpp_db_pool::init(const std::string& url, size_t min, size_t m
 void uvcpp_db_pool::close() {
   {
     std::unique_lock<std::mutex> lk(impl_->mu_);
-    impl_->closed_ = true;
+    impl_->closed_.store(true, std::memory_order_release);
     impl_->url_.clear();
     // 空闲的连接全部释放；**在借的一个都不动** —— 调用方手上还捏着那个指针，池子
     // 不能在它不知情的时候把连接抽掉。在借的仍然归池子所有，`release()` 或析构时
@@ -1173,7 +1242,8 @@ void uvcpp_db_pool::close() {
     for (auto& kv : impl_->shards_) shards.push_back(kv.second.get());
   }
   for (size_t i = 0; i < shards.size(); ++i) {
-    if (!shards[i]->pending.empty()) {
+    shards[i]->closed.store(true, std::memory_order_release);
+    if (shards[i]->pending_count.load(std::memory_order_acquire) != 0) {
       impl_->fail_shard_pending(shards[i], uvcpp_db_status::MISUSE,
                                 "池子已经关了（异步查询没跑）");
     }
@@ -1387,23 +1457,31 @@ void uvcpp_db_pool::set_timeout_ms(int ms) {
 }
 
 size_t uvcpp_db_pool::size() const {
-  std::lock_guard<std::mutex> lk(impl_->mu_);
-  return impl_->owned_.size();
+  return impl_->owned_count_.load(std::memory_order_acquire);
 }
 
 size_t uvcpp_db_pool::in_use() const {
-  std::lock_guard<std::mutex> lk(impl_->mu_);
-  return impl_->owned_.size() - impl_->idle_.size();
+  const size_t total = impl_->owned_count_.load(std::memory_order_acquire);
+  size_t idle = 0;
+  {
+    std::lock_guard<std::mutex> lk(impl_->mu_);
+    idle = impl_->idle_.size();
+  }
+  idle += impl_->async_free_count_.load(std::memory_order_acquire);
+  return total > idle ? total - idle : 0;
 }
 
 size_t uvcpp_db_pool::idle() const {
-  std::lock_guard<std::mutex> lk(impl_->mu_);
-  return impl_->idle_.size();
+  size_t idle = 0;
+  {
+    std::lock_guard<std::mutex> lk(impl_->mu_);
+    idle = impl_->idle_.size();
+  }
+  return idle + impl_->async_free_count_.load(std::memory_order_acquire);
 }
 
 size_t uvcpp_db_pool::max_size() const {
-  std::lock_guard<std::mutex> lk(impl_->mu_);
-  return impl_->max_;
+  return impl_->max_.load(std::memory_order_acquire);
 }
 
 size_t uvcpp_db_pool::min_size() const {
@@ -1412,13 +1490,11 @@ size_t uvcpp_db_pool::min_size() const {
 }
 
 uint64_t uvcpp_db_pool::created_total() const {
-  std::lock_guard<std::mutex> lk(impl_->mu_);
-  return impl_->created_total_;
+  return impl_->created_total_.load(std::memory_order_relaxed);
 }
 
 uint64_t uvcpp_db_pool::reused_total() const {
-  std::lock_guard<std::mutex> lk(impl_->mu_);
-  return impl_->reused_total_;
+  return impl_->reused_total_.load(std::memory_order_relaxed);
 }
 
 std::string uvcpp_db_pool::last_error() const {
@@ -1447,31 +1523,37 @@ bool uvcpp_db_pool::detach_loop(uvcpp_loop* loop) {
   auto it = impl_->shards_.find(loop);
   if (it == impl_->shards_.end()) return true;
   impl::async_shard* s = it->second.get();
-  if (s->in_flight != 0 || !s->pending.empty() || s->bootstrapping) {
+  if (s->in_flight.load(std::memory_order_acquire) != 0 ||
+      s->pending_count.load(std::memory_order_acquire) != 0 ||
+      s->bootstrapping.load(std::memory_order_acquire)) {
     impl_->last_error_ =
         "这条循环上还有在飞/排队的异步查询，detach_loop 什么都不做（等它们落地再来）";
     return false;
   }
-  // 连接与循环无关了（空闲连接没有绑定任何 uv 句柄），还回全局空闲表。
-  std::vector<uvcpp_db_client*> conns = s->conns;
-  s->conns.clear();
-  s->free.clear();
-  for (size_t i = 0; i < conns.size(); ++i) {
-    impl_->put_back_locked(conns[i], false);
+  s->closed.store(true, std::memory_order_release);
+  impl_->forget_owner(loop);
+  // 分片连接与循环绑定；detach 是显式的收尾路径，直接关掉并把名额还回去。
+  // 热路径不经过这里，所以可以接受一次同步 PQfinish。
+  for (size_t i = 0; i < s->owned.size(); ++i) {
+    s->owned[i]->close();
+    impl_->release_slot();
   }
-  // 唤醒句柄：`uv_close` 之后 libuv 还要碰它，直到关闭回调跑完 ⇒ 句柄是堆上
-  // 单独一块，由关闭回调 `delete`（分片对象此刻就可以死）。
-  if (s->wake_ready) {
+  s->owned.clear();
+  impl_->async_free_count_.fetch_sub(s->free.size(), std::memory_order_relaxed);
+  s->free.clear();
+  s->retired.clear();
+  // 唤醒句柄：uv_close 之后 libuv 还要碰它，直到关闭回调跑完；句柄是堆上
+  // 单独一块，由关闭回调 delete（分片对象此刻就可以死）。
+  if (s->wake_ready.load(std::memory_order_acquire)) {
     uv_close(reinterpret_cast<uv_handle_t*>(s->wake), impl::wake_close_cb);
     s->wake = nullptr;
-    s->wake_ready = false;
+    s->wake_ready.store(false, std::memory_order_release);
   }
   impl_->shards_.erase(it);
   lk.unlock();
   impl_->cv_.notify_all();
   return true;
 }
-
 }  // namespace uvcpp
 
 #endif  // UVCPP_DB_ENABLE

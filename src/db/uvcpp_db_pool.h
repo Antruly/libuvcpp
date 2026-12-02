@@ -96,7 +96,9 @@ class uvcpp_db_value;
 /**
  * @brief 一组 `uvcpp_db_client`，按需借出、用完归还。
  *
- * **线程安全**：所有方法都可以从任意线程调（内部一把互斥锁 + 一个条件变量）。
+ * **线程安全**：所有方法都可以从任意线程调。同步 `acquire()`/`release()` 和
+ * init/close 由一把互斥锁 + 条件变量管；PostgreSQL 的真异步查询在各自的
+ * `uvcpp_loop` 分片上走无锁 MPSC 待办栈，热路径不拿这把全局锁。
  *
  * **所有权**：池子**拥有**它开的每一条连接。`acquire()` 交出的指针只在
  * `release()` 之前有效；`release()` 之后别再碰它。

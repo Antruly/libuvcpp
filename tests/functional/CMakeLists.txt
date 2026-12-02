@@ -395,7 +395,8 @@ endif()
 # 不是跳过 —— 服务容器都起了还跳过，说明配置写错了，必须红。（这一条对 ODBC 同样
 # 成立：哪天有哪一格真起了个数据源，就该把那格的 `UVCPP_DB_TEST_REQUIRE=1` 也配上。）
 foreach(_db_remote test_db_mysql_func test_db_pgsql_func
-        test_db_pgsql_async_func test_db_odbc_func test_db_mongodb_func
+        test_db_pgsql_async_func test_db_pgsql_lockfree_func
+        test_db_odbc_func test_db_mongodb_func
         test_db_transaction_server_func test_orm_mysql_func
         test_orm_pgsql_func
         test_orm_odbc_func test_orm_remote_async_func)
