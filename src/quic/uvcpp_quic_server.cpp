@@ -117,6 +117,12 @@ struct uvcpp_quic_server::impl {
 
   uint64_t idle_timeout_ms = 30000;
 
+  /// Kernel UDP buffer sizes. 4 MiB each is enough headroom for the 64-listener
+  /// H3 fan-out; 0 means "leave the platform default". `SO_RCVBUF` is clamped
+  /// by net.core.rmem_max, so a failure is reported but never fatal.
+  int udp_recv_buffer_size = 4 * 1024 * 1024;
+  int udp_send_buffer_size = 4 * 1024 * 1024;
+
   uvcpp_udp*   udp   = nullptr;
   uvcpp_timer* timer = nullptr;
   bool         listening = false;
@@ -457,6 +463,28 @@ struct uvcpp_quic_server::impl {
     rc = bind_udp(reinterpret_cast<const struct sockaddr*>(&sa));
     if (rc != 0) return rc;
 
+    // High-rate QUIC listeners: the common 212 KiB socket buffer is overrun
+    // before libuv can drain it, and the resulting UDP drops show up as
+    // retransmissions and, at the tail, as h2load streams that close without a
+    // response.  Set the buffers after bind (the fd exists only then), but do
+    // not fail the listener if the kernel clamps or rejects the value.
+    if (udp_recv_buffer_size > 0) {
+      const int brc = udp->set_recv_buffer_size(udp_recv_buffer_size);
+      if (brc != 0) {
+        std::fprintf(stderr,
+                     "[uvcpp_quic_server] SO_RCVBUF %d failed: %d\n",
+                     udp_recv_buffer_size, brc);
+      }
+    }
+    if (udp_send_buffer_size > 0) {
+      const int bsrc = udp->set_send_buffer_size(udp_send_buffer_size);
+      if (bsrc != 0) {
+        std::fprintf(stderr,
+                     "[uvcpp_quic_server] SO_SNDBUF %d failed: %d\n",
+                     udp_send_buffer_size, bsrc);
+      }
+    }
+
     // 取回内核实际给的本端地址。`bind(ip, 0)` 时这里才有真端口；**每条连接的
     // `ngtcp2_path` 的 local 那一半就用它**。
     {
@@ -605,6 +633,17 @@ void uvcpp_quic_server::set_alpn_select_protos(
 
 void uvcpp_quic_server::set_idle_timeout(uint64_t ms) {
   impl_->idle_timeout_ms = ms;
+}
+
+void uvcpp_quic_server::set_udp_buffer_sizes(int recv_bytes, int send_bytes) {
+  if (impl_->listening) {
+    std::fprintf(stderr,
+                 "[uvcpp_quic_server] set_udp_buffer_sizes(): 端点已经在收包了，"
+                 "这一句被忽略（socket 选项只能在 listen() 之前设）\n");
+    return;
+  }
+  impl_->udp_recv_buffer_size = recv_bytes > 0 ? recv_bytes : 0;
+  impl_->udp_send_buffer_size = send_bytes > 0 ? send_bytes : 0;
 }
 
 void uvcpp_quic_server::set_reuseport(bool on) {

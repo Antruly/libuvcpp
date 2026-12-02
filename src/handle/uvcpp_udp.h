@@ -59,6 +59,20 @@ class UVCPP_API uvcpp_udp : public uvcpp_handle {
 #endif
   /** @brief Get local socket name. */
   int getsockname(struct sockaddr* name, int* namelen);
+
+  /**
+   * @brief Set the kernel receive buffer size for this UDP socket.
+   *
+   * This maps to `uv_recv_buffer_size()` / `SO_RCVBUF`. It must be called after
+   * `bind()` (the socket exists only then) and is useful for high-rate QUIC
+   * listeners, where the default 212 KiB is easily overrun while the loop is
+   * busy. The kernel may clamp the value to `net.core.rmem_max`; a non-zero
+   * return means the option itself failed.
+   */
+  int set_recv_buffer_size(int bytes);
+
+  /** @brief Set the kernel send buffer size; same lifetime rules as above. */
+  int set_send_buffer_size(int bytes);
   /** @brief Join/leave multicast group for \p multicast_addr on \p interface_addr. */
   int set_membership(const char* multicast_addr, const char* interface_addr,
                     uv_membership membership);

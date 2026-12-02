@@ -68,6 +68,16 @@ int uvcpp_udp::getsockname(sockaddr *name, int *namelen) {
   return uv_udp_getsockname(UVCPP_UDP_HANDLE, name, namelen);
 }
 
+int uvcpp_udp::set_recv_buffer_size(int bytes) {
+  return uv_recv_buffer_size(reinterpret_cast<uv_handle_t *>(UVCPP_UDP_HANDLE),
+                             &bytes);
+}
+
+int uvcpp_udp::set_send_buffer_size(int bytes) {
+  return uv_send_buffer_size(reinterpret_cast<uv_handle_t *>(UVCPP_UDP_HANDLE),
+                             &bytes);
+}
+
 #if UV_VERSION_MAJOR >= 1
 #if UV_VERSION_MINOR >= 32
 int uvcpp_udp::set_membership(const char *multicast_addr, const char *interface_addr,
