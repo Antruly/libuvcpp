@@ -222,7 +222,7 @@ void doc_routes(uvcpp::uvcpp_http_server& server) {
   接进来的（`src/webapp/uvcpp_web_app.cpp:2188-2188`）。
 
 `stream_handler` 拿到的 `req` 是 `ctx.stream_request`，**头部视图只在当次调用内有效，
-要留就自己拷**（`src/web/uvcpp_http_server.hsrc/web/uvcpp_http_server.h:133-135`）。
+要留就自己拷**（`src/web/uvcpp_http_server.h:133-135`）。
 
 ---
 
@@ -918,7 +918,7 @@ CPU，产物还**比原文件大**（本仓语料 22 528 → 22 556、18 432 →
 `cb == nullptr` 通常**正是**同步版本。
 
 **四、`ctx.stream_request` 的头部视图是借的。** 只在当次调用内有效
-（`src/web/uvcpp_http_server.hsrc/web/uvcpp_http_server.h:133-135`）。
+（`src/web/uvcpp_http_server.h:133-135`）。
 
 **五、h1 与 h2 的 `write_stream` / `end_stream` 同名不同义**，且没有编译期区分
 （[§7](#7-流式响应)）。
