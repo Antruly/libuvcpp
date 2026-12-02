@@ -480,6 +480,12 @@
 
 ### HTTP/3（web 层）
 
+- **QPACK 编码端动态表策略可配**（`1.13.2-dev`）：`uvcpp_h3_connection` 与
+  `uvcpp_http_server` 新增 `set_qpack_encoder_table_policy()`。默认
+  `disabled`（容量 0，静态表 + 字面量），与官方 H3 验证形态一致；可选
+  `automatic`（nghttp3 默认值）或 `fixed`（显式容量，0 等同 disabled）。必须在
+  连接 `start()` 前设置；服务器级设置只影响此后新建的连接。该开关只影响本端
+  响应头编码，不改变对端 `SETTINGS_QPACK_MAX_TABLE_CAPACITY` 的接收上限。
 - **WebTransport 的建立时序、关闭与排空**（`1.8.11-dev`）：`accept()` 之后才把
   `on_open` 交给应用（此前应用在会话真正可用之前就拿到了它）；`WT_DRAIN_SESSION`
   带 `on_drain` 回调；`SESSION_GONE` 重置关联流；客户端等 2xx 再开流（早到的帧
@@ -1597,7 +1603,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
 - **流水线里末条的 `Connection: close` 会把前面几条的响应一起带走**（`1.6.46-dev`）。
   HTTP/1.1 流水线（一次读缓冲里多条请求）下，**异步响应**的第 1 条在序列化时问的是
   `uvcpp_http_server` 里那句 `ctx.parser->should_keep_alive()`
-  （`src/web/uvcpp_http_server.cpp:1719-1719`），而 llhttp 的 flags 是**连接级**的、
+  （`src/web/uvcpp_http_server.cpp:1725-1725`），而 llhttp 的 flags 是**连接级**的、
   属于「最近一条解析完的报文」—— 一个 `execute()` 会把整批 N 条一次解完，所以第 1 条
   读到的是**第 N 条**的结论。末条写 `close` ⇒ 服务器在第 1 条响应之后关连接，第 2..N 条
   响应随连接一起消失（服务端那时在 `src/webapp/uvcpp_web_app.cpp:2909-2909` 打
@@ -1610,7 +1616,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   `on_http_request()` 里 `take_from()` 早把头部整表搬成了请求自己的，`is_keep_alive()`
   读的就是这一条的 `connection`，与解析器走到哪儿无关；规则与 llhttp 逐字一致
   （1.1 默认保持、1.0 默认关闭），也就是 RFC 9112 §9.6 的「每条报文自己的连接选项」。
-  HTTP 层本来就认显式头（`src/web/uvcpp_http_server.cpp:1720-1723`）、`begin_stream` 也认（`src/web/uvcpp_http_server.cpp:1845-1850`），所以
+  HTTP 层本来就认显式头（`src/web/uvcpp_http_server.cpp:1726-1729`）、`begin_stream` 也认（`src/web/uvcpp_http_server.cpp:1851-1856`），所以
   **整包 / 尾随头 / 流式**三条出口一并覆盖，且 `handler` 自己设过 `connection` 的
   仍然说了算。放在「发送前」而不是「派发时」：处理函数跑之前响应表必须还是空的
   （那条既有约定由 `web_app_app_func.cpp` 的 `response_header_capacity_reused` 正对照

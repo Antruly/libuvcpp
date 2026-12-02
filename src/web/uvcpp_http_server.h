@@ -36,6 +36,13 @@
 #include <web/uvcpp_http_request.h>
 #include <web/uvcpp_http_response.h>
 
+#if UVCPP_HTTP3_ENABLE
+// h3 的公开小件（QPACK 策略枚举）必须在 `namespace uvcpp` **外面**引：这个头
+// 自己就开 `namespace uvcpp`，在命名空间里 include 会把它再套一层成
+// `uvcpp::uvcpp`。nghttp3/ngtcp2 的类型仍然不进来（它们在 .cpp 里）。
+#include "http3/uvcpp_h3_common.h"
+#endif
+
 namespace uvcpp {
 
 #if UVCPP_NGHTTP2_ENABLE
@@ -50,7 +57,7 @@ class uvcpp_ssl_context;
 
 #if UVCPP_HTTP3_ENABLE
 // h3 与 QUIC 两层同 h2 那条理由：头都是 pimpl 形状的（nghttp3 / ngtcp2 只在
-// .cpp 里），引了就把"关掉 http3 也能编 web 模块"作废。
+// .cpp 里），这里连它们的头都不引 —— 引了就把"关掉 http3 也能编 web 模块"作废。
 class uvcpp_h3_connection;
 class uvcpp_quic_server;
 class uvcpp_quic_connection;
@@ -481,6 +488,19 @@ class UVCPP_API uvcpp_http_server {
   using h3_extended_connect_handler_t =
       std::function<bool(uvcpp_h3_connection&, const uvcpp_http_request&)>;
   void set_h3_extended_connect_handler(h3_extended_connect_handler_t handler);
+
+  /**
+   * @brief h3 响应编码端 QPACK 动态表策略（影响此后新建的连接）。
+   *
+   * - `disabled`（默认）：容量 0，只用静态表/字面量；官方 H3 验证形态。
+   * - `automatic`：保留 nghttp3 默认值（当前 4096）。
+   * - `fixed`：使用 `capacity`；0 等同 `disabled`。
+   *
+   * **不是**对端解码表的 `SETTINGS_QPACK_MAX_TABLE_CAPACITY`。已有连接不受
+   * 更新影响；需要在 `listen_quic()` 之前或至少在连接建立前设置。
+   */
+  void set_h3_qpack_encoder_table_policy(
+      h3_qpack_encoder_table_policy policy, size_t capacity = 0);
 #endif
 
   /**
@@ -1788,6 +1808,10 @@ class UVCPP_API uvcpp_http_server {
 #if UVCPP_HTTP3_ENABLE
   /// h3 extended CONNECT 的接管钩子（#58）。没装时那条流回 501。
   h3_extended_connect_handler_t h3_extended_connect_handler_;
+  /// h3 响应编码端 QPACK 动态表策略；默认 disabled（容量 0）。
+  h3_qpack_encoder_table_policy h3_qpack_encoder_table_policy_ =
+      h3_qpack_encoder_table_policy::disabled;
+  size_t h3_qpack_encoder_table_capacity_ = 0;
 #endif
   std::function<void(uvcpp_tcp_client*)> close_handler_;
   /** @brief 新连接钩子（`on_connection`），早于该连接上的任何请求。 */
