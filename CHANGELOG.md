@@ -253,6 +253,12 @@
 
 ### QUIC 传输（net 层）
 
+- **QUIC 的 ALPN 无交集按 RFC 9001 §8.1 回 fatal `no_application_protocol`**
+  （`1.13.2-dev`）：QUIC 没有明文模式，客户端宣告的名单一个都挑不中时不能像
+  TCP TLS 那样以"没有 ALPN"继续握手。`uvcpp_ssl_context::set_alpn_select_protos()`
+  新增 `alpn_mismatch` 档位（默认 `NOACK` 保持 TCP 老行为；QUIC 服务端自动用
+  `FATAL`），无交集时回 alert 120，`h3spec` 的 TLS 8.1 由红转绿。`quic_api_func`
+  新增一条真握手用例钉住"无交集必须握手失败且 `on_alpn` 不响"。
 - **缺 `quic_transport_parameters` 的 ClientHello 按 RFC 9001 §8.2 拒绝**
   （`1.13.2-dev`）：OpenSSL 3.5 的 QUIC TLS 不会因为 ClientHello 少了这个扩展
   而失败，ngtcp2 随后要写 1-RTT 包时 `negotiated_version` 仍是 0，在
