@@ -197,7 +197,7 @@ void doc_routes(uvcpp::uvcpp_http_server& server) {
 - **重复注册同一路径时先注册的赢，后面的永远不可达** —— 而 API 返回 `void`，
   没有任何提示。
 - 都没命中 → `default_handler_`；`default_handler_` 为空 → 直接 **404**
-  （`src/web/uvcpp_http_server.cpp:1551-1556`）。
+  （`src/web/uvcpp_http_server.cpp:1574-1579`）。
 - **分不出 404 和 405**：`get("/x")` 已注册时来一个 `POST /x`，走的还是兜底
   或 404，不会回 405。
 
@@ -290,7 +290,7 @@ h2 连接上要么自己设回去，要么改用带 `stream_id` 的 `send_respon
 ## 6. 异步响应
 
 **handler 返回之前没发响应，就再也没机会发了** —— 除非把 `resp.deferred` 置真。
-框架见到它就直接 return（`src/web/uvcpp_http_server.cpp:1562-1563`），
+框架见到它就直接 return（`src/web/uvcpp_http_server.cpp:1585-1586`），
 由你自己在之后（且必须在 loop 线程上）把响应送出去。
 
 ### 6.1 `req.reply` + `send_reply()`（`1.6.8-dev` 起，**推荐**）
@@ -416,12 +416,12 @@ void doc_stream(uvcpp::uvcpp_http_server& server) {
 |---|---|---|
 | `write_stream(client, bytes, ...)` | `bytes` 是**已组好 chunked 帧**的字节 | `bytes` 是**裸 body** |
 | `end_stream(client, close_after)` | 可能关连接 | **不关连接**，只发 `END_STREAM` |
-| 在 h2 连接上调 h1 那两个重载 | `write_stream` 返回 `UV_EINVAL`、`end_stream` **静默返回**（`src/web/uvcpp_http_server.cpp:1938-1938`、`src/web/uvcpp_http_server.cpp:1967-1967`）/ `begin_stream(client, resp)` 打一条 stderr 后丢弃（`src/web/uvcpp_http_server.cpp:1839-1844`） | — |
+| 在 h2 连接上调 h1 那两个重载 | `write_stream` 返回 `UV_EINVAL`、`end_stream` **静默返回**（`src/web/uvcpp_http_server.cpp:1961-1961`、`src/web/uvcpp_http_server.cpp:1990-1990`）/ `begin_stream(client, resp)` 打一条 stderr 后丢弃（`src/web/uvcpp_http_server.cpp:1862-1867`） | — |
 
 **`is_head` 与 `accept_encoding` 是连接级单槽，h2 上必须按流记。**
 `src/web/uvcpp_http_server.h:1111-1150` 把三类后果写得很细；`send_h2_response` 里
 是临时把"这条流的值借到连接级字段"再调压缩的
-（`src/web/uvcpp_http_server.cpp:3274-3282`）。
+（`src/web/uvcpp_http_server.cpp:3297-3305`）。
 
 ### 升级到别的协议
 
@@ -756,7 +756,7 @@ p99 **170.5 ms → 140.5 ms**。读数与口径见 [`benchmark.md`](benchmark.md
 三处头文件注释一个字都没提这个区别。
 
 **头/URL 上限对"被 claim 的请求"照样生效。** 这两道是在 llhttp 的头部回调里边收边判的
-（`src/web/uvcpp_parser` 侧 `src/web/uvcpp_http_parser.cpp:430-478`），而 claim hook
+（`src/web/uvcpp_parser` 侧 `src/web/uvcpp_http_parser.cpp:433-493`），而 claim hook
 是在 `headers_complete` 才被问的（`src/web/uvcpp_http_server.cpp:1121-1197`）。
 所以被认领的请求**照样会被 414/431 拒掉并直接关连接**，认领者连 `HEADERS` 事件
 都收不到。**只有 `max_body_size` 真正停在认领边界**（`src/web/uvcpp_http_server.cpp:1104-1120`）——
@@ -771,7 +771,7 @@ p99 **170.5 ms → 140.5 ms**。读数与口径见 [`benchmark.md`](benchmark.md
 zlib 编进来时**压缩默认开**（`src/web/uvcpp_http_server.h:1930-1930`），最小 body 1024
 （`src/web/uvcpp_http_server.h:1930-1930`），排除的 MIME 走 `default_excluded_mime_types()`
 （`src/web/uvcpp_http_compress.cpp:216-242`）。压缩变体缓存三道限：
-单条 ≤ 4 MiB、总量 ≤ 32 MiB、条数 ≤ 1024（`src/web/uvcpp_http_server.cpp:2045-2055`）。
+单条 ≤ 4 MiB、总量 ≤ 32 MiB、条数 ≤ 1024（`src/web/uvcpp_http_server.cpp:2068-2078`）。
 
 **第五个旋钮：档位。** `set_compress_level()` / `compress_level()`
 （`src/web/uvcpp_http_server.h:671-671`），默认 `-1`（zlib 的
@@ -780,7 +780,7 @@ zlib 编进来时**压缩默认开**（`src/web/uvcpp_http_server.h:1930-1930`�
 夹进 `-1` 与 0..9 —— 越界不报错，落到最近的端点上。它和上面那四个**不是一类**：
 那四个改的是**要不要压**，档位改的是**压成哪些字节**，压这件事照样发生。所以档位
 **进变体缓存的键**（`编码字符 + 档位字符 + cache_tag`，
-`src/web/uvcpp_http_server.cpp:2260-2260`；两个定长前缀使键对"编码 + 档位 + tag"
+`src/web/uvcpp_http_server.cpp:2283-2283`；两个定长前缀使键对"编码 + 档位 + tag"
 单射），换档必然 miss 必然重压，而旧档位那条**留在表里** —— 换回去还能拿回它自己的
 字节（`test_compress_level()` 钉的就是这一发）。它也可以在服务跑着的时候改：成员是
 原子的，改完下一个请求就按新档位来。档位只改字节、不改内容，解压回来永远逐字节等于
@@ -798,7 +798,7 @@ zlib 编进来时**压缩默认开**（`src/web/uvcpp_http_server.h:1930-1930`�
 默认档下单份语料比 gzip 6 档**小 11 % 左右**，而每请求的代价与 gzip 相同 ——
 因为压缩变体命中时只是一次 `std::map` 查找加一次 `shared_ptr` 交接，编码名只
 出现在**键**里（`编码字符 + 档位字符 + cache_tag`），两条路走的是同一条
-（`src/web/uvcpp_http_server.cpp:2259-2262`）。反过来说：**不填 `cache_tag` 就
+（`src/web/uvcpp_http_server.cpp:2282-2285`）。反过来说：**不填 `cache_tag` 就
 每请求重压一遍**，那时 `br` 比 gzip 更贵（本机 8.4 KB 那份：gzip 51.6 µs、
 `br` 88.6 µs —— 这一遍里有一半以上花在**编码器状态每请求重建**要的那 ~728 KB 上，
 把它改成线程本地竞技场之后同一把尺子上 `br` 掉到 88.57 µs、`br`/`gzip` 由 3.25 降到
@@ -824,17 +824,17 @@ CPU，产物还**比原文件大**（本仓语料 22 528 → 22 556、18 432 →
 ### 协议行为
 
 - **keep-alive**：HTTP/1.1 默认开、1.0 默认关；handler 显式设了 `connection`
-  头就听 handler 的（`src/web/uvcpp_http_server.cpp:1722-1736`）。webapp 这一层
+  头就听 handler 的（`src/web/uvcpp_http_server.cpp:1745-1759`）。webapp 这一层
   还会在**发送前**把「**这一条**请求自己」的结论钉成显式头
   （`src/webapp/uvcpp_web_app.cpp:2916-2919`）——HTTP 层那边现问的是**连接级**的
   解析器状态，而 llhttp 的 flags 属于「最近一条解析完的报文」：流水线里末条写
   `Connection: close` 时，第 1 条响应（异步的那条）序列化时读到的已经是末条的
   结论，服务器会在第 1 条之后关连接、丢掉第 2..N 条（`1.6.46-dev` 修的）。
 - **`Date` 每个响应都发，且按秒缓存**：四个出报文的口子各补一次 ——
-  `send_response`（`src/web/uvcpp_http_server.cpp:1670-1670`）、h1 流式
-  `begin_stream`（`src/web/uvcpp_http_server.cpp:1870-1870`）、h2 流式
-  `begin_stream`（`src/web/uvcpp_http_server.cpp:1903-1903`）、h2 整包
-  `send_h2_response`（`src/web/uvcpp_http_server.cpp:3266-3266`）。值由
+  `send_response`（`src/web/uvcpp_http_server.cpp:1693-1693`）、h1 流式
+  `begin_stream`（`src/web/uvcpp_http_server.cpp:1893-1893`）、h2 流式
+  `begin_stream`（`src/web/uvcpp_http_server.cpp:1926-1926`）、h2 整包
+  `send_h2_response`（`src/web/uvcpp_http_server.cpp:3289-3289`）。值由
   `uvcpp::http_date()` 造（`src/web/uvcpp_http_date.cpp:86-107`）：IMF-fixdate、
   **恒 GMT**，星期名与月份名是写死的 ASCII 表 —— 它**不**用 `strftime` 的
   `%a`/`%b`，那两个说明符在 `setlocale(LC_TIME, "")` 之后会吐本地文字，对端
@@ -847,8 +847,8 @@ CPU，产物还**比原文件大**（本仓语料 22 528 → 22 556、18 432 →
 - **`Expect: 100-continue` 支持**，且在 headers 回调里就补
   `HTTP/1.1 100 Continue\r\n\r\n` 裸字节（`src/web/uvcpp_http_server.cpp:1202-1217`）—— 注释解释了为什么
   不能用 `send_response()`（1xx 不该带 `Content-Length`）。HTTP/1.0 上 `Expect`
-  被忽略（`src/web/uvcpp_http_server.cpp:1571-1576`）；**未知的 `Expect` 回 417**（`src/web/uvcpp_http_server.cpp:1586-1591`）。
-- **声明的 `Content-Length` 超限 → body 还没到就回 413**（`src/web/uvcpp_http_server.cpp:1594-1606`）。
+  被忽略（`src/web/uvcpp_http_server.cpp:1594-1599`）；**未知的 `Expect` 回 417**（`src/web/uvcpp_http_server.cpp:1609-1614`）。
+- **声明的 `Content-Length` 超限 → body 还没到就回 413**（`src/web/uvcpp_http_server.cpp:1617-1629`）。
 - **畸形报文走正规响应路径回 400 + `Connection: close`**（`src/web/uvcpp_http_server.cpp:1381-1390`），
   不是手搓字节。
 - **流水线**：一次读里可以有多条报文，解析器按消息边界 reset
@@ -870,12 +870,12 @@ CPU，产物还**比原文件大**（本仓语料 22 528 → 22 556、18 432 →
    常见值 `UV_ENOTCONN`、`UV_ENOTSUP`、`UV_ETIMEDOUT`、`UV_ECONNRESET`、`UV_EINVAL`。
 2. **回调里的 `err` 参数**：客户端 `(resp, err)`、流式写的 `done(int)`。
 3. **返回值加 stderr**：`send_response` 在连接已不在表里时**打一条 stderr 警告
-   并返回 0**（`src/web/uvcpp_http_server.cpp:1654-1664`）；`begin_stream` 同理
-   （`src/web/uvcpp_http_server.cpp:1822-1829`）—— 但它是 `void`，你**无从判断**。
+   并返回 0**（`src/web/uvcpp_http_server.cpp:1677-1687`）；`begin_stream` 同理
+   （`src/web/uvcpp_http_server.cpp:1845-1852`）—— 但它是 `void`，你**无从判断**。
 
 **异常只在一处被接住**：`on_connection` / `stream_claim` / h2 连接钩子三个钩子
-里抛出的异常会被吞掉并打 stderr（`src/web/uvcpp_http_server.cpp:1064-1075`、`src/web/uvcpp_http_server.cpp:1170-1181`、`src/web/uvcpp_http_server.cpp:3061-3070`）。
-**`handler(req, resp, client)` 本身没有 try/catch**（`src/web/uvcpp_http_server.cpp:1551-1556`），
+里抛出的异常会被吞掉并打 stderr（`src/web/uvcpp_http_server.cpp:1064-1075`、`src/web/uvcpp_http_server.cpp:1170-1181`、`src/web/uvcpp_http_server.cpp:3084-3093`）。
+**`handler(req, resp, client)` 本身没有 try/catch**（`src/web/uvcpp_http_server.cpp:1574-1579`），
 抛出去会穿过 llhttp 的 C 回调栈。webapp 层自己包了 try/catch 并扇出到错误中间件
 （`src/webapp/uvcpp_web_app.cpp:3510-3516`）。
 
@@ -900,7 +900,7 @@ CPU，产物还**比原文件大**（本仓语料 22 528 → 22 556、18 432 →
 **一、服务端没有超时，一个连上不发字节的连接会永久占着。**
 `uvcpp_http_server` 与 `uvcpp_tcp_server` 里没有任何超时机制
 （`src/web/` 下 grep `idle_timeout` 只命中 `uvcpp_ws_parser::is_idle`），
-`src/web/uvcpp_http_server.cpp:1371-1372`、`src/web/uvcpp_http_server.cpp:2521-2523` 与头文件
+`src/web/uvcpp_http_server.cpp:1371-1372`、`src/web/uvcpp_http_server.cpp:2544-2546` 与头文件
 `src/web/uvcpp_http_server.h:1474-1477` 现在都明写这一点。
 **真实的闲置清扫在 webapp 层**：`idle_timeout_ms` 默认 **60000**
 （`src/webapp/uvcpp_web_app.cpp:339-339`），而且为 0 时连扫描句柄都不建
@@ -908,7 +908,7 @@ CPU，产物还**比原文件大**（本仓语料 22 528 → 22 556、18 432 →
 （`src/webapp/uvcpp_web_app.h:884-884`）。
 
 **二、`req` 与 `resp` 只在本次调用期间有效。**
-`resp` 仍是 `on_request_complete` 的局部对象（`src/web/uvcpp_http_server.cpp:1503-1503`）；`req` 自 1.3.26 起是
+`resp` 仍是 `on_request_complete` 的局部对象（`src/web/uvcpp_http_server.cpp:1526-1526`）；`req` 自 1.3.26 起是
 **连接上那个请求对象**的引用（`src/web/uvcpp_http_server.cpp:1464-1465`），handler 返回后它**不被析构**
 —— 下一条请求会在**原地**把它重填一遍，所以违反「返回之后不得再读它」的症状变成了
 **静默读到下一条请求**（改前是悬垂读）。`deferred` 那句是**唯一**的例外通道。

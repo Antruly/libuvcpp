@@ -181,7 +181,7 @@ PMTUD 会把 path MTU 从 1200 抬到 1444：设大了协议栈**切在包中间
 刚开始时报的是 `10 × max_udp_payload_size` = 12000（`ngtcp2:lib/ngtcp2_cc.c:53` 覆盖掉了
 `ngtcp2:lib/ngtcp2_conn.c:923` 那个 64 KiB），然后随 PMTUD 上抬。缓冲要是按**当前值**开，
 聚合就被压在 8 个包上下（本机实测过这个形状）。开成 64 KiB 上限（`kGsoBufLen`，
-`src/quic/uvcpp_quic_session.cpp:143`），让 ngtcp2 自己那条 `ngtcp2_min(buflen,
+`src/quic/uvcpp_quic_session.cpp:144`），让 ngtcp2 自己那条 `ngtcp2_min(buflen,
 send_quantum)`（`ngtcp2:lib/ngtcp2_conn.c:14304`）去限才是对的形状。下限仍是 `kDatagramBufLen`：
 agg2 里有 `assert(buflen >= path_max_udp_payloadlen)`。
 
@@ -194,7 +194,7 @@ agg2 里有 `assert(buflen >= path_max_udp_payloadlen)`。
 建 socket 的 —— `uv_udp_init`（AF_UNSPEC）之后 `handle->socket` 还是
 `INVALID_SOCKET`，这时 `uv_fileno` 返回 `UV_EBADF`，`setsockopt` 无从谈起。本机实测：
 bind 前 `fileno rc=-4083 sock=-1`，bind 后 `rc=0 sock=628`。所以探测点落在
-`init_client()`/`init_server()` 的末尾（`setup_gso()`，`src/quic/uvcpp_quic_session.cpp:1192`），
+`init_client()`/`init_server()` 的末尾（`setup_gso()`，`src/quic/uvcpp_quic_session.cpp:1259`），
 不是建对象的时候。
 
 **坑二：`setsockopt` 成功 ≠ 协议栈真会切。** 本机实测 512…65483 **全都返回成功**，

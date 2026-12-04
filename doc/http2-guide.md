@@ -73,7 +73,7 @@ int drain(std::string& out, size_t max_bytes = 0);                // src/http2/u
 
 `UVCPP_NGHTTP2_ENABLE` **在任何构建里都有定义**，只是值不同：ON ⇒ `1`，OFF ⇒ `0`
 （`CMakeLists.txt:2982-2982`）。三个公开头把**全部内容**包在 `#if UVCPP_NGHTTP2_ENABLE` 里
-（`src/http2/uvcpp_h2_common.h:19`、`src/http2/uvcpp_h2_session.h:33`、`src/http2/uvcpp_h2_connection.h:27`）。
+（`src/http2/uvcpp_h2_common.h:19`、`src/http2/uvcpp_h2_session.h:33`、`src/http2/uvcpp_h2_connection.h:29`）。
 
 为 0 时：头**还在**（源码树里能 include、也编得过），但里面**一个类型都不声明** ——
 写 `uvcpp_h2_session s(true);` 会"未定义类型"。安装出来的包里则**根本没有这几个头**
@@ -152,22 +152,22 @@ void doc_h2_memory_pair() {
 
 ```cpp
 // doc-snippet: fragment — 对着头文件抄的接口清单，不是完整翻译单元
-uvcpp_h2_connection(uvcpp_tcp_client* client, bool server_side);  // src/http2/uvcpp_h2_connection.h:58
+uvcpp_h2_connection(uvcpp_tcp_client* client, bool server_side);  // src/http2/uvcpp_h2_connection.h:60
 int start(const uvcpp_h2_session::callbacks& h2_cbs,
-          const callbacks& conn_cbs);                             // src/http2/uvcpp_h2_connection.h:70
+          const callbacks& conn_cbs);                             // src/http2/uvcpp_h2_connection.h:72
 int send_response(int32_t stream_id, const uvcpp_http_response& resp,
-                  bool omit_body = false);                        // src/http2/uvcpp_h2_connection.h:100
-int send_status(int32_t stream_id, int status, const std::string& body);  // :104
-int send_headers(int32_t stream_id, const uvcpp_http_response& resp);     // :109
+                  bool omit_body = false);                        // src/http2/uvcpp_h2_connection.h:102
+int send_status(int32_t stream_id, int status, const std::string& body);  // :106
+int send_headers(int32_t stream_id, const uvcpp_http_response& resp);     // :111
 int send_data(int32_t stream_id, const char* data, size_t len,
-              bool end_stream, std::function<void(int)> done);        // :127-127
-int flush();                                                              // :158-158
-int begin_goaway();                                                       // :171-171
-void shutdown();                                                          // :174-174
-void close_now();                                                         // :177-177
+              bool end_stream, std::function<void(int)> done);        // :129-129
+int flush();                                                              // :160-160
+int begin_goaway();                                                       // :173-173
+void shutdown();                                                          // :176-176
+void close_now();                                                         // :179-179
 ```
 
-它**不拥有** `uvcpp_tcp_client`（`src/http2/uvcpp_h2_connection.h:34`），
+它**不拥有** `uvcpp_tcp_client`（`src/http2/uvcpp_h2_connection.h:36`），
 但**拥有自己的 `uvcpp_h2_session`** —— 会话是在构造函数里 `new` 出来的
 （`src/http2/uvcpp_h2_connection.cpp:56`），由 `shared_ptr` 回收。
 **会话可以脱离 connection 单独用**（[§3](#3-会话层的最小用法) 就是），
@@ -178,25 +178,25 @@ void close_now();                                                         // :17
 ```cpp
 // doc-snippet: fragment — 结构体定义摘录，不是完整翻译单元
 struct callbacks {
-  std::function<void(uvcpp_h2_connection&)> on_disconnect;   // src/http2/uvcpp_h2_connection.h:46
+  std::function<void(uvcpp_h2_connection&)> on_disconnect;   // src/http2/uvcpp_h2_connection.h:48
 };
 ```
 
 ### 建它的四条硬要求
 
 1. **socket 必须已经连上。** connection 在 `start()` 里自己装读回调
-   （`src/http2/uvcpp_h2_connection.cpp:115-115` 用 `read_start_events`），
+   （`src/http2/uvcpp_h2_connection.cpp:122-122` 用 `read_start_events`），
    而没连上的 client 上这个调用返回 `UV_ENOTCONN` —— **而且那个失败是静默的**，
    没人会再 arm 一次。库内正解是等到 connect 成功回调里才 `new`
    （`src/web/uvcpp_http_client.cpp:329-329`）。
 2. **ALPN 必须已经协商成 `h2`。** connection 的构造函数**不校验**这一点
    （`src/http2/uvcpp_h2_connection.cpp:56` 只存指针），但头文件的参数说明要求它
-   （`src/http2/uvcpp_h2_connection.h:54`）。谁建谁自己判：
+   （`src/http2/uvcpp_h2_connection.h:56`）。谁建谁自己判：
    `client->is_tls() && client->tls_alpn_selected() == "h2"`
    （照 `src/web/uvcpp_http_server.cpp:1041-1041`）。
 3. **`on_disconnect` 里必须销毁这个对象。** 头文件写得很直白：
    "回调返回后**不要**再碰本对象 —— 持有者应当在这里把它销毁"
-   （`src/http2/uvcpp_h2_connection.h:46-51`）。
+   （`src/http2/uvcpp_h2_connection.h:48-53`）。
 4. **`start()` 会把 `on_fatal` 换成自己的包装**（就地 `shutdown()`，
    `src/http2/uvcpp_h2_connection.cpp:96-96`）—— 你装的那个仍会被调用，但不是唯一的
    收尾动作。
@@ -208,7 +208,7 @@ TLS 与 ALPN 全是 `uvcpp_tcp_client` 内部的事，这一层只读一个字�
 ### 唯一的那个连接级回调
 
 `on_disconnect` 在三种情况下触发：对端关了、读错了、我们自己关完了
-（`src/http2/uvcpp_h2_connection.cpp:308-308`、`:493-493`）。它**排在框架自己的关闭回调之前**，
+（`src/http2/uvcpp_h2_connection.cpp:463-463`、`:648-648`）。它**排在框架自己的关闭回调之前**，
 所以那是你最后一次能安全碰这条连接的机会。
 
 ---
@@ -217,16 +217,16 @@ TLS 与 ALPN 全是 `uvcpp_tcp_client` 内部的事，这一层只读一个字�
 
 **能用 `uvcpp_h2_connection` 上的 `send_*` 就别用 `session().submit_*`。**
 那四个 `send_*` 是"`submit_*` + `flush()`"的合并 —— 忘了 `flush()` 就是
-"响应提交了但一个字节都没发"这种最难查的静默失败（`src/http2/uvcpp_h2_connection.h:74`）。
+"响应提交了但一个字节都没发"这种最难查的静默失败（`src/http2/uvcpp_h2_connection.h:76`）。
 
-库内那份接好的实现（`src/web/uvcpp_http_server.cpp:3076-3076` 起）的调用序列：
+库内那份接好的实现（`src/web/uvcpp_http_server.cpp:3099-3099` 起）的调用序列：
 
 1. 分流点判 ALPN，是 h2 就走另一条路（`src/web/uvcpp_http_server.cpp:1041-1041`）；
-2. `new uvcpp_h2_connection(client, /*server_side=*/true)`（`src/web/uvcpp_http_server.cpp:3076-3076`）；
-3. 装 `uvcpp_h2_session::callbacks`（`src/web/uvcpp_http_server.cpp:3081-3081`）与 `uvcpp_h2_connection::callbacks`（`src/web/uvcpp_http_server.cpp:3164-3164`）；
-4. 挂框架自己的关闭回调 —— **最终 `delete` 在那里**（`src/web/uvcpp_http_server.cpp:3171-3171`）；
-5. `h2->start(h2c, cc)`（`src/web/uvcpp_http_server.cpp:3171-3171`）；失败就 `h2->close_now()`（`src/web/uvcpp_http_server.cpp:3174-3174`）；
-6. 业务处理完之后 `h2->send_response(stream_id, resp, omit_body)`（`src/web/uvcpp_http_server.cpp:3255-3255` 起）。
+2. `new uvcpp_h2_connection(client, /*server_side=*/true)`（`src/web/uvcpp_http_server.cpp:3099-3099`）；
+3. 装 `uvcpp_h2_session::callbacks`（`src/web/uvcpp_http_server.cpp:3104-3104`）与 `uvcpp_h2_connection::callbacks`（`src/web/uvcpp_http_server.cpp:3187-3187`）；
+4. 挂框架自己的关闭回调 —— **最终 `delete` 在那里**（`src/web/uvcpp_http_server.cpp:3194-3194`）；
+5. `h2->start(h2c, cc)`（`src/web/uvcpp_http_server.cpp:3194-3194`）；失败就 `h2->close_now()`（`src/web/uvcpp_http_server.cpp:3197-3197`）；
+6. 业务处理完之后 `h2->send_response(stream_id, resp, omit_body)`（`src/web/uvcpp_http_server.cpp:3278-3278` 起）。
 
 一个能编的最小响应侧写法：
 
@@ -267,9 +267,9 @@ done)` → 最后一块 `end_stream = true`。三处要点：
 - **提交过 `end_stream` 之后这条流不再接受新的 `submit_data`**，再发就是协议违例
   （`src/http2/uvcpp_h2_session.h:342-342`）；
 - **每一块的 `done` 必须恰好跑一次**，流中途被 RST 或连接断了也会跑，参数是
-  `UV_ECANCELED`（`src/http2/uvcpp_h2_connection.h:153-156`）；
+  `UV_ECANCELED`（`src/http2/uvcpp_h2_connection.h:155-158`）；
 - **拆传输的正确顺序**是 `take_cancelled_dones(out)` → 销毁对象 → 在**自己的上下文
-  已经拆干净之后**逐个跑那些 `done`（`src/http2/uvcpp_h2_connection.h:179-191`）。
+  已经拆干净之后**逐个跑那些 `done`（`src/http2/uvcpp_h2_connection.h:181-193`）。
   它只取走、不跑，理由写在头里。
 
 ---
@@ -343,7 +343,7 @@ void doc_h2_client_submit(uvcpp::uvcpp_h2_connection* conn) {
 `on_request_end` 的触发条件是**「这条流的 END_STREAM 到了」**，不是"有请求体才算"
 （`src/http2/uvcpp_h2_session.cpp:597-597`）。HEADERS 自带 END_STREAM 的请求（也就是
 绝大多数 GET）**也会触发**，而且是紧接着 `on_request` 同步来的 —— 库内自己就依赖
-这一点：`src/web/uvcpp_http_server.cpp:3104-3105` 明说那里**不能** `erase` 流状态，
+这一点：`src/web/uvcpp_http_server.cpp:3127-3128` 明说那里**不能** `erase` 流状态，
 无 body 的请求这两下是背靠背的，擦掉之后那条请求就没人派发了。
 
 **二、客户端交付响应只能放 `on_response_end`。** 带 body 的响应里 `on_response` 的
@@ -487,7 +487,7 @@ if (rv < 0) {                        // src/http2/uvcpp_h2_session.cpp:988-988
 （`src/web/uvcpp_http_client.cpp:329-329`、`tests/functional/web_ssl_h2_server_func.cpp:410-410`）。
 
 **ALPN 要自己确认。** 构造函数不校验 `tls_alpn_selected() == "h2"`，但头文件的参数
-说明要求它已经协商好（`src/http2/uvcpp_h2_connection.h:54`）。谁建谁判。
+说明要求它已经协商好（`src/http2/uvcpp_h2_connection.h:56`）。谁建谁判。
 
 **`on_disconnect` 里必须销毁 connection。** 见 [§4](#4-传输层)。
 
@@ -496,7 +496,7 @@ if (rv < 0) {                        // src/http2/uvcpp_h2_session.cpp:988-988
 `nghttp2_stream`（`src/http2/uvcpp_h2_session.h:290-290`）。用 `in_nghttp2()` 判自己是不是
 在回调里；推迟到 `recv()` 返回之后再冲即可，连接层本来就在返回之后冲一次。
 **注意 `flush()` 在回调里调用是安全的** —— 它自己会推迟，排队的字节一个都不会丢
-（`src/http2/uvcpp_h2_connection.h:158-162`）。
+（`src/http2/uvcpp_h2_connection.h:160-164`）。
 
 **`recv()` 的返回值不能在连接已死之后用来判据。** 回调可能把宿主整条析构掉，
 那时 `this` 已经没了。所以调用方进来之前要先本地持一份 `shared_ptr`
@@ -512,7 +512,7 @@ if (rv < 0) {                        // src/http2/uvcpp_h2_session.cpp:988-988
 
 **`run_completed()` 只在没有写在飞的时候调**，而且 `done` 跑起来之后**一个字都不能
 写成员** —— `done` 跑的是用户代码，它可能再补一笔写
-（`src/http2/uvcpp_h2_connection.h:230-230`）。
+（`src/http2/uvcpp_h2_connection.h:243-243`）。
 
 **`content-length` 校验只在服务端请求方向做。** 客户端侧的响应头只挡连接专属头，
 不校验 `content-length`（`src/http2/uvcpp_h2_session.cpp:517-517`）。
