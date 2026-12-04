@@ -344,7 +344,7 @@
   `doc/quic-guide.md` §8 的措辞是"契约改了"，不是"缺口补了"（`1.4.1`）
 - **那一对私有头。** `uvcpp_quic_session.h` 里是 `ngtcp2_conn*`、`SSL*` 与
   `ngtcp2_path_storage`，字段布局跟着 ngtcp2 的版本走 —— 它是第二个私有头，与
-  `uvcpp_quic_ngtcp2.h` 并列。两个都不安装（`CMakeLists.txt:3756-3756`）、打包也排除
+  `uvcpp_quic_ngtcp2.h` 并列。两个都不安装（`CMakeLists.txt:3888-3888`）、打包也排除
   （`tests/tools/package_release.py` 的 `PRIVATE_HEADERS`）；量过：
   `cmake --install build-quic --prefix /tmp/inst` 落进 `include/quic/` 的正好是那
   四个公开头（`1.4.1`）
@@ -492,6 +492,15 @@
 
 ### HTTP/3（web 层）
 
+- **控制流的五处 RFC 9114 校验补齐**（`1.13.2-dev`）：nghttp3 1.18（1.19.0 与
+  master 也未改）在构建副本上打补丁 —— 重复 SETTINGS 标识回 `H3_SETTINGS_ERROR`；
+  控制流上的 `CANCEL_PUSH`（未发过 `MAX_PUSH_ID` 时任何 push ID 都不允许）回
+  `H3_ID_ERROR`；`MAX_PUSH_ID` 下降同样回 `H3_ID_ERROR`；`MAX_PUSH_ID` 的 varint
+  之后还有字节回 `H3_FRAME_ERROR`；控制流帧长超过 1 MiB 回 `H3_EXCESSIVE_LOAD`。
+  `NGHTTP3_VERSION` 仍指向上游 tag，nghttp3 的公开头与 ABI 不变；每处替换都带
+  定位断言。`web_app_h3_http_func` 新增五条真 QUIC 回归（关闭码
+  0x0109/0x0108/0x0108/0x0106/0x0107，补丁前 8 个断言失败），h3spec 0.1.15
+  全量 86 例 **0 失败**、1 pending。
 - **对端单向关键流「类型码与 FIN 同读」时按 H3_CLOSED_CRITICAL_STREAM 收场**
   （`1.13.2-dev`）：nghttp3 的 `nghttp3_conn_read_uni()` 认完流类型之后，若这次
   读已经没有剩余字节就直接返回，**不看 `fin`**；本层再把「FIN 已交」记成既成
@@ -814,7 +823,7 @@
   `std::string` / `uint32_t` / `const char*`，**不认识连接、不认识响应**，所以
   `UVCPP_BUILD_WEB=OFF` 时照编照装。`uvcpp_grpc_server.{h,cpp}` 把上面那半接到
   `uvcpp_http_server` 上，它的每一个参数都是 web 层的类型，web 关掉时**从构建与安装
-  两处都摘掉**（`CMakeLists.txt:2400-2402`、`CMakeLists.txt:3648-3653`）——
+  两处都摘掉**（`CMakeLists.txt:2532-2534`、`CMakeLists.txt:3780-3785`）——
   实测：`-DUVCPP_BUILD_WEB=OFF` 的树上 `src/grpc/uvcpp_grpc.cpp` 照编、装到前缀里的
   只有 `include/grpc/uvcpp_grpc.h`；`build-capi-all` 上前缀里两个头都在。
   **不加 `UVCPP_ENABLE_GRPC`**：两半的依赖是死的，多一个旋钮只会多一个能与
@@ -3911,17 +3920,17 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   dlopen 只是把这条路变成**每个装了 libpq 的人**的默认路径。）把我们的嵌入依赖藏起来，
   libpq 就会解析到**系统**那份、与它自己的 libcrypto 自洽。
 
-  修法一（`CMakeLists.txt:3031-3073`，`UNIX AND NOT APPLE`，只给共享目标
+  修法一（`CMakeLists.txt:3163-3205`，`UNIX AND NOT APPLE`，只给共享目标
   `uvcpp`/`uvcpp_s`）：`target_link_options(… PRIVATE "LINKER:--exclude-libs,ALL")`。
   它只藏**来自静态归档**的符号，而这两个目标是
-  `add_library(uvcpp SHARED ${UVCPP_SOURCES} …)`（`CMakeLists.txt:2636-2636`）
+  `add_library(uvcpp SHARED ${UVCPP_SOURCES} …)`（`CMakeLists.txt:2768-2768`）
   **直接拿我们自己的目标文件**建的、不经归档 ⇒ 我们自己的 API 与 `uvcpp_c_*` 那套
   C ABI 照样导出。只给共享目标加是因为静态库没有导出表，藏了反而让 `uvcpp_a` 的消费者
   在最终链接时找不到本该由我们提供的符号；只给 ELF 加是因为 Apple 的 ld 没有这个选项
   （那边是 `-exported_symbols_list`），而发布腿里本来也没有 macOS。
 
   修法二：`uvcpp_yyjson` 是 **OBJECT** 库，它的目标文件经
-  `$<TARGET_OBJECTS:>`（`CMakeLists.txt:3379-3379`）**直接进最终链接、也不经归档** ⇒
+  `$<TARGET_OBJECTS:>`（`CMakeLists.txt:3511-3511`）**直接进最终链接、也不经归档** ⇒
   上面那条对它无效（实测加不加都是 43 个 `yyjson_*`）。那边改用
   `C_VISIBILITY_PRESET hidden` **加** `target_compile_definitions(uvcpp_yyjson PRIVATE
   yyjson_api=)`。**第二半是承重的**：上游 `yyjson.h` 给每个公开函数**显式**贴了
@@ -3974,7 +3983,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   `CMakeLists.txt:586-586`），而不是指望"没调用 = 没找到"。取源码那条支路一个字没改：
   选项开着 ⇒ 跳过发现 ⇒ `BROTLIENC_LIB` 仍是 `NOTFOUND` ⇒ 自然落进那一支 ⇒
   那里照旧 `set(UVCPP_BROTLI_FROM_SOURCE TRUE)`（`CMakeLists.txt:664-664`），链接段
-  （`CMakeLists.txt:3215-3215`）也就照旧按 `$<TARGET_FILE:...>` 取静态库。默认值一个都没
+  （`CMakeLists.txt:3347-3347`）也就照旧按 `$<TARGET_FILE:...>` 取静态库。默认值一个都没
   动，所以既有使用者的行为逐字节不变。
 
   判据（本机，`build-brotli2`：`-DUVCPP_ENABLE_BROTLI=ON
@@ -4160,7 +4169,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   `flags` = `web` 加一个 `-DUVCPP_ENABLE_YYJSON=ON`，四道门禁串
   `UVCPP_ENABLE_YYJSON:BOOL=ON` / `yyjson integrated` / `Including yyjson module in
   build` / `test_yyjson_doc_func`；装包表与 `web` **逐字相同**（yyjson 走 FetchContent
-  —— `CMakeLists.txt:2134`，`GIT_TAG` 钉在 `YYJSON_VERSION` —— **不发包管理器**），
+  —— `CMakeLists.txt:2266`，`GIT_TAG` 钉在 `YYJSON_VERSION` —— **不发包管理器**），
   这样两边红绿不同只可能归因到那个开关。
 
   **为什么 macOS 有一格、而 `wsdl` 没有**：`ci-guide.md` §1 给缺 macOS `wsdl` 的理由是
