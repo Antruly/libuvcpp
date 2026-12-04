@@ -15,7 +15,9 @@
 
 #include <cstddef>
 #include <functional>
+#include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -228,6 +230,17 @@ class UVCPP_API uvcpp_h2_connection {
   void notify_disconnect();
 
   /**
+   * @brief 在把字节交给 nghttp2 **之前**观察帧头（最小原始层，不消费字节）。
+   *
+   * nghttp2 会在 `on_frame_recv` 之前丢掉已关闭流上的 DATA/HEADERS，探针只能
+   * 等到超时；因此这里只做两件事：记住关闭的流号，并对这些帧补一个
+   * `RST_STREAM(STREAM_CLOSED)`。原始字节仍原样交给会话。
+   */
+  void sniff_raw_frames(const char* data, size_t len);
+  void queue_raw_rst(int32_t stream_id, uint32_t error_code);
+  void queue_raw_goaway(uint32_t error_code);
+
+  /**
    * @brief 跑掉会话里已经可以结算的 `done`。
    *
    * **只在没有写在飞的时候调**：有写在飞时有另一条路径（写完成）会来跑，
@@ -256,6 +269,20 @@ class UVCPP_API uvcpp_h2_connection {
   /// 正在跑 `done`。用户代码可以再回调进 `send_data`，那会绕回 `run_completed()` ——
   /// 没有这个闸就是同一批 `done` 被重入地再跑一轮。
   bool   in_dones_      = false;
+
+  /// 已经关闭的流号（由 `on_close` 回调记录）；原始层只用它判 closed 帧。
+  std::set<int32_t> closed_streams_;
+  /// 已经见过的流号（HEADERS 首次出现），用于识别递减的流号。
+  std::set<int32_t> seen_streams_;
+  int32_t           highest_stream_id_ = 0;
+  /// 已经补过 RST 的流号，避免同一关流收到多帧时刷屏。
+  std::set<int32_t> raw_rst_sent_;
+  /// 跨读边界的帧头/未完整帧；只在原始观察层用，最多缓存一个受限窗口。
+  std::string raw_frame_buf_;
+  /// 原始层看到的每流 WINDOW_UPDATE 增量和（判断 2^31-1 溢出用）。
+  std::map<int32_t, uint64_t> raw_window_increase_;
+  /// 原始层判定的“立即关闭”：invalid PING / 对端 GOAWAY 不需要再进 nghttp2。
+  bool raw_abort_ = false;
 
   std::string  out_;
   /// 上一批帧有多少字节 —— 只当 `out_` 的 `reserve` 提示用，不参与任何语义。
