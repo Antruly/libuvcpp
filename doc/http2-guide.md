@@ -185,7 +185,7 @@ struct callbacks {
 ### 建它的四条硬要求
 
 1. **socket 必须已经连上。** connection 在 `start()` 里自己装读回调
-   （`src/http2/uvcpp_h2_connection.cpp:122-122` 用 `read_start_events`），
+   （`src/http2/uvcpp_h2_connection.cpp:124-124` 用 `read_start_events`），
    而没连上的 client 上这个调用返回 `UV_ENOTCONN` —— **而且那个失败是静默的**，
    没人会再 arm 一次。库内正解是等到 connect 成功回调里才 `new`
    （`src/web/uvcpp_http_client.cpp:329-329`）。
@@ -198,7 +198,7 @@ struct callbacks {
    "回调返回后**不要**再碰本对象 —— 持有者应当在这里把它销毁"
    （`src/http2/uvcpp_h2_connection.h:48-53`）。
 4. **`start()` 会把 `on_fatal` 换成自己的包装**（就地 `shutdown()`，
-   `src/http2/uvcpp_h2_connection.cpp:96-96`）—— 你装的那个仍会被调用，但不是唯一的
+   `src/http2/uvcpp_h2_connection.cpp:98-98`）—— 你装的那个仍会被调用，但不是唯一的
    收尾动作。
 
 TLS 与 ALPN 全是 `uvcpp_tcp_client` 内部的事，这一层只读一个字符串
@@ -208,7 +208,7 @@ TLS 与 ALPN 全是 `uvcpp_tcp_client` 内部的事，这一层只读一个字�
 ### 唯一的那个连接级回调
 
 `on_disconnect` 在三种情况下触发：对端关了、读错了、我们自己关完了
-（`src/http2/uvcpp_h2_connection.cpp:463-463`、`:648-648`）。它**排在框架自己的关闭回调之前**，
+（`src/http2/uvcpp_h2_connection.cpp:484-484`、`:669-669`）。它**排在框架自己的关闭回调之前**，
 所以那是你最后一次能安全碰这条连接的机会。
 
 ---

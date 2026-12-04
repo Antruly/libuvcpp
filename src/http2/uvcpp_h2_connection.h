@@ -255,6 +255,8 @@ class UVCPP_API uvcpp_h2_connection {
   static bool           token_alive(const std::shared_ptr<char>& token);
 
   uvcpp_tcp_client*                  client_ = nullptr;
+  /// 本连接是否服务端：只有服务端收到的 HEADERS 才是对端新开的流。
+  bool                               server_side_ = false;
   std::shared_ptr<uvcpp_h2_session>  session_;
   callbacks                          cbs_;
 

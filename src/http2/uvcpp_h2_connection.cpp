@@ -55,7 +55,9 @@ const size_t k_max_drain_batch = 64u * 1024u;
 
 uvcpp_h2_connection::uvcpp_h2_connection(uvcpp_tcp_client* client,
                                          bool              server_side)
-    : client_(client), session_(new uvcpp_h2_session(server_side)) {
+    : client_(client),
+      server_side_(server_side),
+      session_(new uvcpp_h2_session(server_side)) {
   // 会话层要**知道**这条连接是不是 TLS —— `:scheme` 收发两侧都按它判（见
   // `uvcpp_h2_session::set_tls()`）。事实来源只有一个：底层连接自己。
   //
@@ -206,8 +208,12 @@ void uvcpp_h2_connection::sniff_raw_frames(const char* data, size_t len) {
     } else if (type == 1 /* HEADERS */ && sid > 0) {
       // A new HEADERS on a lower, never-seen stream id is the decreasing-id
       // connection error (RFC 9113 §5.1.1). Trailers on an already seen stream
-      // are not touched.
-      if (seen_streams_.find(sid) == seen_streams_.end()) {
+      // are not touched. 这条只对**对端新开的流**成立：只有服务端会话收到的
+      // HEADERS 才是客户端新开的流；客户端会话里的 HEADERS 是对本端流的
+      // 响应，可以乱序到达（延迟应答场景里 stream 1 的响应晚于 stream 3 是
+      // 合法的），不能按递减流号判错。
+      if (server_side_ &&
+          seen_streams_.find(sid) == seen_streams_.end()) {
         if (sid < highest_stream_id_) {
           queue_raw_goaway(1 /* PROTOCOL_ERROR */);
         } else {
@@ -300,6 +306,16 @@ void uvcpp_h2_connection::on_read(uvcpp_tcp_client&, const net_read_result& r) {
   }
   flush();
 
+  // 对端发来**合法** GOAWAY 之后，nghttp2 在没有活跃流时会把 `want_read()`
+  // 置 0 并压掉 PING ACK（见 `session_is_closing()`）—— 此时按它的契约关
+  // 连接：h2spec 3.8.1/7.1 的判据是“PING ACK 或连接关闭”，不关就只剩超时。
+  // 只对服务端会话这样做：客户端收到服务端的 GOAWAY 时必须保留连接与在飞
+  // 响应（`peer_goaway_*` 由会话层记录，关连接是调用方的事）。
+  if (server_side_ && self->peer_goaway_received() && !self->want_read()) {
+    shutdown();
+    return;
+  }
+
   // `recv()` 里就能结算掉一批 `done`：对端一个 RST_STREAM / GOAWAY 打过来，
   // 会话会把那条流还没上线的块整体作废（`cancel_stream_out`），而**一个字节都
   // 不需要回**。少了这一句，`flush()` 没起写 → `on_write_done` 不会来 →
@@ -344,6 +360,11 @@ int uvcpp_h2_connection::feed(const char* data, size_t len) {
   if (rv != 0) return rv;  // `recv()` 里的 `on_fatal` 已经走过 `shutdown()`
 
   flush();
+  if (server_side_ && self->peer_goaway_received() && !self->want_read()) {
+    // 与 `on_read()` 同一条规则：合法 GOAWAY + 没有活跃流 = 会话已收口。
+    shutdown();
+    return 0;
+  }
   run_completed();
   return 0;
 }
