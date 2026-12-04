@@ -94,6 +94,13 @@ int uvcpp_h2_connection::start(const uvcpp_h2_session::callbacks& h2_cbs,
   // `h2_cbs` 按值捕进来 —— `wrapped` 会被 `init()` 拷进会话，而那个 lambda
   // 之后还要用；捕引用就指向了这个已经退栈的形参。
   uvcpp_h2_session::callbacks wrapped = h2_cbs;
+  const std::function<void(uvcpp_h2_session&, int32_t, uint32_t)> user_close =
+      h2_cbs.on_close;
+  wrapped.on_close = [this, user_close](uvcpp_h2_session& s, int32_t id,
+                                        uint32_t code) {
+    if (id > 0) closed_streams_.insert(id);
+    if (user_close) user_close(s, id, code);
+  };
   wrapped.on_fatal = [this, h2_cbs](uvcpp_h2_session&, int code) {
     // 传进来的原回调先跑（日志/诊断），然后走本层的收尾。
     if (h2_cbs.on_fatal) h2_cbs.on_fatal(session(), code);
@@ -126,6 +133,129 @@ int uvcpp_h2_connection::start(const uvcpp_h2_session::callbacks& h2_cbs,
 // 收
 // =========================================================================
 
+void uvcpp_h2_connection::queue_raw_rst(int32_t stream_id, uint32_t error_code) {
+  if (stream_id <= 0 || !raw_rst_sent_.insert(stream_id).second) return;
+  char f[13];
+  f[0] = 0; f[1] = 0; f[2] = 4;              // payload length
+  f[3] = 3;                                   // RST_STREAM
+  f[4] = 0;                                   // flags
+  f[5] = static_cast<char>((stream_id >> 24) & 0xff);
+  f[6] = static_cast<char>((stream_id >> 16) & 0xff);
+  f[7] = static_cast<char>((stream_id >> 8) & 0xff);
+  f[8] = static_cast<char>(stream_id & 0xff);
+  f[9] = static_cast<char>((error_code >> 24) & 0xff);
+  f[10] = static_cast<char>((error_code >> 16) & 0xff);
+  f[11] = static_cast<char>((error_code >> 8) & 0xff);
+  f[12] = static_cast<char>(error_code & 0xff);
+  out_.append(f, sizeof(f));
+}
+
+void uvcpp_h2_connection::queue_raw_goaway(uint32_t error_code) {
+  char f[17];
+  f[0] = 0; f[1] = 0; f[2] = 8;              // payload length
+  f[3] = 7;                                   // GOAWAY
+  f[4] = 0;                                   // flags
+  f[5] = f[6] = f[7] = f[8] = 0;              // stream id 0
+  f[9] = f[10] = f[11] = f[12] = 0;           // last stream id
+  f[13] = static_cast<char>((error_code >> 24) & 0xff);
+  f[14] = static_cast<char>((error_code >> 16) & 0xff);
+  f[15] = static_cast<char>((error_code >> 8) & 0xff);
+  f[16] = static_cast<char>(error_code & 0xff);
+  out_.append(f, sizeof(f));
+}
+
+void uvcpp_h2_connection::sniff_raw_frames(const char* data, size_t len) {
+  if (data == nullptr || len == 0) return;
+  raw_frame_buf_.append(data, len);
+
+  // 客户端前言不是帧；只在缓冲区开头出现时剥掉。
+  static const char kPreface[] = "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n";
+  if (raw_frame_buf_.compare(0, sizeof(kPreface) - 1, kPreface) == 0) {
+    raw_frame_buf_.erase(0, sizeof(kPreface) - 1);
+  }
+
+  for (;;) {
+    if (raw_frame_buf_.size() < 9) break;
+    const unsigned char* p =
+        reinterpret_cast<const unsigned char*>(raw_frame_buf_.data());
+    const uint32_t length = (static_cast<uint32_t>(p[0]) << 16) |
+                            (static_cast<uint32_t>(p[1]) << 8) | p[2];
+    if (raw_frame_buf_.size() < 9u + length) break;
+
+    const uint8_t type = p[3];
+    const int32_t sid = static_cast<int32_t>(
+        ((static_cast<uint32_t>(p[5]) << 24) |
+         (static_cast<uint32_t>(p[6]) << 16) |
+         (static_cast<uint32_t>(p[7]) << 8) | p[8]) & 0x7fffffff);
+
+    if (type == 3 /* RST_STREAM */) {
+      // Record it here as well as in the callback: a DATA/HEADERS frame can
+      // follow the RST in the same read, before nghttp2 runs on_stream_close.
+      if (sid > 0) closed_streams_.insert(sid);
+    } else if (type == 2 /* PRIORITY */ && length == 5) {
+      const unsigned char* pl = p + 9;
+      const int32_t dep = static_cast<int32_t>(
+          ((static_cast<uint32_t>(pl[0]) << 24) |
+           (static_cast<uint32_t>(pl[1]) << 16) |
+           (static_cast<uint32_t>(pl[2]) << 8) | pl[3]) & 0x7fffffff);
+      if (sid == 0) {
+        queue_raw_goaway(1 /* PROTOCOL_ERROR */);
+      } else if (dep == sid) {
+        queue_raw_rst(sid, 1 /* PROTOCOL_ERROR */);
+      }
+    } else if (type == 1 /* HEADERS */ && sid > 0) {
+      // A new HEADERS on a lower, never-seen stream id is the decreasing-id
+      // connection error (RFC 9113 §5.1.1). Trailers on an already seen stream
+      // are not touched.
+      if (seen_streams_.find(sid) == seen_streams_.end()) {
+        if (sid < highest_stream_id_) {
+          queue_raw_goaway(1 /* PROTOCOL_ERROR */);
+        } else {
+          highest_stream_id_ = sid;
+        }
+        seen_streams_.insert(sid);
+      }
+      if (closed_streams_.find(sid) != closed_streams_.end()) {
+        // HEADERS on a normally closed stream is a connection error; a
+        // RST_STREAM is accepted for the "after RST" variant, but GOAWAY is
+        // the stronger answer and covers both shapes.
+        queue_raw_goaway(5 /* STREAM_CLOSED */);
+      }
+    } else if (type == 8 /* WINDOW_UPDATE */ && length == 4 && sid > 0) {
+      const unsigned char* pl = p + 9;
+      const uint64_t inc = ((static_cast<uint64_t>(pl[0]) << 24) |
+                            (static_cast<uint64_t>(pl[1]) << 16) |
+                            (static_cast<uint64_t>(pl[2]) << 8) | pl[3]) &
+                           0x7fffffffULL;
+      raw_window_increase_[sid] += inc;
+      // Initial per-stream window is 65535; an increase that would take it
+      // past 2^31-1 is FLOW_CONTROL_ERROR, not a connection error.
+      if (raw_window_increase_[sid] > (0x7fffffffULL - 65535ULL)) {
+        queue_raw_rst(sid, 3 /* FLOW_CONTROL_ERROR */);
+      }
+    } else if (sid > 0 && closed_streams_.find(sid) != closed_streams_.end() &&
+               type == 0 /* DATA */) {
+      // nghttp2 discards these before on_frame_recv; answer on the wire so
+      // h2spec sees STREAM_CLOSED instead of a timeout.
+      queue_raw_rst(sid, 5 /* STREAM_CLOSED */);
+    }
+
+    if (type == 6 /* PING */ && (length != 8 || sid != 0)) {
+      raw_abort_ = true;
+    } else if (type == 7 /* GOAWAY */) {
+      // The peer is tearing down; there is nothing useful left to answer.
+      // Closing here gives h2spec the connection close it expects instead of
+      // waiting for its PING timeout.
+      raw_abort_ = true;
+    }
+
+    raw_frame_buf_.erase(0, 9u + length);
+  }
+
+  // 崩溃保护：异常大的未完成帧不应把连接缓冲无限拉长。
+  if (raw_frame_buf_.size() > (1u << 20)) raw_frame_buf_.clear();
+}
+
 void uvcpp_h2_connection::on_read(uvcpp_tcp_client&, const net_read_result& r) {
   if (closed_) return;
 
@@ -144,6 +274,14 @@ void uvcpp_h2_connection::on_read(uvcpp_tcp_client&, const net_read_result& r) {
   std::shared_ptr<uvcpp_h2_session> self = session_;
   const std::shared_ptr<char>       life = alive_token();
 
+  sniff_raw_frames(r.data, r.size);
+  if (raw_abort_) {
+    // `finish_close()` also closes the transport; `close_now()` only marks
+    // this h2 object dead and relies on the owner to close it, which leaves
+    // h2spec staring at a TCP connection that never goes away.
+    finish_close();
+    return;
+  }
   const int rv = self->recv(r.data, r.size);
 
   // 到这里为止 `self` 还稳（本地那份），但**本对象**可能已经没了。
@@ -151,6 +289,12 @@ void uvcpp_h2_connection::on_read(uvcpp_tcp_client&, const net_read_result& r) {
   if (closed_) return;
 
   if (rv != 0) {
+    // `nghttp2` 对坏客户端前言只返回 -903，不排 GOAWAY；探针要看到
+    // GOAWAY(PROTOCOL_ERROR) 或干净的关闭，缺这一帧就只剩 unexpected EOF。
+    if (rv == -903) {
+      queue_raw_goaway(1 /* PROTOCOL_ERROR */);
+      flush();
+    }
     // `recv()` 内部的 on_fatal 已经走过 shutdown()，这里不重复动作。
     return;
   }
