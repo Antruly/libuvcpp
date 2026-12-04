@@ -253,6 +253,12 @@
 
 ### QUIC 传输（net 层）
 
+- **缺 `quic_transport_parameters` 的 ClientHello 按 RFC 9001 §8.2 拒绝**
+  （`1.13.2-dev`）：OpenSSL 3.5 的 QUIC TLS 不会因为 ClientHello 少了这个扩展
+  而失败，ngtcp2 随后要写 1-RTT 包时 `negotiated_version` 仍是 0，在
+  `conn_write_pkt` 的断言上 abort —— 合规套件的「套件期间服务器崩溃」正是它。
+  服务端现在在 ClientHello 阶段就回 TLS alert `missing_extension`；TLS 层的
+  其它失败也按 `CRYPTO_ERROR | alert` 上报，而不是笼统的 PROTOCOL_VIOLATION。
 - **连接只读统计**（`1.8.15-dev`）：`uvcpp_quic_connection::stats()` 给出 RTT
   （最近/最小/平滑/偏差，微秒）、`cwnd` / `ssthresh` / `bytes_in_flight` 与收发
   包、字节、丢包计数（ngtcp2 `ngtcp2_conn_get_conn_info()`；`pkt_sent` 那一组是
