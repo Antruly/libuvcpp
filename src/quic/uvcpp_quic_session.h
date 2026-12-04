@@ -884,6 +884,21 @@ class quic_session {
   uint64_t                 close_deadline_ = UINT64_MAX;
   bool                     want_close_ = false;
   int                      want_close_code_ = 0;
+  /**
+   * @brief 关闭原因是不是一条 TLS alert（RFC 9001 §8.2 的 missing_extension）。
+   *
+   * 置起时 `do_close()` 不按应用错误码或 NO_ERROR 收尾，而是把终端包打成
+   * `CRYPTO_ERROR | alert` —— 对端（h3spec 这类合规探针）判的就是这个错误码。
+   *
+   * 主路径在 TLS 层：`quic_server_client_hello_cb` 在 ClientHello 里查不到
+   * `quic_transport_parameters` 时直接回 `missing_extension`，握手根本不完成，
+   * 走的是 `handle_conn_error` 那条 close。这一对成员是**握手仍然完成**时的
+   * 兜底（比如对端是另一个不守 §8.2 的实现）：没有它们，ngtcp2 随后写 1-RTT
+   * 包时 `negotiated_version` 还是 0，会在 `conn_write_pkt` 的断言上 abort。
+   */
+  bool                     want_close_tls_alert_ = false;
+  /// 上面那个标志为真时要带的 TLS alert 值（`SSL_AD_MISSING_EXTENSION`）。
+  uint8_t                  want_close_tls_alert_code_ = 0;
 
   /**
    * @brief 关连接时用的那个 `ccerr`，以及终端包发过几次。

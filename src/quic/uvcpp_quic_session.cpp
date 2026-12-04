@@ -31,6 +31,7 @@
 
 #if UVCPP_QUIC_ENABLE
 
+#include <cstdio>
 #include <cstring>
 #include <string>
 
@@ -485,6 +486,54 @@ ngtcp2_conn* quic_session::crypto_get_conn(ngtcp2_crypto_conn_ref* ref) {
   return self->conn_;
 }
 
+namespace {
+
+/// QUIC 会话在 `SSL` 上打的标记（ex_data 的键在第一次调用时分配）。
+///
+/// 不能拿 `SSL_is_quic()` 当判据：那是 OpenSSL **自带 QUIC 连接 API** 的
+/// 对象类型位；本库走的是外部 QUIC（TLS 只被 ngtcp2 驱动，`SSL_set_quic_tls_cbs`
+/// 那套），用户 `SSL` 的 type 位不是 QUIC —— 实测在同一个回调里它是 0。
+int quic_ssl_ex_index() {
+  static const int idx =
+      SSL_get_ex_new_index(0, nullptr, nullptr, nullptr, nullptr);
+  return idx;
+}
+
+/// 用来填 ex_data 的哨兵地址：只要非空就说明这条 `SSL` 是 QUIC 会话。
+char quic_ssl_marker = 0;
+
+/// RFC 9001 §8.2：QUIC 的 ClientHello MUST 带 `quic_transport_parameters`；
+/// 收到没有它的 ClientHello 必须用 TLS alert `missing_extension` 终止握手。
+///
+/// **为什么要在 TLS 这一层拦。** OpenSSL 3.5 的 QUIC TLS 把
+/// `quic_transport_parameters` 注册成自定义扩展（`ssl/quic/quic_tls.c`），
+/// 而自定义扩展只在“对端带了”时才回调 —— 没带就静默跳过，握手照常完成。
+/// 之后 ngtcp2 的 `conn_write_pkt` 在写 1-RTT 包前
+/// `assert(conn->negotiated_version)`：服务端的 `negotiated_version` 只在
+/// `conn_recv_transport_params` 里落值，于是整条连接 abort。合规套件看到的
+/// “套件期间服务器崩溃”就是这一条。
+///
+/// **为什么先看 ex_data。** 这个回调装在 `SSL_CTX` 上，同一个上下文可能还被
+/// HTTPS/WebSocket 的 TCP 监听共用；那些 ClientHello 本来就不该带 QUIC 的
+/// 传输参数，必须原样放行。只有 `setup_tls()` 打过标记的 `SSL` 才走这条检查。
+int quic_server_client_hello_cb(SSL* ssl, int* al, void* /*arg*/) {
+  const int idx = quic_ssl_ex_index();
+  // 索引分配失败时无法分辨 QUIC 与同 ctx 的 TCP 连接，宁可不拦也不能误杀。
+  if (idx < 0 || SSL_get_ex_data(ssl, idx) != &quic_ssl_marker) {
+    return SSL_CLIENT_HELLO_SUCCESS;
+  }
+  const unsigned char* ext = nullptr;
+  size_t extlen = 0;
+  if (SSL_client_hello_get0_ext(ssl, TLSEXT_TYPE_quic_transport_parameters,
+                                &ext, &extlen) != 1) {
+    if (al != nullptr) *al = SSL_AD_MISSING_EXTENSION;
+    return SSL_CLIENT_HELLO_ERROR;
+  }
+  return SSL_CLIENT_HELLO_SUCCESS;
+}
+
+}  // namespace
+
 int quic_session::setup_tls(uvcpp_ssl_context* ssl_ctx, bool is_server,
                             const std::vector<std::string>& alpn,
                             const char* server_name) {
@@ -511,12 +560,30 @@ int quic_session::setup_tls(uvcpp_ssl_context* ssl_ctx, bool is_server,
   // 选择逻辑吃掉。
   if (!alpn.empty() && is_server) {
     if (!ssl_ctx->has_alpn_select()) {
-      (void)ssl_ctx->set_alpn_select_protos(alpn);
+      // QUIC 必须协商出 ALPN（RFC 9001 §8.1）：客户端宣告的名单与本端没有
+      // 交集时要回 fatal `no_application_protocol`，不能像 TCP TLS 那样
+      // 以"没有 ALPN"继续握手 —— 那样的连接没有任何协议可跑。
+      (void)ssl_ctx->set_alpn_select_protos(alpn, alpn_mismatch::FATAL);
     }
+  }
+
+  if (is_server) {
+    // RFC 9001 §8.2 那条 `missing_extension` 的拦截点，见
+    // `quic_server_client_hello_cb`。装在共享 `SSL_CTX` 上是幂等的，且回调
+    // 自己用 `SSL_is_quic` 把同上下文的 TCP TLS 连接排除在外。
+    SSL_CTX_set_client_hello_cb(ssl_ctx->raw_ctx(),
+                                &quic_server_client_hello_cb, nullptr);
   }
 
   ssl_ = SSL_new(ssl_ctx->raw_ctx());
   if (ssl_ == nullptr) return UV_ENOMEM;
+
+  // 给自己这条 `SSL` 打上 QUIC 标记：`quic_server_client_hello_cb` 只认它，
+  // 同一上下文上的 TCP TLS 连接不会被 §8.2 那条检查误伤。
+  {
+    const int ex_idx = quic_ssl_ex_index();
+    if (ex_idx >= 0) (void)SSL_set_ex_data(ssl_, ex_idx, &quic_ssl_marker);
+  }
 
   if (!alpn.empty() && !is_server) {
     // 装不上不致命：编码为空（某个名字超 255 字节）时就是"没宣告"，对端按
@@ -1444,7 +1511,15 @@ void quic_session::do_close(int error_code) {
   if (conn_ == nullptr || is_closed()) return;
 
   ngtcp2_ccerr_default(&close_ccerr_);
-  if (error_code != 0) {
+  if (want_close_tls_alert_) {
+    // TLS alert 优先于应用错误码：这条 close 是协议层判下来的（RFC 9001 §8.2
+    // 的 missing_extension），不是调用方的业务决定。`ngtcp2_ccerr_set_tls_alert`
+    // 把它编成 TRANSPORT 型 + `NGTCP2_CRYPTO_ERROR | alert`，对端读到的就是
+    // 一条 CRYPTO_ERROR。
+    ngtcp2_ccerr_set_tls_alert(&close_ccerr_, want_close_tls_alert_code_,
+                               nullptr, 0);
+    want_close_tls_alert_ = false;
+  } else if (error_code != 0) {
     // 非 0 = 应用层错误码，走 CONNECTION_CLOSE 的 0x1D 那型
     // （`NGTCP2_CCERR_TYPE_APPLICATION`）。
     ngtcp2_ccerr_set_application_error(
@@ -1564,7 +1639,16 @@ int quic_session::handle_conn_error(int rv) {
   if (conn_ != nullptr && in_callback_ == 0 &&
       state_ != quic_connection_state::CLOSING) {
     ngtcp2_ccerr_default(&close_ccerr_);
-    ngtcp2_ccerr_set_liberr(&close_ccerr_, rv, nullptr, 0);
+    // TLS 层的失败要把 alert 带出去（`CRYPTO_ERROR | alert`）。只写
+    // `set_liberr` 的话 `NGTCP2_ERR_CRYPTO` 会被推成 PROTOCOL_VIOLATION ——
+    // 对端看到的原因码就错了。OpenSSL 发出 alert 时 crypto 后端的
+    // `alert` 回调已经把它记进 conn（`ngtcp2_conn_get_tls_alert2`）。
+    const uint8_t tls_alert = ngtcp2_conn_get_tls_alert2(conn_);
+    if (tls_alert != 0) {
+      ngtcp2_ccerr_set_tls_alert(&close_ccerr_, tls_alert, nullptr, 0);
+    } else {
+      ngtcp2_ccerr_set_liberr(&close_ccerr_, rv, nullptr, 0);
+    }
     close_sends_ = 0;
     (void)send_close_packet();
     state_ = quic_connection_state::CLOSING;
@@ -2027,6 +2111,28 @@ void quic_session::fill_random(uint8_t* dest, size_t destlen) {
 int quic_session::cb_handshake_completed(ngtcp2_conn* conn, void* user_data) {
   quic_session* self = static_cast<quic_session*>(user_data);
   cb_guard guard(self->in_callback_);
+
+
+  // RFC 9001 §8.2：对端 MUST 在 ClientHello / EncryptedExtensions 里带
+  // `quic_transport_parameters`；没带就得以 TLS alert `missing_extension` 终止。
+  //
+  // OpenSSL 3.5 的 QUIC TLS **不替我们拦这一条**：缺这个扩展时它照样把 TLS
+  // 握手报成完成，`ngtcp2_conn_tls_handshake_completed()` 于是把连接推进
+  // POST_HANDSHAKE，而我们这边 `negotiated_version` 还是 0（服务端那一格只在
+  // `conn_recv_transport_params` 里落值）。下一次写 1-RTT 包时 ngtcp2 在
+  // `conn_write_pkt` 里 `assert(conn->negotiated_version)` 直接 abort
+  // —— h3spec 的"套件期间服务器崩溃"就是这一条。
+  //
+  // 所以握手完成这一刻先验一次：对端传输参数没到，就按协议发 CRYPTO_ERROR
+  // missing_extension 后收尾，不去碰那条会断言的 1-RTT 写路径。
+  if (ngtcp2_conn_get_remote_transport_params2(conn) == nullptr) {
+    ngtcp2_conn_set_tls_alert(conn, SSL_AD_MISSING_EXTENSION);
+    self->want_close_ = true;
+    self->want_close_code_ = 0;
+    self->want_close_tls_alert_ = true;
+    self->want_close_tls_alert_code_ = SSL_AD_MISSING_EXTENSION;
+    return 0;
+  }
 
   self->handshake_done_ = true;
   self->refresh_state();

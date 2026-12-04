@@ -30,12 +30,12 @@
      `uvcpp_http_client` / `uvcpp_http_server` 上，web 关掉时它没有使用者。
 - 包含方式：`<http3/uvcpp_h3_common.h>`、`<http3/uvcpp_h3_connection.h>`。
   私有的 `<http3/uvcpp_h3_nghttp3.h>` 与 `<http3/uvcpp_h3_session.h>` **都不安装**
-  （`CMakeLists.txt:3779-3779`）—— 理由见 [§7](#7-典型坑) 第一条。
+  （`CMakeLists.txt:3911-3911`）—— 理由见 [§7](#7-典型坑) 第一条。
 - 两个公开头整段套在 `#if UVCPP_HTTP3_ENABLE` 里，web 层那边新加的
   `listen_quic()` / `set_http3_enabled()` 也是，所以**不开关就一个名字都看不到**。
   这与 `quic/`、`web/`、`ssl/`、`http2/`、`wsdl/` 同档。
 - 开关与依赖：nghttp3 走 FetchContent（`NGHTTP3_VERSION`，`CMakeLists.txt:371-371`），
-  静态链入 `nghttp3_static`（`CMakeLists.txt:3335-3335`）—— 详见
+  静态链入 `nghttp3_static`（`CMakeLists.txt:3467-3467`）—— 详见
   [§5](#5-cmake-接线与那条-check-撞名的坑)。
 
 > 本指南里的签名、默认值、行为都对着当前源码核过。凡是"这一版没做"的地方都明确
@@ -286,7 +286,7 @@ void connect_over_http3(uvcpp_http_client& cli, int udp_port) {
 }
 ```
 
-- `uvcpp_http_server::listen_quic()` 在 `src/web/uvcpp_http_server.h:270`，
+- `uvcpp_http_server::listen_quic()` 在 `src/web/uvcpp_http_server.h:277-277`，
   客户端那一侧是 `set_http3_enabled()`（`src/web/uvcpp_http_client.h:515-515`）。
   **整个 h3 公开面都套在 `#if UVCPP_HTTP3_ENABLE` 里** —— 没编进来时它不存在，
   这是**编译期**的"没有"，不是运行时返回错误。
@@ -378,8 +378,8 @@ void connect_over_http3(uvcpp_http_client& cli, int udp_port) {
    在 cache 那一层长得一模一样。配置成功的标志是这行 STATUS：
 
    ```
-   nghttp3 integrated (tag=v1.18.0, static)          # CMakeLists.txt:1677-1677
-   Including http3 module in build (nghttp3 v1.18.0) # CMakeLists.txt:2472-2472
+   nghttp3 integrated (tag=v1.18.0, static)          # CMakeLists.txt:1809-1809
+   Including http3 module in build (nghttp3 v1.18.0) # CMakeLists.txt:2604-2604
    ```
 
 2. **依赖用 `FetchContent_Declare` + `Populate` + `add_subdirectory(... EXCLUDE_FROM_ALL)`，
@@ -396,21 +396,31 @@ void connect_over_http3(uvcpp_http_client& cli, int udp_port) {
    推论也一样：`-DFETCHCONTENT_SOURCE_DIR_NGHTTP3=<本地检出>` 之后改了那份检出，
    要删掉 `build*/_deps/uvcpp-nghttp3-src/` 再 configure。
 
+   **同一个副本上还有一组控制流校验补丁（`1.13.2-dev` 起）**，因为 nghttp3 1.18
+   （1.19.0 与 master 至今也未改）在五处与 RFC 9114 不一致：同一个 SETTINGS 标识
+   出现两次被静默接受；控制流上的 `CANCEL_PUSH` 回 `H3_FRAME_UNEXPECTED` 而不是
+   `H3_ID_ERROR`；`MAX_PUSH_ID` 下降回 `H3_FRAME_ERROR` 而不是 `H3_ID_ERROR`；
+   `MAX_PUSH_ID` 的 varint 之后多余字节被忽略；控制流帧长没有上限（声明 1 GiB 的帧
+   照单全收）。补丁只改构建目录副本，`NGHTTP3_VERSION` 仍指向上游 tag，nghttp3 的
+   公开头与 ABI 不变；每处替换都有定位断言，上游改行时配置期报错而不是静默空转。
+   `web_app_h3_http_func` 对五类各有一条真 QUIC 回归（期望关闭码
+   0x0109/0x0108/0x0108/0x0106/0x0107），h3spec 0.1.15 全量 86 例 0 失败、1 pending。
+
 4. **后置断言两条**：`if(NOT TARGET nghttp3_static)` FATAL
-   （`CMakeLists.txt:1739-1739`；**裸目标名，没有 ALIAS**，别去猜
+   （`CMakeLists.txt:1871-1871`；**裸目标名，没有 ALIAS**，别去猜
    `nghttp3::nghttp3_static`），以及把 `POSITION_INDEPENDENT_CODE` 读回来断言
    （`CMakeLists.txt:1600-1600`）—— 后者是"Linux 上 `libuvcpp.so` 链接失败"这件事的成因。
 
 5. **三处编译定义同步**：`cmake/uvcpp_config.h.in` 的 `UVCPP_HTTP3_ENABLE` 段、
    目录级 `add_compile_definitions`、PUBLIC `target_compile_definitions`，
-   外加 `_uvcpp_literal01(UVCPP_HTTP3_ENABLE UVCPP_ENABLE_HTTP3)`（`CMakeLists.txt:2852-2852`）。
+   外加 `_uvcpp_literal01(UVCPP_HTTP3_ENABLE UVCPP_ENABLE_HTTP3)`（`CMakeLists.txt:2984-2984`）。
    四处不一致会以 `#error` 或静默的 ABI 错配收场，`check_config_contract.py` 盯着
    其中一个方向。
 
-6. **链接是 PRIVATE**（`CMakeLists.txt:3335-3335` 的 `$<BUILD_INTERFACE:nghttp3_static>`）：
+6. **链接是 PRIVATE**（`CMakeLists.txt:3467-3467` 的 `$<BUILD_INTERFACE:nghttp3_static>`）：
    nghttp3 的头路径不传播给使用者，所以**功能测试不能** `#include
    <nghttp3/nghttp3.h>`；想知道版本就用 `uvcpp_h3_connection::nghttp3_version()`
-   （`src/http3/uvcpp_h3_connection.h:480-480`），它经公开头调用、链接期解析。
+   （`src/http3/uvcpp_h3_connection.h:490-490`），它经公开头调用、链接期解析。
 
 7. **本机可复现**：nghttp3 也可以用
    `-DFETCHCONTENT_SOURCE_DIR_NGHTTP3=<一份已下好的 nghttp3 源码>` 指过去绕开下载
@@ -422,7 +432,7 @@ void connect_over_http3(uvcpp_http_client& cli, int udp_port) {
    模块"，所以 §3.3 那条明明只用 web 层 API 的片段也列了
    `<http3/uvcpp_h3_connection.h>` —— 不列的话它会**被编**，而它调的
    `set_http3_enabled()` / `listen_quic()` 整段在 `#if UVCPP_HTTP3_ENABLE` 里
-   （`src/web/uvcpp_http_client.h:515-515`、`uvcpp_http_server.h:220`），于是报的是"未声明的
+   （`src/web/uvcpp_http_client.h:515-515`、`uvcpp_http_server.h:227`），于是报的是"未声明的
    成员"：那是**假红**（文档没腐烂，是那个包没编 h3）。
    登记之后，`config-contract` job 手里那个包会把这三条判成 `[跳·默认关]` 而不是
    `[跳]`，**退出码不会抬到 3**。两个宏（`UVCPP_QUIC_ENABLE`、`UVCPP_HTTP3_ENABLE`）
@@ -473,7 +483,7 @@ h1 写泵、TCP 的 ALPN 列表与分支 —— **全部不改**。唯一的例�
 
 **（c）往共享结构里加了什么：服务端零。** h3 用**另一张表**
 （`std::map<uvcpp_quic_connection*, quic_ctx> quic_ctxs_`，
-`src/web/uvcpp_http_server.h:1750-1750`），只在 QUIC 回调里碰；`conn_ctx` **不加任何
+`src/web/uvcpp_http_server.h:1777-1777`），只在 QUIC 回调里碰；`conn_ctx` **不加任何
 字段** —— 那个结构体在 h1 的**每请求**热路上，往里加一个字都是每个 h1 请求都要付
 的。客户端加了六个成员（三个 `bool`、一个 `int64`、两个指针，`src/web/uvcpp_http_client.h:726-732`）
 —— 那是每**连接**一个的对象，不是每请求一个；`send()` 热路上多的是一个可预测为假
@@ -500,7 +510,7 @@ h1 写泵、TCP 的 ALPN 列表与分支 —— **全部不改**。唯一的例�
 
 1. **别指望从公开 h3 头里看到 nghttp3。** `<nghttp3/nghttp3.h>` 只出现在私有的
    `src/http3/uvcpp_h3_nghttp3.h` 里，而它和持有 nghttp3 句柄的
-   `src/http3/uvcpp_h3_session.h` **两个都不安装**（`CMakeLists.txt:3779-3779`）、打包
+   `src/http3/uvcpp_h3_session.h` **两个都不安装**（`CMakeLists.txt:3911-3911`）、打包
    也排除。理由与 quic 那一对逐字相同：一是使用者不该被逼着去配 nghttp3 的搜索
    路径才能 include 一个本库的头；二是 `uvcpp_h3_session.h` 的字段布局直接跟着
    nghttp3 的版本走 —— 一旦漏进公开面，那个版本就变成了本库的 ABI。这处排除与
@@ -517,7 +527,7 @@ h1 写泵、TCP 的 ALPN 列表与分支 —— **全部不改**。唯一的例�
 3. **只有 FIN、没有数据的块要 `add_write_offset(sid, 0)`。**
    `nghttp3_conn_writev_stream()` 可能吐出一个零字节、只带 FIN 的块，
    `add_write_offset()` 无论如何都要调 —— 少了那一句，这个 FIN 永远发不出去。
-   本层的 `flush()` 就是这么写的（`src/http3/uvcpp_h3_session.h:315` 那条注释）。
+   本层的 `flush()` 就是这么写的（`src/http3/uvcpp_h3_session.h:338-338` 那条注释）。
 
 4. **别在 nghttp3 的回调里调它的写函数。** 与 nghttp2 同一条硬规矩：那会在它
    自己的栈上重入。本层的处置是"回调里只置 `want_write_`，`recv_stream_data()`
@@ -603,6 +613,16 @@ h1 写泵、TCP 的 ALPN 列表与分支 —— **全部不改**。唯一的例�
   **draft-ietf-webtrans-http3-13**（`webtransport` / `0x41` / `0x54`）。
   **没有**子协议协商（`WT_PROTOCOL`）、`WT_MAX_SESSIONS`、重定向与浏览器互操作
   验证。
+- **QPACK 编码端动态表可配（`1.13.2-dev` 起）**：`uvcpp_h3_connection::set_qpack_encoder_table_policy()`
+  和 `uvcpp_http_server::set_h3_qpack_encoder_table_policy()` 接受
+  `h3_qpack_encoder_table_policy::disabled`（默认，容量 0，只用静态表/字面量）、
+  `automatic`（保留 `nghttp3_settings_default()` 的 4096）或
+  `fixed`（显式容量；0 等同 disabled）。默认 `disabled` 是官方 H3 通过验证的形态：
+  动态表条目在 h2load 的时长收尾处可能尚未被解码，造成极少数流被记为 failed；
+  关掉编码端动态表换来的是每响应几个字节的头开销，不是重写。**必须在连接
+  `start()` 前设置**（服务器级 setter 只影响此后新建的连接）；需要按请求或按
+  客户端切换时，用 `uvcpp_h3_connection` 的 setter。该设置只影响本端响应头编码，
+  不改变对端 `SETTINGS_QPACK_MAX_TABLE_CAPACITY` 的接收上限。
 - **QPACK 的部分可观测已支持（`1.8.3-dev` 起，#53）**：对端的 SETTINGS 走
   `callbacks::on_remote_settings` / `remote_settings()`（`qpack_max_dtable_capacity`、
   `qpack_blocked_streams`、`enable_connect_protocol`、`h3_datagram`）；
