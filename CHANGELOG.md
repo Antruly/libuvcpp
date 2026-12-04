@@ -492,6 +492,13 @@
 
 ### HTTP/3（web 层）
 
+- **对端单向关键流「类型码与 FIN 同读」时按 H3_CLOSED_CRITICAL_STREAM 收场**
+  （`1.13.2-dev`）：nghttp3 的 `nghttp3_conn_read_uni()` 认完流类型之后，若这次
+  读已经没有剩余字节就直接返回，**不看 `fin`**；本层再把「FIN 已交」记成既成
+  事实，于是 QPACK 解码器/编码器流或控制流被对端「开完即关」时，连接留了下来。
+  收全的 peer 单向流现在补一次零长度读，把 FIN 单独交给 nghttp3。`web_app_h3_http_func`
+  新增一条真 QUIC 回归（0x03 + FIN → 连接以 0x0104 关闭），h3spec 的
+  decoder-stream-closed 用例由红转绿（全量 86 例：6 失败 → 5 失败，1 pending）。
 - **QPACK 编码端动态表策略可配**（`1.13.2-dev`）：`uvcpp_h3_connection` 与
   `uvcpp_http_server` 新增 `set_qpack_encoder_table_policy()`。默认
   `disabled`（容量 0，静态表 + 字面量），与官方 H3 验证形态一致；可选
