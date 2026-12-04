@@ -52,6 +52,54 @@ namespace {
  */
 const char kH2cPreface[] = "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n";
 const size_t kH2cPrefaceLen = sizeof(kH2cPreface) - 1;
+
+/// h2c 分流时对"第一行"的分类。见 `classify_h2c_first_line()`。
+enum class h2c_first_line { INCOMPLETE, HTTP1, NOT_HTTP1 };
+
+/**
+ * @brief 看缓冲区里的**第一行**是不是一条合法的 HTTP/1 请求行。
+ *
+ * 存在的唯一理由是一个 h2c 分流边界：对端第一段字节**第一个字节**就与 h2
+ * 前言不符（`matched == 0`）时，按先验知识它该走 h1。但如果这一整行连
+ * `HTTP/<digit>.<digit>` 这个版本记号都没有，它同样不可能是任何合法的 h1 请求
+ * —— h2spec 3.5/2 的 `INVALID CONNECTION PREFACE\r\n\r\n` 就是这一格。那时把它
+ * 交回 h2 会话，让 nghttp2 按前言错误回一个 GOAWAY(PROTOCOL_ERROR)，比在 h1
+ * 上回一个 400 更接近对端的意图。
+ *
+ * **不是协议嗅探的泛化**：只在"第一个字节已经排除 h2 前言、整行又不是 HTTP/1"
+ * 这个确定的否定条件上使用；其余情况一律维持原来的先验知识判定。
+ * 返回 INCOMPLETE 表示还没看到行尾，调用方可以继续攒。
+ */
+h2c_first_line classify_h2c_first_line(const char* data, size_t len) {
+  size_t nl = std::string::npos;
+  for (size_t i = 0; i < len; ++i) {
+    if (data[i] == '\n') {
+      nl = i;
+      break;
+    }
+  }
+  if (nl == std::string::npos) return h2c_first_line::INCOMPLETE;
+
+  size_t end = nl;
+  if (end > 0 && data[end - 1] == '\r') --end;
+  if (end == 0) return h2c_first_line::NOT_HTTP1;
+
+  // 请求行是 METHOD SP request-target SP HTTP-version。取最后一个空格之后
+  // 那一段当版本记号；没有空格或不是 `HTTP/` 开头都算"不是 h1"。
+  size_t sp = std::string::npos;
+  for (size_t i = end; i > 0; --i) {
+    if (data[i - 1] == ' ') {
+      sp = i - 1;
+      break;
+    }
+  }
+  if (sp == std::string::npos) return h2c_first_line::NOT_HTTP1;
+  const size_t vlen = end - (sp + 1);
+  if (vlen >= 5 && std::memcmp(data + sp + 1, "HTTP/", 5) == 0) {
+    return h2c_first_line::HTTP1;
+  }
+  return h2c_first_line::NOT_HTTP1;
+}
 #endif
 
 /**
@@ -1268,8 +1316,37 @@ void uvcpp_http_server::on_connection_data(uvcpp_tcp_client* client,
   //
   // 排在 `raw_data_hook_` **之后**是有意的：那个钩子的契约是"能看见原始字节、
   // 也能把连接整个接管走"，接管了就不该再有人替它决定协议。
-  if (h2c_enabled() && ctx.parser != nullptr &&
-      ctx.h2c == conn_ctx::h2c_probe_state::PROBING && !client->is_tls()) {
+  if (h2c_enabled() && ctx.parser != nullptr && !client->is_tls() &&
+      (ctx.h2c == conn_ctx::h2c_probe_state::PROBING ||
+       ctx.h2c == conn_ctx::h2c_probe_state::PROBING_LINE)) {
+    // 第一个字节就与前言不符、第一行还没收全：先攒着，等能判断"它是不是一条
+    // 合法 h1 请求行"。这一态只由下面的 `have == 0 && matched == 0` 进入。
+    if (ctx.h2c == conn_ctx::h2c_probe_state::PROBING_LINE) {
+      static const size_t kMaxFirstLine = 8u * 1024u;
+      ctx.h2c_probe.append(data, len);
+      const h2c_first_line kind = classify_h2c_first_line(
+          ctx.h2c_probe.data(), ctx.h2c_probe.size());
+      if (kind == h2c_first_line::INCOMPLETE &&
+          ctx.h2c_probe.size() <= kMaxFirstLine) {
+        return;  // 还没看到行尾，继续攒
+      }
+      if (kind == h2c_first_line::NOT_HTTP1) {
+        // 不是合法 h1 请求行 ⇒ 交回 h2；nghttp2 用 GOAWAY(PROTOCOL_ERROR)
+        // 把"前言不对"说清楚（h2spec 3.5/2）。
+        ctx.h2c = conn_ctx::h2c_probe_state::H2;
+        std::string pending;
+        pending.swap(ctx.h2c_probe);
+        switch_to_h2c(client, pending);  // `ctx` 之后悬垂，下面只剩 return
+        return;
+      }
+      // HTTP/1.x，或者第一行长到超过上限：按 h1 收，攒下的原样补喂。
+      ctx.h2c = conn_ctx::h2c_probe_state::H1;
+      std::string pending;
+      pending.swap(ctx.h2c_probe);
+      ctx.parser->execute(pending.data(), pending.size());
+      return;  // 本段已在 pending 里，不能再落到下面的常规路径
+    }
+
     const size_t have = ctx.h2c_probe.size();
     // `matched` 是**本段里**连着的匹配字节数；`ctx.h2c_probe` 存的是**前面几段**
     // 攒下的。分开数是为了下面"岔了"那条路能一次喂对：那时攒下的字节要按原样
@@ -1313,6 +1390,27 @@ void uvcpp_http_server::on_connection_data(uvcpp_tcp_client* client,
       // 吃到**（这个 `return` 就是"本段到此为止"）。
       ctx.h2c_probe.append(data, len);
       return;
+    }
+
+    // 第一个字节就岔开（本段一个字节都没匹配上前言）时，先看这一行到底是不是
+    // h1。整行没有 `HTTP/<d>.<d>` ⇒ 两条协议都不成立，交回 h2 让 nghttp2 用
+    // GOAWAY(PROTOCOL_ERROR) 收场；行还没收全就先攒到 PROBING_LINE。
+    // 注意 `have > 0` 的岔路（本段前面已经攒过前缀）**不走这里**：那正是
+    // "P" + "OST ..." 这种一条被切开的正常 h1 请求，必须按原路补喂给 llhttp。
+    if (have == 0 && matched == 0) {
+      const h2c_first_line kind = classify_h2c_first_line(data, len);
+      if (kind == h2c_first_line::INCOMPLETE) {
+        ctx.h2c = conn_ctx::h2c_probe_state::PROBING_LINE;
+        ctx.h2c_probe.assign(data, len);
+        return;
+      }
+      if (kind == h2c_first_line::NOT_HTTP1) {
+        ctx.h2c = conn_ctx::h2c_probe_state::H2;
+        std::string pending(data, len);
+        switch_to_h2c(client, pending);  // 同上前提：之后 `ctx` 悬垂
+        return;
+      }
+      // HTTP/1.x：落到下面定案 h1。
     }
 
     // 岔了 ⇒ 定案 h1，此后这条连接上与 h2c 有关的代码一行都不再跑。攒下的那几段
