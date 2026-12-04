@@ -593,6 +593,19 @@ class UVCPP_API uvcpp_h3_connection {
   bool is_peer_bidi(int64_t id) const;
   bool is_peer_uni(int64_t id) const;
 
+  /// 把搭在数据尾巴上的 FIN 再单独递一次给 nghttp3。
+  ///
+  /// nghttp3 的 `nghttp3_conn_read_uni()` 在"类型码恰好是这一读的最后一个
+  /// 字节"时直接返回，**不看 fin**（1.18.0 实测，控制流/QPACK 编解码流都一
+  /// 样）。而这一层的 `fin_delivered` 会把"FIN 已经交过"记成既成事实，于是
+  /// 关键流被对端关掉这件事就吞了。收全的 peer 单向流在 `recv_stream_data()`
+  /// 之后补一次零长度读，把 FIN 单独交给 nghttp3 —— 关键流才会按
+  /// H3_CLOSED_CRITICAL_STREAM 收场（QPACK 4.2、HTTP/3 6.2.1）。
+  ///
+  /// @return 0 = 不需要补或补成功；<0 = nghttp3 的致命错误（已经由会话报过）。
+  int deliver_uni_fin(int64_t stream_id, bool fin, size_t len,
+                      int64_t consumed);
+
   /// 盯一条 CONNECT 流的响应状态（WebTransport 客户端等 2xx）。
   void watch_wt_response(int64_t stream_id,
                          std::function<void(int status, int error)> cb);
