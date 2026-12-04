@@ -30,12 +30,12 @@
      `uvcpp_http_client` / `uvcpp_http_server` 上，web 关掉时它没有使用者。
 - 包含方式：`<http3/uvcpp_h3_common.h>`、`<http3/uvcpp_h3_connection.h>`。
   私有的 `<http3/uvcpp_h3_nghttp3.h>` 与 `<http3/uvcpp_h3_session.h>` **都不安装**
-  （`CMakeLists.txt:3779-3779`）—— 理由见 [§7](#7-典型坑) 第一条。
+  （`CMakeLists.txt:3911-3911`）—— 理由见 [§7](#7-典型坑) 第一条。
 - 两个公开头整段套在 `#if UVCPP_HTTP3_ENABLE` 里，web 层那边新加的
   `listen_quic()` / `set_http3_enabled()` 也是，所以**不开关就一个名字都看不到**。
   这与 `quic/`、`web/`、`ssl/`、`http2/`、`wsdl/` 同档。
 - 开关与依赖：nghttp3 走 FetchContent（`NGHTTP3_VERSION`，`CMakeLists.txt:371-371`），
-  静态链入 `nghttp3_static`（`CMakeLists.txt:3335-3335`）—— 详见
+  静态链入 `nghttp3_static`（`CMakeLists.txt:3467-3467`）—— 详见
   [§5](#5-cmake-接线与那条-check-撞名的坑)。
 
 > 本指南里的签名、默认值、行为都对着当前源码核过。凡是"这一版没做"的地方都明确
@@ -378,8 +378,8 @@ void connect_over_http3(uvcpp_http_client& cli, int udp_port) {
    在 cache 那一层长得一模一样。配置成功的标志是这行 STATUS：
 
    ```
-   nghttp3 integrated (tag=v1.18.0, static)          # CMakeLists.txt:1677-1677
-   Including http3 module in build (nghttp3 v1.18.0) # CMakeLists.txt:2472-2472
+   nghttp3 integrated (tag=v1.18.0, static)          # CMakeLists.txt:1809-1809
+   Including http3 module in build (nghttp3 v1.18.0) # CMakeLists.txt:2604-2604
    ```
 
 2. **依赖用 `FetchContent_Declare` + `Populate` + `add_subdirectory(... EXCLUDE_FROM_ALL)`，
@@ -396,18 +396,28 @@ void connect_over_http3(uvcpp_http_client& cli, int udp_port) {
    推论也一样：`-DFETCHCONTENT_SOURCE_DIR_NGHTTP3=<本地检出>` 之后改了那份检出，
    要删掉 `build*/_deps/uvcpp-nghttp3-src/` 再 configure。
 
+   **同一个副本上还有一组控制流校验补丁（`1.13.2-dev` 起）**，因为 nghttp3 1.18
+   （1.19.0 与 master 至今也未改）在五处与 RFC 9114 不一致：同一个 SETTINGS 标识
+   出现两次被静默接受；控制流上的 `CANCEL_PUSH` 回 `H3_FRAME_UNEXPECTED` 而不是
+   `H3_ID_ERROR`；`MAX_PUSH_ID` 下降回 `H3_FRAME_ERROR` 而不是 `H3_ID_ERROR`；
+   `MAX_PUSH_ID` 的 varint 之后多余字节被忽略；控制流帧长没有上限（声明 1 GiB 的帧
+   照单全收）。补丁只改构建目录副本，`NGHTTP3_VERSION` 仍指向上游 tag，nghttp3 的
+   公开头与 ABI 不变；每处替换都有定位断言，上游改行时配置期报错而不是静默空转。
+   `web_app_h3_http_func` 对五类各有一条真 QUIC 回归（期望关闭码
+   0x0109/0x0108/0x0108/0x0106/0x0107），h3spec 0.1.15 全量 86 例 0 失败、1 pending。
+
 4. **后置断言两条**：`if(NOT TARGET nghttp3_static)` FATAL
-   （`CMakeLists.txt:1739-1739`；**裸目标名，没有 ALIAS**，别去猜
+   （`CMakeLists.txt:1871-1871`；**裸目标名，没有 ALIAS**，别去猜
    `nghttp3::nghttp3_static`），以及把 `POSITION_INDEPENDENT_CODE` 读回来断言
    （`CMakeLists.txt:1600-1600`）—— 后者是"Linux 上 `libuvcpp.so` 链接失败"这件事的成因。
 
 5. **三处编译定义同步**：`cmake/uvcpp_config.h.in` 的 `UVCPP_HTTP3_ENABLE` 段、
    目录级 `add_compile_definitions`、PUBLIC `target_compile_definitions`，
-   外加 `_uvcpp_literal01(UVCPP_HTTP3_ENABLE UVCPP_ENABLE_HTTP3)`（`CMakeLists.txt:2852-2852`）。
+   外加 `_uvcpp_literal01(UVCPP_HTTP3_ENABLE UVCPP_ENABLE_HTTP3)`（`CMakeLists.txt:2984-2984`）。
    四处不一致会以 `#error` 或静默的 ABI 错配收场，`check_config_contract.py` 盯着
    其中一个方向。
 
-6. **链接是 PRIVATE**（`CMakeLists.txt:3335-3335` 的 `$<BUILD_INTERFACE:nghttp3_static>`）：
+6. **链接是 PRIVATE**（`CMakeLists.txt:3467-3467` 的 `$<BUILD_INTERFACE:nghttp3_static>`）：
    nghttp3 的头路径不传播给使用者，所以**功能测试不能** `#include
    <nghttp3/nghttp3.h>`；想知道版本就用 `uvcpp_h3_connection::nghttp3_version()`
    （`src/http3/uvcpp_h3_connection.h:490-490`），它经公开头调用、链接期解析。
@@ -500,7 +510,7 @@ h1 写泵、TCP 的 ALPN 列表与分支 —— **全部不改**。唯一的例�
 
 1. **别指望从公开 h3 头里看到 nghttp3。** `<nghttp3/nghttp3.h>` 只出现在私有的
    `src/http3/uvcpp_h3_nghttp3.h` 里，而它和持有 nghttp3 句柄的
-   `src/http3/uvcpp_h3_session.h` **两个都不安装**（`CMakeLists.txt:3779-3779`）、打包
+   `src/http3/uvcpp_h3_session.h` **两个都不安装**（`CMakeLists.txt:3911-3911`）、打包
    也排除。理由与 quic 那一对逐字相同：一是使用者不该被逼着去配 nghttp3 的搜索
    路径才能 include 一个本库的头；二是 `uvcpp_h3_session.h` 的字段布局直接跟着
    nghttp3 的版本走 —— 一旦漏进公开面，那个版本就变成了本库的 ABI。这处排除与

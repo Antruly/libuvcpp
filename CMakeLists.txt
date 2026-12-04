@@ -1639,6 +1639,138 @@ if(UVCPP_ENABLE_HTTP3)
         file(WRITE "${_uvcpp_nghttp3_src}/CMakeLists.txt" "${_uvcpp_nghttp3_cml}")
       endif()
 
+      # ---------------------------------------------------------------
+      # [uvcpp] H3 控制流校验补丁 —— h3spec 0.1.15 的五个用例
+      # ---------------------------------------------------------------
+      # 这五处都在 nghttp3 1.18 的 `read_control()` /
+      # `nghttp3_conn_on_settings_entry_received()` 里；上游 1.19.0 和 master
+      # 至今也没改（1.19.0 只补了 PRIORITY_UPDATE 的缓冲上限）。
+      #
+      #   1. 同一个 SETTINGS 标识出现两次：源码留着 `TODO Check for
+      #      duplicates`，重复标识被静默接受。RFC 9114 7.2.4 允许按
+      #      H3_SETTINGS_ERROR 处理，h3spec 要求这个错误。
+      #   2. 控制流上的 CANCEL_PUSH 一律回 H3_FRAME_UNEXPECTED；服务端没发过
+      #      MAX_PUSH_ID 时任何 push ID 都不允许，RFC 9114 7.2.3 要求
+      #      H3_ID_ERROR。
+      #   3. MAX_PUSH_ID 下降回 H3_FRAME_ERROR，RFC 9114 7.2.7 要求
+      #      H3_ID_ERROR。
+      #   4. MAX_PUSH_ID 的 varint 之后还有字节时被忽略，RFC 9114 7.1 要求
+      #      H3_FRAME_ERROR。
+      #   5. 控制流帧长没有上限：声明 1 GiB 的帧被照单全收。RFC 9114 7.1
+      #      允许按 H3_EXCESSIVE_LOAD 拒绝，h3spec 的 "MUST NOT buffer an
+      #      over-long frame" 要求这个错误。
+      #
+      # 只改构建目录里的副本（`_deps/uvcpp-nghttp3-src`），`NGHTTP3_VERSION`
+      # 仍指向上游 tag；改的都是库内部实现，nghttp3 的公开头文件与 ABI 不变。
+      # 每个替换都带定位断言：上游改过这些行时配置期直接报错，不会静默空转。
+      set(_uvcpp_nghttp3_hdr "${_uvcpp_nghttp3_src}/lib/nghttp3_conn.h")
+      set(_uvcpp_nghttp3_impl "${_uvcpp_nghttp3_src}/lib/nghttp3_conn.c")
+
+      file(READ "${_uvcpp_nghttp3_hdr}" _uvcpp_h3h)
+      string(REPLACE "\r\n" "\n" _uvcpp_h3h "${_uvcpp_h3h}")
+      string(FIND "${_uvcpp_h3h}" "[uvcpp] settings_ids" _uvcpp_h3hit)
+      if(_uvcpp_h3hit EQUAL -1)
+        set(_uvcpp_h3_h_anchor [[    int64_t max_stream_id_bidi;]])
+        string(FIND "${_uvcpp_h3h}" "${_uvcpp_h3_h_anchor}" _uvcpp_h3hit)
+        if(_uvcpp_h3hit EQUAL -1)
+          message(FATAL_ERROR
+            "nghttp3 补丁没打上：nghttp3_conn.h 里找不到 max_stream_id_bidi 声明")
+        endif()
+        set(_uvcpp_h3_h_repl [[    int64_t max_stream_id_bidi;
+
+    /* [uvcpp] settings_ids are the identifiers already seen in the peer's
+       SETTINGS frame; settings_idlen is the number of used entries. */
+    uint64_t settings_ids[8];
+    size_t settings_idlen;]])
+        string(REPLACE "${_uvcpp_h3_h_anchor}" "${_uvcpp_h3_h_repl}"
+               _uvcpp_h3h "${_uvcpp_h3h}")
+        file(WRITE "${_uvcpp_nghttp3_hdr}" "${_uvcpp_h3h}")
+      endif()
+
+      file(READ "${_uvcpp_nghttp3_impl}" _uvcpp_h3c)
+      string(REPLACE "\r\n" "\n" _uvcpp_h3c "${_uvcpp_h3c}")
+      string(FIND "${_uvcpp_h3c}" "[uvcpp] settings_ids" _uvcpp_h3hit)
+      if(_uvcpp_h3hit EQUAL -1)
+        set(_uvcpp_h3_a1 [[  /* TODO Check for duplicates */]])
+        set(_uvcpp_h3_r1 [[  /* [uvcpp] settings_ids: RFC 9114 7.2.4 says a repeated setting
+     identifier is an error.  Track the identifiers of this SETTINGS frame. */
+  {
+    size_t i;
+
+    for (i = 0; i < conn->rx.settings_idlen; ++i) {
+      if (conn->rx.settings_ids[i] == (uint64_t)ent->id) {
+        return NGHTTP3_ERR_H3_SETTINGS_ERROR;
+      }
+    }
+
+    if (conn->rx.settings_idlen <
+        sizeof(conn->rx.settings_ids) / sizeof(conn->rx.settings_ids[0])) {
+      conn->rx.settings_ids[conn->rx.settings_idlen++] = (uint64_t)ent->id;
+    }
+  }]])
+        string(FIND "${_uvcpp_h3c}" "${_uvcpp_h3_a1}" _uvcpp_h3hit)
+        if(_uvcpp_h3hit EQUAL -1)
+          message(FATAL_ERROR
+            "nghttp3 补丁没打上：nghttp3_conn.c 里找不到重复 SETTINGS 检查的锚点")
+        endif()
+        string(REPLACE "${_uvcpp_h3_a1}" "${_uvcpp_h3_r1}" _uvcpp_h3c "${_uvcpp_h3c}")
+
+        set(_uvcpp_h3_a2 [[      rstate->left = rvint->acc;
+      nghttp3_varint_read_state_reset(rvint);
+
+      if (!(conn->flags & NGHTTP3_CONN_FLAG_SETTINGS_RECVED)) {]])
+        set(_uvcpp_h3_r2 [[      rstate->left = rvint->acc;
+      nghttp3_varint_read_state_reset(rvint);
+
+      /* [uvcpp] Refuse an unbounded control-stream frame (RFC 9114 7.1). */
+      if (rstate->left > (uint64_t)1048576) {
+        return NGHTTP3_ERR_H3_EXCESSIVE_LOAD;
+      }
+
+      if (!(conn->flags & NGHTTP3_CONN_FLAG_SETTINGS_RECVED)) {]])
+        string(FIND "${_uvcpp_h3c}" "${_uvcpp_h3_a2}" _uvcpp_h3hit)
+        if(_uvcpp_h3hit EQUAL -1)
+          message(FATAL_ERROR
+            "nghttp3 补丁没打上：nghttp3_conn.c 里找不到控制帧长度的锚点")
+        endif()
+        string(REPLACE "${_uvcpp_h3_a2}" "${_uvcpp_h3_r2}" _uvcpp_h3c "${_uvcpp_h3c}")
+
+        set(_uvcpp_h3_a3 [[      case NGHTTP3_FRAME_CANCEL_PUSH: /* We do not support push */]])
+        set(_uvcpp_h3_r3 [[      case NGHTTP3_FRAME_CANCEL_PUSH:
+        /* [uvcpp] Without MAX_PUSH_ID no push ID is allowed (RFC 9114
+           7.2.3): report H3_ID_ERROR rather than H3_FRAME_UNEXPECTED. */
+        return conn->local.uni.max_pushes == 0
+                 ? NGHTTP3_ERR_H3_ID_ERROR
+                 : NGHTTP3_ERR_H3_FRAME_UNEXPECTED;]])
+        string(FIND "${_uvcpp_h3c}" "${_uvcpp_h3_a3}" _uvcpp_h3hit)
+        if(_uvcpp_h3hit EQUAL -1)
+          message(FATAL_ERROR
+            "nghttp3 补丁没打上：nghttp3_conn.c 里找不到 CANCEL_PUSH 的锚点")
+        endif()
+        string(REPLACE "${_uvcpp_h3_a3}" "${_uvcpp_h3_r3}" _uvcpp_h3c "${_uvcpp_h3c}")
+
+        set(_uvcpp_h3_a4 [[      if (conn->local.uni.max_pushes > rvint->acc + 1) {
+        return NGHTTP3_ERR_H3_FRAME_ERROR;
+      }]])
+        set(_uvcpp_h3_r4 [[      /* [uvcpp] MAX_PUSH_ID carries exactly one varint (RFC 9114 7.1),
+         and a decreasing value is H3_ID_ERROR (7.2.7). */
+      if (rstate->left != 0) {
+        return NGHTTP3_ERR_H3_FRAME_ERROR;
+      }
+
+      if (conn->local.uni.max_pushes > rvint->acc + 1) {
+        return NGHTTP3_ERR_H3_ID_ERROR;
+      }]])
+        string(FIND "${_uvcpp_h3c}" "${_uvcpp_h3_a4}" _uvcpp_h3hit)
+        if(_uvcpp_h3hit EQUAL -1)
+          message(FATAL_ERROR
+            "nghttp3 补丁没打上：nghttp3_conn.c 里找不到 MAX_PUSH_ID 的锚点")
+        endif()
+        string(REPLACE "${_uvcpp_h3_a4}" "${_uvcpp_h3_r4}" _uvcpp_h3c "${_uvcpp_h3c}")
+
+        file(WRITE "${_uvcpp_nghttp3_impl}" "${_uvcpp_h3c}")
+      endif()
+
       add_subdirectory("${_uvcpp_nghttp3_src}" "${_uvcpp_nghttp3_bin}" EXCLUDE_FROM_ALL)
     endif()
   endfunction()
