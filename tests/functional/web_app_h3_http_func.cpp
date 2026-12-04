@@ -213,11 +213,82 @@ void test_h3_http() {
   t.shutdown();
 }
 
+/// 对端把 QPACK 解码器流"开了就关"：类型码 `0x03` 与 FIN 挤在同一次读里。
+///
+/// nghttp3 1.18 的 `conn_read_uni()` 认完类型码就直接返回，**不看 fin** ——
+/// 若这一层也把"FIN 已交"记成既成事实，关键流被关这件事永远到不了 nghttp3，
+/// QPACK 4.2 / HTTP/3 6.2.1 要求的 H3_CLOSED_CRITICAL_STREAM 就被吞掉。
+/// 判据在线上：服务端必须以 0x0104 收尾整条连接。
+void test_h3_critical_stream_close() {
+  TestApp t;
+  t.build();
+  const int qport = t.start();
+  check(qport > 0, "critical-stream 用例的 QUIC 端点起来（端口 " +
+                       std::to_string(qport) + "）");
+  if (qport <= 0) {
+    t.shutdown();
+    return;
+  }
+
+  uvcpp_loop        loop;
+  uvcpp_ssl_context client_ctx(tls_mode::CLIENT, tls_version::TLS_1_3);
+  client_ctx.set_verify_mode(tls_verify_mode::NONE);
+
+  uvcpp_quic_client client(&loop);
+  client.set_ssl_context(&client_ctx);
+
+  bool connected = false;
+  int  connect_status = 12345;
+  check(client.connect("127.0.0.1", qport, [&](int st) {
+          connected      = true;
+          connect_status = st;
+        }) == 0,
+        "critical-stream 用例 connect 受理");
+  check(uvcpp_test::wait_until(&loop, [&] { return connected; }, kDeadlineMs),
+        "critical-stream 用例握手完成");
+  if (!connected || connect_status != 0) {
+    t.shutdown();
+    return;
+  }
+
+  uvcpp_quic_connection* qc = client.connection();
+  check(qc != nullptr, "握手后 connection() 非空");
+  if (qc == nullptr) {
+    t.shutdown();
+    return;
+  }
+
+  bool closed     = false;
+  int  close_code = 0;
+  uvcpp_quic_connection::callbacks cbs;
+  cbs.on_close = [&](uvcpp_quic_connection&, int code) {
+    closed     = true;
+    close_code = code;
+  };
+  qc->set_callbacks(cbs);
+
+  const int64_t sid = qc->open_stream(false);
+  check(sid >= 0, "开一条单向流（流号 " + std::to_string(sid) + "）");
+  if (sid >= 0) {
+    const char decoder_stream_type = 0x03;  // RFC 9204 §4.2
+    check(qc->write_stream(sid, &decoder_stream_type, 1, true) == 0,
+          "写 0x03 + FIN（类型码与 FIN 同一段）");
+    check(uvcpp_test::wait_until(&loop, [&] { return closed; }, kDeadlineMs),
+          "服务端关闭了连接（没把关键流关闭当无事发生）");
+    check(close_code == 0x0104,
+          "关闭码是 H3_CLOSED_CRITICAL_STREAM（实际 " +
+              std::to_string(close_code) + "）");
+  }
+
+  t.shutdown();
+}
+
 }  // namespace
 
 int main() {
   std::cout << "web_app over HTTP/3 (#58)" << std::endl;
   test_h3_http();
+  test_h3_critical_stream_close();
   if (g_fail != 0) {
     std::cerr << g_fail << " check(s) failed" << std::endl;
     return 1;

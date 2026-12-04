@@ -673,6 +673,7 @@ void uvcpp_h3_connection::on_read(uvcpp_quic_connection& c, int64_t stream_id,
         stream_id, r.data, r.size, r.fin, 0);
     if (!token_alive(life)) return;
     if (n < 0) return;  // 致命，`on_fatal` 已经报过
+    if (deliver_uni_fin(stream_id, r.fin, r.size, n) < 0) return;
     pump_closes();
     if (!token_alive(life)) return;
     flush();
@@ -1271,6 +1272,25 @@ bool uvcpp_h3_connection::is_peer_uni(int64_t id) const {
   return server_side_ ? ((id & 0x3) == 2) : ((id & 0x3) == 3);
 }
 
+int uvcpp_h3_connection::deliver_uni_fin(int64_t stream_id, bool fin,
+                                         size_t len, int64_t consumed) {
+  // 只补"FIN 搭在数据尾巴上、且这一读把它吃干净"的那一种形状：
+  //   - 单独一个零长度 FIN 走 `PEER_CLOSED` 那条路，本来就不会丢；
+  //   - 没吃干净说明还有字节留在 nghttp3 外面，先补 FIN 会把长度说谎。
+  if (!fin || len == 0 || consumed < 0 ||
+      static_cast<size_t>(consumed) != len) {
+    return 0;
+  }
+  if (!is_peer_uni(stream_id)) return 0;
+
+  // 见头文件 `deliver_uni_fin()`：nghttp3 在认完类型码之后直接返回，没看
+  // fin。这里补的那一次零长度读才会走到 `read_uni()` 的
+  // `if (fin) return NGHTTP3_ERR_H3_CLOSED_CRITICAL_STREAM;`。
+  const int64_t n =
+      session_->recv_stream_data(stream_id, nullptr, 0, true, 0);
+  return n < 0 ? static_cast<int>(n) : 0;
+}
+
 int uvcpp_h3_connection::route_new_stream(int64_t id, const char* data,
                                           size_t len, bool fin) {
   if (streams_.find(id) != streams_.end()) return 0;  // 已登记：照旧
@@ -1289,7 +1309,9 @@ int uvcpp_h3_connection::route_new_stream(int64_t id, const char* data,
       if (!is_wt) {
         stream_rec& s = stream_of(id);
         if (fin) s.fin_delivered = true;
-        if (session_->recv_stream_data(id, data, len, fin, 0) < 0) return -1;
+        const int64_t n = session_->recv_stream_data(id, data, len, fin, 0);
+        if (n < 0) return -1;
+        if (deliver_uni_fin(id, fin, len, n) < 0) return -1;
         return 1;
       }
     }
@@ -1334,10 +1356,13 @@ int uvcpp_h3_connection::route_new_stream(int64_t id, const char* data,
     wt_probes_.erase(it);
     stream_rec& s = stream_of(id);
     if (pfin) s.fin_delivered = true;
-    if (session_->recv_stream_data(id, payload.data(), payload.size(), pfin,
-                                   0) < 0) {
+    const size_t   plen = payload.size();
+    const int64_t  n = session_->recv_stream_data(id, payload.data(), plen,
+                                                  pfin, 0);
+    if (n < 0) {
       return -1;  // 致命：`on_fatal` 已经报过
     }
+    if (deliver_uni_fin(id, pfin, plen, n) < 0) return -1;
     return 1;
   }
 
