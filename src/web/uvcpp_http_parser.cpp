@@ -161,7 +161,10 @@ size_t uvcpp_http_parser::execute(const char* data, size_t len) {
     state_ = http_parser_state::HEADER;
   }
 
+  exec_begin_ = data;
   llhttp_errno_t err = llhttp_execute(raw_p(raw_parser_), data, len);
+  if (len > 0) prev_input_byte_ = data[len - 1];
+  exec_begin_ = nullptr;
 
   if (err == HPE_OK) {
     // Check if message is complete (body fully received)
@@ -470,6 +473,18 @@ int uvcpp_http_parser::ll_on_header_field(llhttp_t* p, const char* at, size_t le
 
 int uvcpp_http_parser::ll_on_header_value(llhttp_t* p, const char* at, size_t len) {
   auto* self = self_from_llhttp(p);
+  // RFC 9112 §5.1: obs-fold（头值续行以 SP/HTAB 开头）必须拒绝，除非
+  // 调用方明确知道怎么把它拼回一个值。llhttp 默认接受它，并把续段作为
+  // 同一字段的第二个 value 回调；这里只看“开头是否是 CRLF 后的空白”。
+  // 普通 `X:  value` 的第二个空格前面是冒号后的空格，不是 LF，不会误判。
+  if (len > 0 && (at[0] == ' ' || at[0] == '\t')) {
+    const bool after_crlf =
+        (self->exec_begin_ != nullptr && at > self->exec_begin_ &&
+         at[-1] == '\n') ||
+        (self->exec_begin_ != nullptr && at == self->exec_begin_ &&
+         self->prev_input_byte_ == '\n');
+    if (after_crlf) return 1;  // non-zero => llhttp parse error => 400
+  }
   self->cur_header_value_.append(at, len);
   self->header_bytes_ += len;
   if (self->check_header_limit() != 0) return 1;

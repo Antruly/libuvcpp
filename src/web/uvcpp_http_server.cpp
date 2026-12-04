@@ -1490,6 +1490,29 @@ void uvcpp_http_server::on_request_complete(uvcpp_tcp_client* client) {
   ctx.stream_view_built = false;
   req.body.clone(ctx.body_buf);
 
+  // RFC 9112 §3.2.4: `*` is only valid as the request-target of OPTIONS.
+  // llhttp parses it as an ordinary URL, so without this branch the router
+  // answers 404 and leaves the connection open; both are wrong for GET/CONNECT.
+  if (req.url == "*") {
+    if (req.method == http_method::HTTP_OPTIONS) {
+      uvcpp_http_response resp =
+          uvcpp_http_response::make(http_status::NO_CONTENT, "", 0);
+      send_response(client, resp);
+    } else {
+      reject_early(ctx, client, http_status::BAD_REQUEST,
+                   /*message_will_complete=*/false);
+    }
+    return;
+  }
+
+  // This server is an origin server, not a CONNECT proxy (RFC 9110 §9.3.6).
+  // A CONNECT request must not be routed as if its authority were a path.
+  if (req.method == http_method::HTTP_CONNECT) {
+    reject_early(ctx, client, http_status::METHOD_NOT_ALLOWED,
+                 /*message_will_complete=*/false);
+    return;
+  }
+
   // Capture what send_response() needs later: for a deferred response the
   // parser is reset (and its headers replaced) before the response is sent,
   // so these cannot be read back off the parser at send time.
