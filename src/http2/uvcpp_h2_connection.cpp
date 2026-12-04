@@ -241,13 +241,13 @@ void uvcpp_h2_connection::sniff_raw_frames(const char* data, size_t len) {
     }
 
     if (type == 6 /* PING */ && (length != 8 || sid != 0)) {
-      raw_abort_ = true;
-    } else if (type == 7 /* GOAWAY */) {
-      // The peer is tearing down; there is nothing useful left to answer.
-      // Closing here gives h2spec the connection close it expects instead of
-      // waiting for its PING timeout.
+      // An invalid PING is a connection error; h2spec expects the TCP
+      // connection to close, not merely a GOAWAY.
       raw_abort_ = true;
     }
+    // Do not abort on GOAWAY here: the application still needs nghttp2's
+    // on_frame_recv callback (peer_goaway state, in-flight stream accounting).
+    // The session layer owns the graceful close.
 
     raw_frame_buf_.erase(0, 9u + length);
   }
@@ -326,10 +326,21 @@ int uvcpp_h2_connection::feed(const char* data, size_t len) {
   std::shared_ptr<uvcpp_h2_session> self = session_;
   const std::shared_ptr<char>       life = alive_token();
 
+  sniff_raw_frames(data, len);
+  if (raw_abort_) {
+    finish_close();
+    return 0;
+  }
   const int rv = self->recv(data, len);
 
   if (!token_alive(life)) return rv;
   if (closed_) return rv;
+  if (rv == -903) {
+    // Same raw GOAWAY as the on_read path; the h2c probe's first bytes come
+    // through this entry before nghttp2 has seen the preface.
+    queue_raw_goaway(1 /* PROTOCOL_ERROR */);
+    flush();
+  }
   if (rv != 0) return rv;  // `recv()` 里的 `on_fatal` 已经走过 `shutdown()`
 
   flush();
