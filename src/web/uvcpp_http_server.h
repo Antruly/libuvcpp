@@ -1164,15 +1164,22 @@ class UVCPP_API uvcpp_http_server {
      * - @ref H1：比岔了。此后这条连接上与 h2c 有关的代码一行都不再跑。
      * - @ref H2：24 字节全中。此刻 `conn_ctx` 会被整个换掉（见
      *   `switch_to_h2c()`），所以这个态只在不换表那条路上（单测直接观察）有意义。
+     * - @ref PROBING_LINE：**第一个字节**就与前言不符，且这一行还没收全。这不是
+     *   在两者之间猜：第一个字节已经排除了 h2 前言，此时唯一还能判的是"它是不是
+     *   一条合法的 h1 请求行"。整行收全后：有 `HTTP/<d>.<d>` 版本记号 ⇒ @ref H1，
+     *   没有 ⇒ 交回 h2（nghttp2 会按前言错误回 GOAWAY(PROTOCOL_ERROR)，见
+     *   `classify_h2c_first_line()`）。攒的内容仍在 @ref h2c_probe 里。
      *
      * 只有 `set_h2c_enabled(true)` 且**明文**连接才会离开 @ref PROBING —— 默认
      * 配置下这个字段恒为 @ref PROBING 且没人读它。
      */
-    enum class h2c_probe_state { PROBING, H1, H2 };
+    enum class h2c_probe_state { PROBING, PROBING_LINE, H1, H2 };
     h2c_probe_state h2c = h2c_probe_state::PROBING;
 
     /**
-     * @brief @ref PROBING 期间攒下的字节，长度 `0..23`。
+     * @brief @ref PROBING / @ref PROBING_LINE 期间攒下的字节。
+     *
+     * @ref PROBING 下长度 `0..23`；@ref PROBING_LINE 下是尚未收全的第一行（有上限）。
      *
      * 必须攒：TCP 会把 24 字节前言切成任意几段（`"PRI * HT"` + `"TP/2.0\r\n\r\nSM\r\n\r\n"`
      * 是合法的到达方式），而"比岔了"的那一刻得把**前面几段**按原样补喂给解析器

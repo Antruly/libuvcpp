@@ -152,6 +152,16 @@ void uvcpp_h2_connection::queue_raw_rst(int32_t stream_id, uint32_t error_code) 
   out_.append(f, sizeof(f));
 }
 
+void uvcpp_h2_connection::queue_raw_ping_ack(const unsigned char* opaque) {
+  char f[17];
+  f[0] = 0; f[1] = 0; f[2] = 8;              // payload length
+  f[3] = 6;                                   // PING
+  f[4] = 0x01;                                // ACK
+  f[5] = f[6] = f[7] = f[8] = 0;              // stream id 0
+  std::memcpy(f + 9, opaque, 8);
+  out_.append(f, sizeof(f));
+}
+
 void uvcpp_h2_connection::queue_raw_goaway(uint32_t error_code) {
   char f[17];
   f[0] = 0; f[1] = 0; f[2] = 8;              // payload length
@@ -246,6 +256,19 @@ void uvcpp_h2_connection::sniff_raw_frames(const char* data, size_t len) {
       queue_raw_rst(sid, 5 /* STREAM_CLOSED */);
     }
 
+    if (type == 7 /* GOAWAY */) {
+      // 对端在道别。此后 nghttp2 在没有活跃流时会把 want_read 置 0 并压掉
+      // PING ACK（`session_is_closing()`）；h2spec generic/3.8/1 与 http2/7/1
+      // 的验收是“PING ACK **或** 连接关闭”，所以 ACK 必须由原始层补。
+      peer_goaway_seen_ = true;
+    }
+    if (type == 6 /* PING */ && length == 8 && sid == 0) {
+      const bool ack = (p[4] & 0x01u) != 0;
+      if (!ack && peer_goaway_seen_ && session_ &&
+          session_->stream_count() == 0) {
+        queue_raw_ping_ack(p + 9);
+      }
+    }
     if (type == 6 /* PING */ && (length != 8 || sid != 0)) {
       // An invalid PING is a connection error; h2spec expects the TCP
       // connection to close, not merely a GOAWAY.
@@ -295,26 +318,19 @@ void uvcpp_h2_connection::on_read(uvcpp_tcp_client&, const net_read_result& r) {
   if (closed_) return;
 
   if (rv != 0) {
-    // `nghttp2` 对坏客户端前言只返回 -903，不排 GOAWAY；探针要看到
-    // GOAWAY(PROTOCOL_ERROR) 或干净的关闭，缺这一帧就只剩 unexpected EOF。
-    if (rv == -903) {
-      queue_raw_goaway(1 /* PROTOCOL_ERROR */);
-      flush();
-    }
-    // `recv()` 内部的 on_fatal 已经走过 shutdown()，这里不重复动作。
+    // `recv()` 内部的 on_fatal 已经走过 `shutdown()`：致命会话的 GOAWAY
+    // 由那条路直接排进 `out_`（`session_->last_error() < 0` 时走原始帧），
+    // 这里不重复动作。
     return;
   }
   flush();
 
-  // 对端发来**合法** GOAWAY 之后，nghttp2 在没有活跃流时会把 `want_read()`
-  // 置 0 并压掉 PING ACK（见 `session_is_closing()`）—— 此时按它的契约关
-  // 连接：h2spec 3.8.1/7.1 的判据是“PING ACK 或连接关闭”，不关就只剩超时。
-  // 只对服务端会话这样做：客户端收到服务端的 GOAWAY 时必须保留连接与在飞
-  // 响应（`peer_goaway_*` 由会话层记录，关连接是调用方的事）。
-  if (server_side_ && self->peer_goaway_received() && !self->want_read()) {
-    shutdown();
-    return;
-  }
+  // 对端发来**合法** GOAWAY 之后**不在这里关连接**。对端紧接着通常会发一个
+  // PING（h2spec generic/3.8/1、http2/7/1 就是 GOAWAY + PING 两次写）：立刻
+  // close 会让晚一步到达的 PING 撞上已关闭的 fd，内核回 RST，对端读到
+  // `connection reset by peer` —— 实测同一棵树三次跑会出现两次失败、一次通过。
+  // 正确的收尾是：留在读状态，由 `sniff_raw_frames()` 在原始层补 PING ACK；
+  // 对端收到 ACK 后自己关连接，读回调的 EOF 再走 `notify_disconnect()`。
 
   // `recv()` 里就能结算掉一批 `done`：对端一个 RST_STREAM / GOAWAY 打过来，
   // 会话会把那条流还没上线的块整体作废（`cancel_stream_out`），而**一个字节都
@@ -351,20 +367,11 @@ int uvcpp_h2_connection::feed(const char* data, size_t len) {
 
   if (!token_alive(life)) return rv;
   if (closed_) return rv;
-  if (rv == -903) {
-    // Same raw GOAWAY as the on_read path; the h2c probe's first bytes come
-    // through this entry before nghttp2 has seen the preface.
-    queue_raw_goaway(1 /* PROTOCOL_ERROR */);
-    flush();
-  }
   if (rv != 0) return rv;  // `recv()` 里的 `on_fatal` 已经走过 `shutdown()`
 
   flush();
-  if (server_side_ && self->peer_goaway_received() && !self->want_read()) {
-    // 与 `on_read()` 同一条规则：合法 GOAWAY + 没有活跃流 = 会话已收口。
-    shutdown();
-    return 0;
-  }
+  // 与 `on_read()` 同一条规则：对端 GOAWAY 之后不在这里关连接，PING ACK 由
+  // `sniff_raw_frames()` 补发，连接留给对端关（它已经道别）。
   run_completed();
   return 0;
 }
@@ -391,10 +398,16 @@ int uvcpp_h2_connection::flush() {
   // 连接上（`out_hint_` 归零，回到几何增长，行为只会退化不会错）。
   if (out_hint_ > 0) out_.reserve(out_.size() + out_hint_);
 
-  const int rv = session_->drain(out_, k_max_drain_batch);
-  if (rv != 0) {
-    shutdown();
-    return rv;
+  // `mem_recv2()` 返回过致命错误之后，nghttp2 的契约是除 `session_del()` 外
+  // **不许再调用任何函数** —— `mem_send2` 也不行。收尾帧（GOAWAY）已经由
+  // `shutdown()` 直接排进 `out_`，这里跳过 drain 只发那一批。
+  int rv = 0;
+  if (session_->last_error() >= 0) {
+    rv = session_->drain(out_, k_max_drain_batch);
+    if (rv != 0) {
+      shutdown();
+      return rv;
+    }
   }
   if (out_.empty()) {
     if (close_after_flush_) finish_close();
@@ -605,6 +618,10 @@ int uvcpp_h2_connection::begin_goaway() {
   // 由 `goaway_sent_` 说了算 —— 而 `close_now()` 那种"立刻关"是 `closed_`。
   if (closed_ || goaway_sent_) return 0;
   goaway_sent_ = true;
+  if (session_->last_error() < 0) {
+    queue_raw_goaway(session_->goaway_code());
+    return flush();
+  }
   const int rv = session_->submit_goaway(session_->goaway_code(), std::string());
   if (rv != 0) return rv;
   return flush();
@@ -619,7 +636,13 @@ void uvcpp_h2_connection::shutdown() {
   if (!goaway_sent_) {
     // 码从会话上取，不是写死的 NO_ERROR：被控制帧令牌桶拦下来时它会是
     // `ENHANCE_YOUR_CALM`，写死就把那个信号抹成了"我们自己正常退出"。
-    session_->submit_goaway(session_->goaway_code(), std::string());
+    if (session_->last_error() < 0) {
+      // `mem_recv2()` 致命之后不能再碰 nghttp2；直接组原始 GOAWAY。h2spec
+      // 3.5/2 的非法前言就是这一格。
+      queue_raw_goaway(session_->goaway_code());
+    } else {
+      session_->submit_goaway(session_->goaway_code(), std::string());
+    }
     goaway_sent_ = true;
   }
   close_after_flush_ = true;

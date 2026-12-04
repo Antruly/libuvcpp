@@ -239,6 +239,8 @@ class UVCPP_API uvcpp_h2_connection {
   void sniff_raw_frames(const char* data, size_t len);
   void queue_raw_rst(int32_t stream_id, uint32_t error_code);
   void queue_raw_goaway(uint32_t error_code);
+  /// 对端 GOAWAY 之后 nghttp2 不再处理入站 PING，ACK 由原始层补发。
+  void queue_raw_ping_ack(const unsigned char* opaque);
 
   /**
    * @brief 跑掉会话里已经可以结算的 `done`。
@@ -283,8 +285,10 @@ class UVCPP_API uvcpp_h2_connection {
   std::string raw_frame_buf_;
   /// 原始层看到的每流 WINDOW_UPDATE 增量和（判断 2^31-1 溢出用）。
   std::map<int32_t, uint64_t> raw_window_increase_;
-  /// 原始层判定的“立即关闭”：invalid PING / 对端 GOAWAY 不需要再进 nghttp2。
+  /// 原始层判定的“立即关闭”：格式非法的 PING 走这条路。
   bool raw_abort_ = false;
+  /// 原始层看到过对端 GOAWAY；之后的 PING 需要由原始层补 ACK。
+  bool peer_goaway_seen_ = false;
 
   std::string  out_;
   /// 上一批帧有多少字节 —— 只当 `out_` 的 `reserve` 提示用，不参与任何语义。
