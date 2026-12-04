@@ -560,7 +560,10 @@ int quic_session::setup_tls(uvcpp_ssl_context* ssl_ctx, bool is_server,
   // 选择逻辑吃掉。
   if (!alpn.empty() && is_server) {
     if (!ssl_ctx->has_alpn_select()) {
-      (void)ssl_ctx->set_alpn_select_protos(alpn);
+      // QUIC 必须协商出 ALPN（RFC 9001 §8.1）：客户端宣告的名单与本端没有
+      // 交集时要回 fatal `no_application_protocol`，不能像 TCP TLS 那样
+      // 以"没有 ALPN"继续握手 —— 那样的连接没有任何协议可跑。
+      (void)ssl_ctx->set_alpn_select_protos(alpn, alpn_mismatch::FATAL);
     }
   }
 

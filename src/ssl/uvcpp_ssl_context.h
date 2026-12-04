@@ -184,16 +184,23 @@ class UVCPP_API uvcpp_ssl_context {
   /**
    * @brief 服务端：给出可选的协议名并安装选择回调。
    *
-   * **挑不中时回调返回 `SSL_TLSEXT_ERR_NOACK`，不是 fatal。** 这正是"不带 ALPN
-   * 的 HTTP/1.1 客户端照常握手成功、由上层回落 h1"的实现方式；写成 fatal 会让
-   * 所有老客户端连握手都完不成。无扩展、有扩展但无交集都走这条路。
+   * @param protos      本端支持的协议名，顺序即优先级。
+   * @param on_mismatch 客户端宣告了名单但与本端**无交集**时的行为：
+   *                    `alpn_mismatch::NOACK`（默认）不选协议、握手继续 ——
+   *                    这正是"不带 ALPN 或只报 http/1.1 的客户端照常握手成功、
+   *                    由上层回落 h1"的实现方式；`alpn_mismatch::FATAL` 回
+   *                    fatal `no_application_protocol` alert（RFC 7301 §3.2），
+   *                    QUIC 必须用这一档（RFC 9001 §8.1：ALPN 是强制协商项）。
+   *                    客户端**没带** ALPN 扩展时 OpenSSL 不回调，两种档位都
+   *                    不受影响。
    *
    * **请在开始 accept 之前调**：回调是注册在 `SSL_CTX` 上的（OpenSSL 没有
    * per-`SSL` 的"选择回调"），名单本体就是本对象的一个成员 —— 一边握手一边
    * 改名单，等于让回调读一个正在被覆盖的 `std::string`。同一份名单重复调是
    * 幂等的，直接返回、不碰 OpenSSL。
    */
-  void set_alpn_select_protos(const std::vector<std::string>& protos);
+  void set_alpn_select_protos(const std::vector<std::string>& protos,
+                              alpn_mismatch on_mismatch = alpn_mismatch::NOACK);
 
   // -------------------------------------------------------------------
   // SNI（服务端虚拟主机 / 多域名证书）
@@ -269,6 +276,10 @@ class UVCPP_API uvcpp_ssl_context {
 
   /// SNI 取证书：OpenSSL 的 servername 回调（注册在 `ctx_` 上）。
   static int sni_select_cb(ssl_st* ssl, int* al, void* arg);
+  /// ALPN 选择回调（注册在 `ctx_` 上，arg 是 `this`）。
+  static int alpn_select_cb(ssl_st* ssl, const unsigned char** out,
+                            unsigned char* outlen, const unsigned char* in,
+                            unsigned int inlen, void* arg);
   /// 按名字查一张替代 `SSL_CTX`（精确优先，其次一层通配）。
   ssl_ctx_st* find_sni_ctx(const std::string& host) const;
 
@@ -281,8 +292,10 @@ class UVCPP_API uvcpp_ssl_context {
   tls_verify_mode verify_mode_ = tls_verify_mode::NONE;
   int status_ = TLS_CTX_NONE;
   std::string last_error_;
-  // 选择回调通过 arg 拿到的是这个成员的地址，所以它必须活得和 ctx_ 一样久。
+  // 选择回调通过 arg 拿到的是 `this`，所以名单必须活得和 ctx_ 一样久。
   std::string alpn_select_wire_;
+  /// 无交集时是否回 fatal `no_application_protocol`（见 `set_alpn_select_protos`）。
+  bool alpn_select_fatal_ = false;
 
   /// SNI 名字（小写）→ 一套**独立**的服务端上下文。默认证书不在表里。
   std::map<std::string, uvcpp_ssl_context*> sni_ctxs_;
