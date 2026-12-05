@@ -21,16 +21,19 @@
 
 ## v1.14.0 重点 (Highlights)
 
-> **状态：1.14.0。** 本版是合规与稳定性版本：HTTP/1.1、HTTP/2、HTTP/3 与
+> **状态：1.14.0 发布版。** 本版是合规与稳定性版本：HTTP/1.1、HTTP/2、HTTP/3 与
 > WebSocket 四类套件失败按 RFC 逐条修掉，QPACK 编码端动态表策略可配，
-> PostgreSQL 原生异步池热路径改为分片无锁队列。本地 h2spec 2.6.0 为
-> 146 例 145 过 / 1 skip / 0 失败，h3spec 0.1.15 为 86 例 85 过 / 1 pending /
-> 0 失败且服务器全程存活。
+> PostgreSQL 原生异步池热路径改为分片无锁队列。官方合规复核四项全绿：
+> H/1.1 159/159、H/2 146/146、H/3 85/85、WebSocket 244/244，0 失败、无崩溃；
+> 本地 h2spec 2.6.0 146 例 145 过 / 1 skip，h3spec 0.1.15 服务器全程存活。
 
 - **HTTP/1.1**：`obs-fold` 续行在 header-value 回调里回 400，拆包读取跨
   `execute()` 边界时同样判；asterisk-form 只接受 `OPTIONS *`（204），
   `GET *` 等 origin 方法回 400；`CONNECT` 到源服务器回 405。原始探针结果
   obs-fold 400 / `GET *` 400 / `OPTIONS *` 204 / `CONNECT` 405。
+- **HTTP/1.1 首行跨读**：h2c 先验知识分流把第一行攒在探测态时，超长 URL 与
+  超长方法在补喂 llhttp 后按 414 / 400 立即收尾（此前不检查上限与解析错误，
+  连接会挂到闲置清扫，线上探针读不到任何字节）。
 - **WebSocket**：close 载荷 0 字节是正常关闭，回帧保持零载荷；长度 1 或状态码
   非法回 `1002`，reason 非 UTF-8 回 `1007`。收到 close 后不再把后续
   DATA/PING/close 交给应用，也不再触发第二个关闭回调。
