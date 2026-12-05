@@ -1569,6 +1569,8 @@ class UVCPP_API uvcpp_http_server {
     struct h3_stream_state {
       std::string accept_encoding;  ///< 派发时从这条流自己的请求头里取
       bool        is_head = false;  ///< 这条流是 HEAD
+      /// 这条流是否真的提交过响应（诊断用；不参与协议逻辑）。
+      bool        response_sent = false;
     };
     std::map<int64_t, h3_stream_state> h3_streams;
   };

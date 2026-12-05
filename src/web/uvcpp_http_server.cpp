@@ -3389,7 +3389,18 @@ void uvcpp_http_server::on_quic_connection(uvcpp_quic_connection* conn) {
     // 就什么都不做 —— 那一整格连同表项一起没了。
     std::map<uvcpp_quic_connection*, quic_ctx>& t = quic_ctxs_here();
     std::map<uvcpp_quic_connection*, quic_ctx>::iterator it = t.find(conn);
-    if (it != t.end()) it->second.h3_streams.erase(info.stream_id);
+    if (it != t.end()) {
+      std::map<int64_t, quic_ctx::h3_stream_state>::iterator sit =
+          it->second.h3_streams.find(info.stream_id);
+      if (sit != it->second.h3_streams.end() && !sit->second.response_sent) {
+        std::fprintf(stderr,
+                     "[uvcpp_http_server] h3 stream %lld closed without a "
+                     "response (rx_error=%d tx_error=%d)\n",
+                     static_cast<long long>(info.stream_id),
+                     info.rx_error ? 1 : 0, info.tx_error ? 1 : 0);
+      }
+      it->second.h3_streams.erase(info.stream_id);
+    }
   };
   cbs.on_error = [](uvcpp_h3_connection&, int code) {
     // h3 层收到致命错误之后**会自己把 QUIC 连接关掉**（那是唯一正确的动作，
@@ -3560,7 +3571,19 @@ int uvcpp_http_server::send_h3_response(uvcpp_quic_connection* conn,
   // 要不要关连接"这回事。
   // `out.trailers` 由 `send_response()` 在抽干 body reader **之前**提交 ——
   // 那里是唯一还来得及的时机（见它的注释）。
-  return h3->send_response(out, /*omit_body=*/is_head);
+  const int send_rc = h3->send_response(out, /*omit_body=*/is_head);
+  if (send_rc == 0) {
+    std::map<int64_t, quic_ctx::h3_stream_state>::iterator sit =
+        it->second.h3_streams.find(stream_id);
+    if (sit != it->second.h3_streams.end()) sit->second.response_sent = true;
+  } else {
+    std::fprintf(stderr,
+                 "[uvcpp_http_server] h3 response submit failed: stream=%lld "
+                 "status=%d rc=%d\n",
+                 static_cast<long long>(stream_id),
+                 static_cast<int>(resp.status_code), send_rc);
+  }
+  return send_rc;
 }
 
 void uvcpp_http_server::remove_h3_ctx(uvcpp_quic_connection* conn) {
