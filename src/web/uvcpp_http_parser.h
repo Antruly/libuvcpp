@@ -410,6 +410,16 @@ class UVCPP_API uvcpp_http_parser {
   std::string  cur_header_name_;
   std::string  cur_header_value_;
 
+  /// 当前一次 `execute()` 的输入范围；`ll_on_header_value` 用它判断
+  /// “这个值的第一个字节是不是紧跟在 CRLF 后面”，也就是 obs-fold。
+  /// llhttp 会把折行当成同一个头值的续段（值以空格/制表符开头），
+  /// 但普通头值在冒号后的空格之后也可能以空格开头，单看值本身分不开。
+  const char* exec_begin_ = nullptr;
+
+  /// stream 上上一个输入字节。折行恰好落在两次 `execute()` 的边界时，
+  /// `at == exec_begin_`，只能靠这个字节判断它是 CRLF 之后的第一段。
+  char prev_input_byte_ = 0;
+
   // Last chunk size (for on_chunk_header callback)
   size_t last_chunk_size_ = 0;
 

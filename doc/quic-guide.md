@@ -42,7 +42,7 @@
 - 包含方式：`<quic/uvcpp_quic_client.h>`、`<quic/uvcpp_quic_server.h>`、
   `<quic/uvcpp_quic_connection.h>`、`<quic/uvcpp_quic_common.h>`。私有的
   `<quic/uvcpp_quic_ngtcp2.h>` 与 `<quic/uvcpp_quic_session.h>` **都不安装**
-  （`CMakeLists.txt:3756-3756`）—— 理由见 [§7](#7-典型坑) 第一条。
+  （`CMakeLists.txt:3888-3888`）—— 理由见 [§7](#7-典型坑) 第一条。
 - 四个公开头**全部**整段套在 `#if UVCPP_QUIC_ENABLE` 里，所以**不开关就一个类都
   看不到**。这与 `web/`、`ssl/`、`http2/`、`http3/`、`wsdl/` 同档。
 
@@ -181,7 +181,7 @@ PMTUD 会把 path MTU 从 1200 抬到 1444：设大了协议栈**切在包中间
 刚开始时报的是 `10 × max_udp_payload_size` = 12000（`ngtcp2:lib/ngtcp2_cc.c:53` 覆盖掉了
 `ngtcp2:lib/ngtcp2_conn.c:923` 那个 64 KiB），然后随 PMTUD 上抬。缓冲要是按**当前值**开，
 聚合就被压在 8 个包上下（本机实测过这个形状）。开成 64 KiB 上限（`kGsoBufLen`，
-`src/quic/uvcpp_quic_session.cpp:143`），让 ngtcp2 自己那条 `ngtcp2_min(buflen,
+`src/quic/uvcpp_quic_session.cpp:144`），让 ngtcp2 自己那条 `ngtcp2_min(buflen,
 send_quantum)`（`ngtcp2:lib/ngtcp2_conn.c:14304`）去限才是对的形状。下限仍是 `kDatagramBufLen`：
 agg2 里有 `assert(buflen >= path_max_udp_payloadlen)`。
 
@@ -194,7 +194,7 @@ agg2 里有 `assert(buflen >= path_max_udp_payloadlen)`。
 建 socket 的 —— `uv_udp_init`（AF_UNSPEC）之后 `handle->socket` 还是
 `INVALID_SOCKET`，这时 `uv_fileno` 返回 `UV_EBADF`，`setsockopt` 无从谈起。本机实测：
 bind 前 `fileno rc=-4083 sock=-1`，bind 后 `rc=0 sock=628`。所以探测点落在
-`init_client()`/`init_server()` 的末尾（`setup_gso()`，`src/quic/uvcpp_quic_session.cpp:1192`），
+`init_client()`/`init_server()` 的末尾（`setup_gso()`，`src/quic/uvcpp_quic_session.cpp:1259`），
 不是建对象的时候。
 
 **坑二：`setsockopt` 成功 ≠ 协议栈真会切。** 本机实测 512…65483 **全都返回成功**，
@@ -256,7 +256,7 @@ nghttp2 / zlib / pugixml 的用法一致。
 
 ```
 ngtcp2 integrated (tag=v1.25.0, static)          # CMakeLists.txt:1117-1117
-Including quic module in build (ngtcp2 v1.25.0)  # CMakeLists.txt:2449-2449
+Including quic module in build (ngtcp2 v1.25.0)  # CMakeLists.txt:2581-2581
 ```
 
 > **只 grep `CMakeCache.txt` 是不够的。** 三条降级用的都是**普通变量**
@@ -644,7 +644,7 @@ if (conn.stats(st)) {
 
 1. **别指望从公开头里看到 ngtcp2。** `<ngtcp2/ngtcp2.h>` 只出现在私有的
    `src/quic/uvcpp_quic_ngtcp2.h` 里，而它和持有 ngtcp2 句柄的
-   `src/quic/uvcpp_quic_session.h` **两个都不安装**（`CMakeLists.txt:3756-3756`）、打包
+   `src/quic/uvcpp_quic_session.h` **两个都不安装**（`CMakeLists.txt:3888-3888`）、打包
    也被排除。理由有两条：一是使用者不该被逼着去配 ngtcp2 的搜索路径才能 include
    一个本库的头；二是 `uvcpp_quic_session.h` 的成员里就有 `ngtcp2_conn*`、`SSL*`、
    `ngtcp2_path_storage`，它的字段布局直接跟着 ngtcp2 的版本走 —— 一旦漏进公开面，
@@ -658,8 +658,8 @@ if (conn.stats(st)) {
    调用，符号在链接期解析，照样证明 ngtcp2 真被链上。
 
 3. **`src/quic/` 的源文件被 `list(FILTER … EXCLUDE REGEX "src/quic/")` 排除**
-   （`CMakeLists.txt:2444-2444`，头文件那一条在 `:2228`），而且"开了 QUIC 但目录是空的"
-   会**当场 FATAL**（`CMakeLists.txt:2458-2458`）。后者防的是一棵树同时骗过三道看起来
+   （`CMakeLists.txt:2576-2576`，头文件那一条在 `:2228`），而且"开了 QUIC 但目录是空的"
+   会**当场 FATAL**（`CMakeLists.txt:2590-2590`）。后者防的是一棵树同时骗过三道看起来
    很像门禁的东西：cache 里 `QUIC=ON`、日志里有 `ngtcp2 integrated`、编译也过 ——
    而 `src/quic/` 一个 `.cpp` 都没有，**零行 QUIC 代码被编译过**。"没测"必须表现为
    **失败**，不是表现为**通过**。

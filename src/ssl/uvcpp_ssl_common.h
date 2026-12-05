@@ -91,6 +91,16 @@ struct tls_cert_info {
 // ALPN
 // =========================================================================
 
+/// 服务端 ALPN 选择回调遇到"客户端宣告了名单、但与本端无交集"时的行为。
+enum class alpn_mismatch : uint8_t {
+  /// 不选协议、握手继续（TLS over TCP 的老行为；回落由上层决定）。
+  NOACK = 0,
+  /// 回 fatal `no_application_protocol` alert（RFC 7301 §3.2）。
+  /// **QUIC 必须用这一档**：ALPN 是 QUIC 的强制协商项（RFC 9001 §8.1），
+  /// 未协商出协议就不能算握手成功。
+  FATAL = 1,
+};
+
 // OpenSSL 的 ALPN 接口吃的是**线格式**（每个协议名前面一个长度字节），不是字符串
 // 数组。抽出来是因为它有两个使用点（SSL_CTX_set_alpn_protos 与
 // SSL_set_alpn_protos），而长度上限 255 忘了判就会静默产生一个对端解析不了的

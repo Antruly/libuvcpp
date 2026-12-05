@@ -265,6 +265,29 @@ class UVCPP_API uvcpp_h3_session {
            size_t qpack_blocked_streams = H3_DEFAULT_QPACK_BLOCKED_STREAMS);
 
   /**
+   * @brief 设置**响应编码端**的 QPACK 动态表策略。必须在 `init()` 之前调用。
+   *
+   * - `disabled`（默认）：编码端动态表容量为 0，只用静态表/字面量。
+   * - `automatic`：保留 `nghttp3_settings_default()` 的上游默认值。
+   * - `fixed`：使用 `capacity`；0 等同 `disabled`。
+   *
+   * 这是“本端愿意用多大动态表编码响应”的设置，不是对端解码表的
+   * `SETTINGS_QPACK_MAX_TABLE_CAPACITY`（那是 `init()` 的
+   * `qpack_max_dtable_capacity`，两者方向不同）。
+   */
+  void set_qpack_encoder_table_policy(h3_qpack_encoder_table_policy policy,
+                                      size_t capacity = 0) {
+    qpack_encoder_table_policy_ = policy;
+    qpack_encoder_table_capacity_ = capacity;
+  }
+  h3_qpack_encoder_table_policy qpack_encoder_table_policy() const {
+    return qpack_encoder_table_policy_;
+  }
+  size_t qpack_encoder_table_capacity() const {
+    return qpack_encoder_table_capacity_;
+  }
+
+  /**
    * @brief 宣传 `SETTINGS_H3_DATAGRAM = 1`（RFC 9297）。**必须在 `init()` 之前调。**
    *
    * 只影响**宣告**：H3 datagram 的帧本身由传输层直接收发（QUIC DATAGRAM，
@@ -610,6 +633,11 @@ class UVCPP_API uvcpp_h3_session {
   /// `SETTINGS_H3_DATAGRAM` 的取值来源（RFC 9297）。默认 OFF —— 宣告它等于
   /// 邀请对端在本连接上发 H3 datagram，那该是应用明确打开的能力。
   bool           h3_datagram_ = false;
+  /// 响应编码端 QPACK 动态表策略；默认 disabled（与官方验证形态一致）。
+  h3_qpack_encoder_table_policy qpack_encoder_table_policy_ =
+      h3_qpack_encoder_table_policy::disabled;
+  size_t         qpack_encoder_table_capacity_ =
+      H3_DEFAULT_QPACK_ENCODER_MAX_DTABLE_CAPACITY;
   std::map<int64_t, stream_rec> streams_;
 };
 

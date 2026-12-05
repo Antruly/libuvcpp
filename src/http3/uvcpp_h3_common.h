@@ -254,8 +254,27 @@ class UVCPP_API h3_header_budget {
  * 动态表条目的头块。高并发下动态表会把极少数响应头块阻塞到流收尾之后，
  * h2load 会把该流记成 failed（success=true 但没看到 :status）；关掉编码端
  * 动态表换来的是几个字节的头，而不是一次无法归因的失败。
+ *
+ * 这是**默认值**。运行时可通过 `h3_qpack_encoder_table_policy` 改成
+ * `automatic`（nghttp3 默认）或 `fixed`（显式容量）；0 在这里表示禁用。
  */
 const size_t H3_DEFAULT_QPACK_ENCODER_MAX_DTABLE_CAPACITY = 0;
+
+/**
+ * @brief QPACK 编码端动态表的三种策略。
+ *
+ * `disabled` 是默认值，也是当前官方 H3 通过验证的形态：响应头只使用
+ * QPACK 静态表/字面量。`automatic` 保留 `nghttp3_settings_default()` 的
+ * 值（当前上游为 4096），可能重新引入“头块引用尚未到达的动态表条目”那类
+ * 流收尾问题；只应在 client/harness 行为可控时打开。`fixed` 使用调用方
+ * 给的正容量；容量为 0 时退化为 `disabled`。
+ */
+enum class h3_qpack_encoder_table_policy {
+  automatic,  ///< 使用 nghttp3 的默认值（当前为 4096）
+  disabled,   ///< 设置 0：只用静态表 + 字面量
+  fixed       ///< 使用调用方指定的容量；0 等同 disabled
+};
+
 
 // =========================================================================
 // 流状态

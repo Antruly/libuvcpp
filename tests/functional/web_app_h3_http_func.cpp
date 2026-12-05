@@ -213,11 +213,186 @@ void test_h3_http() {
   t.shutdown();
 }
 
+/// 对端把 QPACK 解码器流"开了就关"：类型码 `0x03` 与 FIN 挤在同一次读里。
+///
+/// nghttp3 1.18 的 `conn_read_uni()` 认完类型码就直接返回，**不看 fin** ——
+/// 若这一层也把"FIN 已交"记成既成事实，关键流被关这件事永远到不了 nghttp3，
+/// QPACK 4.2 / HTTP/3 6.2.1 要求的 H3_CLOSED_CRITICAL_STREAM 就被吞掉。
+/// 判据在线上：服务端必须以 0x0104 收尾整条连接。
+void test_h3_critical_stream_close() {
+  TestApp t;
+  t.build();
+  const int qport = t.start();
+  check(qport > 0, "critical-stream 用例的 QUIC 端点起来（端口 " +
+                       std::to_string(qport) + "）");
+  if (qport <= 0) {
+    t.shutdown();
+    return;
+  }
+
+  uvcpp_loop        loop;
+  uvcpp_ssl_context client_ctx(tls_mode::CLIENT, tls_version::TLS_1_3);
+  client_ctx.set_verify_mode(tls_verify_mode::NONE);
+
+  uvcpp_quic_client client(&loop);
+  client.set_ssl_context(&client_ctx);
+
+  bool connected = false;
+  int  connect_status = 12345;
+  check(client.connect("127.0.0.1", qport, [&](int st) {
+          connected      = true;
+          connect_status = st;
+        }) == 0,
+        "critical-stream 用例 connect 受理");
+  check(uvcpp_test::wait_until(&loop, [&] { return connected; }, kDeadlineMs),
+        "critical-stream 用例握手完成");
+  if (!connected || connect_status != 0) {
+    t.shutdown();
+    return;
+  }
+
+  uvcpp_quic_connection* qc = client.connection();
+  check(qc != nullptr, "握手后 connection() 非空");
+  if (qc == nullptr) {
+    t.shutdown();
+    return;
+  }
+
+  bool closed     = false;
+  int  close_code = 0;
+  uvcpp_quic_connection::callbacks cbs;
+  cbs.on_close = [&](uvcpp_quic_connection&, int code) {
+    closed     = true;
+    close_code = code;
+  };
+  qc->set_callbacks(cbs);
+
+  const int64_t sid = qc->open_stream(false);
+  check(sid >= 0, "开一条单向流（流号 " + std::to_string(sid) + "）");
+  if (sid >= 0) {
+    const char decoder_stream_type = 0x03;  // RFC 9204 §4.2
+    check(qc->write_stream(sid, &decoder_stream_type, 1, true) == 0,
+          "写 0x03 + FIN（类型码与 FIN 同一段）");
+    check(uvcpp_test::wait_until(&loop, [&] { return closed; }, kDeadlineMs),
+          "服务端关闭了连接（没把关键流关闭当无事发生）");
+    check(close_code == 0x0104,
+          "关闭码是 H3_CLOSED_CRITICAL_STREAM（实际 " +
+              std::to_string(close_code) + "）");
+  }
+
+  t.shutdown();
+}
+
+/// 客户端控制流里的五类违规。每一类都要求服务端以 RFC 9114 规定的错误码
+/// 收尾整条连接；nghttp3 1.18 原本在这五处要么不报错、要么回错码。
+///
+/// 载荷都带控制流类型码 `0x00`，后面跟一个空的 SETTINGS 帧（需要时先满足
+/// "首个控制帧必须是 SETTINGS"），再跟违规帧。
+void test_h3_control_stream_errors() {
+  TestApp t;
+  t.build();
+  const int qport = t.start();
+  check(qport > 0, "control-stream 用例的 QUIC 端点起来（端口 " +
+                       std::to_string(qport) + "）");
+  if (qport <= 0) {
+    t.shutdown();
+    return;
+  }
+
+  struct Case {
+    const char* name;
+    const char* bytes;
+    size_t      len;
+    int         expected;
+  };
+
+  // 0x00 = 控制流；0x04 0x00 = 空 SETTINGS。
+  // 同一个 SETTINGS 标识 0x40 出现两次（第二对是 0x40 / 0x00）。
+  static const char kDupSettings[] = "\x00\x04\x06\x40\x40\x00\x40\x40\x00";
+  // CANCEL_PUSH push ID 0：服务端没发过 MAX_PUSH_ID，任何 push ID 都不允许。
+  static const char kCancelPush[] = "\x00\x04\x00\x03\x01\x00";
+  // MAX_PUSH_ID 5 之后收到 3。
+  static const char kMaxPushDown[] =
+      "\x00\x04\x00\x0d\x01\x05\x0d\x01\x03";
+  // MAX_PUSH_ID 5 后面多一个字节。
+  static const char kMaxPushTrailing[] = "\x00\x04\x00\x0d\x02\x05\x00";
+  // GOAWAY 帧声明 1 GiB 长度（8 字节 varint：0xc0 ... ），只发帧头。
+  static const char kOverLong[] =
+      "\x00\x04\x00\x07\xc0\x00\x00\x00\x40\x00\x00\x00";
+
+  const Case cases[] = {
+      {"重复 SETTINGS 标识", kDupSettings, sizeof(kDupSettings) - 1, 0x0109},
+      {"CANCEL_PUSH 的 push ID 未获允许", kCancelPush,
+       sizeof(kCancelPush) - 1, 0x0108},
+      {"MAX_PUSH_ID 下降", kMaxPushDown, sizeof(kMaxPushDown) - 1, 0x0108},
+      {"MAX_PUSH_ID 尾部多一个字节", kMaxPushTrailing,
+       sizeof(kMaxPushTrailing) - 1, 0x0106},
+      {"控制流超长帧（声明 1 GiB）", kOverLong, sizeof(kOverLong) - 1, 0x0107},
+  };
+
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+    const Case& c = cases[i];
+    const std::string what(c.name);
+
+    uvcpp_loop        loop;
+    uvcpp_ssl_context client_ctx(tls_mode::CLIENT, tls_version::TLS_1_3);
+    client_ctx.set_verify_mode(tls_verify_mode::NONE);
+
+    uvcpp_quic_client client(&loop);
+    client.set_ssl_context(&client_ctx);
+
+    bool connected      = false;
+    int  connect_status = 12345;
+    check(client.connect("127.0.0.1", qport, [&](int st) {
+            connected      = true;
+            connect_status = st;
+          }) == 0,
+          what + "：connect 受理");
+    check(uvcpp_test::wait_until(&loop, [&] { return connected; }, kDeadlineMs),
+          what + "：握手完成");
+    if (!connected || connect_status != 0) {
+      continue;
+    }
+
+    uvcpp_quic_connection* qc = client.connection();
+    check(qc != nullptr, what + "：connection() 非空");
+    if (qc == nullptr) {
+      continue;
+    }
+
+    bool closed     = false;
+    int  close_code = 0;
+    uvcpp_quic_connection::callbacks cbs;
+    cbs.on_close = [&](uvcpp_quic_connection&, int code) {
+      closed     = true;
+      close_code = code;
+    };
+    qc->set_callbacks(cbs);
+
+    const int64_t sid = qc->open_stream(false);
+    check(sid >= 0, what + "：开一条单向控制流");
+    if (sid < 0) {
+      continue;
+    }
+    check(qc->write_stream(sid, c.bytes, c.len, false) == 0,
+          what + "：写出违规控制帧");
+    check(uvcpp_test::wait_until(&loop, [&] { return closed; }, kDeadlineMs),
+          what + "：服务端关闭了连接");
+    check(close_code == c.expected,
+          what + "：关闭码 " + std::to_string(c.expected) + "（实际 " +
+              std::to_string(close_code) + "）");
+  }
+
+  t.shutdown();
+}
+
 }  // namespace
 
 int main() {
   std::cout << "web_app over HTTP/3 (#58)" << std::endl;
   test_h3_http();
+  test_h3_critical_stream_close();
+  test_h3_control_stream_errors();
   if (g_fail != 0) {
     std::cerr << g_fail << " check(s) failed" << std::endl;
     return 1;

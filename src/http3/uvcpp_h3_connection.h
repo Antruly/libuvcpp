@@ -344,6 +344,16 @@ class UVCPP_API uvcpp_h3_connection {
   void set_h3_datagram_enabled(bool on);
   bool h3_datagram_enabled() const { return h3_datagram_enabled_; }
 
+  /**
+   * @brief 设置本连接的 QPACK **响应编码端**动态表策略。**在 `start()` 之前调。**
+   *
+   * 默认 `disabled`（容量 0），与官方已验证的 H3 形态一致。`automatic`
+   * 保留 nghttp3 默认值；`fixed` 使用给定容量。该设置只影响本端响应头编码，
+   * 不影响对端 SETTINGS 中的接收表容量。
+   */
+  void set_qpack_encoder_table_policy(h3_qpack_encoder_table_policy policy,
+                                      size_t capacity = 0);
+
   /// 对端宣告了 `SETTINGS_H3_DATAGRAM`（且本端也开着）。
   bool peer_h3_datagram() const;
 
@@ -582,6 +592,19 @@ class UVCPP_API uvcpp_h3_connection {
                        bool fin);
   bool is_peer_bidi(int64_t id) const;
   bool is_peer_uni(int64_t id) const;
+
+  /// 把搭在数据尾巴上的 FIN 再单独递一次给 nghttp3。
+  ///
+  /// nghttp3 的 `nghttp3_conn_read_uni()` 在"类型码恰好是这一读的最后一个
+  /// 字节"时直接返回，**不看 fin**（1.18.0 实测，控制流/QPACK 编解码流都一
+  /// 样）。而这一层的 `fin_delivered` 会把"FIN 已经交过"记成既成事实，于是
+  /// 关键流被对端关掉这件事就吞了。收全的 peer 单向流在 `recv_stream_data()`
+  /// 之后补一次零长度读，把 FIN 单独交给 nghttp3 —— 关键流才会按
+  /// H3_CLOSED_CRITICAL_STREAM 收场（QPACK 4.2、HTTP/3 6.2.1）。
+  ///
+  /// @return 0 = 不需要补或补成功；<0 = nghttp3 的致命错误（已经由会话报过）。
+  int deliver_uni_fin(int64_t stream_id, bool fin, size_t len,
+                      int64_t consumed);
 
   /// 盯一条 CONNECT 流的响应状态（WebTransport 客户端等 2xx）。
   void watch_wt_response(int64_t stream_id,
