@@ -1569,6 +1569,13 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   收到 close 帧后置 `close_received_`，后续 DATA/PING/close 不再交给应用，
   也不再触发第二个关闭回调。真机原始探针覆盖非法码 999、长度 1 与空载荷
   三种形状（回帧分别为 1002 / 1002 / 零载荷）。
+- **h2c 分流下首行跨读的 414/400 收尾**（`1.13.2-dev`）：第一行在第一段读里
+  没有收全时，h2c 判定先把字节攒进 `PROBING_LINE`，下一段到了才一次性补喂给
+  llhttp。这条补喂路径以前只 `execute()` 就返回：URL 上限（414）和畸形方法
+  （400）在解析器里都成立，但一个字节都没发出去，连接一直挂到闲置清扫。线上
+  探针的 100KB URL / 100KB 方法正是以 64KB 一段读进来的，两条都报 “no
+  response, timed out”。补喂后与常规路径一样处理 `limit_hit()` / `has_error()`；
+  `web_http_server_func` 新增首行跨读用例（两段写、中间留间隔）。
 
 - **`route_target` 的 HTTP 上游**（`1.13.1-dev`）：`uvcpp_socks5_upstream`
   新增 `kind`（默认 `SOCKS5`）。设成 `uvcpp_socks5_upstream_kind::HTTP` 时，
@@ -1668,7 +1675,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
 - **流水线里末条的 `Connection: close` 会把前面几条的响应一起带走**（`1.6.46-dev`）。
   HTTP/1.1 流水线（一次读缓冲里多条请求）下，**异步响应**的第 1 条在序列化时问的是
   `uvcpp_http_server` 里那句 `ctx.parser->should_keep_alive()`
-  （`src/web/uvcpp_http_server.cpp:1846-1846`），而 llhttp 的 flags 是**连接级**的、
+  （`src/web/uvcpp_http_server.cpp:1865-1865`），而 llhttp 的 flags 是**连接级**的、
   属于「最近一条解析完的报文」—— 一个 `execute()` 会把整批 N 条一次解完，所以第 1 条
   读到的是**第 N 条**的结论。末条写 `close` ⇒ 服务器在第 1 条响应之后关连接，第 2..N 条
   响应随连接一起消失（服务端那时在 `src/webapp/uvcpp_web_app.cpp:2909-2909` 打
@@ -1681,7 +1688,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   `on_http_request()` 里 `take_from()` 早把头部整表搬成了请求自己的，`is_keep_alive()`
   读的就是这一条的 `connection`，与解析器走到哪儿无关；规则与 llhttp 逐字一致
   （1.1 默认保持、1.0 默认关闭），也就是 RFC 9112 §9.6 的「每条报文自己的连接选项」。
-  HTTP 层本来就认显式头（`src/web/uvcpp_http_server.cpp:1847-1850`）、`begin_stream` 也认（`src/web/uvcpp_http_server.cpp:1972-1977`），所以
+  HTTP 层本来就认显式头（`src/web/uvcpp_http_server.cpp:1866-1869`）、`begin_stream` 也认（`src/web/uvcpp_http_server.cpp:1991-1996`），所以
   **整包 / 尾随头 / 流式**三条出口一并覆盖，且 `handler` 自己设过 `connection` 的
   仍然说了算。放在「发送前」而不是「派发时」：处理函数跑之前响应表必须还是空的
   （那条既有约定由 `web_app_app_func.cpp` 的 `response_header_capacity_reused` 正对照

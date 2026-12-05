@@ -339,6 +339,22 @@ static bool raw_exchange(int port, const std::string& send,
   return true;
 }
 
+// 同上，但分成两次写、中间留一小段间隔。首行跨读到达是真实客户端（和线上
+// 探针）的常态：第一段里没有 CRLF，服务端必须等下一段才能判定这一行。
+static bool raw_exchange_parts(int port, const std::string& first,
+                               const std::string& rest, std::string& received,
+                               int gap_ms = 15, int read_timeout_ms = 3000) {
+  uvcpp_tcp_client c;
+  if (c.connect_wait("127.0.0.1", port, 3000) != 0) return false;
+  if (c.write_wait(first.c_str(), first.size(), 3000) != 0) return false;
+  std::this_thread::sleep_for(std::chrono::milliseconds(gap_ms));
+  if (c.write_wait(rest.c_str(), rest.size(), 3000) != 0) return false;
+  uvcpp_buf out;
+  if (c.read_wait(out, read_timeout_ms) != 0) return false;
+  received.assign(out.get_const_data() ? out.get_const_data() : "", out.size());
+  return true;
+}
+
 // -------------------------------------------------------------------------
 // Test: 声明了 chunked 的 HEAD 响应不得多出终止块
 //
@@ -786,6 +802,68 @@ static bool test_url_limit_returns_414() {
   srv.shutdown();
   return ok;
 }
+
+#if UVCPP_NGHTTP2_ENABLE
+// -------------------------------------------------------------------------
+// Test: h2c 分流下首行跨读，超长 URL / 超长方法仍要各得 414 / 400
+//
+// h2c 判定在第一行收不全时会先攒着（PROBING_LINE），等下一段到了再一次性补喂
+// 给 llhttp。补喂这条路以前只 `execute()` 就 return：URL 上限和畸形方法在解析
+// 器里都成立了，但 414/400 一个字节都没发出去，连接一直挂到闲置清扫。线上
+// Http11Probe 的 100KB URL / 100KB 方法正是 64KB 一段读进来的，于是两条都报
+// "no response, timed out"。
+// -------------------------------------------------------------------------
+static bool test_h2c_split_first_line_limits() {
+  TestServer srv;
+  int port = srv.start([](uvcpp_http_server& s) {
+    s.set_http2_enabled(true);
+    s.set_h2c_enabled(true);
+    s.set_max_url_bytes(8 * 1024);
+    s.get("/x", [](uvcpp_http_request&, uvcpp_http_response& resp,
+                   uvcpp_tcp_client*) { resp = uvcpp_http_response::ok("x", 1); });
+  });
+
+  bool ok = true;
+
+  // 第一段不含 CRLF ⇒ PROBING_LINE；第二段补齐请求行，URL 在补喂时超限。
+  std::string got;
+  if (!raw_exchange_parts(port, "GET /" + std::string(20000, 'c'),
+                          " HTTP/1.1\r\nHost: x\r\n\r\n", got, 50)) {
+    std::cout << "  [err] h2c 首行跨读：超长 URL 无响应\n";
+    ok = false;
+  } else if (got.find("414") == std::string::npos) {
+    std::cout << "  [err] h2c 首行跨读：超长 URL 的响应不是 414，收到："
+              << got.substr(0, 40) << "\n";
+    ok = false;
+  }
+
+  // 同一形状，方法名超长：llhttp 在补喂时报错，必须回 400 而不是挂着。
+  std::string mgot;
+  if (!raw_exchange_parts(port, std::string(200, 'A'),
+                          " /x HTTP/1.1\r\nHost: x\r\n\r\n", mgot)) {
+    std::cout << "  [err] h2c 首行跨读：超长方法无响应\n";
+    ok = false;
+  } else if (mgot.find("400") == std::string::npos) {
+    std::cout << "  [err] h2c 首行跨读：超长方法的响应不是 400，收到："
+              << mgot.substr(0, 40) << "\n";
+    ok = false;
+  }
+
+  // 上限内的普通请求不受影响。
+  uvcpp_http_response within;
+  if (ok && !http_get(port, "/x", within)) {
+    std::cout << "  [err] h2c 首行跨读：上限内的请求无响应\n";
+    ok = false;
+  } else if (ok && within.status_code != http_status::OK) {
+    std::cout << "  [err] h2c 首行跨读：上限内的请求状态码 "
+              << static_cast<int>(within.status_code) << " != 200\n";
+    ok = false;
+  }
+
+  srv.shutdown();
+  return ok;
+}
+#endif  // UVCPP_NGHTTP2_ENABLE
 
 // -------------------------------------------------------------------------
 // Test: 服务端主动关闭连接时 on_connection_close 被触发
@@ -1445,6 +1523,9 @@ int main(int argc, char** argv) {
     {"body_limit_returns_413", test_body_limit_returns_413},
     {"header_limit_returns_431", test_header_limit_returns_431},
     {"url_limit_returns_414", test_url_limit_returns_414},
+#if UVCPP_NGHTTP2_ENABLE
+    {"h2c_split_first_line_limits", test_h2c_split_first_line_limits},
+#endif
     {"server_close_notifies", test_server_close_notifies},
     {"keepalive_sequential_responses", test_keepalive_sequential_responses},
     {"client_head_request", test_client_head_request},
