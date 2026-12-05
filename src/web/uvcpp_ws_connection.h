@@ -454,6 +454,8 @@ class UVCPP_API uvcpp_ws_connection {
   uvcpp_buf message_payload_;
   size_t    max_message_size_ = 16u * 1024u * 1024u;
   bool      protocol_failed_  = false;
+  /// 已经收到对端的 Close：之后的字节一律不再交给解析器（RFC 6455 §5.5.1）。
+  bool      close_received_   = false;
   std::string last_parse_error_;
 
 #if UVCPP_ZLIB_ENABLE

@@ -193,11 +193,21 @@ int uvcpp_h3_session::init(const callbacks& cbs,
   settings.max_field_section_size = max_field_section_size;
   settings.qpack_max_dtable_capacity = qpack_max_dtable_capacity;
   settings.qpack_blocked_streams     = qpack_blocked_streams;
-  // 响应头不要走动态表。默认值是 4096，高并发下会让 h2load 的极少数流在
-  // 动态表同步完成前就干净收尾，看到 success=true 但没有 :status，记成 failed。
-  // 关掉编码端动态表（静态表 + 字面量仍在）把这条竞态从根上去掉。
-  settings.qpack_encoder_max_dtable_capacity =
-      H3_DEFAULT_QPACK_ENCODER_MAX_DTABLE_CAPACITY;
+  // 响应头编码端的动态表是**本端策略**，与上面两条“愿意接收多少”方向不同。
+  // 默认 disabled：h2load 在时长结束时干净收尾，偶尔会看不到尚未解码的动态表
+  // 条目，记成 failed；静态表 + 字面量能消除这一类收尾竞态。
+  switch (qpack_encoder_table_policy_) {
+    case h3_qpack_encoder_table_policy::automatic:
+      // 保留 nghttp3_settings_default() 的值；当前上游为 4096。
+      break;
+    case h3_qpack_encoder_table_policy::disabled:
+      settings.qpack_encoder_max_dtable_capacity = 0;
+      break;
+    case h3_qpack_encoder_table_policy::fixed:
+      settings.qpack_encoder_max_dtable_capacity =
+          qpack_encoder_table_capacity_ > 0 ? qpack_encoder_table_capacity_ : 0;
+      break;
+  }
   // extended CONNECT（RFC 8441 / RFC 9220，#53）：告诉对端我们接受
   // `:protocol`。**只打开能力，不替应用决定协议名**。
   settings.enable_connect_protocol   = 1;

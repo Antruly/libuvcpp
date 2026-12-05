@@ -543,6 +543,71 @@ void test_close_path(uvcpp_loop& loop, bool idle_timeout_case) {
 }
 
 // =========================================================================
+// 5b. QUIC 的 ALPN 是强制协商项
+// =========================================================================
+
+/// ALPN 无交集在 QUIC 上必须是 fatal（RFC 9001 §8.1）。
+///
+/// TCP TLS 那条路允许"没协商出 ALPN"继续走（上层回落 h1，
+/// `alpn_mismatch::NOACK` 是默认档）；QUIC 没有明文模式，也没有可回落的协议 ——
+/// 客户端宣告的名单一个都挑不中时，服务端 MUST 回 fatal
+/// `no_application_protocol`（RFC 7301 §3.2），握手不能成功。
+///
+/// 判据落在**两个可见结果**上：`connect_cb` 拿到非 0（握手失败），且 `on_alpn`
+/// 一次都不响（没有协商出任何协议）。只断言"连接最终关了"不够 —— 空闲超时也
+/// 会把它关掉。
+void test_alpn_mismatch_is_fatal(uvcpp_loop& loop) {
+  std::cout << "  -- QUIC ALPN 无交集必须 fatal" << std::endl;
+
+  uvcpp_ssl_context server_ctx(tls_mode::SERVER, tls_version::TLS_1_3);
+  if (!server_ctx.generate_self_signed("localhost", 2048)) {
+    check(false, "生成自签证书失败");
+    return;
+  }
+  uvcpp_ssl_context client_ctx(tls_mode::CLIENT, tls_version::TLS_1_3);
+  client_ctx.set_verify_mode(tls_verify_mode::NONE);
+
+  {
+    uvcpp_quic_server server(&loop);
+    server.set_ssl_context(&server_ctx);
+    // 不设 ALPN：走端点默认的 `quic_default_alpn()`（"h3"）。
+    check_eq_i(server.bind("127.0.0.1", 0), 0, "bind(127.0.0.1, 0)");
+    check_eq_i(server.listen([](uvcpp_quic_connection*) {}), 0,
+               "listen() 返回 0");
+    const int port = server.configured_port();
+    check(port > 0, "listen() 之后 configured_port() 报内核分配的端口");
+
+    uvcpp_quic_client client(&loop);
+    client.set_ssl_context(&client_ctx);
+    client.set_alpn_protos({"bogus"});
+
+    bool done       = false;
+    int  status     = 0;
+    bool alpn_fired = false;
+    const int rc = client.connect("127.0.0.1", port, [&](int st) {
+      status = st;
+      done   = true;
+    });
+    check_eq_i(rc, 0, "connect() 返回 0");
+    if (rc != 0) return;
+
+    {
+      uvcpp_quic_connection::callbacks cbs;
+      cbs.on_alpn = [&](uvcpp_quic_connection&, const std::string&) {
+        alpn_fired = true;
+      };
+      client.connection()->set_callbacks(cbs);
+    }
+
+    check(uvcpp_test::wait_until(&loop, [&] { return done; },
+                                 kCloseDeadlineMs),
+          "无交集握手在 deadline 内收场");
+    check(status != 0, "无交集时 connect_cb 拿到非 0（握手失败）");
+    check(!alpn_fired, "无交集时 on_alpn 一次都没响");
+  }
+}
+
+// =========================================================================
 // 6. 读侧那三样：FIN 与 RESET 分得开、流额度、STOP_SENDING
 // =========================================================================
 
@@ -846,6 +911,7 @@ int main() {
   check_eq_i(quic_crypto_backend_init(), 0, "为关闭用例重起 crypto 后端");
   test_close_path(loop, /*idle_timeout_case=*/true);
   test_close_path(loop, /*idle_timeout_case=*/false);
+  test_alpn_mismatch_is_fatal(loop);
   quic_crypto_backend_free();
 
   // 读侧那三样（FIN/RESET 的分界、流额度、STOP_SENDING）要一条**真握手过的**
