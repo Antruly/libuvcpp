@@ -42,7 +42,7 @@ TLS 在这库里是**过滤层**，不是独立的传输实现：装到 `uvcpp_t
 |---|---|---|
 | `uvcpp_ssl_context` | `src/ssl/uvcpp_ssl_context.h:33-33` | **主类型**。一个上下文可以共享给多条连接（`:8-9`） |
 | `uvcpp_ssl` | `src/ssl/uvcpp_ssl.h:33` | 每连接包装（一个 `SSL*`），`uvcpp_tcp_client` 内部持有 |
-| `ssl_detail::alpn_wire_format` | `src/ssl/uvcpp_ssl_common.h:100` | 把 ALPN 名单编成线格式的自由函数，实现细节 |
+| `ssl_detail::alpn_wire_format` | `src/ssl/uvcpp_ssl_common.h:110` | 把 ALPN 名单编成线格式的自由函数，实现细节 |
 
 值类型在 `ssl/uvcpp_ssl_common.h`：`tls_version`、`tls_mode`、`tls_verify_mode`、
 `tls_ctx_status`、`tls_cert_info`。
@@ -65,7 +65,7 @@ TLS 在这库里是**过滤层**，不是独立的传输实现：装到 `uvcpp_t
 或链接错误**，只会在运行时读到错位的垃圾。
 
 关掉这个选项时：`src/ssl/` 会被从源文件与头文件列表里排除，**而且根本不安装 ssl 头**
-（`CMakeLists.txt:3728-3729`）——使用者连 `#include <ssl/uvcpp_ssl_context.h>` 都会
+（`CMakeLists.txt:3860-3861`）——使用者连 `#include <ssl/uvcpp_ssl_context.h>` 都会
 找不到文件。同理，`uvcpp_tcp_server::set_ssl_context()` 在关掉时**连声明都不存在**。
 
 运行时"关掉 TLS"不是宏，是 `set_ssl_context(nullptr)`。
@@ -254,22 +254,26 @@ QUIC，`uvcpp_http_client` 明确返回空链 / `-1` / 说明串 —— 不是�
 ```cpp
 // doc-snippet: fragment — 接口签名摘录，与 §4、§7 那几张表同类的东西。
 bool set_alpn_protos(const std::vector<std::string>& protos);       // 上下文级
-void set_alpn_select_protos(const std::vector<std::string>& protos); // 服务端
+void set_alpn_select_protos(const std::vector<std::string>& protos,  // 服务端
+                            alpn_mismatch on_mismatch = alpn_mismatch::NOACK);
 bool has_alpn_select() const;
 ```
 
 **这里有一个反过来的返回值约定：`SSL_CTX_set_alpn_protos` 成功返回 0**，与 OpenSSL
-大多数接口相反（`src/ssl/uvcpp_ssl_context.cpp:643-643` 专门写了注释）。本库的包装把它
+大多数接口相反（`src/ssl/uvcpp_ssl_context.cpp:620-620` 专门写了注释）。本库的包装把它
 翻正成 `bool`，但如果绕到 `raw_ctx()` 自己调，记住这条。
 
 其他要点：
 
 - 名单里**空串或长度超过 255 字节的项会被静默丢掉**，不报错；全部丢完导致编码为空时
-  `set_alpn_protos` 返回 `false`（`src/ssl/uvcpp_ssl_common.h:94-97`）。
-- 服务端**挑不中时返回 `SSL_TLSEXT_ERR_NOACK`，不是 fatal**
-  （`src/ssl/uvcpp_ssl_context.h:187-189`）——写成 fatal 会让所有老客户端连握手都完不成。
+  `set_alpn_protos` 返回 `false`（`src/ssl/uvcpp_ssl_common.h:104-107`）。
+- 服务端挑不中时**默认返回 `SSL_TLSEXT_ERR_NOACK`，不是 fatal**
+  （`src/ssl/uvcpp_ssl_context.h:189-195`）——写成 fatal 会让所有老客户端连握手都完不成。
+  需要 RFC 7301 §3.2 的严格语义时传 `alpn_mismatch::FATAL`，服务端会回
+  `no_application_protocol` alert（120）；**QUIC 一律用这一档**（RFC 9001 §8.1：
+  ALPN 是 QUIC 的强制协商项，没有它就没有协议可跑，`uvcpp_quic_server` 自动这么设）。
 - `has_alpn_select()` 存在的理由是框架默认值与用户策略的冲突：`uvcpp_web_app` 默认要
-  替使用者宣告 h2，但**不会覆盖已经显式设过的名单**（`src/ssl/uvcpp_ssl_context.h:227-233`）。
+  替使用者宣告 h2，但**不会覆盖已经显式设过的名单**（`src/ssl/uvcpp_ssl_context.h:234-240`）。
 - 每连接的覆盖在 `uvcpp_ssl::set_alpn_protos`，**必须在握手前**调。
 
 ### 6.1 SNI：一套证书不够用时（1.9.0）
@@ -313,9 +317,9 @@ srv.add_sni_certificate_file("*.static.example.com", "static.pem", "static.key")
 顺序：`set_ssl_context` **必须在 `listen()` 之前**（`:346-347`），清空用
 `set_ssl_context(nullptr)`。而且它是**在 loop 线程调用**的。
 
-上下文对象本身的地址被 OpenSSL 长期持有——ALPN 选择回调通过 `arg` 拿到的就是成员
-`alpn_select_wire_` 的地址（`src/ssl/uvcpp_ssl_context.h:284-284`，实现
-`SSL_CTX_set_alpn_select_cb(ctx_, alpn_select_cb, &alpn_select_wire_)`）。
+上下文对象本身的地址被 OpenSSL 长期持有——ALPN 选择回调通过 `arg` 拿到的就是上下文
+对象本身（`this`，回调按 `alpn_select_wire_` / `alpn_select_fatal_` 两格成员判交集）（`src/ssl/uvcpp_ssl_context.h:295-295`，实现
+`SSL_CTX_set_alpn_select_cb(ctx_, &uvcpp_ssl_context::alpn_select_cb, this)`）。
 **所以不要移动它、不要提前析构它。**
 
 `uvcpp_ssl::use_memory_bio()` **必须在任何握手/IO 之前**调（`src/ssl/uvcpp_ssl.h:100`）。

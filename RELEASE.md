@@ -19,6 +19,55 @@
 
 **libuvcpp** 是一个基于 libuv 的现代 C++ 封装库，提供简洁的面向对象接口来使用 libuv 的异步 I/O 功能。
 
+## v1.14.0 重点 (Highlights)
+
+> **状态：1.14.0。** 本版是合规与稳定性版本：HTTP/1.1、HTTP/2、HTTP/3 与
+> WebSocket 四类套件失败按 RFC 逐条修掉，QPACK 编码端动态表策略可配，
+> PostgreSQL 原生异步池热路径改为分片无锁队列。本地 h2spec 2.6.0 为
+> 146 例 145 过 / 1 skip / 0 失败，h3spec 0.1.15 为 86 例 85 过 / 1 pending /
+> 0 失败且服务器全程存活。
+
+- **HTTP/1.1**：`obs-fold` 续行在 header-value 回调里回 400，拆包读取跨
+  `execute()` 边界时同样判；asterisk-form 只接受 `OPTIONS *`（204），
+  `GET *` 等 origin 方法回 400；`CONNECT` 到源服务器回 405。原始探针结果
+  obs-fold 400 / `GET *` 400 / `OPTIONS *` 204 / `CONNECT` 405。
+- **WebSocket**：close 载荷 0 字节是正常关闭，回帧保持零载荷；长度 1 或状态码
+  非法回 `1002`，reason 非 UTF-8 回 `1007`。收到 close 后不再把后续
+  DATA/PING/close 交给应用，也不再触发第二个关闭回调。
+- **HTTP/2**：已关闭流的 DATA 在原始字节层回 `RST_STREAM(STREAM_CLOSED)`，
+  HEADERS 回 `GOAWAY(STREAM_CLOSED)`；`WINDOW_UPDATE` 把流窗口推过 2^31-1 回
+  `RST_STREAM(FLOW_CONTROL_ERROR)`；PRIORITY 流 0 回 `GOAWAY(PROTOCOL_ERROR)`、
+  自依赖回 `RST_STREAM(PROTOCOL_ERROR)`；非法 PING 直接关闭传输。非法连接
+  前言在 h2c 与 TLS 两条入口都回 raw `GOAWAY(PROTOCOL_ERROR)`；合法 peer
+  GOAWAY 仍交给 nghttp2 记状态并收尾在飞流，服务端在没有活动流时关闭传输，
+  客户端保留连接并在需要时用原始 ACK 应答迟到的 PING。原始帧观察按
+  server/client 角色分权，乱序到达的延迟响应不会再触发 GOAWAY。
+- **HTTP/3 / QUIC 崩溃根因**：OpenSSL 3.5 会接受缺少
+  `quic_transport_parameters` 的 ClientHello；ngtcp2 的 `negotiated_version`
+  因此停在 0，第一次 1-RTT 写入在 `conn_write_pkt` 断言上 abort —— 合规套件
+  的“套件期间服务器崩溃”就是它。TLS 层现在直接回 `missing_extension`
+  （编码为 `CRYPTO_ERROR | alert`），ALPN 无交集回 fatal
+  `no_application_protocol`，对端单向流“类型码与 FIN 同读”不再丢 FIN，
+  关键流关闭按 `H3_CLOSED_CRITICAL_STREAM` 收场。
+- **nghttp3 控制流校验**：构建副本补上五处 RFC 9114 校验 —— 重复 SETTINGS
+  `0x0109`、未允许的 CANCEL_PUSH `0x0108`、MAX_PUSH_ID 下降 `0x0108`、
+  MAX_PUSH_ID 尾随字节 `0x0106`、控制帧超过 1 MiB `0x0107`；每处带定位断言与
+  一条真 QUIC 回归。nghttp3 公开头与 ABI 不变，`NGHTTP3_VERSION` 仍指向上游
+  tag，补丁只落在构建副本。
+- **QPACK 编码端动态表策略**：`uvcpp_h3_connection` 与 `uvcpp_http_server` 新增
+  `set_qpack_encoder_table_policy()`。默认 `disabled`（容量 0，只用静态表 +
+  字面量，与官方 H3 验证形态一致），可选 `automatic`（nghttp3 默认，当前
+  4096）或 `fixed(capacity)`；容量 0 等同 `disabled`。只影响本端响应头编码，
+  不改变对端 `SETTINGS_QPACK_MAX_TABLE_CAPACITY` 的接收上限；必须在连接
+  `start()` 前设置，服务器级设置只作用于此后新建的连接。
+- **PostgreSQL 原生异步池**：提交、取任务与完成不再拿池级互斥锁 —— 每个 uv loop
+  持有自己的连接与空闲表，提交走每分片 MPSC Treiber 栈，连接名额用 CAS 预留；
+  控制面（init/close、同步 acquire/release、建分片）保持互斥。新增四线程向
+  同一 loop 提交 256 条查询的多生产者用例，断言回调恰好一次、值正确、收尾
+  `in_use() == 0`；`detach_loop` 与析构显式关闭分片自有连接。
+- **兼容性**：不新增、不删除、不改动任何 `uvcpp_c_*` 符号；公开头保持 C++11；
+  nghttp3 的五处校验只改构建副本，公开头与 ABI 不变。
+
 ## v1.13.1 重点 (Highlights)
 
 > **状态：1.13.1 发布版。** 本版补齐 1.13.0 之后的 HTTP 代理能力，并把 Windows 7
@@ -1760,11 +1809,11 @@ g++ -std=c++11 -g -I include your_app.cpp -L lib -luvcppd -o your_app.exe
   引入，它登记的 install 规则引用了一个从未构建的 `libuv.dll`，且它的规则排在
   本项目的规则之前 —— 一失败就整体中止，本项目的头文件与库一个都装不出来
   （Linux 上没有这个 `.dll`，同一条 install 实测走得通，2026-10-12 验过）。
-  本次的 zip 绕过它、照 `CMakeLists.txt:3389-3877` 的规则手工组装，与 install
+  本次的 zip 绕过它、照 `CMakeLists.txt:3521-4009` 的规则手工组装，与 install
   只剩**一处**刻意的差异：**libuv 的头放在 `include/` 顶层**（本库的公开头写的是
   `#include <uv.h>`，放进 `include/libuv/` 会找不到）。原先还有第二处 —— zip 里
   补了 `zlib.h` / `zconf.h`，而 install 规则里没有这一条 —— **2026-10-12 起
-  install 规则自己也装这两个头**（`CMakeLists.txt:3891-3894`），两边落到同一个
+  install 规则自己也装这两个头**（`CMakeLists.txt:4023-4026`），两边落到同一个
   位置，这处差异消失。
 
 ### MSVC 从源码树 / 安装树取头时要加 `/utf-8` —— 头文件侧已修（1.2.0）

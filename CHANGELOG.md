@@ -14,9 +14,9 @@
 `v1.7.4`；`1.7.5`–`1.7.6` 折进 `v1.8.0`；`1.8.1`、`1.8.2`、`1.8.3`、`1.8.4`、`1.8.5`、`1.8.6`、`1.8.7`、`1.8.8`、`1.8.9`、`1.8.10` 是它之后的补丁版，
 `1.8.11`–`1.8.15` 折进 `v1.9.0`，`v1.9.1` 是它之后的补丁版（不折叠、直接发布）；
 `1.10.0-dev` 折进 `v1.10.0`（已发布）；`1.11.0-dev` 已折进 `v1.11.0`（已发布）；`1.12.0-dev` 折进 `v1.12.0`（已发布）；`1.12.1-dev` 已折进 `v1.12.1`（已发布）；`1.13.0-dev` 已折进 `v1.13.0`（已发布）；
-`1.13.1-dev` 已折进 `v1.13.1`（已发布）。想按时间线读，翻到最后的「逐个版本」。
+`1.13.1-dev` 已折进 `v1.13.1`（已发布）；`1.13.2-dev` 已折进 `1.14.0-dev`；`1.14.0-dev` 是当前开发档，未打 tag。想按时间线读，翻到最后的「逐个版本」。
 
-当前源码树是 **1.13.1**（发布版） —— 即 `src/uvcpp/uvcpp_version.h` 里 `UVCPP_VERSION_STRING`
+当前源码树是 **1.14.0-dev**（开发版） —— 即 `src/uvcpp/uvcpp_version.h` 里 `UVCPP_VERSION_STRING`
 报告的那个串。已打过的 tag：`v1.0.0`、`v1.1.0`、`v1.2.0`、`v1.3.0`、`v1.4.0`、`v1.5.0`、`v1.6.0`、`v1.6.1`、`v1.6.2`、`v1.6.3`、`v1.6.4`、`v1.7.0`、`v1.7.4`、`v1.8.0`、`v1.8.1`、`v1.8.2`、`v1.8.3`、`v1.8.4`、`v1.8.5`、`v1.8.6`、`v1.8.7`、`v1.8.8`、`v1.8.9`、`v1.8.10`、`v1.9.0`、`v1.9.1`、`v1.10.0`、`v1.11.0`、`v1.12.0`、`v1.12.1`、`v1.13.0`。
 其中若干条来自本仓第一位外部贡献者 [@sercebr](https://github.com/sercebr) 报的 issue。
 
@@ -253,6 +253,18 @@
 
 ### QUIC 传输（net 层）
 
+- **QUIC 的 ALPN 无交集按 RFC 9001 §8.1 回 fatal `no_application_protocol`**
+  （`1.13.2-dev`）：QUIC 没有明文模式，客户端宣告的名单一个都挑不中时不能像
+  TCP TLS 那样以"没有 ALPN"继续握手。`uvcpp_ssl_context::set_alpn_select_protos()`
+  新增 `alpn_mismatch` 档位（默认 `NOACK` 保持 TCP 老行为；QUIC 服务端自动用
+  `FATAL`），无交集时回 alert 120，`h3spec` 的 TLS 8.1 由红转绿。`quic_api_func`
+  新增一条真握手用例钉住"无交集必须握手失败且 `on_alpn` 不响"。
+- **缺 `quic_transport_parameters` 的 ClientHello 按 RFC 9001 §8.2 拒绝**
+  （`1.13.2-dev`）：OpenSSL 3.5 的 QUIC TLS 不会因为 ClientHello 少了这个扩展
+  而失败，ngtcp2 随后要写 1-RTT 包时 `negotiated_version` 仍是 0，在
+  `conn_write_pkt` 的断言上 abort —— 合规套件的「套件期间服务器崩溃」正是它。
+  服务端现在在 ClientHello 阶段就回 TLS alert `missing_extension`；TLS 层的
+  其它失败也按 `CRYPTO_ERROR | alert` 上报，而不是笼统的 PROTOCOL_VIOLATION。
 - **连接只读统计**（`1.8.15-dev`）：`uvcpp_quic_connection::stats()` 给出 RTT
   （最近/最小/平滑/偏差，微秒）、`cwnd` / `ssthresh` / `bytes_in_flight` 与收发
   包、字节、丢包计数（ngtcp2 `ngtcp2_conn_get_conn_info()`；`pkt_sent` 那一组是
@@ -332,7 +344,7 @@
   `doc/quic-guide.md` §8 的措辞是"契约改了"，不是"缺口补了"（`1.4.1`）
 - **那一对私有头。** `uvcpp_quic_session.h` 里是 `ngtcp2_conn*`、`SSL*` 与
   `ngtcp2_path_storage`，字段布局跟着 ngtcp2 的版本走 —— 它是第二个私有头，与
-  `uvcpp_quic_ngtcp2.h` 并列。两个都不安装（`CMakeLists.txt:3756-3756`）、打包也排除
+  `uvcpp_quic_ngtcp2.h` 并列。两个都不安装（`CMakeLists.txt:3888-3888`）、打包也排除
   （`tests/tools/package_release.py` 的 `PRIVATE_HEADERS`）；量过：
   `cmake --install build-quic --prefix /tmp/inst` 落进 `include/quic/` 的正好是那
   四个公开头（`1.4.1`）
@@ -480,6 +492,28 @@
 
 ### HTTP/3（web 层）
 
+- **控制流的五处 RFC 9114 校验补齐**（`1.13.2-dev`）：nghttp3 1.18（1.19.0 与
+  master 也未改）在构建副本上打补丁 —— 重复 SETTINGS 标识回 `H3_SETTINGS_ERROR`；
+  控制流上的 `CANCEL_PUSH`（未发过 `MAX_PUSH_ID` 时任何 push ID 都不允许）回
+  `H3_ID_ERROR`；`MAX_PUSH_ID` 下降同样回 `H3_ID_ERROR`；`MAX_PUSH_ID` 的 varint
+  之后还有字节回 `H3_FRAME_ERROR`；控制流帧长超过 1 MiB 回 `H3_EXCESSIVE_LOAD`。
+  `NGHTTP3_VERSION` 仍指向上游 tag，nghttp3 的公开头与 ABI 不变；每处替换都带
+  定位断言。`web_app_h3_http_func` 新增五条真 QUIC 回归（关闭码
+  0x0109/0x0108/0x0108/0x0106/0x0107，补丁前 8 个断言失败），h3spec 0.1.15
+  全量 86 例 **0 失败**、1 pending。
+- **对端单向关键流「类型码与 FIN 同读」时按 H3_CLOSED_CRITICAL_STREAM 收场**
+  （`1.13.2-dev`）：nghttp3 的 `nghttp3_conn_read_uni()` 认完流类型之后，若这次
+  读已经没有剩余字节就直接返回，**不看 `fin`**；本层再把「FIN 已交」记成既成
+  事实，于是 QPACK 解码器/编码器流或控制流被对端「开完即关」时，连接留了下来。
+  收全的 peer 单向流现在补一次零长度读，把 FIN 单独交给 nghttp3。`web_app_h3_http_func`
+  新增一条真 QUIC 回归（0x03 + FIN → 连接以 0x0104 关闭），h3spec 的
+  decoder-stream-closed 用例由红转绿（全量 86 例：6 失败 → 5 失败，1 pending）。
+- **QPACK 编码端动态表策略可配**（`1.13.2-dev`）：`uvcpp_h3_connection` 与
+  `uvcpp_http_server` 新增 `set_qpack_encoder_table_policy()`。默认
+  `disabled`（容量 0，静态表 + 字面量），与官方 H3 验证形态一致；可选
+  `automatic`（nghttp3 默认值）或 `fixed`（显式容量，0 等同 disabled）。必须在
+  连接 `start()` 前设置；服务器级设置只影响此后新建的连接。该开关只影响本端
+  响应头编码，不改变对端 `SETTINGS_QPACK_MAX_TABLE_CAPACITY` 的接收上限。
 - **WebTransport 的建立时序、关闭与排空**（`1.8.11-dev`）：`accept()` 之后才把
   `on_open` 交给应用（此前应用在会话真正可用之前就拿到了它）；`WT_DRAIN_SESSION`
   带 `on_drain` 回调；`SESSION_GONE` 重置关联流；客户端等 2xx 再开流（早到的帧
@@ -635,6 +669,19 @@
 实现现状 —— 强制了什么、默认值是什么、哪些是刻意不支持的 —— 见
 [`doc/http2-status.md`](doc/http2-status.md)。
 
+- **HTTP/2 线级合规收口**（`1.13.2-dev`）：已关闭流的帧不再被 nghttp2 静默丢弃，
+  原始字节层先看帧头再交给会话 —— DATA 回 `RST_STREAM(STREAM_CLOSED)`，
+  HEADERS 回 `GOAWAY(STREAM_CLOSED)`；`WINDOW_UPDATE` 把流窗口推过 2^31-1 回
+  `RST_STREAM(FLOW_CONTROL_ERROR)`；PRIORITY 流 0 回 `GOAWAY(PROTOCOL_ERROR)`、
+  自依赖回 `RST_STREAM(PROTOCOL_ERROR)`；非法 PING 直接关闭传输（h2spec 要求
+  连接关闭，而不只是 GOAWAY）。非法连接前言在 h2c 与 TLS 两条入口都回 raw
+  `GOAWAY(PROTOCOL_ERROR)`（nghttp2 对坏 magic 只返回错误、不排队帧）；
+  合法 peer GOAWAY 仍交给 nghttp2 记状态并收尾在飞流，服务端在没有活动流时
+  关闭传输、客户端保留连接并在需要时用原始 ACK 应答迟到的 PING。原始帧观察
+  按 server/client 角色分权：客户端的响应 HEADERS 不再被当作对端新开流，
+  乱序到达的延迟响应不会再触发 GOAWAY 而丢掉余下响应。本地 h2spec 2.6.0
+  h2c：146 例 0 失败 1 skip。
+
 - **响应方向的 `content-length` 校验**（`1.8.12-dev`）：客户端的响应头也记
   `content-length`（重复且不一致照样 RST），收尾时与收到的 body 字节数比对；
   HEAD / 1xx / 204 / 304 的"有长度、没 body"不参与。C API 的
@@ -789,7 +836,7 @@
   `std::string` / `uint32_t` / `const char*`，**不认识连接、不认识响应**，所以
   `UVCPP_BUILD_WEB=OFF` 时照编照装。`uvcpp_grpc_server.{h,cpp}` 把上面那半接到
   `uvcpp_http_server` 上，它的每一个参数都是 web 层的类型，web 关掉时**从构建与安装
-  两处都摘掉**（`CMakeLists.txt:2400-2402`、`CMakeLists.txt:3648-3653`）——
+  两处都摘掉**（`CMakeLists.txt:2532-2534`、`CMakeLists.txt:3780-3785`）——
   实测：`-DUVCPP_BUILD_WEB=OFF` 的树上 `src/grpc/uvcpp_grpc.cpp` 照编、装到前缀里的
   只有 `include/grpc/uvcpp_grpc.h`；`build-capi-all` 上前缀里两个头都在。
   **不加 `UVCPP_ENABLE_GRPC`**：两半的依赖是死的，多一个旋钮只会多一个能与
@@ -892,6 +939,16 @@
   它红了正说明探测器是好的
 
 ### 数据库（`src/db/`）
+
+- **PostgreSQL 原生异步池的分片无锁热路径**（`1.13.2-dev`，#134）：提交、取任务
+  与完成不再拿池级互斥锁。每个 uv loop 持有自己的连接与空闲表，提交走每分片
+  MPSC Treiber 栈，连接名额用全局 owned 计数上的 CAS 预留；init/close、同步
+  acquire/release 与建分片仍在控制面互斥锁内。分片名额预留失败返回
+  `NO_CONNECTION`（不是 `OPEN_FAILED`）；消费者对每个节点只做一次
+  `exchange(nullptr)`；`size()` / `in_use()` / `idle()` 由原子计数得出，不遍历
+  队列。`detach_loop` 与析构显式关闭分片自有的连接，避免 PostgreSQL 会话泄漏。
+  新增 `db_pgsql_lockfree_func`：四个线程向同一条 loop 提交 256 条查询，断言
+  回调恰好一次、值正确、收尾 `in_use() == 0`。
 
 - **异步事务**（`1.10.0-dev`）：`uvcpp_db_pool::transaction()` —— 事务体独占一条
   连接（`tx.client()`），成功自动提交、语句失败或抛异常自动回滚，连接由池子
@@ -1499,6 +1556,20 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
 
 ### HTTP 与 WebSocket 语义
 
+- **HTTP/1.1 目标形态与 obs-fold 收紧**（`1.13.2-dev`）：按 RFC 9112 把三条判据
+  放在 llhttp 回调边界上 —— `obs-fold` 的续行（头值以 SP/HTAB 开头且前一字节是
+  LF）在 header-value 回调里回 400，拆包读取跨 `execute()` 边界时同样判；
+  asterisk-form 只接受 `OPTIONS *`（204），`GET *` 等 origin 方法回 400；
+  `CONNECT` 到源服务器回 405，不再当普通路径路由。原始探针结果：
+  obs-fold 400 / `GET *` 400 / `OPTIONS *` 204 / `CONNECT` 405。
+  `web_http_parser_func` 补拆读用例。
+- **WebSocket 关闭帧按 RFC 6455 校验**（`1.13.2-dev`）：close 载荷长度为 0 是
+  “无状态码”的正常关闭，回帧也保持零载荷（不把本地的 1005 占位码写上线）；
+  长度为 1 或状态码不在允许范围回 `1002`；reason 不是合法 UTF-8 回 `1007`。
+  收到 close 帧后置 `close_received_`，后续 DATA/PING/close 不再交给应用，
+  也不再触发第二个关闭回调。真机原始探针覆盖非法码 999、长度 1 与空载荷
+  三种形状（回帧分别为 1002 / 1002 / 零载荷）。
+
 - **`route_target` 的 HTTP 上游**（`1.13.1-dev`）：`uvcpp_socks5_upstream`
   新增 `kind`（默认 `SOCKS5`）。设成 `uvcpp_socks5_upstream_kind::HTTP` 时，
   服务端那条腿改用 `uvcpp_tcp_client::set_http_proxy()` 连上游——目标名照样
@@ -1597,7 +1668,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
 - **流水线里末条的 `Connection: close` 会把前面几条的响应一起带走**（`1.6.46-dev`）。
   HTTP/1.1 流水线（一次读缓冲里多条请求）下，**异步响应**的第 1 条在序列化时问的是
   `uvcpp_http_server` 里那句 `ctx.parser->should_keep_alive()`
-  （`src/web/uvcpp_http_server.cpp:1719-1719`），而 llhttp 的 flags 是**连接级**的、
+  （`src/web/uvcpp_http_server.cpp:1846-1846`），而 llhttp 的 flags 是**连接级**的、
   属于「最近一条解析完的报文」—— 一个 `execute()` 会把整批 N 条一次解完，所以第 1 条
   读到的是**第 N 条**的结论。末条写 `close` ⇒ 服务器在第 1 条响应之后关连接，第 2..N 条
   响应随连接一起消失（服务端那时在 `src/webapp/uvcpp_web_app.cpp:2909-2909` 打
@@ -1610,7 +1681,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   `on_http_request()` 里 `take_from()` 早把头部整表搬成了请求自己的，`is_keep_alive()`
   读的就是这一条的 `connection`，与解析器走到哪儿无关；规则与 llhttp 逐字一致
   （1.1 默认保持、1.0 默认关闭），也就是 RFC 9112 §9.6 的「每条报文自己的连接选项」。
-  HTTP 层本来就认显式头（`src/web/uvcpp_http_server.cpp:1720-1723`）、`begin_stream` 也认（`src/web/uvcpp_http_server.cpp:1845-1850`），所以
+  HTTP 层本来就认显式头（`src/web/uvcpp_http_server.cpp:1847-1850`）、`begin_stream` 也认（`src/web/uvcpp_http_server.cpp:1972-1977`），所以
   **整包 / 尾随头 / 流式**三条出口一并覆盖，且 `handler` 自己设过 `connection` 的
   仍然说了算。放在「发送前」而不是「派发时」：处理函数跑之前响应表必须还是空的
   （那条既有约定由 `web_app_app_func.cpp` 的 `response_header_capacity_reused` 正对照
@@ -3886,17 +3957,17 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   dlopen 只是把这条路变成**每个装了 libpq 的人**的默认路径。）把我们的嵌入依赖藏起来，
   libpq 就会解析到**系统**那份、与它自己的 libcrypto 自洽。
 
-  修法一（`CMakeLists.txt:3031-3073`，`UNIX AND NOT APPLE`，只给共享目标
+  修法一（`CMakeLists.txt:3163-3205`，`UNIX AND NOT APPLE`，只给共享目标
   `uvcpp`/`uvcpp_s`）：`target_link_options(… PRIVATE "LINKER:--exclude-libs,ALL")`。
   它只藏**来自静态归档**的符号，而这两个目标是
-  `add_library(uvcpp SHARED ${UVCPP_SOURCES} …)`（`CMakeLists.txt:2636-2636`）
+  `add_library(uvcpp SHARED ${UVCPP_SOURCES} …)`（`CMakeLists.txt:2768-2768`）
   **直接拿我们自己的目标文件**建的、不经归档 ⇒ 我们自己的 API 与 `uvcpp_c_*` 那套
   C ABI 照样导出。只给共享目标加是因为静态库没有导出表，藏了反而让 `uvcpp_a` 的消费者
   在最终链接时找不到本该由我们提供的符号；只给 ELF 加是因为 Apple 的 ld 没有这个选项
   （那边是 `-exported_symbols_list`），而发布腿里本来也没有 macOS。
 
   修法二：`uvcpp_yyjson` 是 **OBJECT** 库，它的目标文件经
-  `$<TARGET_OBJECTS:>`（`CMakeLists.txt:3379-3379`）**直接进最终链接、也不经归档** ⇒
+  `$<TARGET_OBJECTS:>`（`CMakeLists.txt:3511-3511`）**直接进最终链接、也不经归档** ⇒
   上面那条对它无效（实测加不加都是 43 个 `yyjson_*`）。那边改用
   `C_VISIBILITY_PRESET hidden` **加** `target_compile_definitions(uvcpp_yyjson PRIVATE
   yyjson_api=)`。**第二半是承重的**：上游 `yyjson.h` 给每个公开函数**显式**贴了
@@ -3949,7 +4020,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   `CMakeLists.txt:586-586`），而不是指望"没调用 = 没找到"。取源码那条支路一个字没改：
   选项开着 ⇒ 跳过发现 ⇒ `BROTLIENC_LIB` 仍是 `NOTFOUND` ⇒ 自然落进那一支 ⇒
   那里照旧 `set(UVCPP_BROTLI_FROM_SOURCE TRUE)`（`CMakeLists.txt:664-664`），链接段
-  （`CMakeLists.txt:3215-3215`）也就照旧按 `$<TARGET_FILE:...>` 取静态库。默认值一个都没
+  （`CMakeLists.txt:3347-3347`）也就照旧按 `$<TARGET_FILE:...>` 取静态库。默认值一个都没
   动，所以既有使用者的行为逐字节不变。
 
   判据（本机，`build-brotli2`：`-DUVCPP_ENABLE_BROTLI=ON
@@ -4135,7 +4206,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   `flags` = `web` 加一个 `-DUVCPP_ENABLE_YYJSON=ON`，四道门禁串
   `UVCPP_ENABLE_YYJSON:BOOL=ON` / `yyjson integrated` / `Including yyjson module in
   build` / `test_yyjson_doc_func`；装包表与 `web` **逐字相同**（yyjson 走 FetchContent
-  —— `CMakeLists.txt:2134`，`GIT_TAG` 钉在 `YYJSON_VERSION` —— **不发包管理器**），
+  —— `CMakeLists.txt:2266`，`GIT_TAG` 钉在 `YYJSON_VERSION` —— **不发包管理器**），
   这样两边红绿不同只可能归因到那个开关。
 
   **为什么 macOS 有一格、而 `wsdl` 没有**：`ci-guide.md` §1 给缺 macOS `wsdl` 的理由是

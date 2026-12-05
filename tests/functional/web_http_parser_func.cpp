@@ -85,6 +85,24 @@ static bool test_header_ops() {
   return true;
 }
 
+static bool test_obs_fold_rejected() {
+  // llhttp happily treats a folded continuation as a second value callback;
+  // RFC 9112 §5.1 requires the server to reject it. Split the request at the
+  // fold so the check also covers the two-read boundary.
+  uvcpp_http_parser parser(http_parser_mode::PARSE_REQUEST);
+  const char* head = "GET / HTTP/1.1\r\nHost: x\r\nX-Test: a\r\n";
+  const char* tail = " b\r\n\r\n";
+  parser.execute(head, strlen(head));
+  parser.execute(tail, strlen(tail));
+  if (!parser.has_error()) return false;
+  // A normal value with two spaces after the colon is not a fold.
+  uvcpp_http_parser normal(http_parser_mode::PARSE_REQUEST);
+  const char* ok = "GET / HTTP/1.1\r\nHost: x\r\nX-Test:  b\r\n\r\n";
+  normal.execute(ok, strlen(ok));
+  normal.finish();
+  return !normal.has_error() && normal.is_complete();
+}
+
 static bool test_parser_reset() {
   uvcpp_http_parser parser(http_parser_mode::PARSE_REQUEST);
   const char* req1 = "GET /first HTTP/1.1\r\n\r\n";
@@ -151,6 +169,7 @@ int main() {
     {"response_to_string", test_response_to_string},
     {"version_enum", test_version_enum},
     {"header_ops", test_header_ops},
+    {"obs_fold_rejected", test_obs_fold_rejected},
     {"parser_reset", test_parser_reset},
     {"request_move_semantics", test_request_move_semantics},
   };

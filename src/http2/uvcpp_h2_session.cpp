@@ -987,6 +987,12 @@ int uvcpp_h2_session::recv(const char* data, size_t len) {
   impl_->in_nghttp2 = false;
   if (rv < 0) {
     impl_->last_error = static_cast<int>(rv);
+    if (rv == NGHTTP2_ERR_BAD_CLIENT_MAGIC) {
+      // 非法客户端前言：nghttp2 只返回 -903，**不会**自己排 GOAWAY。收尾路径
+      // 要报的是 PROTOCOL_ERROR，不是默认的 NO_ERROR（RFC 9113 §3.4；
+      // h2spec 3.5/2 的验收就是 GOAWAY(PROTOCOL_ERROR) 或干净关闭）。
+      impl_->goaway_code = NGHTTP2_PROTOCOL_ERROR;
+    }
     // 这里之后**不许再碰 impl_** —— on_fatal 的接收方可以关掉连接，
     // 而连接一关就可能把这个会话一起放掉。
     if (!impl_->fatal_reported) {

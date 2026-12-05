@@ -231,6 +231,50 @@ bool has_frame_type(const std::string& s, unsigned type) {
   return false;
 }
 
+/// 找帧类型 @p type 且 ACK 标志置位的帧，载荷与 @p data 相同。
+bool has_ack_frame(const std::string& s, unsigned type, const std::string& data) {
+  size_t off = 0;
+  while (off + 9 <= s.size()) {
+    const unsigned char* p =
+        reinterpret_cast<const unsigned char*>(s.data()) + off;
+    const uint32_t len = (static_cast<uint32_t>(p[0]) << 16) |
+                         (static_cast<uint32_t>(p[1]) << 8) |
+                         static_cast<uint32_t>(p[2]);
+    if (off + 9 + len > s.size()) break;
+    if (p[3] == type && (p[4] & 0x01u) != 0 && len == data.size() &&
+        std::memcmp(p + 9, data.data(), data.size()) == 0) {
+      return true;
+    }
+    off += 9 + len;
+  }
+  return false;
+}
+
+/// 找 GOAWAY 帧并返回它的错误码；没有完整的 GOAWAY 返回 -1。
+///
+/// GOAWAY 的载荷是 4 字节 last-stream-id + 4 字节错误码；错误码在载荷的第
+/// 5..8 个字节（也就是 `p + 9 + 4` 起）。只看完整帧：截断的尾巴不算。
+int goaway_error_code(const std::string& s) {
+  size_t off = 0;
+  while (off + 9 <= s.size()) {
+    const unsigned char* p =
+        reinterpret_cast<const unsigned char*>(s.data()) + off;
+    const uint32_t len = (static_cast<uint32_t>(p[0]) << 16) |
+                         (static_cast<uint32_t>(p[1]) << 8) |
+                         static_cast<uint32_t>(p[2]);
+    if (off + 9 + len > s.size()) break;
+    if (p[3] == 0x7u && len >= 8) {
+      const unsigned char* q = p + 9;
+      return static_cast<int>((static_cast<uint32_t>(q[4]) << 24) |
+                              (static_cast<uint32_t>(q[5]) << 16) |
+                              (static_cast<uint32_t>(q[6]) << 8) |
+                              static_cast<uint32_t>(q[7]));
+    }
+    off += 9 + len;
+  }
+  return -1;
+}
+
 uvcpp_http_request make_req(http_method m, const std::string& url,
                             const std::string& host = "example.com") {
   uvcpp_http_request r;
@@ -1117,6 +1161,120 @@ void test_client_session_scheme_follows_transport() {
   srv.shutdown();
 }
 
+// =========================================================================
+// 第 11 轮：第一个字节就排除 h2 前言时的分类
+// =========================================================================
+
+/**
+ * @brief 非法 h2 前言必须按 h2 的连接错误收场；拆开的第一行仍是 h1。
+ *
+ * 两个方向用的是**同一个**分类判据，所以放在一轮里：
+ *   - `INVALID CONNECTION PREFACE\r\n\r\n` 没有 `HTTP/<d>.<d>` 版本记号，
+ *     两条协议都不成立。按 h1 回 400 会让 h2spec 3.5/2 拿到一段 HTTP/1 报文
+ *     后 `unexpected EOF`；正确做法是把它交回 h2，让 nghttp2 按前言错误
+ *     GOAWAY(PROTOCOL_ERROR)（`last_error() == -903` 那条路）。
+ *   - 同一判据下，第一行只是**还没收全**时不能提前定案：`"GE"` 既不是完整的
+ *     h1 请求行、也排除了 h2 前言（首字节不是 `P`）。这时攒到 `PROBING_LINE`，
+ *     整行收全看到 `HTTP/1.1` 再按 h1 补喂，一个字节都不许丢。
+ */
+void test_invalid_preface_and_split_first_line() {
+  std::cout << "[11] 非法 h2 前言 → GOAWAY(PROTOCOL_ERROR)；拆开的首行仍走 h1"
+            << std::endl;
+  TestServer srv;
+  const int  port = srv.start(/*h2c=*/true);
+  if (port <= 0) {
+    check(false, "服务端起来了");
+    return;
+  }
+
+  {
+    std::string got;
+    const bool  ok = write_then_read(
+        port, {std::string("INVALID CONNECTION PREFACE\r\n\r\n")}, 0, got,
+        [](const std::string& s) { return goaway_error_code(s) == 1; }, 3000);
+    info("非法前言的回复 " + std::to_string(got.size()) + " 字节：" +
+         frame_dump(got));
+    check(ok, "收到了 GOAWAY(PROTOCOL_ERROR)");
+    check(got.find("HTTP/1.1") == std::string::npos,
+          "没有回落成 HTTP/1 400（h2spec 3.5/2 的 unexpected EOF 根因）");
+  }
+
+  {
+    std::string got;
+    const bool  ok = write_then_read(
+        port,
+        {std::string("GE"),
+         std::string("T /hello HTTP/1.1\r\nHost: h\r\nConnection: close\r\n\r\n")},
+        /*gap_ms=*/80, got,
+        [](const std::string& s) {
+          return looks_like_h1(s) && s.find("200") != std::string::npos;
+        },
+        3000);
+    info("拆开首行的回复首行 " +
+         got.substr(0, got.find("\r\n") == std::string::npos
+                           ? got.size()
+                           : got.find("\r\n")));
+    check(srv.chunk_count() >= 2, "前提：首行确实跨了多个读段");
+    check(ok, "首行拆成 \"GE\" + \"T ... HTTP/1.1\" 仍按 h1 派发（没有吞字节）");
+  }
+
+  srv.shutdown();
+}
+
+// =========================================================================
+// 第 12 轮：对端 GOAWAY 之后的 PING 必须由原始层 ACK
+// =========================================================================
+
+/**
+ * @brief 收到对端 GOAWAY 后立刻 close 会把紧随的 PING 变成 TCP RST。
+ *
+ * `nghttp2` 在没有活跃流时会把 `want_read()` 置 0 并压掉 PING ACK，而
+ * h2spec generic/3.8/1 与 http2/7/1 的验收是“PING ACK **或** 连接关闭”。
+ * 曾经的做法是收到 GOAWAY 就关连接：PING 晚一步到达就撞上已关闭的 fd，
+ * 对端读到 `connection reset by peer`（同一棵树三次跑会两次失败、一次通过）。
+ *
+ * 现在的契约：GOAWAY 之后留在读状态，`sniff_raw_frames()` 见到 PING 直接回
+ * 原始 ACK；对端收到 ACK 后自己关，读回调的 EOF 再走断开通知。本轮的判据
+ * 是**收到与 opaque data 一致的 PING ACK**，而不是“连接被关掉”。
+ */
+void test_peer_goaway_ping_acked() {
+  std::cout << "[12] 对端 GOAWAY 之后的 PING 由原始层 ACK（不是立刻关连接）"
+            << std::endl;
+  TestServer srv;
+  const int  port = srv.start(/*h2c=*/true);
+  if (port <= 0) {
+    check(false, "服务端起来了");
+    return;
+  }
+
+  // 前言 + 空 SETTINGS：完成握手，但不开任何流（GOAWAY 后 nghttp2 正是
+  // “没有活跃流 ⇒ want_read 归零”的那一格）。
+  std::string hello(kPreface, kPrefaceLen);
+  hello.append("\x00\x00\x00\x04\x00\x00\x00\x00\x00", 9);
+
+  std::string goaway;
+  goaway.append("\x00\x00\x08\x07\x00\x00\x00\x00\x00", 9);
+  goaway.append("\x00\x00\x00\x00\x00\x00\x00\x00", 8);
+
+  const std::string ping_data("h2spec\0\0", 8);
+  std::string ping;
+  ping.append("\x00\x00\x08\x06\x00\x00\x00\x00\x00", 9);
+  ping.append(ping_data);
+
+  std::string got;
+  const bool  ok = write_then_read(
+      port, {hello, goaway, ping}, /*gap_ms=*/40, got,
+      [&ping_data](const std::string& s) {
+        return has_ack_frame(s, 0x6u, ping_data);
+      },
+      3000);
+  info("GOAWAY+PING 的回复 " + std::to_string(got.size()) + " 字节：" +
+       frame_dump(got));
+  check(ok, "收到了与 PING 载荷一致的 ACK 帧（没有 RST、也没有静默超时）");
+
+  srv.shutdown();
+}
+
 }  // namespace
 
 int main() {
@@ -1134,6 +1292,8 @@ int main() {
   test_h2c_disabled_control();
   test_scheme_must_match_cleartext();
   test_client_session_scheme_follows_transport();
+  test_invalid_preface_and_split_first_line();
+  test_peer_goaway_ping_acked();
 
   std::cout << "[functional web_h2_cleartext] done failures=" << g_failures
             << std::endl;

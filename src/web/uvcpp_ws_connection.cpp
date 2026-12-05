@@ -208,7 +208,7 @@ void uvcpp_ws_connection::on_tcp_data(uvcpp_buf* buf) {
   in_read_dispatch_ = true;
   DispatchGuard guard{this};
 
-  while (n > 0 && !protocol_failed_) {
+  while (n > 0 && !protocol_failed_ && !close_received_) {
     size_t used = parser_.execute(p, n);
     ws_parser_state st = parser_.get_state();
 
@@ -228,8 +228,20 @@ void uvcpp_ws_connection::on_tcp_data(uvcpp_buf* buf) {
   }
 }
 
+namespace {
+bool ws_is_valid_close_code(uint16_t code) {
+  // RFC 6455 §7.4.1: 1004/1005/1006 are reserved and MUST NOT appear on the
+  // wire; 1015 is reserved for TLS failure. 1012-1014 are not in the base
+  // protocol table, so reject them too; 3000-4999 are application/private.
+  if (code >= 3000 && code <= 4999) return true;
+  if (code < 1000 || code > 1011) return false;
+  return code != 1004 && code != 1005 && code != 1006;
+}
+bool ws_is_valid_utf8(const uint8_t* p, size_t n);
+}  // namespace
+
 void uvcpp_ws_connection::on_ws_frame(const uvcpp_ws_frame& frame) {
-  if (protocol_failed_) return;
+  if (protocol_failed_ || close_received_) return;
 
   // 逐帧观察（#50）：**放在所有自动处理之前**，让调试器看到线上原样
   // （含随后会被判协议错误的帧）。回调里可能 send/close，甚至触发协议错误，
@@ -272,13 +284,41 @@ void uvcpp_ws_connection::on_ws_frame(const uvcpp_ws_frame& frame) {
         if (on_pong_) on_pong_(frame.payload.get_const_udata(), frame.payload.size());
         break;
       case ws_opcode::CLOSE: {
-        auto cd = frame.get_close_code();
-        auto cr = frame.get_close_reason();
+        // RFC 6455 §5.5.1/§7.4: a close payload of length 1 is malformed;
+        // a 2-byte code outside the allowed ranges is a protocol error; the
+        // reason (if present) must be UTF-8. The empty payload is valid and
+        // means "no status code" — it must not be echoed as 1005.
+        if (frame.payload.size() == 1) {
+          protocol_error(ws_close_code::PROTOCOL_ERROR,
+                         "close payload length 1");
+          return;
+        }
+        ws_close_code cd = frame.get_close_code();
+        const std::string cr = frame.get_close_reason();
+        if (frame.payload.size() >= 2 &&
+            !ws_is_valid_close_code(static_cast<uint16_t>(cd))) {
+          protocol_error(ws_close_code::PROTOCOL_ERROR,
+                         "invalid close code");
+          return;
+        }
+        if (frame.payload.size() > 2 &&
+            !ws_is_valid_utf8(
+                reinterpret_cast<const uint8_t*>(cr.data()), cr.size())) {
+          protocol_error(ws_close_code::INVALID_PAYLOAD,
+                         "close reason is not valid UTF-8");
+          return;
+        }
+
         // 对端发起了关闭：把帧里的码原样回过去（RFC 6455 §5.5.1），然后把
-        // "对端是怎么走的"告诉调用方。**置位要在回调之前** —— 紧随其后的
-        // 传输层关闭不该再补一个 1006。
+        // “对端是怎么走的”告诉调用方。**置位要在回调之前** —— 紧随其后的
+        // 传输层关闭不该再补一个 1006。空 payload 也原样回空帧。
+        close_received_ = true;
         close_notified_ = true;
-        send_close(cd, cr);
+        if (frame.payload.size() == 0) {
+          send_close(ws_close_code::NO_STATUS, std::string());
+        } else {
+          send_close(cd, cr);
+        }
         if (on_close_) on_close_(cd, cr);
         break;
       }
@@ -718,7 +758,10 @@ int uvcpp_ws_connection::send_close(ws_close_code cd, const std::string& rs) {
   uvcpp_ws_frame f; f.opcode = ws_opcode::CLOSE;
   // 控制帧负载上限 125 字节（RFC 6455 §5.5）；扣掉 2 字节状态码，原因最多 123。
   // 超了会拼出一个对端**必须拒绝**的帧，所以在这里截断，而不是让它发出去。
-  f.set_close_payload(cd, rs.size() > 123 ? rs.substr(0, 123) : rs);
+  // 空 close（NO_STATUS）必须保持零负载；1005 是本地占位码，不得上线。
+  if (cd != ws_close_code::NO_STATUS) {
+    f.set_close_payload(cd, rs.size() > 123 ? rs.substr(0, 123) : rs);
+  }
   apply_mask(f);
   return send_frame_impl(f, [this](int) {
     // 走 client->close()：直接关句柄会绕过框架的关闭回调，服务端的客户端对象

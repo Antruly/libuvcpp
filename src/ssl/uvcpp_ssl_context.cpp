@@ -562,25 +562,6 @@ bool uvcpp_ssl_context::set_cipher_list(const std::string& ciphers) {
 
 namespace {
 
-// `SSL_select_next_proto` 在**无交集**时也会写 out/outlen（让它指向服务端列表的
-// 第一项），所以返回值的语义不能想当然。只认 OPENSSL_NPN_NEGOTIATED，
-// 否则等于把第一个协议名硬塞给对端 —— 对端要的是 h2、我们答 h2、但它本不支持，
-// 后果比"没协商出 ALPN"严重得多。
-int alpn_select_cb(SSL* /*ssl*/, const unsigned char** out, unsigned char* outlen,
-                   const unsigned char* in, unsigned int inlen, void* arg) {
-  const std::string* server = static_cast<const std::string*>(arg);
-  if (!server || server->empty()) return SSL_TLSEXT_ERR_NOACK;
-  unsigned char* sel = nullptr;
-  unsigned char  sel_len = 0;
-  int rv = SSL_select_next_proto(
-      &sel, &sel_len, reinterpret_cast<const unsigned char*>(server->data()),
-      static_cast<unsigned int>(server->size()), in, inlen);
-  if (rv != OPENSSL_NPN_NEGOTIATED) return SSL_TLSEXT_ERR_NOACK;
-  *out = sel;
-  *outlen = sel_len;
-  return SSL_TLSEXT_ERR_OK;
-}
-
 // 护住"改 ctx 上那份 ALPN 名单"的几行。两个理由都要它：
 //
 //   1. **客户端侧**：`SSL_CTX_set_alpn_protos` 内部是"free 掉 ctx 上旧的
@@ -599,6 +580,38 @@ std::mutex& alpn_ctx_mutex() {
 }
 
 }  // namespace
+
+// `SSL_select_next_proto` 在**无交集**时也会写 out/outlen（让它指向服务端列表的
+// 第一项），所以返回值的语义不能想当然。只认 OPENSSL_NPN_NEGOTIATED，
+// 否则等于把第一个协议名硬塞给对端 —— 对端要的是 h2、我们答 h2、但它本不支持，
+// 后果比"没协商出 ALPN"严重得多。
+//
+// 无交集之后按 `alpn_select_fatal_` 分两档：QUIC 必须回 fatal
+// `no_application_protocol`（RFC 9001 §8.1 要求协商出 ALPN），TCP TLS 保持
+// 老行为（NOACK，由上层回落 h1）。OpenSSL 在回调返回 ALERT_FATAL 时发的正是
+// `no_application_protocol` alert（RFC 7301 §3.2），不需要我们另编一条。
+int uvcpp_ssl_context::alpn_select_cb(SSL* /*ssl*/, const unsigned char** out,
+                                      unsigned char* outlen,
+                                      const unsigned char* in,
+                                      unsigned int inlen, void* arg) {
+  uvcpp_ssl_context* self = static_cast<uvcpp_ssl_context*>(arg);
+  if (self == nullptr || self->alpn_select_wire_.empty()) {
+    return SSL_TLSEXT_ERR_NOACK;
+  }
+  unsigned char* sel = nullptr;
+  unsigned char  sel_len = 0;
+  int rv = SSL_select_next_proto(
+      &sel, &sel_len,
+      reinterpret_cast<const unsigned char*>(self->alpn_select_wire_.data()),
+      static_cast<unsigned int>(self->alpn_select_wire_.size()), in, inlen);
+  if (rv != OPENSSL_NPN_NEGOTIATED) {
+    return self->alpn_select_fatal_ ? SSL_TLSEXT_ERR_ALERT_FATAL
+                                    : SSL_TLSEXT_ERR_NOACK;
+  }
+  *out = sel;
+  *outlen = sel_len;
+  return SSL_TLSEXT_ERR_OK;
+}
 
 bool uvcpp_ssl_context::set_alpn_protos(const std::vector<std::string>& protos) {
   if (!ctx_) return false;
@@ -634,19 +647,23 @@ bool uvcpp_ssl_context::apply_alpn_to_ssl(ssl_st* ssl,
   return true;
 }
 
-void uvcpp_ssl_context::set_alpn_select_protos(const std::vector<std::string>& protos) {
+void uvcpp_ssl_context::set_alpn_select_protos(
+    const std::vector<std::string>& protos, alpn_mismatch on_mismatch) {
   if (!ctx_) return;
   const std::string wire = ssl_detail::alpn_wire_format(protos);
+  const bool fatal = on_mismatch == alpn_mismatch::FATAL;
   std::lock_guard<std::mutex> guard(alpn_ctx_mutex());
-  // 幂等：同一份名单直接返回。既省掉一次无谓的注册，也让"多条连接并发建起来"
-  // 时只有一个线程真正动 ctx。空名单也要走完，因为它是"把回调摘掉"的语义。
-  if (wire == alpn_select_wire_) return;
+  // 幂等：同一份名单、同一档 mismatch 行为直接返回。既省掉一次无谓的注册，
+  // 也让"多条连接并发建起来"时只有一个线程真正动 ctx。空名单也要走完，
+  // 因为它是"把回调摘掉"的语义。
+  if (wire == alpn_select_wire_ && fatal == alpn_select_fatal_) return;
   alpn_select_wire_ = wire;
+  alpn_select_fatal_ = fatal;
   if (alpn_select_wire_.empty()) {
     SSL_CTX_set_alpn_select_cb(ctx_, nullptr, nullptr);
     return;
   }
-  SSL_CTX_set_alpn_select_cb(ctx_, alpn_select_cb, &alpn_select_wire_);
+  SSL_CTX_set_alpn_select_cb(ctx_, &uvcpp_ssl_context::alpn_select_cb, this);
 }
 
 bool uvcpp_ssl_context::has_alpn_select() const {

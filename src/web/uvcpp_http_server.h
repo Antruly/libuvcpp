@@ -36,6 +36,13 @@
 #include <web/uvcpp_http_request.h>
 #include <web/uvcpp_http_response.h>
 
+#if UVCPP_HTTP3_ENABLE
+// h3 的公开小件（QPACK 策略枚举）必须在 `namespace uvcpp` **外面**引：这个头
+// 自己就开 `namespace uvcpp`，在命名空间里 include 会把它再套一层成
+// `uvcpp::uvcpp`。nghttp3/ngtcp2 的类型仍然不进来（它们在 .cpp 里）。
+#include "http3/uvcpp_h3_common.h"
+#endif
+
 namespace uvcpp {
 
 #if UVCPP_NGHTTP2_ENABLE
@@ -50,7 +57,7 @@ class uvcpp_ssl_context;
 
 #if UVCPP_HTTP3_ENABLE
 // h3 与 QUIC 两层同 h2 那条理由：头都是 pimpl 形状的（nghttp3 / ngtcp2 只在
-// .cpp 里），引了就把"关掉 http3 也能编 web 模块"作废。
+// .cpp 里），这里连它们的头都不引 —— 引了就把"关掉 http3 也能编 web 模块"作废。
 class uvcpp_h3_connection;
 class uvcpp_quic_server;
 class uvcpp_quic_connection;
@@ -481,6 +488,19 @@ class UVCPP_API uvcpp_http_server {
   using h3_extended_connect_handler_t =
       std::function<bool(uvcpp_h3_connection&, const uvcpp_http_request&)>;
   void set_h3_extended_connect_handler(h3_extended_connect_handler_t handler);
+
+  /**
+   * @brief h3 响应编码端 QPACK 动态表策略（影响此后新建的连接）。
+   *
+   * - `disabled`（默认）：容量 0，只用静态表/字面量；官方 H3 验证形态。
+   * - `automatic`：保留 nghttp3 默认值（当前 4096）。
+   * - `fixed`：使用 `capacity`；0 等同 `disabled`。
+   *
+   * **不是**对端解码表的 `SETTINGS_QPACK_MAX_TABLE_CAPACITY`。已有连接不受
+   * 更新影响；需要在 `listen_quic()` 之前或至少在连接建立前设置。
+   */
+  void set_h3_qpack_encoder_table_policy(
+      h3_qpack_encoder_table_policy policy, size_t capacity = 0);
 #endif
 
   /**
@@ -1144,15 +1164,22 @@ class UVCPP_API uvcpp_http_server {
      * - @ref H1：比岔了。此后这条连接上与 h2c 有关的代码一行都不再跑。
      * - @ref H2：24 字节全中。此刻 `conn_ctx` 会被整个换掉（见
      *   `switch_to_h2c()`），所以这个态只在不换表那条路上（单测直接观察）有意义。
+     * - @ref PROBING_LINE：**第一个字节**就与前言不符，且这一行还没收全。这不是
+     *   在两者之间猜：第一个字节已经排除了 h2 前言，此时唯一还能判的是"它是不是
+     *   一条合法的 h1 请求行"。整行收全后：有 `HTTP/<d>.<d>` 版本记号 ⇒ @ref H1，
+     *   没有 ⇒ 交回 h2（nghttp2 会按前言错误回 GOAWAY(PROTOCOL_ERROR)，见
+     *   `classify_h2c_first_line()`）。攒的内容仍在 @ref h2c_probe 里。
      *
      * 只有 `set_h2c_enabled(true)` 且**明文**连接才会离开 @ref PROBING —— 默认
      * 配置下这个字段恒为 @ref PROBING 且没人读它。
      */
-    enum class h2c_probe_state { PROBING, H1, H2 };
+    enum class h2c_probe_state { PROBING, PROBING_LINE, H1, H2 };
     h2c_probe_state h2c = h2c_probe_state::PROBING;
 
     /**
-     * @brief @ref PROBING 期间攒下的字节，长度 `0..23`。
+     * @brief @ref PROBING / @ref PROBING_LINE 期间攒下的字节。
+     *
+     * @ref PROBING 下长度 `0..23`；@ref PROBING_LINE 下是尚未收全的第一行（有上限）。
      *
      * 必须攒：TCP 会把 24 字节前言切成任意几段（`"PRI * HT"` + `"TP/2.0\r\n\r\nSM\r\n\r\n"`
      * 是合法的到达方式），而"比岔了"的那一刻得把**前面几段**按原样补喂给解析器
@@ -1788,6 +1815,10 @@ class UVCPP_API uvcpp_http_server {
 #if UVCPP_HTTP3_ENABLE
   /// h3 extended CONNECT 的接管钩子（#58）。没装时那条流回 501。
   h3_extended_connect_handler_t h3_extended_connect_handler_;
+  /// h3 响应编码端 QPACK 动态表策略；默认 disabled（容量 0）。
+  h3_qpack_encoder_table_policy h3_qpack_encoder_table_policy_ =
+      h3_qpack_encoder_table_policy::disabled;
+  size_t h3_qpack_encoder_table_capacity_ = 0;
 #endif
   std::function<void(uvcpp_tcp_client*)> close_handler_;
   /** @brief 新连接钩子（`on_connection`），早于该连接上的任何请求。 */
