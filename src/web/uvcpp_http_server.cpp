@@ -1344,6 +1344,25 @@ void uvcpp_http_server::on_connection_data(uvcpp_tcp_client* client,
       std::string pending;
       pending.swap(ctx.h2c_probe);
       ctx.parser->execute(pending.data(), pending.size());
+      // 补喂的字节同样可能撞上限，或者本身就是一条畸形请求行 —— 首行跨读时
+      // llhttp 要等这一行补齐了才能报错，所以错误/上限都落在**这次** execute
+      // 上。这一支以前只 execute 就 return：414/400 在解析器里都成立了，但一个
+      // 字节都没发出去，连接一直挂到闲置清扫。线上探针的 100KB URL / 100KB
+      // 方法正是 64KB 一段读进来的，两条都报 "no response, timed out"。
+      // 收尾必须与下面常规路径完全一致。
+      const uvcpp_http_parser::size_limit hit = ctx.parser->limit_hit();
+      if (hit != uvcpp_http_parser::size_limit::NONE) {
+        reject_early(ctx, client,
+                     hit == uvcpp_http_parser::size_limit::URL
+                         ? http_status::URI_TOO_LONG
+                         : http_status::REQUEST_HEADER_FIELDS_TOO_LARGE,
+                     /*message_will_complete=*/false);
+      } else if (ctx.parser->has_error()) {
+        uvcpp_http_response resp = uvcpp_http_response::make(
+            http_status::BAD_REQUEST, "Bad Request", 11);
+        resp.set_header("connection", "close");
+        send_response(client, resp);
+      }
       return;  // 本段已在 pending 里，不能再落到下面的常规路径
     }
 
