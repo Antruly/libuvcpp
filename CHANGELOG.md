@@ -669,6 +669,19 @@
 实现现状 —— 强制了什么、默认值是什么、哪些是刻意不支持的 —— 见
 [`doc/http2-status.md`](doc/http2-status.md)。
 
+- **HTTP/2 线级合规收口**（`1.13.2-dev`）：已关闭流的帧不再被 nghttp2 静默丢弃，
+  原始字节层先看帧头再交给会话 —— DATA 回 `RST_STREAM(STREAM_CLOSED)`，
+  HEADERS 回 `GOAWAY(STREAM_CLOSED)`；`WINDOW_UPDATE` 把流窗口推过 2^31-1 回
+  `RST_STREAM(FLOW_CONTROL_ERROR)`；PRIORITY 流 0 回 `GOAWAY(PROTOCOL_ERROR)`、
+  自依赖回 `RST_STREAM(PROTOCOL_ERROR)`；非法 PING 直接关闭传输（h2spec 要求
+  连接关闭，而不只是 GOAWAY）。非法连接前言在 h2c 与 TLS 两条入口都回 raw
+  `GOAWAY(PROTOCOL_ERROR)`（nghttp2 对坏 magic 只返回错误、不排队帧）；
+  合法 peer GOAWAY 仍交给 nghttp2 记状态并收尾在飞流，服务端在没有活动流时
+  关闭传输、客户端保留连接并在需要时用原始 ACK 应答迟到的 PING。原始帧观察
+  按 server/client 角色分权：客户端的响应 HEADERS 不再被当作对端新开流，
+  乱序到达的延迟响应不会再触发 GOAWAY 而丢掉余下响应。本地 h2spec 0.1.15
+  h2c：146 例 0 失败 1 skip。
+
 - **响应方向的 `content-length` 校验**（`1.8.12-dev`）：客户端的响应头也记
   `content-length`（重复且不一致照样 RST），收尾时与收到的 body 字节数比对；
   HEAD / 1xx / 204 / 304 的"有长度、没 body"不参与。C API 的
@@ -926,6 +939,16 @@
   它红了正说明探测器是好的
 
 ### 数据库（`src/db/`）
+
+- **PostgreSQL 原生异步池的分片无锁热路径**（`1.13.2-dev`，#134）：提交、取任务
+  与完成不再拿池级互斥锁。每个 uv loop 持有自己的连接与空闲表，提交走每分片
+  MPSC Treiber 栈，连接名额用全局 owned 计数上的 CAS 预留；init/close、同步
+  acquire/release 与建分片仍在控制面互斥锁内。分片名额预留失败返回
+  `NO_CONNECTION`（不是 `OPEN_FAILED`）；消费者对每个节点只做一次
+  `exchange(nullptr)`；`size()` / `in_use()` / `idle()` 由原子计数得出，不遍历
+  队列。`detach_loop` 与析构显式关闭分片自有的连接，避免 PostgreSQL 会话泄漏。
+  新增 `db_pgsql_lockfree_func`：四个线程向同一条 loop 提交 256 条查询，断言
+  回调恰好一次、值正确、收尾 `in_use() == 0`。
 
 - **异步事务**（`1.10.0-dev`）：`uvcpp_db_pool::transaction()` —— 事务体独占一条
   连接（`tx.client()`），成功自动提交、语句失败或抛异常自动回滚，连接由池子
@@ -1532,6 +1555,20 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   `/metrics`（请求计数、耗时直方图、在途 Gauge）。用例 `web_app_metrics_func`。
 
 ### HTTP 与 WebSocket 语义
+
+- **HTTP/1.1 目标形态与 obs-fold 收紧**（`1.13.2-dev`）：按 RFC 9112 把三条判据
+  放在 llhttp 回调边界上 —— `obs-fold` 的续行（头值以 SP/HTAB 开头且前一字节是
+  LF）在 header-value 回调里回 400，拆包读取跨 `execute()` 边界时同样判；
+  asterisk-form 只接受 `OPTIONS *`（204），`GET *` 等 origin 方法回 400；
+  `CONNECT` 到源服务器回 405，不再当普通路径路由。原始探针结果：
+  obs-fold 400 / `GET *` 400 / `OPTIONS *` 204 / `CONNECT` 405。
+  `web_http_parser_func` 补拆读用例。
+- **WebSocket 关闭帧按 RFC 6455 校验**（`1.13.2-dev`）：close 载荷长度为 0 是
+  “无状态码”的正常关闭，回帧也保持零载荷（不把本地的 1005 占位码写上线）；
+  长度为 1 或状态码不在允许范围回 `1002`；reason 不是合法 UTF-8 回 `1007`。
+  收到 close 帧后置 `close_received_`，后续 DATA/PING/close 不再交给应用，
+  也不再触发第二个关闭回调。真机原始探针覆盖非法码 999、长度 1 与空载荷
+  三种形状（回帧分别为 1002 / 1002 / 零载荷）。
 
 - **`route_target` 的 HTTP 上游**（`1.13.1-dev`）：`uvcpp_socks5_upstream`
   新增 `kind`（默认 `SOCKS5`）。设成 `uvcpp_socks5_upstream_kind::HTTP` 时，
