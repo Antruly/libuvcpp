@@ -350,13 +350,14 @@ void test_bounded_output() {
   size_t total = 0;
   {
     uvcpp_process_supervisor sup(&loop);
-#ifdef _WIN32
-    uvcpp_process_spec spec = make_powershell(
-        "[Console]::Out.Write(('0123456789' * 20000))");
-#else
-    uvcpp_process_spec spec =
-        make_sh("yes 0123456789 | head -c 200000");
-#endif
+    // **用测试程序自己当子进程，不走 PowerShell / shell。** PowerShell 5.1 在
+    // 冷启动的 Windows runner 上起一次可能超过 15 秒（master CI 实测：这一格
+    // 的进程被 15s 超时收掉，0 字节输出、无截断、不计 succeeded，三条断言一起
+    // 红）。`--emit-large` 是同一份二进制里的子模式，没有 shell 启动开销。
+    uvcpp_process_spec spec;
+    spec.file = self_exe();
+    spec.args.push_back("--emit-large");
+    spec.args.push_back("200000");
     spec.max_output_bytes = 1024;
     spec.timeout_ms       = 15000;
     const uint64_t id = sup.spawn(
@@ -579,6 +580,22 @@ int main(int argc, char** argv) {
     std::fflush(stdout);
     std::fflush(stderr);
     return std::atoi(argv[2]);
+  }
+  if (argc >= 3 && std::strcmp(argv[1], "--emit-large") == 0) {
+    long n = std::atol(argv[2]);
+    if (n < 0) n = 0;
+    std::string block;
+    for (int i = 0; i < 100; ++i) block += "0123456789";
+    while (n > 0) {
+      const size_t w = static_cast<size_t>(
+          n < static_cast<long>(block.size())
+              ? n
+              : static_cast<long>(block.size()));
+      std::fwrite(block.data(), 1, w, stdout);
+      n -= static_cast<long>(w);
+    }
+    std::fflush(stdout);
+    return 0;
   }
   if (argc >= 3 && std::strcmp(argv[1], "--sleep") == 0) {
     std::this_thread::sleep_for(
