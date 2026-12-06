@@ -1566,6 +1566,10 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   manager 释放客户端，完成回调随后不能再读 `status_`。
   用例 `web_ws_terminate_func` 用真实升级验证 `terminate()` 后
   `TCP_CLIENT_READABLE` 已清掉；修复前该断言失败，修复后通过。
+- **`async_func` 不再依赖发送节奏**（`1.14.1-dev`）：`uv_async_send()` 会把还没
+  处理的通知合并成一次回调。原用例固定 `sleep 50 ms` 连发三次，在满载 runner 上
+  三次发送可能只产生两次回调，`done_future.get()` 于是永久等待，被 ctest 30 s
+  超时判失败。改为「上一个回调到达后再发下一个」，每次等待有 10 s 上界。
 - **HTTP/1.1 目标形态与 obs-fold 收紧**（`1.13.2-dev`）：按 RFC 9112 把三条判据
   放在 llhttp 回调边界上 —— `obs-fold` 的续行（头值以 SP/HTAB 开头且前一字节是
   LF）在 header-value 回调里回 400，拆包读取跨 `execute()` 边界时同样判；
