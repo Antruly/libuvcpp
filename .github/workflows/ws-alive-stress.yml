@@ -19,7 +19,11 @@ on:
       workers:
         description: "parallel worker processes"
         required: false
-        default: "4"
+        default: "5"
+      dumpworkers:
+        description: "workers whose runs go through procdump"
+        required: false
+        default: "1"
 
 permissions:
   contents: read
@@ -67,7 +71,8 @@ jobs:
           Write-Host "test binary: $exe"
           Write-Host "procdump: $pd"
           powershell -NoProfile -ExecutionPolicy Bypass -File .github/scripts/ws-alive-stress.ps1 `
-            -Exe $exe -ProcDump $pd -OutDir $out -Runs ${{ github.event.inputs.runs || '1000' }} -Workers ${{ github.event.inputs.workers || '4' }}
+            -Exe $exe -ProcDump $pd -OutDir $out -Runs ${{ github.event.inputs.runs || '600' }} -Workers ${{ github.event.inputs.workers || '5' }} `
+            -DumpWorkers ${{ github.event.inputs.dumpworkers || '1' }} -TimeoutSec 45
           Get-ChildItem $out | Format-Table Name, Length
           Get-ChildItem (Join-Path $out "dumps-w*") -ErrorAction SilentlyContinue |
             Format-Table FullName, Length
