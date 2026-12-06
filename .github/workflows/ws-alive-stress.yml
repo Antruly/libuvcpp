@@ -25,11 +25,11 @@ on:
       dumpworkers:
         description: "workers whose runs go through procdump"
         required: false
-        default: "2"
+        default: "0"
       dumpruns:
         description: "iterations per procdump worker"
         required: false
-        default: "600"
+        default: "0"
 
 permissions:
   contents: read
