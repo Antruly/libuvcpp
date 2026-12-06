@@ -1,9 +1,11 @@
 name: WS alive stress (Windows investigation)
 
 # Manual-only harness for the rare Windows teardown crash tracked in issue
-# #138. It builds the normal web configuration, then runs the phase-marked
-# test many times in parallel under procdump, so a reproduction leaves both
-# the test's [phase] lines and a crash dump behind.
+# #138. It builds the normal web configuration, puts the build DLL dirs on
+# PATH (ctest does that for its own runs), then runs the phase-marked test
+# many times in parallel. Workers 1..N can run under procdump so a crash
+# leaves both the test's [phase] lines and a minidump; the rest run directly,
+# which is cheaper and matches the failing CI leg's timing.
 on:
   # A workflow_dispatch entry cannot be created for a workflow that is not on
   # the default branch, so this harness is also push-triggered on its own
@@ -13,9 +15,9 @@ on:
   workflow_dispatch:
     inputs:
       runs:
-        description: "iterations per worker (direct runs)"
+        description: "iterations per direct worker"
         required: false
-        default: "1500"
+        default: "2000"
       workers:
         description: "parallel worker processes"
         required: false
@@ -23,7 +25,11 @@ on:
       dumpworkers:
         description: "workers whose runs go through procdump"
         required: false
-        default: "1"
+        default: "2"
+      dumpruns:
+        description: "iterations per procdump worker"
+        required: false
+        default: "600"
 
 permissions:
   contents: read
@@ -49,6 +55,15 @@ jobs:
           cmake --build build-stress --config Release --parallel 4 \
             --target test_web_app_ws_alive_func 2>&1 | tail -120
 
+      - name: Fetch procdump
+        shell: bash
+        run: |
+          set -o pipefail
+          curl -fsSL -o procdump.zip https://download.sysinternals.com/files/Procdump.zip
+          mkdir -p procdump
+          unzip -o procdump.zip -d procdump
+          ls -l procdump
+
       - name: Stress
         shell: powershell
         run: |
@@ -64,12 +79,35 @@ jobs:
           Write-Host "dll dirs: $($dllDirs -join ';')"
           & $exe
           if ($LASTEXITCODE -ne 0) { throw "smoke run failed: $LASTEXITCODE" }
+          $pd = Join-Path $env:GITHUB_WORKSPACE "procdump\procdump64.exe"
+          if (-not (Test-Path $pd)) { throw "procdump not found" }
           $out = Join-Path $env:GITHUB_WORKSPACE "stress-out"
           Write-Host "test binary: $exe"
           powershell -NoProfile -ExecutionPolicy Bypass -File .github/scripts/ws-alive-stress.ps1 `
-            -Exe $exe -OutDir $out -Runs ${{ github.event.inputs.runs || '2000' }} -Workers ${{ github.event.inputs.workers || '4' }} `
-            -TimeoutSec 45
+            -Exe $exe -ProcDump $pd -OutDir $out `
+            -Runs ${{ github.event.inputs.runs || '2000' }} `
+            -Workers ${{ github.event.inputs.workers || '4' }} `
+            -DumpWorkers ${{ github.event.inputs.dumpworkers || '2' }} `
+            -DumpRuns ${{ github.event.inputs.dumpruns || '600' }} -TimeoutSec 45
           Get-ChildItem $out | Format-Table Name, Length
+
+      - name: Analyze dumps
+        if: always()
+        shell: powershell
+        run: |
+          $cdb = Get-ChildItem "C:\Program Files (x86)\Windows Kits" -Recurse -Filter cdb.exe -ErrorAction SilentlyContinue |
+                 Select-Object -First 1 -ExpandProperty FullName
+          if (-not $cdb) { Write-Host "cdb not found; dumps are still uploaded"; exit 0 }
+          $dumps = @(Get-ChildItem stress-out -Recurse -Filter *.dmp -ErrorAction SilentlyContinue)
+          if ($dumps.Count -eq 0) { Write-Host "no dumps to analyze"; exit 0 }
+          New-Item -ItemType Directory -Force -Path C:\ws-symbols | Out-Null
+          $log = "stress-out\dump-analysis.txt"
+          foreach ($d in $dumps) {
+            Add-Content $log "===== $($d.Name) ($($d.Length) bytes) ====="
+            & $cdb -y C:\ws-symbols -z $d.FullName -c ".ecxr; kv; !analyze -v; q" *>> $log
+            Add-Content $log ""
+          }
+          Get-Content $log -Tail 80
 
       - name: Upload stress evidence
         if: always()
