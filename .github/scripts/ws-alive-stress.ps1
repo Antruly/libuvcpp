@@ -12,9 +12,10 @@ param(
   [Parameter(Mandatory = $true)][string]$Exe,
   [Parameter(Mandatory = $true)][string]$OutDir,
   [string]$ProcDump = "",
-  [int]$Runs = 600,
-  [int]$Workers = 5,
+  [int]$Runs = 1500,
+  [int]$Workers = 4,
   [int]$DumpWorkers = 1,
+  [int]$DumpRuns = 300,
   [int]$TimeoutSec = 45
 )
 
@@ -92,5 +93,5 @@ if (Test-Path (Join-Path $OutDir "failures.txt")) {
   Write-Host "=== crashes / hangs / non-zero exits ==="
   Get-Content (Join-Path $OutDir "failures.txt")
 } else {
-  Write-Host "=== no crash, hang or non-zero exit in $($Runs * $Workers) runs ==="
+  Write-Host "=== no crash, hang or non-zero exit ==="
 }
