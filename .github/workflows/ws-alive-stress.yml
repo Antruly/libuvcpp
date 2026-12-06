@@ -11,7 +11,7 @@ on:
   # the default branch, so this harness is also push-triggered on its own
   # investigation branch: pushing the branch starts the run.
   push:
-    branches: [ test/ws-alive-stress ]
+    branches: [ test/ws-alive-stress-4direct ]
   workflow_dispatch:
     inputs:
       runs:
@@ -87,8 +87,8 @@ jobs:
             -Exe $exe -ProcDump $pd -OutDir $out `
             -Runs ${{ github.event.inputs.runs || '2000' }} `
             -Workers ${{ github.event.inputs.workers || '4' }} `
-            -DumpWorkers ${{ github.event.inputs.dumpworkers || '2' }} `
-            -DumpRuns ${{ github.event.inputs.dumpruns || '600' }} -TimeoutSec 45
+            -DumpWorkers ${{ github.event.inputs.dumpworkers || '0' }} `
+            -DumpRuns ${{ github.event.inputs.dumpruns || '0' }} -TimeoutSec 45
           Get-ChildItem $out | Format-Table Name, Length
 
       - name: Analyze dumps
