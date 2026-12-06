@@ -260,7 +260,7 @@ bool has_alpn_select() const;
 ```
 
 **这里有一个反过来的返回值约定：`SSL_CTX_set_alpn_protos` 成功返回 0**，与 OpenSSL
-大多数接口相反（`src/ssl/uvcpp_ssl_context.cpp:620-620` 专门写了注释）。本库的包装把它
+大多数接口相反（`src/ssl/uvcpp_ssl_context.cpp:632-632` 专门写了注释）。本库的包装把它
 翻正成 `bool`，但如果绕到 `raw_ctx()` 自己调，记住这条。
 
 其他要点：
@@ -318,7 +318,7 @@ srv.add_sni_certificate_file("*.static.example.com", "static.pem", "static.key")
 `set_ssl_context(nullptr)`。而且它是**在 loop 线程调用**的。
 
 上下文对象本身的地址被 OpenSSL 长期持有——ALPN 选择回调通过 `arg` 拿到的就是上下文
-对象本身（`this`，回调按 `alpn_select_wire_` / `alpn_select_fatal_` 两格成员判交集）（`src/ssl/uvcpp_ssl_context.h:295-295`，实现
+对象本身（`this`，回调按 `alpn_select_wire_` / `alpn_select_fatal_` 两格成员判交集）（`src/ssl/uvcpp_ssl_context.h:309-309`，实现
 `SSL_CTX_set_alpn_select_cb(ctx_, &uvcpp_ssl_context::alpn_select_cb, this)`）。
 **所以不要移动它、不要提前析构它。**
 
