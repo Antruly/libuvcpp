@@ -71,14 +71,15 @@ for ($i = 1; $i -le $Runs; $i++) {
 '@
 Set-Content -Path $workerScript -Value $workerBody -Encoding UTF8
 
-Write-Host "exe=$Exe procdump=$ProcDump runs=$Runs workers=$Workers dumpworkers=$DumpWorkers out=$OutDir"
+Write-Host "exe=$Exe procdump=$ProcDump runs=$Runs workers=$Workers dumpworkers=$DumpWorkers dumpruns=$DumpRuns out=$OutDir"
 $procs = @()
 for ($w = 1; $w -le $Workers; $w++) {
   $pd = ""
-  if ($ProcDump -ne "" -and $w -le $DumpWorkers) { $pd = $ProcDump }
+  $runs = $Runs
+  if ($ProcDump -ne "" -and $w -le $DumpWorkers) { $pd = $ProcDump; $runs = $DumpRuns }
   $workerArgs = @(
     "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $workerScript,
-    "-Id", $w, "-Runs", $Runs, "-Exe", $Exe, "-OutDir", $OutDir,
+    "-Id", $w, "-Runs", $runs, "-Exe", $Exe, "-OutDir", $OutDir,
     "-TimeoutSec", $TimeoutSec)
   # Start-Process rejects an ArgumentList entry that is an empty string. Only
   # append -ProcDump for the workers that actually use it.

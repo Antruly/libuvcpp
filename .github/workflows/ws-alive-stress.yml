@@ -13,9 +13,9 @@ on:
   workflow_dispatch:
     inputs:
       runs:
-        description: "iterations per worker"
+        description: "iterations per worker (direct runs)"
         required: false
-        default: "1000"
+        default: "1500"
       workers:
         description: "parallel worker processes"
         required: false
