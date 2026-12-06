@@ -350,8 +350,15 @@ class UVCPP_API uvcpp_ws_connection {
   void on_tcp_data(uvcpp_buf* buf);
   /** @brief 传输层关闭的落点（经关闭观察者）。 */
   void on_transport_closed();
-  /** @brief 幂等终结：标注自己、摘观察者、清 tcp_、上报属主。 */
-  void notify_retired();
+  /**
+   * @brief 幂等终结：标注自己、摘观察者、清 tcp_、上报属主。
+   *
+   * @param close_transport 是否由本会话主动关掉底层传输。从
+   *        `on_transport_closed()` 进来时必须为 `false` —— 传输层已经在
+   *        关闭流程里，再发一次 `close()` 会让它的完成回调在对象被框架
+   *        释放之后才跑（issue #138 的 teardown 崩溃）。
+   */
+  void notify_retired(bool close_transport);
   void on_ws_frame(const uvcpp_ws_frame& frame);
   /** @brief TEXT/BINARY 共用的发送路径（含压缩决策）。 */
   int  send_data(ws_opcode op, const char* d, size_t n, std::function<void(int)> cb);

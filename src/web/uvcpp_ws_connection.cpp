@@ -104,12 +104,12 @@ void uvcpp_ws_connection::on_transport_closed() {
     if (on_close_) on_close_(ws_close_code::ABNORMAL_CLOSE, std::string());
   }
 
-  notify_retired();
+  notify_retired(false);
 }
 
 void uvcpp_ws_connection::close(ws_close_code code, const std::string& reason) {
   if (retired_) return;
-  if (tcp_ == nullptr) { notify_retired(); return; }
+  if (tcp_ == nullptr) { notify_retired(false); return; }
   // 本端主动结束：调用方知情，不再补 on_close。
   close_notified_ = true;
   // send_close 的完成回调里会 `tcp_->close()`，随后的关闭观察者把终结补上。
@@ -119,10 +119,10 @@ void uvcpp_ws_connection::close(ws_close_code code, const std::string& reason) {
 void uvcpp_ws_connection::terminate() {
   if (retired_) return;
   close_notified_ = true;   // 属主拆台，不是对端走人
-  notify_retired();
+  notify_retired(true);
 }
 
-void uvcpp_ws_connection::notify_retired() {
+void uvcpp_ws_connection::notify_retired(bool close_transport) {
   if (retired_) return;
   retired_ = true;
 
@@ -131,16 +131,45 @@ void uvcpp_ws_connection::notify_retired() {
   // 删掉（属主在 retire_fn 里删是合法用法）。
   alive_token_.reset();
 
-  // 先把观察者摘掉。**顺序要紧**：属主可能在本会话之前就把客户端销毁
+  // 先把传输层摘掉。**顺序要紧**：属主可能在本会话之前就把客户端销毁
   // （服务器析构就是这样），留下的观察者会在那一刻回调到一个已释放的会话。
-  if (tcp_ != nullptr && close_observer_id_ != 0) {
-    tcp_->remove_close_observer(close_observer_id_);
-  }
-  close_observer_id_ = 0;
-
-  // 此后不再碰 tcp_：属主的回收是延迟的，但客户端可能在本轮关闭流程里就被
-  // 框架释放掉（`fire_close_callbacks` 的最后一个槽会 `delete` 它）。
+  //
+  // 摘掉观察者之后还必须**停掉传输层的读**。只把 `tcp_` 置空是不够的：
+  // `start()` 装进 TCP 客户端的读回调捕获的是本对象的 `this`，会话被回收后
+  // 那条连接仍然可能收到对端的 Close/数据，回调就会写进已释放内存。Windows
+  // 的 Release 调度恰好能把这个窗口放大（issue #138 的 teardown 崩溃）。
+  //
+  // 这里**只停读，不关传输**：`terminate()` 的契约是“属主拆台”，底层连接
+  // 归属主/框架收尾；所有权用例会在 terminate 之后直接关闭 TCP 句柄，本层
+  // 不能抢先 `uv_close()`，否则会撞上 libuv 的 `uv_close` 双重关闭断言。
+  //
+  // 用 `read_pause()` 而不是完整 `read_stop()`：后者会就地销毁 `net_read_cb_`
+  // 里的 `std::function`，而终结很可能正发生在它自己的读回调里。`read_pause()`
+  // 只调底层的 `uv_read_stop()`，不碰那个闭包。
+  uvcpp_tcp_client* transport = tcp_;
   tcp_ = nullptr;
+
+  if (transport != nullptr) {
+    if (close_observer_id_ != 0) {
+      transport->remove_close_observer(close_observer_id_);
+    }
+    close_observer_id_ = 0;
+
+    // 只有属主主动 `terminate()` 这条路径需要停读；从
+    // `on_transport_closed()` 进来时传输层已经在关闭流程里，句柄甚至可能
+    // 已经摘掉，再碰它就是空指针解引用。
+    //
+    // `close()` 的完成回调里 `get_handle()` 已置空，所以判据必须同时看
+    // 句柄和关闭状态。
+    if (close_transport) {
+      uvcpp_tcp* raw = transport->get_tcp();
+      if (raw != nullptr && raw->get_handle() != nullptr && !raw->is_closing()) {
+        transport->read_pause();
+      }
+    }
+  } else {
+    close_observer_id_ = 0;
+  }
 
   // 队列里的帧发不出去了，逐条结算 —— 不结算调用方会永远等下去。
   if (!send_q_.empty()) fail_pending_sends(-1);
