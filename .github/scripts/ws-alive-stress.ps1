@@ -84,10 +84,16 @@ Write-Host "exe=$Exe procdump=$ProcDump runs=$Runs workers=$Workers dumpworkers=
 $procs = @()
 for ($w = 1; $w -le $Workers; $w++) {
   $pd = ""
-  $runs = $Runs
-  if ($ProcDump -ne "" -and $w -le $DumpWorkers) { $pd = $ProcDump; $runs = $DumpRuns }
+  # PowerShell is case-insensitive: `$runs` would alias the `$Runs` parameter,
+  # so assigning the dump count here would silently shorten every later worker
+  # (observed: 4 x 600 instead of 2 x 600 + 2 x 2000). Use a distinct name.
+  $workerRuns = $Runs
+  if ($ProcDump -ne "" -and $w -le $DumpWorkers) {
+    $pd = $ProcDump
+    $workerRuns = $DumpRuns
+  }
   $workerArgs = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $workerScript,
-    "-Id", $w, "-Runs", $runs, "-Exe", $Exe, "-OutDir", $OutDir,
+    "-Id", $w, "-Runs", $workerRuns, "-Exe", $Exe, "-OutDir", $OutDir,
     "-TimeoutSec", $TimeoutSec)
   if ($pd -ne "") { $workerArgs += @("-ProcDump", $pd) }
   $procs += Start-Process -FilePath "powershell.exe" -PassThru -NoNewWindow -ArgumentList $workerArgs
