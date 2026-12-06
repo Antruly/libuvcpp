@@ -5,6 +5,11 @@ name: WS alive stress (Windows investigation)
 # test many times in parallel under procdump, so a reproduction leaves both
 # the test's [phase] lines and a crash dump behind.
 on:
+  # A workflow_dispatch entry cannot be created for a workflow that is not on
+  # the default branch, so this harness is also push-triggered on its own
+  # investigation branch: pushing the branch starts the run.
+  push:
+    branches: [ test/ws-alive-stress ]
   workflow_dispatch:
     inputs:
       runs:
@@ -62,7 +67,7 @@ jobs:
           Write-Host "test binary: $exe"
           Write-Host "procdump: $pd"
           powershell -NoProfile -ExecutionPolicy Bypass -File .github/scripts/ws-alive-stress.ps1 `
-            -Exe $exe -ProcDump $pd -OutDir $out -Runs ${{ inputs.runs }} -Workers ${{ inputs.workers }}
+            -Exe $exe -ProcDump $pd -OutDir $out -Runs ${{ github.event.inputs.runs || '1000' }} -Workers ${{ github.event.inputs.workers || '4' }}
           Get-ChildItem $out | Format-Table Name, Length
           Get-ChildItem (Join-Path $out "dumps-w*") -ErrorAction SilentlyContinue |
             Format-Table FullName, Length
