@@ -1556,6 +1556,16 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
 
 ### HTTP 与 WebSocket 语义
 
+- **WS 属主 `terminate()` 时停读**（`1.14.1-dev`，#138）：会话被回收之后，
+  `start()` 装在 TCP 客户端上的读回调仍然捕获着会话的 `this`。Windows Release
+  的收尾时序会在这个窗口里收到对端最后一帧或 Close，回调写进已释放内存，表现为
+  收尾阶段 `0xC0000005`。`terminate()` 现在先摘关闭观察者，再用
+  `read_pause()`（只调 `uv_read_stop()`，不销毁可能正在执行的读回调）停掉传输读；
+  底层连接的关闭仍由属主/框架负责，不抢先 `uv_close()`。同时给
+  `uvcpp_tcp_client::close()` 的完成回调加存活令牌：读侧 EOF 可能先让 close
+  manager 释放客户端，完成回调随后不能再读 `status_`。
+  用例 `web_ws_terminate_func` 用真实升级验证 `terminate()` 后
+  `TCP_CLIENT_READABLE` 已清掉；修复前该断言失败，修复后通过。
 - **HTTP/1.1 目标形态与 obs-fold 收紧**（`1.13.2-dev`）：按 RFC 9112 把三条判据
   放在 llhttp 回调边界上 —— `obs-fold` 的续行（头值以 SP/HTAB 开头且前一字节是
   LF）在 header-value 回调里回 400，拆包读取跨 `execute()` 边界时同样判；
