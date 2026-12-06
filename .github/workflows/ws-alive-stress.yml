@@ -49,33 +49,18 @@ jobs:
           cmake --build build-stress --config Release --parallel 4 \
             --target test_web_app_ws_alive_func 2>&1 | tail -120
 
-      - name: Fetch procdump
-        shell: bash
-        run: |
-          set -o pipefail
-          curl -fsSL -o procdump.zip https://download.sysinternals.com/files/Procdump.zip
-          mkdir -p procdump
-          unzip -o procdump.zip -d procdump
-          ls -l procdump
-
       - name: Stress
         shell: powershell
         run: |
           $exe = Get-ChildItem -Recurse -Filter test_web_app_ws_alive_func.exe build-stress |
                  Select-Object -First 1 -ExpandProperty FullName
           if (-not $exe) { throw "test binary not found" }
-          $pd = Join-Path $env:GITHUB_WORKSPACE "procdump\procdump64.exe"
-          if (-not (Test-Path $pd)) { $pd = Join-Path $env:GITHUB_WORKSPACE "procdump\procdump.exe" }
-          if (-not (Test-Path $pd)) { throw "procdump not found" }
           $out = Join-Path $env:GITHUB_WORKSPACE "stress-out"
           Write-Host "test binary: $exe"
-          Write-Host "procdump: $pd"
           powershell -NoProfile -ExecutionPolicy Bypass -File .github/scripts/ws-alive-stress.ps1 `
-            -Exe $exe -ProcDump $pd -OutDir $out -Runs ${{ github.event.inputs.runs || '1500' }} -Workers ${{ github.event.inputs.workers || '4' }} `
-            -DumpWorkers ${{ github.event.inputs.dumpworkers || '1' }} -DumpRuns 300 -TimeoutSec 45
+            -Exe $exe -OutDir $out -Runs ${{ github.event.inputs.runs || '2000' }} -Workers ${{ github.event.inputs.workers || '4' }} `
+            -TimeoutSec 45
           Get-ChildItem $out | Format-Table Name, Length
-          Get-ChildItem (Join-Path $out "dumps-w*") -ErrorAction SilentlyContinue |
-            Format-Table FullName, Length
 
       - name: Upload stress evidence
         if: always()
