@@ -40,6 +40,12 @@ for ($i = 1; $i -le $Runs; $i++) {
           -RedirectStandardOutput $out -RedirectStandardError $err
   }
   $finished = $p.WaitForExit($TimeoutSec * 1000)
+  if ($finished) {
+    # The int overload does not always populate ExitCode on PowerShell 5.1;
+    # the parameterless WaitForExit also drains the redirected streams.
+    [void]$p.WaitForExit()
+    $p.Refresh()
+  }
   if (-not $finished) {
     & taskkill /PID $p.Id /T /F 2>&1 | Out-Null
     [void]$p.WaitForExit(10000)
@@ -49,20 +55,21 @@ for ($i = 1; $i -le $Runs; $i++) {
     Copy-Item $err (Join-Path $OutDir ("w{0}-hang-{1}.err" -f $Id, $i)) -ErrorAction SilentlyContinue
     break
   }
+  $exit = $p.ExitCode
   $dumps = @(Get-ChildItem -Path $dumpDir -Filter *.dmp -ErrorAction SilentlyContinue)
-  $crashed = ($dumps.Count -gt $seenDumps) -or ($p.ExitCode -lt 0)
+  $crashed = ($dumps.Count -gt $seenDumps) -or (($null -ne $exit) -and ($exit -lt 0))
   if ($crashed) {
-    $line = "worker={0} iteration={1} exit={2} dumps={3}" -f $Id, $i, $p.ExitCode, $dumps.Count
+    $line = "worker={0} iteration={1} exit={2} dumps={3}" -f $Id, $i, $exit, $dumps.Count
     Add-Content -Path (Join-Path $OutDir "failures.txt") -Value $line
     Copy-Item $out (Join-Path $OutDir ("w{0}-fail-{1}.out" -f $Id, $i)) -ErrorAction SilentlyContinue
     Copy-Item $err (Join-Path $OutDir ("w{0}-fail-{1}.err" -f $Id, $i)) -ErrorAction SilentlyContinue
     $seenDumps = $dumps.Count
     break
   }
-  if ($p.ExitCode -ne 0) {
+  if (($null -ne $exit) -and ($exit -ne 0)) {
     # A check failure (exit 1) is not this harness's target, but record it.
     Add-Content -Path (Join-Path $OutDir "failures.txt") `
-      -Value ("worker={0} iteration={1} exit={2} (non-crash)" -f $Id, $i, $p.ExitCode)
+      -Value ("worker={0} iteration={1} exit={2} (non-crash)" -f $Id, $i, $exit)
   }
   if (($i % 200) -eq 0) {
     Add-Content -Path (Join-Path $OutDir ("w{0}-progress.txt" -f $Id)) -Value $i
