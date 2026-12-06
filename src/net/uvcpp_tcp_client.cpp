@@ -3630,7 +3630,14 @@ int uvcpp_tcp_client::close(const std::function<void()>& after_close) {
   //   1. after_close —— 调用方的收尾，此时客户端还活着（能读状态/对端信息）；
   //   2. fire_close_callbacks() —— 用户回调 + 框架的 close manager，后者可能
   //      `delete this`，所以它必须是最后一句，之后不能再碰任何成员。
-  tcp_->close([this, after_close](uvcpp_handle*) {
+  //
+  // **完成回调也要带存活令牌。** `close()` 和“读回调看到 EOF”是两条独立
+  // 的关闭路径：后者可能先跑到 close manager 并把本对象 `delete`，而前者
+  // 排进 libuv 的完成回调随后才执行 —— 那时再读 `status_` 就是 use-after-
+  // free。Windows Release 的时序恰好能把它变成 #138 的 `0xC0000005`。
+  std::shared_ptr<char> life = alive_token();
+  tcp_->close([this, life, after_close](uvcpp_handle*) {
+    if (!token_alive(life)) return;
     set_status(TCP_CLIENT_CLOSED);
 
     if (after_close) {
