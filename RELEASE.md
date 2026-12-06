@@ -19,6 +19,24 @@
 
 **libuvcpp** 是一个基于 libuv 的现代 C++ 封装库，提供简洁的面向对象接口来使用 libuv 的异步 I/O 功能。
 
+## v1.14.1 重点 (Highlights)
+
+> **状态：1.14.1 发布版。** 本版是 v1.14.0 之后的稳定性补丁：修掉 WebSocket 会话
+> 终止时传输层仍可能回调已释放会话导致的 Windows 偶发收尾崩溃（issue #138），并新增
+> 可选的空闲 TLS 连接记录层缓冲释放开关；默认关闭，既有行为不变。
+
+- **WebSocket 终止竞态**：`terminate()` 在释放会话前先暂停传输层读取，`tcp_client::close()`
+  的完成回调带上存活令牌，不再在会话析构后触碰它。Windows 同形压测（4 进程 × 2000 次）
+  修复前两次 `0xC0000005`，修复后全部完成、无非零退出；新增 `test_web_ws_terminate_func`
+  覆盖「终止后传输层已停读」。
+- **TLS 空闲连接内存（opt-in）**：`uvcpp_ssl_context::set_release_buffers(true)` 设置
+  OpenSSL `SSL_MODE_RELEASE_BUFFERS`，读写缓冲排空后归还分配器；默认关，SNI 子上下文
+  一并生效并在新建时继承。16,000 条空闲 TLS/1.3 长连接实测每连接常驻内存从 60.0 KiB
+  降到 38.4 KiB；代价是下一次读写重新分配，本机吞吐方向检查在噪声范围内。
+- **测试与 CI**：IPv6 端口发布顺序、进程监督的大输出子进程、AppVeyor 非 tag 构建的
+  artifact 配额分别修正；本地 Release 全量测试 190/191，唯一失败是 uvscope 占用
+  `127.0.0.1:20001` 的端口用例，隔离网络命名空间内 ALL PASS。
+
 ## v1.14.0 重点 (Highlights)
 
 > **状态：1.14.0 发布版。** 本版是合规与稳定性版本：HTTP/1.1、HTTP/2、HTTP/3 与
