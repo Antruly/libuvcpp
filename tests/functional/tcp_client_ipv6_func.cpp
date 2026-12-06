@@ -56,9 +56,9 @@ static void run_echo_server(std::promise<int>& port_promise,
   std::memset(&name, 0, sizeof(name));
   int namelen = sizeof(name);
   server.getsockname(reinterpret_cast<sockaddr*>(&name), &namelen);
-  port_promise.set_value(ntohs(name.sin6_port));
+  const int port = ntohs(name.sin6_port);
 
-  server.listen(
+  const int lrc = server.listen(
       [&](uvcpp_stream* s, int status) {
         if (status < 0) return;
         uvcpp_tcp* peer = new uvcpp_tcp(&server_loop);
@@ -94,6 +94,14 @@ static void run_echo_server(std::promise<int>& port_promise,
             });
       },
       128);
+  // 端口只有在 listen() 成功之后才是"可连接"的：在 bind 与 listen 之间
+  // 把它交给主线程，会让 connect_wait 撞上 ECONNREFUSED（CI 上实测）。
+  if (lrc != 0) {
+    std::printf("  listen(::1:%d) -> %d (%s)\n", port, lrc, uv_strerror(lrc));
+    port_promise.set_value(-2);
+    return;
+  }
+  port_promise.set_value(port);
 
   // 看门狗 + 停止轮询（与 tcp_client_func.cpp 同一形状）。
   uvcpp_timer watchdog(&server_loop);
@@ -156,12 +164,18 @@ int main() {
       [&]() { run_echo_server(port_promise, stop_server); });
 
   const int port = port_future.get();
-  if (port < 0) {
+  if (port == -1) {
     stop_server.store(true);
     server_thread.join();
     std::printf("SKIP: 本机没有可用的 IPv6 回环栈\n");
     // 3 = ctest 的 SKIP_RETURN_CODE（本用例在 CMakeLists 里登记了这一格）
     return 3;
+  }
+  if (port < 0) {
+    stop_server.store(true);
+    server_thread.join();
+    std::printf("FAIL: IPv6 echo 服务端没有进入监听（code %d）\n", port);
+    return 1;
   }
 
   std::printf("[functional tcp_client_ipv6] port=%d\n", port);
