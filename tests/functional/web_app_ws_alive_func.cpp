@@ -147,6 +147,8 @@ int main() {
   check(dead_cb.load() == -1, "回调同步收到 -1");
 
   // ---- 4：retired 守卫 -------------------------------------------------
+  std::printf("[phase] guard_client scope begin\n");
+  std::fflush(stdout);
   {
     uvcpp_ws_client guard_client;
     bool           guard_connected = false;
@@ -168,10 +170,20 @@ int main() {
     check(guard_cb.load() == -1, "发送回调收到 -1");
     guard_client.close();
     (void)guard_connected;
+    std::printf("[phase] guard_client destructor begin\n");
+    std::fflush(stdout);
   }
+  std::printf("[phase] guard_client destructor end\n");
+  std::fflush(stdout);
 
+  std::printf("[phase] app.stop begin\n");
+  std::fflush(stdout);
   app.stop();
+  std::printf("[phase] app.stop end / app.join begin\n");
+  std::fflush(stdout);
   app.join();
+  std::printf("[phase] app.join end\n");
+  std::fflush(stdout);
 
   if (g_fail == 0) {
     std::printf("[ws_alive] ALL PASS\n");
