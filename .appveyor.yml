@@ -126,11 +126,7 @@ after_build:
   - ps: |
       if ($env:APPVEYOR_REPO_TAG -ne 'true') {
         Get-ChildItem -Path . -Recurse -File -ErrorAction SilentlyContinue |
-          Where-Object {
-            $_.Name -eq 'uvcpp.dll' -or
-            $_.Name -like 'uvcpp-win7-*.zip' -or
-            $_.Name -like 'uvcpp-kit-*.zip'
-          } |
+          Where-Object { $_.Name -eq 'uvcpp.dll' -or $_.Name -like 'uvcpp-win7-*.zip' -or $_.Name -like 'uvcpp-kit-*.zip' } |
           Remove-Item -Force -ErrorAction SilentlyContinue
         Write-Host "Removed legacy artifacts from non-tag build"
       }
