@@ -121,6 +121,19 @@ after_build:
       } else {
         Write-Host "Skipping legacy kit for non-tag build"
       }
+  # The two DLL artifact paths below are small, but the account cap is already
+  # exhausted: a non-tag build must leave *nothing* for the uploader to find.
+  - ps: |
+      if ($env:APPVEYOR_REPO_TAG -ne 'true') {
+        Get-ChildItem -Path . -Recurse -File -ErrorAction SilentlyContinue |
+          Where-Object {
+            $_.Name -eq 'uvcpp.dll' -or
+            $_.Name -like 'uvcpp-win7-*.zip' -or
+            $_.Name -like 'uvcpp-kit-*.zip'
+          } |
+          Remove-Item -Force -ErrorAction SilentlyContinue
+        Write-Host "Removed legacy artifacts from non-tag build"
+      }
 
 artifacts:
   - path: 'uvcpp-win7-*.zip'
