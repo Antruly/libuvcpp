@@ -1891,6 +1891,12 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
 
 ### TLS 与网络
 
+- **可选：空闲 TLS 连接释放记录层缓冲**（`1.14.1-dev`）：服务端上下文可调
+  `set_release_buffers(true)` 打开 `SSL_MODE_RELEASE_BUFFERS`，读写缓冲排空后
+  归还给分配器（默认关，既有行为不变）。本机 16,000 条空闲 TLS/1.3 长连接
+  实测每连接 RSS 从 60.0 KiB 降到 38.4 KiB；同机 64 连接 wrk 的 4 轮交替中位数
+  为 81.9k -> 78.6k req/s（两组范围重叠，未分辨出确定回归）。客户端上下文
+  不提供这个开关。
 - **`set_ssl_context()` 的生命周期写进文档**（`1.9.1`，issue #56）：五个入口
   （tcp/quic server/client、ws client、web ws client、http client）都补上
   "同一作用域里先声明上下文、再声明本对象"，并说明反过来时析构收尾仍会用到

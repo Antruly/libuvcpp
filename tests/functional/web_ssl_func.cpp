@@ -500,6 +500,35 @@ static bool test_version_bounds_settable() {
   return true;
 }
 
+// =========================================================================
+// Test: opt-in release-buffers mode
+//
+// 默认必须关（既有行为不变）；打开后 SSL_CTX 的 mode 位必须真的置上，
+// 关掉之后必须清掉。真正的内存收益在 16k 空闲连接的压测里量，这里钉住
+// 开关语义，防止「调了但没生效」或「默认被悄悄打开」。
+// =========================================================================
+static bool test_release_buffers_option() {
+  uvcpp_ssl_context ctx(tls_mode::SERVER, tls_version::TLS_1_2);
+  if (!ctx.is_ready()) return false;
+  if ((SSL_CTX_get_mode(ctx.raw_ctx()) & SSL_MODE_RELEASE_BUFFERS) != 0) {
+    std::cout << "  [err] release buffers is on by default" << std::endl;
+    return false;
+  }
+  ctx.set_release_buffers(true);
+  if ((SSL_CTX_get_mode(ctx.raw_ctx()) & SSL_MODE_RELEASE_BUFFERS) == 0) {
+    std::cout << "  [err] set_release_buffers(true) did not set the mode"
+              << std::endl;
+    return false;
+  }
+  ctx.set_release_buffers(false);
+  if ((SSL_CTX_get_mode(ctx.raw_ctx()) & SSL_MODE_RELEASE_BUFFERS) != 0) {
+    std::cout << "  [err] set_release_buffers(false) did not clear the mode"
+              << std::endl;
+    return false;
+  }
+  return true;
+}
+
 int main() {
   bool ok = true;
   struct { const char* name; bool (*fn)(); } tests[] = {
@@ -522,6 +551,7 @@ int main() {
     // 下面两组是本次修复带的回归：链被截断 / 版本上下限只能单向生效
     {"certificate_chain_loaded", test_certificate_chain_loaded},
     {"version_bounds_settable", test_version_bounds_settable},
+    {"release_buffers_option", test_release_buffers_option},
   };
   for (const auto& t : tests) {
     std::cout << "[web_ssl] " << t.name << "\n";
