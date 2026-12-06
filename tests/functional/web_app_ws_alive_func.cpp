@@ -187,8 +187,12 @@ int main() {
 
   if (g_fail == 0) {
     std::printf("[ws_alive] ALL PASS\n");
+    std::fflush(stdout);
+    std::printf("[phase] main body end (client/app destructors begin)\n");
+    std::fflush(stdout);
     return 0;
   }
   std::printf("[ws_alive] %d check(s) failed\n", g_fail);
+  std::fflush(stdout);
   return 1;
 }

@@ -1,0 +1,77 @@
+name: WS alive stress (Windows investigation)
+
+# Manual-only harness for the rare Windows teardown crash tracked in issue
+# #138. It builds the normal web configuration, then runs the phase-marked
+# test many times in parallel under procdump, so a reproduction leaves both
+# the test's [phase] lines and a crash dump behind.
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: "iterations per worker"
+        required: false
+        default: "1000"
+      workers:
+        description: "parallel worker processes"
+        required: false
+        default: "4"
+
+permissions:
+  contents: read
+
+jobs:
+  windows-msvc:
+    name: Windows · MSVC · ws_alive stress
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure and build test_web_app_ws_alive_func
+        shell: bash
+        run: |
+          set -o pipefail
+          cmake -S . -B build-stress -DCMAKE_BUILD_TYPE=Release \
+            -DUVCPP_BUILD_TESTS=ON \
+            -DUVCPP_BUILD_SHARED=ON \
+            -DUVCPP_BUILD_WEB=ON \
+            -DUVCPP_BUILD_WEBAPP=ON \
+            -DUVCPP_ENABLE_ZLIB=ON 2>&1 | tail -60
+          cmake --build build-stress --config Release --parallel 4 \
+            --target test_web_app_ws_alive_func 2>&1 | tail -120
+
+      - name: Fetch procdump
+        shell: bash
+        run: |
+          set -o pipefail
+          curl -fsSL -o procdump.zip https://download.sysinternals.com/files/Procdump.zip
+          mkdir -p procdump
+          unzip -o procdump.zip -d procdump
+          ls -l procdump
+
+      - name: Stress
+        shell: powershell
+        run: |
+          $exe = Get-ChildItem -Recurse -Filter test_web_app_ws_alive_func.exe build-stress |
+                 Select-Object -First 1 -ExpandProperty FullName
+          if (-not $exe) { throw "test binary not found" }
+          $pd = Join-Path $env:GITHUB_WORKSPACE "procdump\procdump64.exe"
+          if (-not (Test-Path $pd)) { $pd = Join-Path $env:GITHUB_WORKSPACE "procdump\procdump.exe" }
+          if (-not (Test-Path $pd)) { throw "procdump not found" }
+          $out = Join-Path $env:GITHUB_WORKSPACE "stress-out"
+          Write-Host "test binary: $exe"
+          Write-Host "procdump: $pd"
+          powershell -NoProfile -ExecutionPolicy Bypass -File .github/scripts/ws-alive-stress.ps1 `
+            -Exe $exe -ProcDump $pd -OutDir $out -Runs ${{ inputs.runs }} -Workers ${{ inputs.workers }}
+          Get-ChildItem $out | Format-Table Name, Length
+          Get-ChildItem (Join-Path $out "dumps-w*") -ErrorAction SilentlyContinue |
+            Format-Table FullName, Length
+
+      - name: Upload stress evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ws-alive-stress
+          path: |
+            stress-out
+          if-no-files-found: ignore
