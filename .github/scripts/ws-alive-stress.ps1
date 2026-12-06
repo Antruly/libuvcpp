@@ -75,10 +75,16 @@ $procs = @()
 for ($w = 1; $w -le $Workers; $w++) {
   $pd = ""
   if ($ProcDump -ne "" -and $w -le $DumpWorkers) { $pd = $ProcDump }
-  $procs += Start-Process -FilePath "powershell.exe" -PassThru -NoNewWindow -ArgumentList @(
+  $workerArgs = @(
     "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $workerScript,
-    "-Id", $w, "-Runs", $Runs, "-Exe", $Exe, "-ProcDump", $pd, "-OutDir", $OutDir,
+    "-Id", $w, "-Runs", $Runs, "-Exe", $Exe, "-OutDir", $OutDir,
     "-TimeoutSec", $TimeoutSec)
+  # Start-Process rejects an ArgumentList entry that is an empty string. Only
+  # append -ProcDump for the workers that actually use it.
+  if ($pd -ne "") {
+    $workerArgs += @("-ProcDump", $pd)
+  }
+  $procs += Start-Process -FilePath "powershell.exe" -PassThru -NoNewWindow -ArgumentList $workerArgs
 }
 foreach ($p in $procs) { $p.WaitForExit() }
 
