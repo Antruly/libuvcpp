@@ -122,7 +122,7 @@ void uvcpp_ws_connection::terminate() {
   notify_retired(true);
 }
 
-void uvcpp_ws_connection::notify_retired(bool close_transport) {
+void uvcpp_ws_connection::notify_retired(bool stop_reads) {
   if (retired_) return;
   retired_ = true;
 
@@ -161,7 +161,7 @@ void uvcpp_ws_connection::notify_retired(bool close_transport) {
     //
     // `close()` 的完成回调里 `get_handle()` 已置空，所以判据必须同时看
     // 句柄和关闭状态。
-    if (close_transport) {
+    if (stop_reads) {
       uvcpp_tcp* raw = transport->get_tcp();
       if (raw != nullptr && raw->get_handle() != nullptr && !raw->is_closing()) {
         transport->read_pause();
