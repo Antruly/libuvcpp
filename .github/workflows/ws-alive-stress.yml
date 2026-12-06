@@ -55,6 +55,15 @@ jobs:
           $exe = Get-ChildItem -Recurse -Filter test_web_app_ws_alive_func.exe build-stress |
                  Select-Object -First 1 -ExpandProperty FullName
           if (-not $exe) { throw "test binary not found" }
+          # ctest gets PATH with the build output dirs (CMake sets it per test);
+          # a direct launch has to do the same or the process dies with
+          # 0xC0000135 (DLL not found) before main().
+          $dllDirs = Get-ChildItem -Path build-stress -Recurse -Filter *.dll |
+                     Select-Object -ExpandProperty DirectoryName -Unique
+          $env:PATH = ($dllDirs -join ";") + ";" + $env:PATH
+          Write-Host "dll dirs: $($dllDirs -join ';')"
+          & $exe
+          if ($LASTEXITCODE -ne 0) { throw "smoke run failed: $LASTEXITCODE" }
           $out = Join-Path $env:GITHUB_WORKSPACE "stress-out"
           Write-Host "test binary: $exe"
           powershell -NoProfile -ExecutionPolicy Bypass -File .github/scripts/ws-alive-stress.ps1 `
