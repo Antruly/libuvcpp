@@ -81,6 +81,12 @@ class raw_builder {
   /// `set_owned_cell` 或 `set_backend_cell`。没设过的格子按 NULL 交付。
   size_t add_row();
 
+  /// PostgreSQL 的整块 `PGresult` 形状：不再逐行/逐格登记，直接把行数交给
+  /// 后端访问器。只用于没有 BYTEA（需要解码成 owned 字节）的结果；调用前
+  /// 必须先 `reset(columns)`、`set_column()` 和 `set_backend()`。这条路径不
+  /// 填每格元信息，`value()` / `is_null()` 会从列元信息 + 后端访问器回答。
+  void set_backend_rows(size_t rows);
+
   /// 把 `size` 字节**拷贝**进结果自己的连续缓冲。`data` 为 `nullptr` 且
   /// `is_null` 为假时写空串（与"NULL 和空串是两回事"一致）。
   void set_owned_cell(size_t row, size_t column, const char* data, size_t size,

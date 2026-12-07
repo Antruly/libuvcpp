@@ -110,6 +110,27 @@ uvcpp_db_raw_value uvcpp_db_raw_result::value(size_t row,
     return null_value();
   }
   const size_t i = row * impl_->columns + column;
+  if (impl_->cell_types.empty()) {
+    // PostgreSQL 的整块结果：没有逐格登记，列元信息就是这一格的信息。
+    uvcpp_db_raw_value out = {uvcpp_db_bytes{nullptr, 0}, true,
+                              impl_->column_types[column],
+                              impl_->column_native_types[column],
+                              impl_->column_formats[column]};
+    const db_detail::pg_raw_accessors& b = impl_->backend;
+    if (b.result == nullptr || b.is_null == nullptr || b.value == nullptr ||
+        b.length == nullptr) {
+      return out;
+    }
+    const int r = static_cast<int>(row);
+    const int c = static_cast<int>(column);
+    out.is_null = b.is_null(b.result, r, c) != 0;
+    if (!out.is_null) {
+      out.bytes.data = b.value(b.result, r, c);
+      const int len = b.length(b.result, r, c);
+      out.bytes.size = len > 0 ? static_cast<size_t>(len) : 0;
+    }
+    return out;
+  }
   if (i >= impl_->cell_types.size()) return null_value();
 
   uvcpp_db_raw_value out = {uvcpp_db_bytes{nullptr, 0}, true,
@@ -146,6 +167,12 @@ uvcpp_db_raw_value uvcpp_db_raw_result::value(size_t row,
 bool uvcpp_db_raw_result::is_null(size_t row, size_t column) const {
   if (!impl_ || row >= impl_->rows || column >= impl_->columns) return true;
   const size_t i = row * impl_->columns + column;
+  if (impl_->null_flags.empty()) {
+    const db_detail::pg_raw_accessors& b = impl_->backend;
+    if (b.result == nullptr || b.is_null == nullptr) return true;
+    return b.is_null(b.result, static_cast<int>(row),
+                     static_cast<int>(column)) != 0;
+  }
   if (i >= impl_->null_flags.size()) return true;
   if (impl_->owned[i]) return impl_->null_flags[i] != 0;
   const db_detail::pg_raw_accessors& b = impl_->backend;
@@ -211,6 +238,12 @@ size_t raw_builder::add_row() {
   out_.impl_->cell_native_types.resize(n, 0u);
   out_.impl_->cell_formats.resize(n, uvcpp_db_raw_format::TEXT);
   return row;
+}
+
+void raw_builder::set_backend_rows(size_t rows) {
+  if (!reset_done_ || !out_.impl_) return;
+  out_.impl_->rows = rows;
+  rows_ = rows;
 }
 
 void raw_builder::set_owned_cell(size_t row, size_t column, const char* data,

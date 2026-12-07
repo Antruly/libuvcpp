@@ -596,11 +596,24 @@ uvcpp_db_status fill_raw_from(PGconn* conn, PGresult* res,
   const int ncols = a.PQnfields(res);
   const int nrows = a.PQntuples(res);
   b.reset(static_cast<size_t>(ncols));
+  bool has_bytea = false;
   for (int c = 0; c < ncols; ++c) {
     const char* n = a.PQfname(res, c);
     const unsigned int oid = a.PQftype(res, c);
+    if (oid == kOidBytea) has_bytea = true;
     b.set_column(static_cast<size_t>(c), n ? n : "",
                  raw_type_from_oid(oid), oid, raw_format_from_oid(oid));
+  }
+
+  // 没有 BYTEA 时，PGresult 本身就是完整的视图：列元信息已经在上面设好，
+  // 行数直接交给结果；value()/is_null() 通过后端访问器回答。这样 200 行的
+  // 查询不再为每一格写 6 个 vector 槽。BYTEA 必须解码成 owned 字节，走下面
+  // 的逐格路径。
+  if (!has_bytea) {
+    b.set_backend(accessors);
+    b.set_backend_rows(static_cast<size_t>(nrows));
+    *out = b.finish();
+    return uvcpp_db_status::OK;
   }
 
   for (int r = 0; r < nrows; ++r) {
