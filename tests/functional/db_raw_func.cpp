@@ -50,12 +50,14 @@ std::string temp_dir() {
   return "/tmp";
 }
 
+#if UVCPP_DB_SQLITE_ENABLE
 std::string sqlite_url(const char* name) {
   return "sqlite://" + temp_dir() + "/" + name + "-" +
          std::to_string(static_cast<long long>(
              std::chrono::steady_clock::now().time_since_epoch().count())) +
          ".db";
 }
+#endif  // UVCPP_DB_SQLITE_ENABLE
 
 std::string bytes_of(const uvcpp::uvcpp_db_bytes& b) {
   return b.data == nullptr ? std::string() : std::string(b.data, b.size);
@@ -122,6 +124,7 @@ void check_param_shape(uvcpp::uvcpp_db_client* db, const std::string& label,
   }
 }
 
+#if UVCPP_DB_SQLITE_ENABLE
 void check_sqlite() {
   std::cout << "-- SQLite raw --" << std::endl;
   const std::string url = sqlite_url("uvcpp-db-raw");
@@ -231,6 +234,7 @@ void check_sqlite() {
 
   std::remove(url.substr(std::strlen("sqlite://")).c_str());
 }
+#endif  // UVCPP_DB_SQLITE_ENABLE
 
 void check_optional_backend(const char* env_name, const char* label) {
   const char* url = std::getenv(env_name);
@@ -334,6 +338,7 @@ void check_optional_blob(const char* env_name, const char* label,
   db.close();
 }
 
+#if UVCPP_DB_SQLITE_ENABLE
 void check_async_pool() {
   std::cout << "-- 原始结果 · 异步池 --" << std::endl;
   const std::string url = sqlite_url("uvcpp-db-raw-async");
@@ -397,11 +402,16 @@ void check_async_pool() {
   pool.close();
   std::remove(url.substr(std::strlen("sqlite://")).c_str());
 }
+#endif  // UVCPP_DB_SQLITE_ENABLE
 
 }  // namespace
 
 int main() {
+#if UVCPP_DB_SQLITE_ENABLE
   check_sqlite();
+#else
+  std::cout << "  SKIP sqlite raw：这个构建没有 SQLite 后端" << std::endl;
+#endif
   check_optional_backend("UVCPP_DB_TEST_PGSQL_URL", "pgsql");
   check_optional_backend("UVCPP_DB_TEST_MYSQL_URL", "mysql");
   check_optional_async_backend("UVCPP_DB_TEST_PGSQL_URL", "pgsql");
@@ -410,7 +420,11 @@ int main() {
                       "SELECT decode('00ff', 'hex') AS b");
   check_optional_blob("UVCPP_DB_TEST_MYSQL_URL", "mysql",
                       "SELECT UNHEX('00FF') AS b");
+#if UVCPP_DB_SQLITE_ENABLE
   check_async_pool();
+#else
+  std::cout << "  SKIP sqlite async raw：这个构建没有 SQLite 后端" << std::endl;
+#endif
 
   if (failures != 0) {
     std::cerr << "[db_raw] " << failures << " check(s) failed" << std::endl;
