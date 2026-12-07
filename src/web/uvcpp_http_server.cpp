@@ -423,7 +423,7 @@ uvcpp_http_server::~uvcpp_http_server() {
   // 那条循环的线程是调用者自己的（`run()` 就在调用者线程上跑，见
   // `uvcpp_tcp_server::run`），它此刻正在这个析构里，不可能同时泵循环。
   for (size_t li = 0; li < contexts_.size(); ++li) {
-    std::map<uvcpp_tcp_client*, conn_ctx>& tbl = contexts_[li];
+    std::unordered_map<uvcpp_tcp_client*, conn_ctx>& tbl = contexts_[li];
     for (auto& kv : tbl) {
       delete kv.second.parser;
 #if UVCPP_NGHTTP2_ENABLE
@@ -492,10 +492,10 @@ void uvcpp_http_server::teardown_quic_loop(size_t loop_index) {
   // **再删一次**（`t.erase(it); ... delete h3;`）。所以先把每一项的 `h3` 置空、
   // 整张 clear（此后重入进来什么都查不到，与"已经摘过"同一条路），对象攒在
   // 一边最后统一放。
-  std::map<uvcpp_quic_connection*, quic_ctx>& tbl = quic_ctxs_[loop_index];
+  std::unordered_map<uvcpp_quic_connection*, quic_ctx>& tbl = quic_ctxs_[loop_index];
   std::vector<uvcpp_h3_connection*> doomed;
   doomed.reserve(tbl.size());
-  for (std::map<uvcpp_quic_connection*, quic_ctx>::iterator it = tbl.begin();
+  for (std::unordered_map<uvcpp_quic_connection*, quic_ctx>::iterator it = tbl.begin();
        it != tbl.end(); ++it) {
     if (it->second.h3 != nullptr) doomed.push_back(it->second.h3);
     it->second.h3 = nullptr;
@@ -518,7 +518,7 @@ void uvcpp_http_server::teardown_quic_loop(size_t loop_index) {
 
 #endif  // UVCPP_HTTP3_ENABLE
 
-std::map<uvcpp_tcp_client*, uvcpp_http_server::conn_ctx>&
+std::unordered_map<uvcpp_tcp_client*, uvcpp_http_server::conn_ctx>&
 uvcpp_http_server::ctxs_of(uvcpp_tcp_client* client) {
   // **单循环的快路径**：表只有一张，就不去读 `client` 了。多循环 §7 要求
   // 单循环的热路径不被这套东西改形状，而 `contexts_` 是本层最热的一次查找。
@@ -527,18 +527,18 @@ uvcpp_http_server::ctxs_of(uvcpp_tcp_client* client) {
   return ctxs_at((client != nullptr) ? client->loop_index() : 0);
 }
 
-std::map<uvcpp_tcp_client*, uvcpp_http_server::conn_ctx>&
+std::unordered_map<uvcpp_tcp_client*, uvcpp_http_server::conn_ctx>&
 uvcpp_http_server::ctxs_here() {
   return ctxs_at(uvcpp_loop_index_of_this_thread());
 }
 
-const std::map<uvcpp_tcp_client*, uvcpp_http_server::conn_ctx>&
+const std::unordered_map<uvcpp_tcp_client*, uvcpp_http_server::conn_ctx>&
 uvcpp_http_server::ctxs_of(uvcpp_tcp_client* client) const {
   if (contexts_.size() == 1) return contexts_[0];
   return ctxs_at((client != nullptr) ? client->loop_index() : 0);
 }
 
-const std::map<uvcpp_tcp_client*, uvcpp_http_server::conn_ctx>&
+const std::unordered_map<uvcpp_tcp_client*, uvcpp_http_server::conn_ctx>&
 uvcpp_http_server::ctxs_at(int loop_index) const {
   if (loop_index < 0 || static_cast<size_t>(loop_index) >= contexts_.size()) {
     return contexts_[0];
@@ -546,7 +546,7 @@ uvcpp_http_server::ctxs_at(int loop_index) const {
   return contexts_[static_cast<size_t>(loop_index)];
 }
 
-std::map<uvcpp_tcp_client*, uvcpp_http_server::conn_ctx>&
+std::unordered_map<uvcpp_tcp_client*, uvcpp_http_server::conn_ctx>&
 uvcpp_http_server::ctxs_at(int loop_index) {
   if (loop_index < 0) {
     // -1 ＝ "不在任何循环线程上"（`uvcpp_loop_index_of_this_thread()` 的初值）
@@ -603,7 +603,7 @@ int uvcpp_http_server::loop_count() const {
 
 #if UVCPP_HTTP3_ENABLE
 
-std::map<uvcpp_quic_connection*, uvcpp_http_server::quic_ctx>&
+std::unordered_map<uvcpp_quic_connection*, uvcpp_http_server::quic_ctx>&
 uvcpp_http_server::quic_ctxs_at(int loop_index) {
   // 与 `ctxs_at()` 逐条同源（那边的注释是权威，这里只留本层特有的差别）：
   // **-1 ＝ "不在任何循环线程上"**，单循环下夹回 0 号与从前逐字相同、多循环下
@@ -625,7 +625,7 @@ uvcpp_http_server::quic_ctxs_at(int loop_index) {
   return quic_ctxs_[static_cast<size_t>(loop_index)];
 }
 
-const std::map<uvcpp_quic_connection*, uvcpp_http_server::quic_ctx>&
+const std::unordered_map<uvcpp_quic_connection*, uvcpp_http_server::quic_ctx>&
 uvcpp_http_server::quic_ctxs_at(int loop_index) const {
   // 与上面那条非 const 版**判据逐条相同**（那边是权威）：越界的两个分支都夹回
   // 0 号，因为 0 号一定存在（`quic_ctxs_` 只在 `listen_quic()` 里非空）。
@@ -640,7 +640,7 @@ uvcpp_http_server::quic_ctxs_at(int loop_index) const {
   return quic_ctxs_[static_cast<size_t>(loop_index)];
 }
 
-std::map<uvcpp_quic_connection*, uvcpp_http_server::quic_ctx>&
+std::unordered_map<uvcpp_quic_connection*, uvcpp_http_server::quic_ctx>&
 uvcpp_http_server::quic_ctxs_here() {
   // 单循环的快路径：表只有一张，就不去读线程本地量了 —— 与 `ctxs_of()` 那条
   // 同一个理由（`contexts_` 是本层最热的一次查找，这里是 h3 每次回调的入口）。
@@ -850,7 +850,7 @@ int uvcpp_http_server::listen_quic(int port, const char* ip) {
   // `set_loops()` 里就放行了，1..n−1 号的回调随时可能来）。此后尺寸只读：
   // `set_loops()` 在 `listen_quic()` 之后返 `UV_EBUSY`。
   quic_ctxs_.assign(static_cast<size_t>(n),
-                    std::map<uvcpp_quic_connection*, quic_ctx>());
+                    std::unordered_map<uvcpp_quic_connection*, quic_ctx>());
   quic_servers_.assign(static_cast<size_t>(n),
                        static_cast<uvcpp_quic_server*>(nullptr));
   quic_conn_counts_.assign(static_cast<size_t>(n), 0);
@@ -1022,7 +1022,7 @@ void uvcpp_http_server::set_h3_qpack_encoder_table_policy(
 #endif
 
 std::string uvcpp_http_server::take_upgrade_leftover(uvcpp_tcp_client* client) {
-  std::map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
+  std::unordered_map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
   auto it = tbl.find(client);
   if (it == tbl.end()) return std::string();
   std::string out;
@@ -1312,7 +1312,7 @@ void uvcpp_http_server::on_tcp_connection(uvcpp_tcp_client* client) {
 
 void uvcpp_http_server::on_connection_data(uvcpp_tcp_client* client,
                                             const char* data, size_t len) {
-  std::map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
+  std::unordered_map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
   auto it = tbl.find(client);
   if (it == tbl.end()) return;
   conn_ctx& ctx = it->second;
@@ -1545,7 +1545,7 @@ void uvcpp_http_server::on_connection_data(uvcpp_tcp_client* client,
 }
 
 void uvcpp_http_server::on_request_complete(uvcpp_tcp_client* client) {
-  std::map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
+  std::unordered_map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
   auto it = tbl.find(client);
   if (it == tbl.end()) return;
   conn_ctx& ctx = it->second;
@@ -1828,7 +1828,7 @@ static bool status_forbids_content_length(http_status s) {
 size_t uvcpp_http_server::send_response(uvcpp_tcp_client* client,
                                         uvcpp_http_response& resp,
                                         bool close_after_write) {
-  std::map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
+  std::unordered_map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
   auto it = tbl.find(client);
   if (it == tbl.end()) {
     // The connection is already gone. Callers reach this by responding after
@@ -1996,7 +1996,7 @@ size_t uvcpp_http_server::send_response(uvcpp_tcp_client* client,
 
 void uvcpp_http_server::begin_stream(uvcpp_tcp_client* client,
                                      uvcpp_http_response& resp) {
-  std::map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
+  std::unordered_map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
   auto it = tbl.find(client);
   if (it == tbl.end()) {
     std::fprintf(stderr,
@@ -2053,7 +2053,7 @@ void uvcpp_http_server::begin_stream(uvcpp_tcp_client* client,
 
 void uvcpp_http_server::begin_stream(uvcpp_tcp_client* client, int32_t stream_id,
                                      uvcpp_http_response& resp) {
-  std::map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
+  std::unordered_map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
   auto it = tbl.find(client);
   if (it == tbl.end()) {
     std::fprintf(stderr,
@@ -2105,7 +2105,7 @@ int uvcpp_http_server::write_stream(uvcpp_tcp_client* client, std::string bytes,
 int uvcpp_http_server::write_stream(uvcpp_tcp_client* client, int32_t stream_id,
                                     std::string bytes,
                                     std::function<void(int)> done) {
-  std::map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
+  std::unordered_map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
   auto it = tbl.find(client);
   if (it == tbl.end() || it->second.closing) return UV_ECANCELED;
   conn_ctx& ctx = it->second;
@@ -2133,7 +2133,7 @@ void uvcpp_http_server::end_stream(uvcpp_tcp_client* client, bool close_after) {
 
 void uvcpp_http_server::end_stream(uvcpp_tcp_client* client, int32_t stream_id,
                                    bool close_after) {
-  std::map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
+  std::unordered_map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
   auto it = tbl.find(client);
   if (it == tbl.end()) return;
   conn_ctx& ctx = it->second;
@@ -2161,7 +2161,7 @@ void uvcpp_http_server::end_stream(uvcpp_tcp_client* client, int32_t stream_id,
 int uvcpp_http_server::send_trailers(uvcpp_tcp_client* client, int32_t stream_id,
                                      const http_headers& trailers) {
   if (client == nullptr) return UV_ECANCELED;
-  std::map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
+  std::unordered_map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
   auto it = tbl.find(client);
   // 与 `write_stream()` 同一套口径：连接不在表里或正在关，都当"这条流已经没了"。
   if (it == tbl.end() || it->second.closing) return UV_ECANCELED;
@@ -2598,7 +2598,7 @@ void uvcpp_http_server::fire_write_done(const std::shared_ptr<write_done>& d,
 void uvcpp_http_server::settle_write(uvcpp_tcp_client* client,
                                      const std::shared_ptr<write_done>& wd,
                                      uvcpp_write* recycle, int status) {
-  std::map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
+  std::unordered_map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
   auto c = tbl.find(client);
   if (c == tbl.end()) {
     // 连接已经从表里消失；这一块的下场仍然是"不会写出去了"。
@@ -2671,7 +2671,7 @@ void uvcpp_http_server::recycle_write_done(uvcpp_write* w,
 }
 
 void uvcpp_http_server::pump_write(uvcpp_tcp_client* client) {
-  std::map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
+  std::unordered_map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
   auto it = tbl.find(client);
   if (it == tbl.end()) return;
   pump_write(it->second, client);
@@ -2874,7 +2874,7 @@ void uvcpp_http_server::start_write(conn_ctx& ctx, uvcpp_tcp_client* client,
 }
 
 void uvcpp_http_server::close_connection(uvcpp_tcp_client* client) {
-  std::map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
+  std::unordered_map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
   auto it = tbl.find(client);
   if (it == tbl.end()) return;
   conn_ctx& ctx = it->second;
@@ -3006,8 +3006,8 @@ uvcpp_http_reply uvcpp_http_server::reply_of(uvcpp_tcp_client* client,
   if (client == nullptr) return r;
   // 这一个入口**必须**查表：调用方手里只有 `client`，而"代次号"与"这条连接是
   // 不是 h2"两件事都只有 `conn_ctx` 知道。派发那两处不走这里（它们有 `ctx`）。
-  const std::map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
-  std::map<uvcpp_tcp_client*, conn_ctx>::const_iterator it = tbl.find(client);
+  const std::unordered_map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
+  std::unordered_map<uvcpp_tcp_client*, conn_ctx>::const_iterator it = tbl.find(client);
   if (it == tbl.end()) return r;  // 不在登记表里 ⇒ 无效凭据（`valid()` 为假）
   fill_reply(r, client, it->second, stream_id);
   return r;
@@ -3038,9 +3038,9 @@ bool uvcpp_http_server::reply_alive(const uvcpp_http_reply& reply) const {
     // h3 的表按循环切，凭据里存的那一号就是它自己那条循环。**不用
     // `quic_ctxs_here()`**：那个入口读的是"当前线程在几号循环"，而本函数
     // 允许在别的线程上被问（问一个布尔值不需要在循环线程上，见头文件的说明）。
-    const std::map<uvcpp_quic_connection*, quic_ctx>& t =
+    const std::unordered_map<uvcpp_quic_connection*, quic_ctx>& t =
         quic_ctxs_at(reply.loop_index_);
-    std::map<uvcpp_quic_connection*, quic_ctx>::const_iterator it =
+    std::unordered_map<uvcpp_quic_connection*, quic_ctx>::const_iterator it =
         t.find(reply.quic_);
     return it != t.end() && it->second.generation == reply.generation_;
   }
@@ -3054,8 +3054,8 @@ bool uvcpp_http_server::reply_alive(const uvcpp_http_reply& reply) const {
   //
   // `ctxs_at()` 的 const 重载对表外的号夹回 0 号，找不到就返回 false ——
   // 宁可不发，也不往一条可能已经换人的连接上写。
-  const std::map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_at(reply.loop_index_);
-  std::map<uvcpp_tcp_client*, conn_ctx>::const_iterator it =
+  const std::unordered_map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_at(reply.loop_index_);
+  std::unordered_map<uvcpp_tcp_client*, conn_ctx>::const_iterator it =
       tbl.find(reply.client_);
   return it != tbl.end() && it->second.generation == reply.generation_;
 }
@@ -3085,8 +3085,8 @@ int uvcpp_http_server::begin_h3_stream(const uvcpp_http_reply& reply,
     return UV_EINVAL;
   }
   if (!reply_alive(reply)) return UV_ENOENT;
-  std::map<uvcpp_quic_connection*, quic_ctx>& t = quic_ctxs_here();
-  std::map<uvcpp_quic_connection*, quic_ctx>::iterator it =
+  std::unordered_map<uvcpp_quic_connection*, quic_ctx>& t = quic_ctxs_here();
+  std::unordered_map<uvcpp_quic_connection*, quic_ctx>::iterator it =
       t.find(reply.quic_);
   if (it == t.end() || it->second.h3 == nullptr) return UV_EINVAL;
   uvcpp_h3_connection* h3 = it->second.h3;
@@ -3116,8 +3116,8 @@ int uvcpp_http_server::write_h3_stream(const uvcpp_http_reply& reply,
     return UV_EINVAL;
   }
   if (!reply_alive(reply)) return UV_ENOENT;
-  std::map<uvcpp_quic_connection*, quic_ctx>& t = quic_ctxs_here();
-  std::map<uvcpp_quic_connection*, quic_ctx>::iterator it =
+  std::unordered_map<uvcpp_quic_connection*, quic_ctx>& t = quic_ctxs_here();
+  std::unordered_map<uvcpp_quic_connection*, quic_ctx>::iterator it =
       t.find(reply.quic_);
   if (it == t.end() || it->second.h3 == nullptr) return UV_EINVAL;
   uvcpp_h3_connection* h3 = it->second.h3;
@@ -3136,8 +3136,8 @@ int uvcpp_http_server::end_h3_stream(const uvcpp_http_reply& reply) {
     return UV_EINVAL;
   }
   if (!reply_alive(reply)) return UV_ENOENT;
-  std::map<uvcpp_quic_connection*, quic_ctx>& t = quic_ctxs_here();
-  std::map<uvcpp_quic_connection*, quic_ctx>::iterator it =
+  std::unordered_map<uvcpp_quic_connection*, quic_ctx>& t = quic_ctxs_here();
+  std::unordered_map<uvcpp_quic_connection*, quic_ctx>::iterator it =
       t.find(reply.quic_);
   if (it == t.end() || it->second.h3 == nullptr) return UV_EINVAL;
   uvcpp_h3_connection* h3 = it->second.h3;
@@ -3157,7 +3157,7 @@ void uvcpp_http_server::remove_ctx(uvcpp_tcp_client* client) {
   // 不到 ctx，直接返回）都安全，不会踩到正在被销毁的 `conn_ctx`；而
   // `close_handler_`（框架的断连通知）排在最后，与"先唤醒、后通知框架"的既有
   // 次序一致 —— 否则 done 可能在框架已经拆掉这条连接的上下文之后才跑。
-  std::map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
+  std::unordered_map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
   auto it = tbl.find(client);
   if (it != tbl.end()) {
     std::deque<queued_write> dropped;
@@ -3218,7 +3218,7 @@ size_t uvcpp_http_server::begin_h2_goaway() {
   // **只翻本循环那张表**（多循环）：表是按循环切的，从一条循环上去翻另一条
   // 循环的表就是数据竞争。所以调用方要在**每条**循环上各道一次别（webapp 的
   // 停机正是按循环推进的）；单循环下"本循环"就是"全部"，行为与从前逐字相同。
-  std::map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_here();
+  std::unordered_map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_here();
   size_t n = 0;
   for (auto it = tbl.begin(); it != tbl.end(); ++it) {
     uvcpp_h2_connection* h2 = it->second.h2;
@@ -3260,7 +3260,7 @@ void uvcpp_http_server::on_tcp_connection_h2(uvcpp_tcp_client* client,
     }
   }
 
-  std::map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
+  std::unordered_map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
   auto it = tbl.find(client);
   if (it == tbl.end()) return;  // 钩子里就把连接关了
   uvcpp_h2_connection* h2 = new uvcpp_h2_connection(client, /*server_side=*/true);
@@ -3271,7 +3271,7 @@ void uvcpp_http_server::on_tcp_connection_h2(uvcpp_tcp_client* client,
   uvcpp_h2_session::callbacks h2c;
   h2c.on_body = [this, client](uvcpp_h2_session&, uvcpp_h2_stream& st,
                                const char* d, size_t n) {
-    std::map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
+    std::unordered_map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
     auto cit = tbl.find(client);
     if (cit == tbl.end()) return;
     conn_ctx::h2_stream_state& ss = cit->second.h2_streams[st.stream_id];
@@ -3287,7 +3287,7 @@ void uvcpp_http_server::on_tcp_connection_h2(uvcpp_tcp_client* client,
   };
   h2c.on_request = [this, client, h2](uvcpp_h2_session&, uvcpp_h2_stream& st,
                                       bool) {
-    std::map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
+    std::unordered_map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
     auto cit = tbl.find(client);
     if (cit == tbl.end()) return;
     // 流 id 只增不复用，正常这里本来就是空的；复位是为了万一有残留状态，也不会
@@ -3314,7 +3314,7 @@ void uvcpp_http_server::on_tcp_connection_h2(uvcpp_tcp_client* client,
     }
   };
   h2c.on_request_end = [this, client](uvcpp_h2_session&, uvcpp_h2_stream& st) {
-    std::map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
+    std::unordered_map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
     auto cit = tbl.find(client);
     if (cit == tbl.end()) return;
     conn_ctx& c = cit->second;
@@ -3340,13 +3340,16 @@ void uvcpp_http_server::on_tcp_connection_h2(uvcpp_tcp_client* client,
       return;
     }
 
-    uvcpp_http_request req = st.request;
+    // Dispatch the session-owned request directly. It is alive until this
+    // callback returns (and until on_close), so copying the whole header table
+    // and URL here only adds per-request allocations.
+    uvcpp_http_request& req = st.request;
     req.stream_id = st.stream_id;
     if (!body.empty()) req.body = uvcpp_buf(body.data(), body.size());
     dispatch_h2_request(client, st.stream_id, req);
   };
   h2c.on_close = [this, client](uvcpp_h2_session&, int32_t sid, uint32_t) {
-    std::map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
+    std::unordered_map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
     auto cit = tbl.find(client);
     if (cit != tbl.end()) cit->second.h2_streams.erase(sid);
   };
@@ -3384,8 +3387,8 @@ void uvcpp_http_server::switch_to_h2c(uvcpp_tcp_client* client,
   //    **之后**：那时读已经被重新 arm 上，但新的一次读回调只可能在下一轮循环里
   //    跑，而这里是同步的 —— 所以"先喂 pending、再收到新字节"这个次序是确定的，
   //    不是靠运气。
-  std::map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
-  std::map<uvcpp_tcp_client*, conn_ctx>::iterator it = tbl.find(client);
+  std::unordered_map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
+  std::unordered_map<uvcpp_tcp_client*, conn_ctx>::iterator it = tbl.find(client);
   if (it == tbl.end()) return;  // 原始数据钩子里已经把连接关了
   uvcpp_http_parser* parser = it->second.parser;
   stop_header_timer(it->second);
@@ -3399,8 +3402,8 @@ void uvcpp_http_server::switch_to_h2c(uvcpp_tcp_client* client,
   // 钩子**不重跑**：这条连接按 h1 登记时已经跑过一次（见那里的注释）。
   on_tcp_connection_h2(client, /*run_connection_hook=*/false);
 
-  std::map<uvcpp_tcp_client*, conn_ctx>& tbl2 = ctxs_of(client);
-  std::map<uvcpp_tcp_client*, conn_ctx>::iterator it2 = tbl2.find(client);
+  std::unordered_map<uvcpp_tcp_client*, conn_ctx>& tbl2 = ctxs_of(client);
+  std::unordered_map<uvcpp_tcp_client*, conn_ctx>::iterator it2 = tbl2.find(client);
   if (it2 == tbl2.end()) return;  // 钩子里/start 失败时已经把连接关了
   uvcpp_h2_connection* h2 = it2->second.h2;
   if (h2 == nullptr || pending.empty()) return;
@@ -3410,7 +3413,7 @@ void uvcpp_http_server::switch_to_h2c(uvcpp_tcp_client* client,
 void uvcpp_http_server::dispatch_h2_request(uvcpp_tcp_client* client,
                                             int32_t stream_id,
                                             uvcpp_http_request& req) {
-  std::map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
+  std::unordered_map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
   auto it = tbl.find(client);
   if (it == tbl.end()) return;
   conn_ctx& ctx = it->second;
@@ -3446,7 +3449,7 @@ void uvcpp_http_server::dispatch_h2_request(uvcpp_tcp_client* client,
 int uvcpp_http_server::send_h2_response(uvcpp_tcp_client* client,
                                         int32_t stream_id,
                                         uvcpp_http_response& resp) {
-  std::map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
+  std::unordered_map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
   auto it = tbl.find(client);
   if (it == tbl.end() || it->second.h2 == nullptr) return UV_EINVAL;
   conn_ctx& ctx = it->second;
@@ -3504,7 +3507,7 @@ void uvcpp_http_server::on_quic_connection(uvcpp_quic_connection* conn) {
   // **表按当前线程取**：这个回调是某条 QUIC 端点的 `listen` 回调，端点是按循环
   // 建的（`listen_quic()`），所以它只会在**那条端点自己的循环线程**上跑 —— 与
   // 连接以后全部 h3 回调同一个线程。取表的迭代器只与这张表自己的 `end()` 比。
-  std::map<uvcpp_quic_connection*, quic_ctx>& tbl = quic_ctxs_here();
+  std::unordered_map<uvcpp_quic_connection*, quic_ctx>& tbl = quic_ctxs_here();
   if (tbl.find(conn) != tbl.end()) return;
   const int li = quic_loop_index_here();
 
@@ -3541,8 +3544,8 @@ void uvcpp_http_server::on_quic_connection(uvcpp_quic_connection* conn) {
     // 回调**先查表**：上一条请求的处理过程中可能已经把连接收了尾
     // （`on_disconnect` 里表项就摘掉了），此后这个闭包再进来必须什么都不做。
     // 表还是按当前线程取 —— 与登记那一句同一条线程、同一条端点。
-    std::map<uvcpp_quic_connection*, quic_ctx>& t = quic_ctxs_here();
-    std::map<uvcpp_quic_connection*, quic_ctx>::iterator it = t.find(conn);
+    std::unordered_map<uvcpp_quic_connection*, quic_ctx>& t = quic_ctxs_here();
+    std::unordered_map<uvcpp_quic_connection*, quic_ctx>::iterator it = t.find(conn);
     if (it == t.end() || it->second.h3 == nullptr) return;
 
     // 转成 web 层那份请求对象。转换在这一层做，为的是让 `h3_request` 不出现在
@@ -3564,8 +3567,8 @@ void uvcpp_http_server::on_quic_connection(uvcpp_quic_connection* conn) {
   // 单独交付 —— 它的读方向永远不会收尾，等"完整请求"就是永远等不到。
   cbs.on_connect_request = [this, conn](uvcpp_h3_connection& h3,
                                         const h3_request& h3req) {
-    std::map<uvcpp_quic_connection*, quic_ctx>& t = quic_ctxs_here();
-    std::map<uvcpp_quic_connection*, quic_ctx>::iterator it = t.find(conn);
+    std::unordered_map<uvcpp_quic_connection*, quic_ctx>& t = quic_ctxs_here();
+    std::unordered_map<uvcpp_quic_connection*, quic_ctx>::iterator it = t.find(conn);
     if (it == t.end() || it->second.h3 == nullptr) return;
 
     uvcpp_http_request req;
@@ -3588,8 +3591,8 @@ void uvcpp_http_server::on_quic_connection(uvcpp_quic_connection* conn) {
     // 流收场 ⇒ 它的那格状态也收场。**按流**：一条连接上同时跑着多条流，删错了
     // 就是把另一条流的 `is_head` 抹掉。连接已经摘表了（`on_disconnect` 先跑）
     // 就什么都不做 —— 那一整格连同表项一起没了。
-    std::map<uvcpp_quic_connection*, quic_ctx>& t = quic_ctxs_here();
-    std::map<uvcpp_quic_connection*, quic_ctx>::iterator it = t.find(conn);
+    std::unordered_map<uvcpp_quic_connection*, quic_ctx>& t = quic_ctxs_here();
+    std::unordered_map<uvcpp_quic_connection*, quic_ctx>::iterator it = t.find(conn);
     if (it != t.end()) it->second.h3_streams.erase(info.stream_id);
   };
   cbs.on_error = [](uvcpp_h3_connection&, int code) {
@@ -3621,8 +3624,8 @@ void uvcpp_http_server::dispatch_h3_request(uvcpp_quic_connection* conn,
   // 这条流的状态就在这一句建立：**推迟应答**要在响应发出去那一刻回来读它，而
   // 那时手上只有连接与流号（见 `quic_ctx::h3_streams`）。建立点必须在所有会
   // 发响应的分支**之前**，否则推迟那一条自己就成了唯一读不到状态的人。
-  std::map<uvcpp_quic_connection*, quic_ctx>& tbl = quic_ctxs_here();
-  std::map<uvcpp_quic_connection*, quic_ctx>::iterator cit = tbl.find(conn);
+  std::unordered_map<uvcpp_quic_connection*, quic_ctx>& tbl = quic_ctxs_here();
+  std::unordered_map<uvcpp_quic_connection*, quic_ctx>::iterator cit = tbl.find(conn);
   if (cit == tbl.end() || cit->second.h3 == nullptr) return;  // 连接已收尾
   {
     quic_ctx::h3_stream_state& ss = cit->second.h3_streams[stream_id];
@@ -3688,24 +3691,25 @@ void uvcpp_http_server::dispatch_h3_request(uvcpp_quic_connection* conn,
 int uvcpp_http_server::send_h3_response(uvcpp_quic_connection* conn,
                                         int64_t stream_id,
                                         uvcpp_http_response& resp) {
-  std::map<uvcpp_quic_connection*, quic_ctx>& t = quic_ctxs_here();
-  std::map<uvcpp_quic_connection*, quic_ctx>::iterator it = t.find(conn);
+  std::unordered_map<uvcpp_quic_connection*, quic_ctx>& t = quic_ctxs_here();
+  std::unordered_map<uvcpp_quic_connection*, quic_ctx>::iterator it = t.find(conn);
   if (it == t.end() || it->second.h3 == nullptr) return UV_EINVAL;
   uvcpp_h3_connection* h3 = it->second.h3;
 
   // `accept_encoding` / `is_head` 是**按流**取的，取自派发那一刻登记的那一格
   // （`quic_ctx::h3_streams`）。取不到（畸形请求的 400、流已经收场）就按
   // "没有压缩、不是 HEAD" 处理 —— 那正是这两样的默认值。
-  std::string accept_encoding;
+  const std::string* accept_encoding = nullptr;
   bool is_head = false;
   {
-    std::map<int64_t, quic_ctx::h3_stream_state>::iterator sit =
+    std::unordered_map<int64_t, quic_ctx::h3_stream_state>::iterator sit =
         it->second.h3_streams.find(stream_id);
     if (sit != it->second.h3_streams.end()) {
-      accept_encoding = sit->second.accept_encoding;
+      accept_encoding = &sit->second.accept_encoding;
       is_head = sit->second.is_head;
     }
   }
+  static const std::string kNoEncoding;
 
   // 与 `send_h2_response` 逐条相同：h3 也是一条**绕过** `send_response` 的独立
   // 应答路径（h1 那个入口要 `uvcpp_tcp_client*`），所以下面这几件一件都不能少
@@ -3716,7 +3720,8 @@ int uvcpp_http_server::send_h3_response(uvcpp_quic_connection* conn,
   // 多条流，编码串在分派那一刻就从这条请求自己的头里取出来、随流登记下来了
   // （h2 那边是临时借进连接级单槽，h3 连可借的槽都没有 —— 于是有了
   // `apply_compression_for`）。
-  apply_compression_for(accept_encoding, resp);
+  apply_compression_for(accept_encoding != nullptr ? *accept_encoding : kNoEncoding,
+                        resp);
 
   if (is_head) {
     // HEAD 在 h3 里是"头块带 END_STREAM、一个 DATA 帧都不发"，但
@@ -3765,8 +3770,8 @@ int uvcpp_http_server::send_h3_response(uvcpp_quic_connection* conn,
 }
 
 void uvcpp_http_server::remove_h3_ctx(uvcpp_quic_connection* conn) {
-  std::map<uvcpp_quic_connection*, quic_ctx>& t = quic_ctxs_here();
-  std::map<uvcpp_quic_connection*, quic_ctx>::iterator it = t.find(conn);
+  std::unordered_map<uvcpp_quic_connection*, quic_ctx>& t = quic_ctxs_here();
+  std::unordered_map<uvcpp_quic_connection*, quic_ctx>::iterator it = t.find(conn);
   if (it == t.end()) return;  // 幂等：on_disconnect 与析构都可能会来
   // 序号在**确认有这一项之后**才求：它要走 abort 那条判据（多循环 + 不在循环
   // 线程上），而一次"已经摘过了"的幂等重入不该因此崩掉。

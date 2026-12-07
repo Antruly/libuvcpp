@@ -21,6 +21,7 @@
 #include <atomic>
 #include <functional>
 #include <map>
+#include <unordered_map>
 #include <deque>
 #include <memory>
 #include <mutex>
@@ -1210,7 +1211,7 @@ class UVCPP_API uvcpp_http_server {
        */
       bool extended_connect = false;
     };
-    std::map<int32_t, h2_stream_state> h2_streams;
+    std::unordered_map<int32_t, h2_stream_state> h2_streams;
 
     /**
      * @brief 明文连接上「这条是不是 h2c」的判定状态。
@@ -1677,7 +1678,7 @@ class UVCPP_API uvcpp_http_server {
       std::string accept_encoding;  ///< 派发时从这条流自己的请求头里取
       bool        is_head = false;  ///< 这条流是 HEAD
     };
-    std::map<int64_t, h3_stream_state> h3_streams;
+    std::unordered_map<int64_t, h3_stream_state> h3_streams;
   };
 #endif  // UVCPP_HTTP3_ENABLE
 
@@ -1712,7 +1713,7 @@ class UVCPP_API uvcpp_http_server {
    * 而 h3 层的回调又都是从那些回调里出来的。与 h1 那条腿必须给客户端存一个
    * `loop_index` 不同，这里连那个字段都省了。
    */
-  std::map<uvcpp_quic_connection*, quic_ctx>& quic_ctxs_here();
+  std::unordered_map<uvcpp_quic_connection*, quic_ctx>& quic_ctxs_here();
 
   /**
    * @brief @ref quic_ctxs_here 的三件套取值。
@@ -1721,10 +1722,10 @@ class UVCPP_API uvcpp_http_server {
    *          张不是同一个容器，跨容器比较迭代器与 @ref ctxs_at 那条 `@warning`
    *          逐字同罪。
    */
-  std::map<uvcpp_quic_connection*, quic_ctx>& quic_ctxs_at(int loop_index);
+  std::unordered_map<uvcpp_quic_connection*, quic_ctx>& quic_ctxs_at(int loop_index);
 
   /// @brief @ref quic_ctxs_at 的 const 版（`reply_alive()` 这类只读入口用）。
-  const std::map<uvcpp_quic_connection*, quic_ctx>& quic_ctxs_at(
+  const std::unordered_map<uvcpp_quic_connection*, quic_ctx>& quic_ctxs_at(
       int loop_index) const;
 
   /**
@@ -1854,7 +1855,7 @@ class UVCPP_API uvcpp_http_server {
    * 循环上跑（QUIC 端点就是那么建的），所以"这条连接属于哪张表"这个问题不需要
    * 问连接：**问当前线程**（见 @ref quic_ctxs_here）。
    */
-  std::vector<std::map<uvcpp_quic_connection*, quic_ctx> > quic_ctxs_;
+  std::vector<std::unordered_map<uvcpp_quic_connection*, quic_ctx> > quic_ctxs_;
 
   /**
    * @brief QUIC 端点，**每个循环一个**（0 号 = acceptor 那条）。
@@ -1959,7 +1960,7 @@ class UVCPP_API uvcpp_http_server {
    * 尺寸在 @ref listen 里定死（`uvcpp_tcp_server::loop_count()`），此后
    * **只读**，所以取表这一路不需要锁，也没有扩容。单循环下恒为一个元素。
    */
-  std::vector<std::map<uvcpp_tcp_client*, conn_ctx> > contexts_;
+  std::vector<std::unordered_map<uvcpp_tcp_client*, conn_ctx> > contexts_;
 
   /**
    * @brief 取 \p client 那条连接所在的登记表。
@@ -1976,12 +1977,12 @@ class UVCPP_API uvcpp_http_server {
    *          别的循环的线程上"这两条路会造出来的。
    *
    *          ```cpp
-   *          std::map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
+   *          std::unordered_map<uvcpp_tcp_client*, conn_ctx>& tbl = ctxs_of(client);
    *          auto it = tbl.find(client);
    *          if (it == tbl.end()) return;
    *          ```
    */
-  std::map<uvcpp_tcp_client*, conn_ctx>& ctxs_of(uvcpp_tcp_client* client);
+  std::unordered_map<uvcpp_tcp_client*, conn_ctx>& ctxs_of(uvcpp_tcp_client* client);
 
   /**
    * @brief 取**本线程**所在循环的登记表。
@@ -1990,7 +1991,7 @@ class UVCPP_API uvcpp_http_server {
    * 判"我在几号"用 `uvcpp_loop_index_of_this_thread()`，所以它同样只能在
    * 循环线程上调（n > 1 时在别的线程上调会 `abort`，见 @ref ctxs_at）。
    */
-  std::map<uvcpp_tcp_client*, conn_ctx>& ctxs_here();
+  std::unordered_map<uvcpp_tcp_client*, conn_ctx>& ctxs_here();
 
   /**
    * @brief @ref ctxs_of / @ref ctxs_here 共用的取值。
@@ -2003,12 +2004,12 @@ class UVCPP_API uvcpp_http_server {
    *       "每条循环各调一次"的入口）拿到一个看着正常的返回值 —— 错得比崩还安静。
    *       单循环下表只有一张，夹回 0 号与从前逐字相同，那条路原样保留。
    */
-  std::map<uvcpp_tcp_client*, conn_ctx>& ctxs_at(int loop_index);
+  std::unordered_map<uvcpp_tcp_client*, conn_ctx>& ctxs_at(int loop_index);
 
   /// @brief @ref ctxs_of 的 const 版（`connection_generation()` 这类只读入口用）。
-  const std::map<uvcpp_tcp_client*, conn_ctx>& ctxs_of(
+  const std::unordered_map<uvcpp_tcp_client*, conn_ctx>& ctxs_of(
       uvcpp_tcp_client* client) const;
-  const std::map<uvcpp_tcp_client*, conn_ctx>& ctxs_at(int loop_index) const;
+  const std::unordered_map<uvcpp_tcp_client*, conn_ctx>& ctxs_at(int loop_index) const;
 
   /**
    * @brief @ref ctx_gens_ 的写侧：登记 / 摘除一条连接。
