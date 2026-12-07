@@ -53,13 +53,14 @@ void check(bool ok, const std::string& what) {
 }
 
 /// 两种方言的占位符。模块层**原样**把 SQL 交驱动，不换算（见 db-guide §5）。
-std::string ph(const std::string& url, int n) {
-  if (url.compare(0, 10, "postgresql") == 0) return "$" + std::to_string(n);
-  return "?";
+bool is_pg(const std::string& url) {
+  return url.compare(0, 11, "postgres://") == 0 ||
+         url.compare(0, 13, "postgresql://") == 0;
 }
 
-bool is_pg(const std::string& url) {
-  return url.compare(0, 10, "postgresql") == 0;
+std::string ph(const std::string& url, int n) {
+  if (is_pg(url)) return "$" + std::to_string(n);
+  return "?";
 }
 
 bool pump_until(uvcpp_loop& loop, const std::function<bool()>& done,

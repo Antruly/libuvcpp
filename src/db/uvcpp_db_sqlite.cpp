@@ -15,9 +15,12 @@
 
 #include <sqlite3.h>
 
+#include <cctype>
 #include <cstring>
 #include <string>
 #include <vector>
+
+#include "db/uvcpp_db_raw_internal.h"
 
 #if defined(_WIN32)
 #include <direct.h>
@@ -85,6 +88,51 @@ bool make_parent_dirs(const std::string& path, std::string* err) {
     i = slash + 1;
   }
   return true;
+}
+
+/// SQLite 的 `sqlite3_column_decltype()` → 本模块的逻辑类型。只用于
+/// `uvcpp_db_raw_result::column_type()` 的「这一列大概是什么」；真正的取值
+/// 类型一律看**这一格**的 `sqlite3_column_type`（SQLite 是动态类型）。
+uvcpp_db_type type_from_decltype(const char* decl) {
+  if (decl == nullptr) return uvcpp_db_type::NIL;
+  std::string t(decl);
+  for (size_t i = 0; i < t.size(); ++i) {
+    t[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(t[i])));
+  }
+  if (t.find("bool") != std::string::npos) return uvcpp_db_type::BOOL;
+  if (t.find("int") != std::string::npos) return uvcpp_db_type::INT64;
+  if (t.find("char") != std::string::npos || t.find("clob") != std::string::npos ||
+      t.find("text") != std::string::npos) {
+    return uvcpp_db_type::TEXT;
+  }
+  if (t.find("blob") != std::string::npos) return uvcpp_db_type::BLOB;
+  if (t.find("real") != std::string::npos || t.find("floa") != std::string::npos ||
+      t.find("doub") != std::string::npos) {
+    return uvcpp_db_type::DOUBLE;
+  }
+  if (t.find("datetime") != std::string::npos ||
+      t.find("timestamp") != std::string::npos) {
+    return uvcpp_db_type::DATETIME;
+  }
+  if (t.find("date") != std::string::npos) return uvcpp_db_type::DATE;
+  if (t.find("time") != std::string::npos) return uvcpp_db_type::TIME;
+  return uvcpp_db_type::TEXT;
+}
+
+/// `sqlite3_column_type()` → 本模块的逻辑类型。
+uvcpp_db_type type_from_sqlite(int tp) {
+  switch (tp) {
+    case SQLITE_INTEGER:
+      return uvcpp_db_type::INT64;
+    case SQLITE_FLOAT:
+      return uvcpp_db_type::DOUBLE;
+    case SQLITE_TEXT:
+      return uvcpp_db_type::TEXT;
+    case SQLITE_BLOB:
+      return uvcpp_db_type::BLOB;
+    default:
+      return uvcpp_db_type::NIL;
+  }
 }
 
 /// SQLite 的标识符引号是双引号（与 SQL 标准、PG 一致；MySQL 是反引号）。
@@ -241,6 +289,142 @@ class sqlite_driver : public uvcpp_db_driver {
     sqlite3_finalize(stmt);
 
     out->set_affected_rows(rows);
+    return uvcpp_db_status::OK;
+  }
+
+  /// 原始结果。`sqlite3_prepare_v2` + 绑定 + `sqlite3_step` 逐行取，每一格
+  /// **拷一次**进结果自己的连续缓冲；语句在返回之前 `finalize`，结果不借用它。
+  uvcpp_db_status query_raw(const std::string& sql,
+                            const std::vector<uvcpp_db_value>& params,
+                            uvcpp_db_raw_result* out, std::string* err) {
+    if (!db_) {
+      if (out) *out = db_detail::raw_empty_result();
+      if (err) *err = "SQLite 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    if (!out) {
+      if (err) *err = "query_raw 的 out 是空的";
+      return uvcpp_db_status::MISUSE;
+    }
+
+    sqlite3_stmt* stmt = nullptr;
+    const int rc = sqlite3_prepare_v2(db_, sql.c_str(),
+                                      static_cast<int>(sql.size()), &stmt,
+                                      nullptr);
+    if (rc != SQLITE_OK) {
+      *err = std::string("SQLite 准备语句失败：") + sqlite3_errmsg(db_);
+      *out = db_detail::raw_empty_result();
+      return uvcpp_db_status::PREPARE_FAILED;
+    }
+    if (!stmt) {
+      *err = "SQLite 准备出来是空语句（只有注释或空串？）";
+      *out = db_detail::raw_empty_result();
+      return uvcpp_db_status::PREPARE_FAILED;
+    }
+    const uvcpp_db_status bst = bind_all(stmt, params, err);
+    if (!uvcpp_db_ok(bst)) {
+      sqlite3_finalize(stmt);
+      *out = db_detail::raw_empty_result();
+      return bst;
+    }
+
+    const int n = sqlite3_column_count(stmt);
+    const size_t ns = static_cast<size_t>(n);
+
+    // 列名与声明类型要在 `sqlite3_finalize` **之前**抄下来 —— finalize 之后
+    // stmt 上的一切读取都是悬空访问。
+    std::vector<std::string> names(ns);
+    std::vector<uvcpp_db_type> col_types(ns, uvcpp_db_type::NIL);
+    std::vector<unsigned int> col_native(ns, 0u);
+    std::vector<unsigned char> col_from_decl(ns, 0);
+    for (size_t i = 0; i < ns; ++i) {
+      const char* name = sqlite3_column_name(stmt, static_cast<int>(i));
+      names[i] = name ? name : "";
+      const uvcpp_db_type t =
+          type_from_decltype(sqlite3_column_decltype(stmt, static_cast<int>(i)));
+      if (t != uvcpp_db_type::NIL) {
+        col_types[i] = t;
+        col_from_decl[i] = 1;
+      }
+    }
+
+    db_detail::raw_builder b;
+    b.reset(ns);
+    for (size_t i = 0; i < ns; ++i) {
+      b.set_column(i, names[i], col_types[i], 0u, uvcpp_db_raw_format::TEXT);
+    }
+
+    size_t row = 0;
+    for (;;) {
+      const int step = sqlite3_step(stmt);
+      if (step == SQLITE_DONE) break;
+      if (step != SQLITE_ROW) {
+        *err = std::string("SQLite 取结果失败：") + sqlite3_errmsg(db_);
+        sqlite3_finalize(stmt);
+        *out = db_detail::raw_empty_result();
+        return uvcpp_db_status::EXEC_FAILED;
+      }
+      b.add_row();
+      for (size_t si = 0; si < ns; ++si) {
+        const int i = static_cast<int>(si);
+        const int tp = sqlite3_column_type(stmt, i);
+        const uvcpp_db_type t = type_from_sqlite(tp);
+        if (col_native[si] == 0u && tp != SQLITE_NULL) {
+          // The column metadata is a schema hint; keep the first concrete
+          // SQLite type as the column's native type when there is no
+          // declared type to report.
+          col_native[si] = static_cast<unsigned int>(tp);
+        }
+        if (!col_from_decl[si] && col_types[si] == uvcpp_db_type::NIL &&
+            tp != SQLITE_NULL) {
+          // 没有声明类型（表达式列）时，用第一行能看到的实际类型给列一个
+          // 大概的说明；单元格自己的 `type` 仍然逐格按 `sqlite3_column_type`
+          // 报，动态类型这件事不在这里抹平。
+          col_types[si] = t;
+          col_native[si] = static_cast<unsigned int>(tp);
+        }
+        if (tp == SQLITE_NULL) {
+          b.set_owned_cell(row, si, nullptr, 0, true, uvcpp_db_type::NIL,
+                           static_cast<unsigned int>(tp),
+                           uvcpp_db_raw_format::TEXT);
+          continue;
+        }
+        if (tp == SQLITE_BLOB) {
+          // ★ 绝不拿 `strlen` 量 BLOB —— 二进制里必然有 0。
+          const void* data = sqlite3_column_blob(stmt, i);
+          const int bytes = sqlite3_column_bytes(stmt, i);
+          b.set_owned_cell(row, si, static_cast<const char*>(data),
+                           static_cast<size_t>(bytes), false,
+                           uvcpp_db_type::BLOB, static_cast<unsigned int>(tp),
+                           uvcpp_db_raw_format::BINARY);
+          continue;
+        }
+        // INTEGER / FLOAT 先给 SQLite 自己的文本形态（第一版的口径：`type`
+        // 反映这一格的真实类型，字节是文本；NUMERIC 原生编码留给将来的
+        // 二进制协议）。TEXT 同理。
+        const unsigned char* text = sqlite3_column_text(stmt, i);
+        const int bytes = sqlite3_column_bytes(stmt, i);
+        b.set_owned_cell(row, si,
+                         text ? reinterpret_cast<const char*>(text) : "",
+                         text ? static_cast<size_t>(bytes) : 0u, false, t,
+                         static_cast<unsigned int>(tp),
+                         uvcpp_db_raw_format::TEXT);
+      }
+      ++row;
+    }
+    sqlite3_finalize(stmt);
+
+    // 列类型：零行时来自声明类型；有行且没有声明类型时来自第一行。
+    // 两段都在 finalize 之后，只碰我们自己的 vector。
+    for (size_t i = 0; i < ns; ++i) {
+      if (col_types[i] == uvcpp_db_type::NIL) col_types[i] = uvcpp_db_type::TEXT;
+      b.set_column(i, names[i], col_types[i], col_native[i],
+                   col_types[i] == uvcpp_db_type::BLOB
+                       ? uvcpp_db_raw_format::BINARY
+                       : uvcpp_db_raw_format::TEXT);
+    }
+
+    *out = b.finish();
     return uvcpp_db_status::OK;
   }
 

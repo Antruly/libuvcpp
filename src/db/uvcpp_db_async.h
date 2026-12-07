@@ -87,6 +87,7 @@
 #include <string>
 
 #include <db/uvcpp_db_params.h>
+#include <db/uvcpp_db_raw.h>
 #include <db/uvcpp_db_status.h>
 #include <db/uvcpp_db_table.h>
 #include <db/uvcpp_db_value.h>
@@ -139,6 +140,10 @@ class UVCPP_API uvcpp_db_async {
   using table_cb = std::function<void(uvcpp_db_status, const uvcpp_db_table&)>;
   using exec_cb = std::function<void(uvcpp_db_status, int64_t affected)>;
   using ping_cb = std::function<void(uvcpp_db_status)>;
+  /// 原始结果的完成回调。线程/恰好一次/投递失败不回调，与 `table_cb` 完全
+  /// 相同。回调拿到的引用只在这次调用期间有效；要留到之后用就拷一份。
+  using raw_cb = std::function<void(uvcpp_db_status,
+                                    const uvcpp_db_raw_result&)>;
 
   /// future 糖的返回类型（`std::future<uvcpp_db_result>` 的短名）。
   using result_fut = std::future<uvcpp_db_result>;
@@ -163,6 +168,12 @@ class UVCPP_API uvcpp_db_async {
   int query(uvcpp_loop* loop, const std::string& sql, const table_cb& cb);
   int query(uvcpp_loop* loop, const std::string& sql,
             const uvcpp_db_params& params, const table_cb& cb);
+
+  /// 原始结果查询。投递/线程契约与 `query` 相同；产物是
+  /// `<db/uvcpp_db_raw.h>` 里的 `uvcpp_db_raw_result`。
+  int query_raw(uvcpp_loop* loop, const std::string& sql, const raw_cb& cb);
+  int query_raw(uvcpp_loop* loop, const std::string& sql,
+                const uvcpp_db_params& params, const raw_cb& cb);
 
   /// 增删改。`affected` 拿不到时是 -1。
   int execute(uvcpp_loop* loop, const std::string& sql,

@@ -43,6 +43,7 @@
 
 #include <db/uvcpp_db.h>
 #include <db/uvcpp_db_driver.h>
+#include <db/uvcpp_db_raw_internal.h>
 #include <db/uvcpp_db_value.h>
 #include <handle/uvcpp_loop.h>
 #include <req/uvcpp_work.h>
@@ -91,7 +92,7 @@ struct async_job_node {
 };
 
 struct pool_job {
-  enum kind_t { K_QUERY, K_EXECUTE, K_INSERT, K_TRANSACTION };
+  enum kind_t { K_QUERY, K_QUERY_RAW, K_EXECUTE, K_INSERT, K_TRANSACTION };
 
   kind_t kind = K_QUERY;
   /// **只在 work 相里有值**。work 跑完就置空 —— 从那一刻起，回调相与池子再无
@@ -102,6 +103,7 @@ struct pool_job {
 
   uvcpp_db_status status = uvcpp_db_status::MISUSE;
   uvcpp_db_table table;
+  uvcpp_db_raw_result raw;
   int64_t affected = -1;
   uvcpp_db_value last_id;
   std::string error;
@@ -110,6 +112,7 @@ struct pool_job {
   std::shared_ptr<pool_counters> counters;
 
   uvcpp_db_pool::table_cb table_cb_fn;
+  uvcpp_db_pool::raw_cb raw_cb_fn;
   uvcpp_db_pool::exec_cb exec_cb_fn;
 
   // ---- 事务 ----
@@ -147,6 +150,10 @@ void run_pool_job(const pool_job_ptr& job) {
       switch (job->kind) {
         case pool_job::K_QUERY:
           job->status = c->query(job->sql, job->params, &job->table);
+          break;
+        case pool_job::K_QUERY_RAW:
+          job->status =
+              c->query_raw(job->sql, job->params, &job->raw, &job->error);
           break;
         case pool_job::K_EXECUTE:
           job->status = c->execute(job->sql, job->params, &job->affected);
@@ -331,6 +338,9 @@ void complete_pool_job(const pool_job_ptr& job, int libuv_status) {
     switch (job->kind) {
       case pool_job::K_QUERY:
         if (job->table_cb_fn) job->table_cb_fn(job->status, job->table);
+        break;
+      case pool_job::K_QUERY_RAW:
+        if (job->raw_cb_fn) job->raw_cb_fn(job->status, job->raw);
         break;
       case pool_job::K_EXECUTE:
       case pool_job::K_INSERT:
@@ -1026,11 +1036,22 @@ struct uvcpp_db_pool::impl {
   /// 把一条活挂到 `c` 上。必须在分片的循环线程上（uv_poll_init 的规矩）。
   void start_native(async_shard* s, uvcpp_db_client* c,
                     const pool_job_ptr& job) {
-    const bool ok = c->query_async(
-        s->loop, job->sql, job->params,
-        [this, s, c, job](uvcpp_db_status st, uvcpp_db_table table) {
-          on_async_done(s, c, job, st, std::move(table));
-        });
+    bool ok = false;
+    if (job->kind == pool_job::K_QUERY_RAW) {
+      ok = c->query_raw_async(
+          s->loop, job->sql, job->params,
+          [this, s, c, job](uvcpp_db_status st,
+                            const uvcpp_db_raw_result& raw) {
+            uvcpp_db_raw_result copy = raw;
+            on_raw_async_done(s, c, job, st, std::move(copy));
+          });
+    } else {
+      ok = c->query_async(
+          s->loop, job->sql, job->params,
+          [this, s, c, job](uvcpp_db_status st, uvcpp_db_table table) {
+            on_async_done(s, c, job, st, std::move(table));
+          });
+    }
     if (ok) return;
 
     std::string err = c->last_error();
@@ -1053,6 +1074,34 @@ struct uvcpp_db_pool::impl {
       job->affected = table.affected_rows();
     }
     job->table = std::move(table);
+    if (!uvcpp_db_ok(st)) {
+      job->error = c->last_error();
+      if (job->error.empty()) job->error = uvcpp_db_status_name(st);
+    }
+
+    s->in_flight.fetch_sub(1, std::memory_order_relaxed);
+    if (st == uvcpp_db_status::NOT_CONNECTED ||
+        closed_.load(std::memory_order_acquire)) {
+      retire_conn(s, c);
+    } else {
+      s->free.push_back(c);
+      async_free_count_.fetch_add(1, std::memory_order_relaxed);
+    }
+    reap_retired(s);
+    drain_shard(s);
+
+    job->pool = nullptr;
+    if (job->counters) job->counters->work_in_flight.fetch_sub(1);
+    complete_pool_job(job, 0);
+  }
+
+  /// 一条原始模式的异步查询落地。与 `on_async_done` 同一套收尾（归还连接、
+  /// 记账、唤醒分片），只是产物换成 `uvcpp_db_raw_result`。
+  void on_raw_async_done(async_shard* s, uvcpp_db_client* c,
+                         const pool_job_ptr& job, uvcpp_db_status st,
+                         uvcpp_db_raw_result raw) {
+    job->status = st;
+    job->raw = std::move(raw);
     if (!uvcpp_db_ok(st)) {
       job->error = c->last_error();
       if (job->error.empty()) job->error = uvcpp_db_status_name(st);
@@ -1304,6 +1353,39 @@ uvcpp_db_status uvcpp_db_pool::query(const std::string& sql,
   return st;
 }
 
+uvcpp_db_status uvcpp_db_pool::query_raw(const std::string& sql,
+                                         const uvcpp_db_params& params,
+                                         uvcpp_db_raw_result* out,
+                                         std::string* err) {
+  if (out == nullptr) {
+    std::lock_guard<std::mutex> lk(impl_->mu_);
+    impl_->last_error_ = "原始结果指针是空的";
+    if (err) *err = impl_->last_error_;
+    return uvcpp_db_status::MISUSE;
+  }
+  *out = db_detail::raw_empty_result();
+  uvcpp_db_client* c = nullptr;
+  const uvcpp_db_status acq = impl_->acquire_guarded(&c);
+  if (c == nullptr) {
+    if (err) *err = last_error();
+    return acq;
+  }
+  std::string local_err;
+  const uvcpp_db_status st = c->query_raw(sql, params, out, &local_err);
+  const std::string c_err = c->last_error();
+  if (st == uvcpp_db_status::NOT_CONNECTED) {
+    discard(c);
+  } else {
+    release(c);
+  }
+  if (!uvcpp_db_ok(st)) {
+    std::lock_guard<std::mutex> lk(impl_->mu_);
+    impl_->last_error_ = local_err.empty() ? c_err : local_err;
+  }
+  if (err) *err = local_err;
+  return st;
+}
+
 uvcpp_db_status uvcpp_db_pool::execute(const std::string& sql,
                                        const uvcpp_db_params& params,
                                        int64_t* affected) {
@@ -1385,6 +1467,14 @@ int uvcpp_db_pool::query(uvcpp_loop* loop, const std::string& sql,
                          const uvcpp_db_params& params, const table_cb& cb) {
   pool_job_ptr job = make_pool_job(pool_job::K_QUERY, sql, params);
   job->table_cb_fn = cb;  // **先填回调再投递**：投出去之后那条线程随时可能跑完
+  return impl_->submit_job(job, loop);
+}
+
+int uvcpp_db_pool::query_raw(uvcpp_loop* loop, const std::string& sql,
+                             const uvcpp_db_params& params,
+                             const raw_cb& cb) {
+  pool_job_ptr job = make_pool_job(pool_job::K_QUERY_RAW, sql, params);
+  job->raw_cb_fn = cb;
   return impl_->submit_job(job, loop);
 }
 
