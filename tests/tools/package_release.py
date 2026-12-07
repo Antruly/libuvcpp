@@ -115,6 +115,9 @@ PRIVATE_HEADERS = {"uvcpp_h2_nghttp2.h", "uvcpp_wsdl_pugixml.h",
                    # `<bson/bson.h>` —— 那两份头正是本模块**不随包分发**的。
                    "uvcpp_db_mongodb_api.h",
                    "uvcpp_db_runtime_load.h",
+                   # 原始结果的构造器/后端访问器：公开面只到
+                   # `uvcpp_db_raw_result`，这张构造器表是实现细节。
+                   "uvcpp_db_raw_internal.h",
                    # SOCKS5 线格式编解码：公开面只到 `uvcpp_socks5_types.h`
                    # （枚举与端点），编解码没有稳定性承诺。与 `CMakeLists.txt`
                    # 的 `list(FILTER NET_HEADER_FILES EXCLUDE REGEX ...)` 是一对，

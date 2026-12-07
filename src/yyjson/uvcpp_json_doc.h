@@ -607,6 +607,36 @@ class UVCPP_API uvcpp_json_builder {
   bool add_string(uvcpp_json_node obj, uvcpp_json_key key,
                   const std::string& s);
 
+  /**
+   * @brief 与 `add_string(obj, key, s, len)` 同义，**不构造 `std::string`**。
+   *
+   * 存在的理由是把 `(ptr, len)` 这个调用形状写成一个明确的名字：数据库返回的
+   * 文本/blob 本来就是"指针 + 长度"，调用方不必为了走字符串重载先建一个
+   * `std::string`。转义与拷贝语义与 `add_string` 完全一致（字节拷进 builder
+   * 自己的池，`\0` 原样保留，写出去时按 JSON 规则转义）。
+   */
+  bool add_string_view(uvcpp_json_node obj, uvcpp_json_key key, const char* s,
+                       size_t len);
+
+  /**
+   * @brief 挂一段**原样** JSON（不转义、不校验）。
+   *
+   * ## 信任边界（必读）
+   *
+   * 这段字节在写出去时**逐字节**进入文档，所以它必须是**已经是合法 JSON 的
+   * 可信内容** —— 唯一正当的来路是数据库里的 `json` / `jsonb` 列（那些值在写入
+   * 数据库时已经由服务端校验过）。**不要把用户输入、拼接出来的字符串、或
+   * 任何未经校验的文本交给它**：那等于把"引号/逗号/花括号"的解释权交出去，
+   * 一条未闭合的字符串就能让整份响应不再是 JSON。
+   *
+   * 要放用户输入请用 `add_string()` / `add_string_view()` —— 它们会转义。
+   *
+   * `s` 为 `nullptr` 是失败（与 `add_string` 同一条）；`len == 0` 挂的是一个
+   * 空的原样片段（写出来什么都没有）。失败时返回 false、不改动已经建好的部分。
+   */
+  bool add_raw_json(uvcpp_json_node obj, uvcpp_json_key key, const char* s,
+                    size_t len);
+
   /// 挂一个**空的**子对象并把它返回（没有子对象可挂时返回无效节点）。
   uvcpp_json_node add_object(uvcpp_json_node obj, uvcpp_json_key key);
   /// 挂一个**空的**子数组并把它返回。

@@ -16,6 +16,7 @@
 #include <mutex>
 
 #include "db/uvcpp_db_driver.h"
+#include "db/uvcpp_db_raw_internal.h"
 
 namespace uvcpp {
 
@@ -187,6 +188,64 @@ uvcpp_db_status uvcpp_db_client::query(const std::string& sql,
   return query(sql, uvcpp_db_params(), out);
 }
 
+uvcpp_db_status uvcpp_db_client::query_raw(const std::string& sql,
+                                           uvcpp_db_raw_result* out,
+                                           std::string* err) {
+  return query_raw(sql, uvcpp_db_params(), out, err);
+}
+
+uvcpp_db_status uvcpp_db_client::query_raw(const std::string& sql,
+                                           const uvcpp_db_params& params,
+                                           uvcpp_db_raw_result* out,
+                                           std::string* err) {
+  std::lock_guard<std::recursive_mutex> lock(impl_->mutex);
+  if (err) err->clear();
+  if (!out) {
+    impl_->last_error = "query_raw() 的 out 是空的";
+    if (err) *err = impl_->last_error;
+    return uvcpp_db_status::MISUSE;
+  }
+  // 先给一个有效的空结果：失败时调用方拿到的永远是可以安全调用的对象。
+  *out = db_detail::raw_empty_result();
+  if (sql.empty()) {
+    impl_->last_error = "SQL 是空的";
+    if (err) *err = impl_->last_error;
+    return uvcpp_db_status::MISUSE;
+  }
+  if (!impl_->driver || !impl_->driver->is_open()) {
+    impl_->last_error = "连接没打开";
+    if (err) *err = impl_->last_error;
+    return uvcpp_db_status::NOT_CONNECTED;
+  }
+
+  const auto t0 = std::chrono::steady_clock::now();
+  std::string local_err;
+  const uvcpp_db_status st =
+      impl_->driver->query_raw(sql, params.values(), out, &local_err);
+  const long ms = static_cast<long>(
+      std::chrono::duration_cast<std::chrono::milliseconds>(
+          std::chrono::steady_clock::now() - t0)
+          .count());
+
+  if (!uvcpp_db_ok(st)) {
+    impl_->last_error = local_err;
+    if (err) *err = local_err;
+    impl_->log_lazy([&] {
+      return std::string("query_raw failed | ") +
+             uvcpp_db_status_name(st) + " | " + std::to_string(ms) + " ms | " +
+             brief_sql(sql) + " | " + local_err;
+    });
+    return st;
+  }
+  if (err) err->clear();
+  impl_->log_lazy([&] {
+    return "query_raw ok | " + std::to_string(out->row_count()) + " 行 | " +
+           std::to_string(ms) + " ms | " + brief_sql(sql) +
+           (params.empty() ? "" : " | 参数 " + std::to_string(params.size()));
+  });
+  return uvcpp_db_status::OK;
+}
+
 uvcpp_db_status uvcpp_db_client::query(const std::string& sql,
                                        const uvcpp_db_params& params,
                                        uvcpp_db_table* out) {
@@ -338,6 +397,54 @@ bool uvcpp_db_client::query_async(
           }
         }
         done(st, std::move(table));
+      },
+      &err);
+  if (!ok) {
+    impl_->async_busy = false;
+    impl_->last_error = err;
+  }
+  return ok;
+}
+
+bool uvcpp_db_client::query_raw_async(
+    uvcpp_loop* loop, const std::string& sql, const uvcpp_db_params& params,
+    std::function<void(uvcpp_db_status, const uvcpp_db_raw_result&)> done) {
+  std::lock_guard<std::recursive_mutex> lock(impl_->mutex);
+  if (!impl_->driver || !impl_->driver->is_open()) {
+    impl_->last_error = "连接没打开";
+    return false;
+  }
+  if (!impl_->driver->raw_async_supported()) {
+    impl_->last_error = "这个后端不支持原始模式的异步查询";
+    return false;
+  }
+  if (impl_->async_busy) {
+    impl_->last_error = "这条连接上已经有一条异步查询在飞（不能并发用一条连接）";
+    return false;
+  }
+  if (!done) {
+    impl_->last_error = "query_raw_async 的完成回调是空的";
+    return false;
+  }
+  impl_->async_busy = true;
+
+  std::string err;
+  const bool ok = impl_->driver->query_raw_async(
+      loop, sql, params.values(),
+      [this, done](db_detail::uvcpp_db_async_result r) {
+        const uvcpp_db_status st = r.status;
+        uvcpp_db_raw_result raw = std::move(r.raw);
+        if (!raw.valid()) raw = db_detail::raw_empty_result();
+        {
+          std::lock_guard<std::recursive_mutex> lk(impl_->mutex);
+          impl_->async_busy = false;
+          if (!uvcpp_db_ok(st)) {
+            impl_->last_error =
+                r.error.empty() ? uvcpp_db_status_name(st) : r.error;
+          }
+        }
+        // 回调里拿到的引用只在这次调用期间有效；要留到之后用就拷一份。
+        done(st, raw);
       },
       &err);
   if (!ok) {

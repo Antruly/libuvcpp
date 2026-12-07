@@ -61,6 +61,7 @@
 #include <vector>
 
 #include <db/uvcpp_db_params.h>
+#include <db/uvcpp_db_raw.h>
 #include <db/uvcpp_db_status.h>
 #include <db/uvcpp_db_table.h>
 #include <db/uvcpp_db_value.h>
@@ -121,6 +122,18 @@ class UVCPP_API uvcpp_db_client {
   uvcpp_db_status query(const std::string& sql, const uvcpp_db_params& params,
                         uvcpp_db_table* out);
 
+  /// 原始结果查询：固定 schema 的高频路径用。语义与 `query` 完全一致
+  /// （同样的连接、同样的参数绑定、同样的返回码），只是结果不给逐格的
+  /// `uvcpp_db_value` —— 见 `<db/uvcpp_db_raw.h>`。
+  ///
+  /// `out` 不能为空；失败时 `out` 仍然是**有效但零行**的结果。
+  /// 传空 `params` 的便捷重载与 `query(sql, out)` 同形。
+  uvcpp_db_status query_raw(const std::string& sql, uvcpp_db_raw_result* out,
+                            std::string* err);
+  uvcpp_db_status query_raw(const std::string& sql,
+                            const uvcpp_db_params& params,
+                            uvcpp_db_raw_result* out, std::string* err);
+
   /// 增删改。`affected` 可为空。SQL 里**不要**带尾分号（各家处理不一），
   /// 本模块不替你去掉。
   uvcpp_db_status execute(const std::string& sql, int64_t* affected = nullptr);
@@ -168,6 +181,16 @@ class UVCPP_API uvcpp_db_client {
   bool query_async(
       uvcpp_loop* loop, const std::string& sql, const uvcpp_db_params& params,
       std::function<void(uvcpp_db_status, uvcpp_db_table)> done);
+
+  /// 原始结果的**真异步**：与 `query_async` 同一套投递/线程契约（返回 true
+  /// = 必定回调一次、在循环线程上；返回 false = 没投出去、回调不来），
+  /// 只是产物换成 `uvcpp_db_raw_result`。目前只有 PostgreSQL 支持。
+  ///
+  /// 回调拿到的是**引用**，只在这次调用期间有效；要留到之后用就拷一份
+  /// （拷贝只加一次引用计数，底层数据在所有副本析构前都活着）。
+  bool query_raw_async(
+      uvcpp_loop* loop, const std::string& sql, const uvcpp_db_params& params,
+      std::function<void(uvcpp_db_status, const uvcpp_db_raw_result&)> done);
 
   // ---- 事务 ----
 

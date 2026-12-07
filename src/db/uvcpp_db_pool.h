@@ -83,6 +83,7 @@
 #include <string>
 
 #include <db/uvcpp_db_params.h>
+#include <db/uvcpp_db_raw.h>
 #include <db/uvcpp_db_status.h>
 #include <db/uvcpp_db_table.h>
 #include <db/uvcpp_db_transaction.h>
@@ -113,6 +114,10 @@ class UVCPP_API uvcpp_db_pool {
   /// 被调一次。借还在池线程里做完了，回调拿到的是结果，不是一个还借着的连接。
   using table_cb = std::function<void(uvcpp_db_status, const uvcpp_db_table&)>;
   using exec_cb = std::function<void(uvcpp_db_status, int64_t affected)>;
+  /// 原始结果的完成回调。与 `table_cb` 同一套线程/恰好一次契约；回调拿到
+  /// 的引用只在这次调用期间有效（要留就拷一份，拷贝只加一次引用计数）。
+  using raw_cb = std::function<void(uvcpp_db_status,
+                                    const uvcpp_db_raw_result&)>;
 
   uvcpp_db_pool();
   ~uvcpp_db_pool();
@@ -164,6 +169,13 @@ class UVCPP_API uvcpp_db_pool {
   uvcpp_db_status query(const std::string& sql, uvcpp_db_table* out);
   uvcpp_db_status query(const std::string& sql, const uvcpp_db_params& params,
                         uvcpp_db_table* out);
+
+  /// 原始结果的同步代借代还：借一条 → `client->query_raw` → 还。失败原因
+  /// 同时写进 `err`（可为空）与池子的 `last_error()`。`out` 不能为空；
+  /// 失败时它仍是有效但零行的结果。
+  uvcpp_db_status query_raw(const std::string& sql,
+                            const uvcpp_db_params& params,
+                            uvcpp_db_raw_result* out, std::string* err);
   uvcpp_db_status execute(const std::string& sql, const uvcpp_db_params& params,
                           int64_t* affected = nullptr);
   uvcpp_db_status insert(const std::string& sql, const uvcpp_db_params& params,
@@ -231,6 +243,11 @@ class UVCPP_API uvcpp_db_pool {
   int query(uvcpp_loop* loop, const std::string& sql, const table_cb& cb);
   int query(uvcpp_loop* loop, const std::string& sql,
             const uvcpp_db_params& params, const table_cb& cb);
+
+  /// 原始结果的异步形态：借还仍在池线程（或后端真异步）里做完，回调在
+  /// `loop` 线程上**恰好一次**。投递失败返回负值且**回调不会被调**。
+  int query_raw(uvcpp_loop* loop, const std::string& sql,
+                const uvcpp_db_params& params, const raw_cb& cb);
   int execute(uvcpp_loop* loop, const std::string& sql,
               const uvcpp_db_params& params, const exec_cb& cb);
   int insert(uvcpp_loop* loop, const std::string& sql,
