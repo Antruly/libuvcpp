@@ -19,6 +19,28 @@
 
 **libuvcpp** 是一个基于 libuv 的现代 C++ 封装库，提供简洁的面向对象接口来使用 libuv 的异步 I/O 功能。
 
+## v1.15.0 重点 (Highlights)
+
+> **状态：1.15.0 发布版。** 本版在现有业务表接口之外新增一套可显式选择的原始结果
+> 查询路径，面向固定 schema、读多写少的高频查询；`uvcpp_db_table` 的业务语义与
+> 默认用法保持不变。两套模式可以按查询混用，由调用方自己选择。
+
+- **原始结果查询**：新增 `uvcpp_db_raw_result` / `uvcpp_db_raw_value` /
+  `uvcpp_db_bytes` 与 `query_raw`。列信息每列一份，单元格只给指针和长度；
+  PostgreSQL 直接持有 `PGresult` 并用 `PQgetvalue` 给出真零拷贝视图，
+  MySQL/SQLite 由驱动在取行时一次性拷进连续缓冲（它们的行指针不能越过下一次
+  取行），之后对调用方同样是零拷贝视图。
+- **四个入口**：`uvcpp_db_client` 同步、`uvcpp_db_pool` 同步/异步、
+  `uvcpp_db_async` 线程池异步，以及 PostgreSQL 原生异步都提供 `query_raw`。
+  投递失败返回负值且不回调，成功恰好回调一次、在循环线程上；结果对象自持数据，
+  连接还池或关闭后副本仍然有效。
+- **后端无关的公共类型**：`uvcpp_db_type` 是归一化逻辑类型，`native_type`
+  保留 PostgreSQL OID / MySQL `MYSQL_FIELD.type` / SQLite `SQLITE_*`；TEXT 与
+  BLOB 都带长度，BLOB 可以含 NUL。MySQL 有参数时走预处理协议，不拼 SQL。
+- **JSON 构建入口**：`uvcpp_json_builder::add_string_view` 不构造 `std::string`
+  并保持转义；`add_raw_json` 只接受数据库已经校验过的 JSON/JSONB，不校验、
+  不转义，调用方不得把用户输入交给它。
+
 ## v1.14.1 重点 (Highlights)
 
 > **状态：1.14.1 发布版。** 本版是 v1.14.0 之后的稳定性补丁：修掉 WebSocket 会话
@@ -1830,11 +1852,11 @@ g++ -std=c++11 -g -I include your_app.cpp -L lib -luvcppd -o your_app.exe
   引入，它登记的 install 规则引用了一个从未构建的 `libuv.dll`，且它的规则排在
   本项目的规则之前 —— 一失败就整体中止，本项目的头文件与库一个都装不出来
   （Linux 上没有这个 `.dll`，同一条 install 实测走得通，2026-10-12 验过）。
-  本次的 zip 绕过它、照 `CMakeLists.txt:3521-4009` 的规则手工组装，与 install
+  本次的 zip 绕过它、照 `CMakeLists.txt:3521-4010` 的规则手工组装，与 install
   只剩**一处**刻意的差异：**libuv 的头放在 `include/` 顶层**（本库的公开头写的是
   `#include <uv.h>`，放进 `include/libuv/` 会找不到）。原先还有第二处 —— zip 里
   补了 `zlib.h` / `zconf.h`，而 install 规则里没有这一条 —— **2026-10-12 起
-  install 规则自己也装这两个头**（`CMakeLists.txt:4023-4026`），两边落到同一个
+  install 规则自己也装这两个头**（`CMakeLists.txt:4024-4027`），两边落到同一个
   位置，这处差异消失。
 
 ### MSVC 从源码树 / 安装树取头时要加 `/utf-8` —— 头文件侧已修（1.2.0）

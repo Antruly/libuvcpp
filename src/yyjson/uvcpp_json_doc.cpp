@@ -1177,6 +1177,32 @@ bool uvcpp_json_builder::add_string(uvcpp_json_node obj, uvcpp_json_key key,
   return add_string(obj, key, s.data(), s.size());
 }
 
+bool uvcpp_json_builder::add_string_view(uvcpp_json_node obj,
+                                         uvcpp_json_key key, const char* s,
+                                         size_t len) {
+  // 就是 `(ptr, len)` 那个重载：`yyjson_mut_strncpy` 拷进池并按 JSON 规则
+  // 转义，全程不构造 `std::string`。
+  return add_string(obj, key, s, len);
+}
+
+bool uvcpp_json_builder::add_raw_json(uvcpp_json_node obj, uvcpp_json_key key,
+                                      const char* s, size_t len) {
+  const char* bad = check_str(s);
+  if (bad != nullptr) {
+    note(bad);
+    return false;
+  }
+  if (!ensure_doc()) return false;
+  target t;
+  const char* why =
+      resolve_obj(static_cast<yyjson_mut_doc*>(doc_), obj.val_, key, &t);
+  // `yyjson_mut_rawncpy` **不校验内容** —— 信任边界在公开头的注释里写明：
+  // 只用于数据库里已经由服务端校验过的 json/jsonb 值。
+  if (why == nullptr) why = attach(t, yyjson_mut_rawncpy(t.doc, s, len));
+  note(why);
+  return why == nullptr;
+}
+
 uvcpp_json_node uvcpp_json_builder::add_object(uvcpp_json_node obj,
                                                uvcpp_json_key key) {
   if (!ensure_doc()) return uvcpp_json_node();

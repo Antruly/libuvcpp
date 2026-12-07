@@ -24,6 +24,7 @@
 // 里 —— 那份 33 个符号的清单这个文件与它各用一半：这边展开成绑定/初始化，
 // 那边展开成结构体成员。理由写在 `uvcpp_db_mysql_api.h` 的开头。
 #include "db/uvcpp_db_mysql_api.h"
+#include "db/uvcpp_db_raw_internal.h"
 
 #if UVCPP_DB_RUNTIME_LOAD
 #include "db/uvcpp_db_runtime_load.h"
@@ -420,6 +421,204 @@ bool is_byte_column(const MYSQL_FIELD& field) {
   }
 }
 
+/// 原始模式：`MYSQL_FIELD.type` → 本模块的逻辑类型。分派与
+/// `value_from_text()` 一致 —— 同一列在表接口与原始接口上必须是同一个
+/// `uvcpp_db_type`。`is_byte_column()` 先判，因为 TEXT 与 BLOB 在协议里是
+/// 同一个类型标签（252），只有字符集能把它们分开。
+uvcpp_db_type raw_type_from_field(const MYSQL_FIELD& field) {
+  if (is_byte_column(field)) return uvcpp_db_type::BLOB;
+  switch (field.type) {
+    case MYSQL_TYPE_TINY:
+    case MYSQL_TYPE_SHORT:
+    case MYSQL_TYPE_INT24:
+    case MYSQL_TYPE_LONG:
+    case MYSQL_TYPE_LONGLONG:
+    case MYSQL_TYPE_YEAR:
+      return uvcpp_db_type::INT64;
+    case MYSQL_TYPE_FLOAT:
+    case MYSQL_TYPE_DOUBLE:
+    case MYSQL_TYPE_DECIMAL:
+    case MYSQL_TYPE_NEWDECIMAL:
+      return uvcpp_db_type::DOUBLE;
+    case MYSQL_TYPE_DATE:
+    case MYSQL_TYPE_NEWDATE:
+      return uvcpp_db_type::DATE;
+    case MYSQL_TYPE_TIME:
+      return uvcpp_db_type::TIME;
+    case MYSQL_TYPE_DATETIME:
+    case MYSQL_TYPE_TIMESTAMP:
+      return uvcpp_db_type::DATETIME;
+    default:
+      return uvcpp_db_type::TEXT;
+  }
+}
+
+/// 原始模式：字节表示。字节列（BLOB / BINARY / GEOMETRY / BIT）是 BINARY，
+/// 其余是 TEXT —— MySQL 的文本协议与二进制协议都不给"原生数值编码"。
+uvcpp_db_raw_format raw_format_from_field(const MYSQL_FIELD& field) {
+  return is_byte_column(field) ? uvcpp_db_raw_format::BINARY
+                               : uvcpp_db_raw_format::TEXT;
+}
+
+/// 把 `mysql_fetch_fields()` 的元信息填进 builder。
+void set_raw_columns(const MYSQL_FIELD* fields, unsigned int n,
+                     db_detail::raw_builder* b) {
+  for (unsigned int i = 0; i < n; ++i) {
+    b->set_column(static_cast<size_t>(i), fields[i].name ? fields[i].name : "",
+                  raw_type_from_field(fields[i]),
+                  static_cast<unsigned int>(fields[i].type),
+                  raw_format_from_field(fields[i]));
+  }
+}
+
+/// 文本协议的结果 → 原始结果。**每一格都拷进结果自己的连续缓冲**：
+/// `MYSQL_ROW` 的指针在下一次 `mysql_fetch_row`（以及 `mysql_free_result`）
+/// 之后就失效，借不得。
+uvcpp_db_status fill_raw_from_text_result(MYSQL* conn, MYSQL_RES* res,
+                                          uvcpp_db_raw_result* out,
+                                          std::string* err) {
+  const unsigned int n = api().mysql_num_fields(res);
+  MYSQL_FIELD* fields = api().mysql_fetch_fields(res);
+
+  db_detail::raw_builder b;
+  b.reset(n);
+  set_raw_columns(fields, n, &b);
+
+  MYSQL_ROW row = nullptr;
+  size_t r = 0;
+  while ((row = api().mysql_fetch_row(res)) != nullptr) {
+    unsigned long* lengths = api().mysql_fetch_lengths(res);
+    b.add_row();
+    for (unsigned int i = 0; i < n; ++i) {
+      const MYSQL_FIELD& f = fields[i];
+      const unsigned int native = static_cast<unsigned int>(f.type);
+      const uvcpp_db_raw_format format = raw_format_from_field(f);
+      if (row[i] == nullptr) {
+        b.set_owned_cell(r, i, nullptr, 0, true, uvcpp_db_type::NIL, native,
+                         format);
+        continue;
+      }
+      b.set_owned_cell(r, i, row[i], static_cast<size_t>(lengths[i]), false,
+                       raw_type_from_field(f), native, format);
+    }
+    ++r;
+  }
+  // `mysql_fetch_row` 用 nullptr 同时表示"取完了"和"中途失败"，分界线是
+  // 连接上的 errno。必须在 `mysql_free_result` **之前**读。
+  const unsigned int code = api().mysql_errno(conn);
+  api().mysql_free_result(res);
+  if (code != 0) {
+    *err = std::string("MySQL 读取结果集失败：") + api().mysql_error(conn);
+    *out = db_detail::raw_empty_result();
+    return uvcpp_db_status::EXEC_FAILED;
+  }
+  *out = b.finish();
+  return uvcpp_db_status::OK;
+}
+
+/// 预处理协议的结果 → 原始结果。**一律按 `MYSQL_TYPE_STRING` 收**：二进制
+/// 协议里数值/时间也会被驱动转成文本，这样与文本协议那条路的字节形态一致；
+/// 缓冲不够长时用 `mysql_stmt_fetch_column` 补取，绝不静默截断（这点与
+/// `read_prepared_result()` 同一条，理由写在那里）。
+uvcpp_db_status read_prepared_raw(MYSQL_STMT* stmt, uvcpp_db_raw_result* out,
+                                  std::string* err) {
+  MYSQL_RES* meta = api().mysql_stmt_result_metadata(stmt);
+  if (meta == nullptr) {
+    // DDL / 无返回：有效但零列的结果。
+    *out = db_detail::raw_empty_result();
+    return uvcpp_db_status::OK;
+  }
+  struct res_guard {
+    MYSQL_RES* r;
+    ~res_guard() { api().mysql_free_result(r); }
+  } rguard = {meta};
+
+  const unsigned int n = api().mysql_num_fields(meta);
+  MYSQL_FIELD* fields = api().mysql_fetch_fields(meta);
+
+  db_detail::raw_builder b;
+  b.reset(n);
+  set_raw_columns(fields, n, &b);
+  if (n == 0) {
+    *out = b.finish();
+    return uvcpp_db_status::OK;
+  }
+
+  std::vector<std::vector<unsigned char> > buffers(n);
+  std::vector<MYSQL_BIND> binds(n);
+  std::vector<unsigned long> lengths(n, 0);
+  std::unique_ptr<mysql_flag_type[]> is_null(new mysql_flag_type[n]());
+  std::unique_ptr<mysql_flag_type[]> error(new mysql_flag_type[n]());
+  std::memset(binds.data(), 0, sizeof(MYSQL_BIND) * n);
+
+  for (unsigned int i = 0; i < n; ++i) {
+    binds[i].length = &lengths[i];
+    binds[i].is_null = &is_null[i];
+    binds[i].error = &error[i];
+    binds[i].buffer_type = MYSQL_TYPE_STRING;
+    const unsigned long max_len = fields[i].length > 0 ? fields[i].length : 1024;
+    buffers[i].resize(static_cast<size_t>(max_len) + 1);
+    binds[i].buffer = buffers[i].data();
+    binds[i].buffer_length = static_cast<unsigned long>(buffers[i].size());
+  }
+  if (api().mysql_stmt_bind_result(stmt, binds.data()) != 0) {
+    *err = std::string("绑定结果集失败：") + api().mysql_stmt_error(stmt);
+    *out = db_detail::raw_empty_result();
+    return uvcpp_db_status::EXEC_FAILED;
+  }
+
+  size_t r = 0;
+  for (;;) {
+    const int rc = api().mysql_stmt_fetch(stmt);
+    if (rc == MYSQL_NO_DATA) break;
+    if (rc != 0 && rc != MYSQL_DATA_TRUNCATED) {
+      *err = std::string("MySQL 取结果失败：") + api().mysql_stmt_error(stmt);
+      *out = db_detail::raw_empty_result();
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+    b.add_row();
+    for (unsigned int i = 0; i < n; ++i) {
+      const MYSQL_FIELD& f = fields[i];
+      const unsigned int native = static_cast<unsigned int>(f.type);
+      const uvcpp_db_raw_format format = raw_format_from_field(f);
+      if (is_null[i]) {
+        b.set_owned_cell(r, i, nullptr, 0, true, uvcpp_db_type::NIL, native,
+                         format);
+        continue;
+      }
+      if (rc == MYSQL_DATA_TRUNCATED && error[i]) {
+        std::vector<unsigned char> full(lengths[i] + 1);
+        MYSQL_BIND one;
+        std::memset(&one, 0, sizeof(one));
+        one.buffer_type = MYSQL_TYPE_STRING;
+        one.buffer = full.data();
+        one.buffer_length = static_cast<unsigned long>(full.size());
+        if (api().mysql_stmt_fetch_column(stmt, &one, i, 0) == 0) {
+          b.set_owned_cell(r, i,
+                           reinterpret_cast<const char*>(full.data()),
+                           static_cast<size_t>(lengths[i]), false,
+                           raw_type_from_field(f), native, format);
+        } else {
+          // `mysql_stmt_fetch_column` 失败时，`lengths[i]` 是**完整**长度，
+          // 但 `binds[i].buffer` 只有 `buffer_length` 字节；直接按完整长度
+          // 拷会越过缓冲。这里只交已经落进缓冲的部分（去掉预留的 NUL 字节）。
+          const size_t safe =
+              buffers[i].size() > 0 ? buffers[i].size() - 1 : 0;
+          b.set_owned_cell(r, i, static_cast<const char*>(binds[i].buffer),
+                           safe, false, raw_type_from_field(f), native, format);
+        }
+        continue;
+      }
+      b.set_owned_cell(r, i, static_cast<const char*>(binds[i].buffer),
+                       static_cast<size_t>(lengths[i]), false,
+                       raw_type_from_field(f), native, format);
+    }
+    ++r;
+  }
+  *out = b.finish();
+  return uvcpp_db_status::OK;
+}
+
 }  // namespace
 
 class mysql_driver : public uvcpp_db_driver {
@@ -538,6 +737,27 @@ class mysql_driver : public uvcpp_db_driver {
       return query_raw(sql, out, err);
     }
     return query_prepared(sql, params, out, err);
+  }
+
+  /// 原始结果。与 `query` 走同两条通道（无参数走文本协议、有参数走预处理
+  /// 协议），只是**不**把每格还原成 `uvcpp_db_value` —— 字节原样拷进结果的
+  /// 连续缓冲。参数化那条路绝不拼 SQL。
+  uvcpp_db_status query_raw(const std::string& sql,
+                            const std::vector<uvcpp_db_value>& params,
+                            uvcpp_db_raw_result* out, std::string* err) {
+    if (!conn_) {
+      if (out) *out = db_detail::raw_empty_result();
+      if (err) *err = "MySQL 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    if (!out) {
+      if (err) *err = "query_raw 的 out 是空的";
+      return uvcpp_db_status::MISUSE;
+    }
+    if (params.empty() && !sql_has_placeholder(sql)) {
+      return query_raw_text(sql, out, err);
+    }
+    return query_raw_prepared(sql, params, out, err);
   }
 
   uvcpp_db_status execute(const std::string& sql,
@@ -688,6 +908,81 @@ class mysql_driver : public uvcpp_db_driver {
   //   2. 无参数的查询走文本协议时，结果直接带列类型回来，不用像二进制协议
   //      那样给每列预备缓冲、再处理截断。
   // 代价是**没有参数绑定**：这条路只走"参数为空"的调用，拼 SQL 的责任在调用方。
+
+  /// 原始模式的文本通道。结果集用 `MYSQL_RES` / `MYSQL_ROW` /
+  /// `mysql_fetch_lengths` 读，拷完之后立刻释放 —— 借用它的指针会比
+  /// `MYSQL_ROW` 活得久。
+  uvcpp_db_status query_raw_text(const std::string& sql,
+                                 uvcpp_db_raw_result* out, std::string* err) {
+    if (api().mysql_query(conn_, sql.c_str()) != 0) {
+      *err = std::string("MySQL 执行失败：") + api().mysql_error(conn_);
+      *out = db_detail::raw_empty_result();
+      return raw_channel_status(api().mysql_errno(conn_));
+    }
+    MYSQL_RES* res = api().mysql_store_result(conn_);
+    if (!res) {
+      if (api().mysql_errno(conn_) != 0) {
+        *err = std::string("MySQL 取结果失败：") + api().mysql_error(conn_);
+        *out = db_detail::raw_empty_result();
+        return uvcpp_db_status::EXEC_FAILED;
+      }
+      // DDL / 无结果集：有效的空结果。
+      *out = db_detail::raw_empty_result();
+      return uvcpp_db_status::OK;
+    }
+    return fill_raw_from_text_result(conn_, res, out, err);
+  }
+
+  /// 原始模式的预处理通道。参数绑定与表那条路共用 `bind_params()`；
+  /// 结果一律按字符串读，再拷进连续缓冲。
+  uvcpp_db_status query_raw_prepared(
+      const std::string& sql, const std::vector<uvcpp_db_value>& params,
+      uvcpp_db_raw_result* out, std::string* err) {
+    MYSQL_STMT* stmt = api().mysql_stmt_init(conn_);
+    if (!stmt) {
+      *err = std::string("mysql_stmt_init 失败：") + api().mysql_error(conn_);
+      *out = db_detail::raw_empty_result();
+      return uvcpp_db_status::OUT_OF_MEMORY;
+    }
+    struct stmt_guard {
+      MYSQL_STMT* s;
+      ~stmt_guard() { api().mysql_stmt_close(s); }
+    } guard = {stmt};
+
+    if (api().mysql_stmt_prepare(stmt, sql.c_str(),
+                                 static_cast<unsigned long>(sql.size())) != 0) {
+      if (params.empty() && api().mysql_stmt_errno(stmt) == kErrUnsupportedPs) {
+        return query_raw_text(sql, out, err);
+      }
+      *err = std::string("MySQL 准备语句失败：") + api().mysql_stmt_error(stmt);
+      *out = db_detail::raw_empty_result();
+      return uvcpp_db_status::PREPARE_FAILED;
+    }
+
+    bound_params bound;
+    if (!bind_params(stmt, params, &bound, err)) {
+      *out = db_detail::raw_empty_result();
+      return uvcpp_db_status::BIND_FAILED;
+    }
+
+    if (api().mysql_stmt_execute(stmt) != 0) {
+      const bool retried = should_retry(api().mysql_stmt_errno(stmt)) &&
+                           retry_prepared_execute(stmt, err);
+      if (!retried) {
+        if (err->empty()) {
+          *err = std::string("MySQL 执行失败：") + api().mysql_stmt_error(stmt);
+        }
+        *out = db_detail::raw_empty_result();
+        return uvcpp_db_status::EXEC_FAILED;
+      }
+    }
+    if (api().mysql_stmt_store_result(stmt) != 0) {
+      *err = std::string("MySQL 取结果失败：") + api().mysql_stmt_error(stmt);
+      *out = db_detail::raw_empty_result();
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+    return read_prepared_raw(stmt, out, err);
+  }
 
   uvcpp_db_status query_raw(const std::string& sql, uvcpp_db_table* out,
                             std::string* err) {
