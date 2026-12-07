@@ -260,7 +260,7 @@ bool has_alpn_select() const;
 ```
 
 **这里有一个反过来的返回值约定：`SSL_CTX_set_alpn_protos` 成功返回 0**，与 OpenSSL
-大多数接口相反（`src/ssl/uvcpp_ssl_context.cpp:620-620` 专门写了注释）。本库的包装把它
+大多数接口相反（`src/ssl/uvcpp_ssl_context.cpp:632-632` 专门写了注释）。本库的包装把它
 翻正成 `bool`，但如果绕到 `raw_ctx()` 自己调，记住这条。
 
 其他要点：
@@ -318,7 +318,7 @@ srv.add_sni_certificate_file("*.static.example.com", "static.pem", "static.key")
 `set_ssl_context(nullptr)`。而且它是**在 loop 线程调用**的。
 
 上下文对象本身的地址被 OpenSSL 长期持有——ALPN 选择回调通过 `arg` 拿到的就是上下文
-对象本身（`this`，回调按 `alpn_select_wire_` / `alpn_select_fatal_` 两格成员判交集）（`src/ssl/uvcpp_ssl_context.h:295-295`，实现
+对象本身（`this`，回调按 `alpn_select_wire_` / `alpn_select_fatal_` 两格成员判交集）（`src/ssl/uvcpp_ssl_context.h:309-309`，实现
 `SSL_CTX_set_alpn_select_cb(ctx_, &uvcpp_ssl_context::alpn_select_cb, this)`）。
 **所以不要移动它、不要提前析构它。**
 
@@ -372,7 +372,7 @@ read/write(): > 0 = 处理的字节数，0 = 需要更多 I/O，< 0 = 真出错
 **`is_ready()` 不反映证书装载失败。** `status_` **只在构造时**赋值
 （`src/ssl/uvcpp_ssl_context.cpp:79,81,86,88`），之后任何 `load_*` 失败都**不改**它。而
 `uvcpp_tcp_client::enable_tls()` 恰好只查 `ctx->is_ready()`
-（`src/net/uvcpp_tcp_client.cpp:3711-3711`）——所以**必须看各 `load_*` 的返回值**，
+（`src/net/uvcpp_tcp_client.cpp:3725-3725`）——所以**必须看各 `load_*` 的返回值**，
 不能只看 `is_ready()`。
 
 **先装私钥后装证书会返回 `false`**，见 §4。
