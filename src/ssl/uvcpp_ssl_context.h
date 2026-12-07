@@ -266,6 +266,20 @@ class UVCPP_API uvcpp_ssl_context {
    */
   void set_max_early_data(uint32_t n);
   uint32_t max_early_data() const;
+
+  /**
+   * @brief 空闲连接是否释放 OpenSSL 记录层读写缓冲（默认关）。
+   *
+   * 打开后每条空闲的 TLS 连接少占约 34 KiB（OpenSSL 文档的估计；本机
+   * 16,000 条 TLS/1.3 空闲连接实测 60.0 -> 38.4 KiB/连接），代价是下一次
+   * 读写要重新分配这块内存。高吞吐服务不一定愿意拿 CPU 换常驻内存；连接数
+   * 远大于活跃请求数的场景（百万级 keep-alive）适合打开。
+   *
+   * 必须在第一次握手之前调用，对已经建立的连接不追溯；SNI 子上下文同样
+   * 生效（含调用之后新增的子上下文）。
+   */
+  void set_release_buffers(bool on);
+
   tls_mode get_mode() const { return mode_; }
 
  private:

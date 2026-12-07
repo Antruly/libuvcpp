@@ -105,11 +105,31 @@ after_build:
       if ($env:VCVARS) { $chk += @("-Vcvars", $env:VCVARS, "-VcArch", $env:VCARCH) }
       if ($env:MINGW_DIR) { $chk += @("-MingwDir", "deps\$env:MINGW_DIR") }
       & powershell -NoProfile -ExecutionPolicy Bypass -File build-kit\ci-import-check.ps1 @chk
-  - cmd: 7z a uvcpp-win7-%ARCH%-%PACKAGE_TAG%.zip .\stage\* -r
+  # The AppVeyor account's artifact storage is capped at 50,000 Mb. Every
+  # branch/PR build used to upload two large legacy kits, and the account
+  # eventually hit `Maximum allowed artifact storage size ... will be exceeded`
+  # *after* all four jobs had built and tested successfully. That is an account
+  # quota, not a code failure, but it makes the PR check red or pending forever.
+  # Keep the legacy packages for tags (the only builds whose artifacts matter);
+  # branch/PR runs still compile, import-check and test, then upload nothing.
+  - cmd: if /I "%APPVEYOR_REPO_TAG%"=="true" (7z a uvcpp-win7-%ARCH%-%PACKAGE_TAG%.zip .\stage\* -r) else (echo Skipping legacy package for non-tag build)
   - ps: |
-      $kit = @("-Target", $env:KIT_TARGET, "-BuildDir", $env:BUILD_DIR, "-Arch", $env:ARCH, "-Toolchain", $env:TOOLCHAIN)
-      if ($env:MINGW_DIR) { $kit += @("-MingwDir", $env:MINGW_DIR) }
-      & powershell -NoProfile -ExecutionPolicy Bypass -File build-kit\ci-collect-kit.ps1 @kit
+      if ($env:APPVEYOR_REPO_TAG -eq 'true') {
+        $kit = @("-Target", $env:KIT_TARGET, "-BuildDir", $env:BUILD_DIR, "-Arch", $env:ARCH, "-Toolchain", $env:TOOLCHAIN)
+        if ($env:MINGW_DIR) { $kit += @("-MingwDir", $env:MINGW_DIR) }
+        & powershell -NoProfile -ExecutionPolicy Bypass -File build-kit\ci-collect-kit.ps1 @kit
+      } else {
+        Write-Host "Skipping legacy kit for non-tag build"
+      }
+  # The two DLL artifact paths below are small, but the account cap is already
+  # exhausted: a non-tag build must leave *nothing* for the uploader to find.
+  - ps: |
+      if ($env:APPVEYOR_REPO_TAG -ne 'true') {
+        Get-ChildItem -Path . -Recurse -File -ErrorAction SilentlyContinue |
+          Where-Object { $_.Name -eq 'uvcpp.dll' -or $_.Name -like 'uvcpp-win7-*.zip' -or $_.Name -like 'uvcpp-kit-*.zip' } |
+          Remove-Item -Force -ErrorAction SilentlyContinue
+        Write-Host "Removed legacy artifacts from non-tag build"
+      }
 
 artifacts:
   - path: 'uvcpp-win7-*.zip'

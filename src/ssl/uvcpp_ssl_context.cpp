@@ -472,6 +472,12 @@ bool uvcpp_ssl_context::add_sni_certificate_data(const std::string& host,
     return false;
   }
 
+  // SNI 子上下文要继承父上下文的「空闲释放缓冲」设置 —— 子上下文在
+  // set_release_buffers() 之后才建出来时，靠这里补上。
+  if ((SSL_CTX_get_mode(ctx_) & SSL_MODE_RELEASE_BUFFERS) != 0) {
+    SSL_CTX_set_mode(alt->raw_ctx(), SSL_MODE_RELEASE_BUFFERS);
+  }
+
   const std::string key = sni_lower(host);
   std::map<std::string, uvcpp_ssl_context*>::iterator it = sni_ctxs_.find(key);
   if (it != sni_ctxs_.end()) {
@@ -500,6 +506,12 @@ bool uvcpp_ssl_context::add_sni_certificate_file(const std::string& host,
       !alt->load_private_key_file(key_path) || !alt->check_private_key()) {
     delete alt;
     return false;
+  }
+
+  // SNI 子上下文要继承父上下文的「空闲释放缓冲」设置 —— 子上下文在
+  // set_release_buffers() 之后才建出来时，靠这里补上。
+  if ((SSL_CTX_get_mode(ctx_) & SSL_MODE_RELEASE_BUFFERS) != 0) {
+    SSL_CTX_set_mode(alt->raw_ctx(), SSL_MODE_RELEASE_BUFFERS);
   }
 
   const std::string key = sni_lower(host);
@@ -686,6 +698,22 @@ void uvcpp_ssl_context::set_max_early_data(uint32_t n) {
 
 uint32_t uvcpp_ssl_context::max_early_data() const {
   return ctx_ != nullptr ? SSL_CTX_get_max_early_data(ctx_) : 0;
+}
+
+void uvcpp_ssl_context::set_release_buffers(bool on) {
+  if (ctx_ != nullptr) {
+    if (on) SSL_CTX_set_mode(ctx_, SSL_MODE_RELEASE_BUFFERS);
+    else SSL_CTX_clear_mode(ctx_, SSL_MODE_RELEASE_BUFFERS);
+  }
+  // 已经建好的 SNI 子上下文一起改；之后新建的在 add_sni_* 里继承。
+  for (std::map<std::string, uvcpp_ssl_context*>::iterator it =
+           sni_ctxs_.begin();
+       it != sni_ctxs_.end(); ++it) {
+    ssl_ctx_st* alt = it->second->raw_ctx();
+    if (alt == nullptr) continue;
+    if (on) SSL_CTX_set_mode(alt, SSL_MODE_RELEASE_BUFFERS);
+    else SSL_CTX_clear_mode(alt, SSL_MODE_RELEASE_BUFFERS);
+  }
 }
 
 }  // namespace uvcpp
