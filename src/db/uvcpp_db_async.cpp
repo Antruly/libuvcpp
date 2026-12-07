@@ -33,6 +33,7 @@
 #include <utility>
 
 #include <db/uvcpp_db.h>
+#include <db/uvcpp_db_raw_internal.h>
 #include <handle/uvcpp_async.h>
 #include <handle/uvcpp_loop.h>
 #include <req/uvcpp_work.h>
@@ -56,7 +57,7 @@ using job_ptr = std::shared_ptr<db_async_job>;
 
 /// 一次异步操作的全部状态。
 struct db_async_job {
-  enum kind_t { K_QUERY, K_EXECUTE, K_INSERT, K_PING };
+  enum kind_t { K_QUERY, K_QUERY_RAW, K_EXECUTE, K_INSERT, K_PING };
 
   kind_t kind = K_QUERY;
   /// **投递时**快照下来的连接。门面之后 `bind()` 别的连接也不影响这一笔。
@@ -67,6 +68,7 @@ struct db_async_job {
   // ---- 结果：池线程写，循环线程读 ----
   uvcpp_db_status status = uvcpp_db_status::MISUSE;
   uvcpp_db_table table;
+  uvcpp_db_raw_result raw;
   int64_t affected = -1;
   uvcpp_db_value last_id;
   std::string error;
@@ -76,6 +78,7 @@ struct db_async_job {
   /// （这正是「在回调里 delete 门面」能安全成立的那一条）。
   std::weak_ptr<char> alive;
   uvcpp_db_async::table_cb table_cb_fn;
+  uvcpp_db_async::raw_cb raw_cb_fn;
   uvcpp_db_async::exec_cb exec_cb_fn;
   uvcpp_db_async::ping_cb ping_cb_fn;
 
@@ -104,6 +107,12 @@ void run_job(const job_ptr& job) {
   switch (job->kind) {
     case db_async_job::K_QUERY:
       job->status = c->query(job->sql, job->params, &job->table);
+      break;
+    case db_async_job::K_QUERY_RAW:
+      // 原始结果在**池线程**上构造完；交给循环线程的已经是自持的数据。
+      job->status =
+          c->query_raw(job->sql, job->params, &job->raw, &job->error);
+      if (!job->raw.valid()) job->raw = db_detail::raw_empty_result();
       break;
     case db_async_job::K_EXECUTE:
       job->status = c->execute(job->sql, job->params, &job->affected);
@@ -163,6 +172,9 @@ void complete_job(const job_ptr& job, int libuv_status) {
     switch (job->kind) {
       case db_async_job::K_QUERY:
         if (job->table_cb_fn) job->table_cb_fn(job->status, job->table);
+        break;
+      case db_async_job::K_QUERY_RAW:
+        if (job->raw_cb_fn) job->raw_cb_fn(job->status, job->raw);
         break;
       case db_async_job::K_EXECUTE:
       case db_async_job::K_INSERT:
@@ -434,6 +446,19 @@ uvcpp_db_client* uvcpp_db_async::client() const { return impl_->client; }
 int uvcpp_db_async::query(uvcpp_loop* loop, const std::string& sql,
                           const table_cb& cb) {
   return query(loop, sql, uvcpp_db_params(), cb);
+}
+
+int uvcpp_db_async::query_raw(uvcpp_loop* loop, const std::string& sql,
+                              const raw_cb& cb) {
+  return query_raw(loop, sql, uvcpp_db_params(), cb);
+}
+
+int uvcpp_db_async::query_raw(uvcpp_loop* loop, const std::string& sql,
+                              const uvcpp_db_params& params,
+                              const raw_cb& cb) {
+  job_ptr job = impl_->make_job(db_async_job::K_QUERY_RAW, sql, params);
+  job->raw_cb_fn = cb;
+  return impl_->submit_callback(job, loop);
 }
 
 int uvcpp_db_async::query(uvcpp_loop* loop, const std::string& sql,

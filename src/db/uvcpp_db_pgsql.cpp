@@ -16,6 +16,7 @@
 
 // `libpq-fe.h` 与"要哪些符号"都在这一个头里（清单与结构体各用一半）。
 #include "db/uvcpp_db_pgsql_api.h"
+#include "db/uvcpp_db_raw_internal.h"
 
 #if UVCPP_DB_RUNTIME_LOAD
 #include "db/uvcpp_db_runtime_load.h"
@@ -496,11 +497,149 @@ uvcpp_db_status fill_table_from(PGconn* conn, PGresult* res, uvcpp_db_table* out
   return uvcpp_db_status::OK;
 }
 
+/// 原始模式：OID → 本模块的逻辑类型。与 `value_from_pg` 的分派保持同一张表
+/// —— 两条路对同一列必须给出同一个 `uvcpp_db_type`，否则「换 raw 只省拷贝」
+/// 这句话就不成立。认不出来的 OID 一律 TEXT（libpq 的文本形态永远能交出去）。
+uvcpp_db_type raw_type_from_oid(unsigned int oid) {
+  switch (oid) {
+    case kOidBool:
+      return uvcpp_db_type::BOOL;
+    case kOidInt2:
+    case kOidInt4:
+    case kOidInt8:
+    case kOidOid:
+      return uvcpp_db_type::INT64;
+    case kOidFloat4:
+    case kOidFloat8:
+    case kOidNumeric:
+      return uvcpp_db_type::DOUBLE;
+    case kOidBytea:
+      return uvcpp_db_type::BLOB;
+    case kOidDate:
+      return uvcpp_db_type::DATE;
+    case kOidTime:
+      return uvcpp_db_type::TIME;
+    case kOidTimestamp:
+    case kOidTimestamptz:
+      return uvcpp_db_type::DATETIME;
+    default:
+      return uvcpp_db_type::TEXT;
+  }
+}
+
+/// 原始模式：这一列字节的表示。libpq 的文本协议不提供任何原生数值编码，
+/// 所以只有 `bytea`（驱动解码之后仍是二进制）是 BINARY，其余全是 TEXT。
+/// **不产出 NUMERIC** —— 那是给将来的二进制协议留的格子，现在没有后端能
+/// 如实填它。
+uvcpp_db_raw_format raw_format_from_oid(unsigned int oid) {
+  return oid == kOidBytea ? uvcpp_db_raw_format::BINARY
+                          : uvcpp_db_raw_format::TEXT;
+}
+
+/// `PGresult` 的访问器。`PGresult` 的所有权跟着这张表交给结果对象：
+/// `fill_raw_from()` 返回之后，调用方**不能**再 `PQclear` 它。
+pg_raw_accessors raw_accessors_from(PGresult* res) {
+  pg_raw_accessors a;
+  a.result = res;
+  a.clear = [](void* p) { api().PQclear(static_cast<PGresult*>(p)); };
+  a.is_null = [](void* p, int r, int c) {
+    return api().PQgetisnull(static_cast<PGresult*>(p), r, c);
+  };
+  a.value = [](void* p, int r, int c) -> const char* {
+    return api().PQgetvalue(static_cast<PGresult*>(p), r, c);
+  };
+  a.length = [](void* p, int r, int c) {
+    return api().PQgetlength(static_cast<PGresult*>(p), r, c);
+  };
+  return a;
+}
+
+/// `PGresult` → 原始结果。**接管 `res` 的所有权**（成功失败都一样）：返回的
+/// 结果析构时 `PQclear`。零行/DDL/错误都给一个**有效**的结果对象，错误原因
+/// 走 `err` + 返回码。
+uvcpp_db_status fill_raw_from(PGconn* conn, PGresult* res,
+                              uvcpp_db_raw_result* out, std::string* err) {
+  if (out == nullptr) {
+    if (res != nullptr) api().PQclear(res);
+    if (err) *err = "原始结果的 out 是空的";
+    return uvcpp_db_status::MISUSE;
+  }
+
+  db_detail::raw_builder b;
+  b.reset(0);
+  const pg_raw_accessors accessors = raw_accessors_from(res);
+  // `reset()` 会换掉内部对象，所以访问器必须在**最后一次** reset 之后再挂。
+
+  if (res == nullptr) {
+    if (err) *err = std::string("PostgreSQL 执行失败：") +
+                    pq_error_text(conn, nullptr);
+    b.set_backend(accessors);
+    *out = b.finish();
+    return uvcpp_db_status::EXEC_FAILED;
+  }
+
+  const ExecStatusType st = api().PQresultStatus(res);
+  if (st == PGRES_COMMAND_OK) {
+    b.set_backend(accessors);
+    *out = b.finish();
+    return uvcpp_db_status::OK;
+  }
+  if (st != PGRES_TUPLES_OK) {
+    if (err) *err = std::string("PostgreSQL 执行失败：") +
+                    pq_error_text(conn, res);
+    b.set_backend(accessors);
+    *out = b.finish();
+    return sqlstate_status(api().PQresultErrorField(res, PG_DIAG_SQLSTATE));
+  }
+
+  const pgsql_api& a = api();
+  const int ncols = a.PQnfields(res);
+  const int nrows = a.PQntuples(res);
+  b.reset(static_cast<size_t>(ncols));
+  for (int c = 0; c < ncols; ++c) {
+    const char* n = a.PQfname(res, c);
+    const unsigned int oid = a.PQftype(res, c);
+    b.set_column(static_cast<size_t>(c), n ? n : "",
+                 raw_type_from_oid(oid), oid, raw_format_from_oid(oid));
+  }
+
+  for (int r = 0; r < nrows; ++r) {
+    b.add_row();
+    for (int c = 0; c < ncols; ++c) {
+      const unsigned int oid = a.PQftype(res, c);
+      if (a.PQgetisnull(res, r, c)) {
+        b.set_owned_cell(static_cast<size_t>(r), static_cast<size_t>(c),
+                         nullptr, 0, true, uvcpp_db_type::NIL, oid,
+                         raw_format_from_oid(oid));
+        continue;
+      }
+      if (oid == kOidBytea) {
+        // libpq 给的是 `\x...` 文本（连接上设了 bytea_output='hex'）。
+        // 不解码就等于把 10 个 ASCII 字符当二进制交出去 —— 不报错、数据全错。
+        const char* data = a.PQgetvalue(res, r, c);
+        const int len = a.PQgetlength(res, r, c);
+        const std::string bytes =
+            decode_bytea(std::string(data, static_cast<size_t>(len)));
+        b.set_owned_cell(static_cast<size_t>(r), static_cast<size_t>(c),
+                         bytes.data(), bytes.size(), false, uvcpp_db_type::BLOB,
+                         oid, uvcpp_db_raw_format::BINARY);
+        continue;
+      }
+      b.set_backend_cell(static_cast<size_t>(r), static_cast<size_t>(c),
+                         raw_type_from_oid(oid), oid, raw_format_from_oid(oid));
+    }
+  }
+
+  b.set_backend(accessors);
+  *out = b.finish();
+  return uvcpp_db_status::OK;
+}
+
 /// 真异步查询的实现（定义在 `pgsql_driver` 之后）。
 bool start_async_query(PGconn* conn, uvcpp_loop* loop, int timeout_ms,
                        const std::string& sql,
                        const std::vector<uvcpp_db_value>& params,
-                       uvcpp_db_async_done done, std::string* err);
+                       uvcpp_db_async_done done, bool raw, std::string* err);
 
 }  // namespace
 
@@ -525,7 +664,26 @@ class pgsql_driver : public uvcpp_db_driver {
       return false;
     }
     return start_async_query(conn_, loop, timeout_ms_, sql, params,
-                             std::move(done), err);
+                             std::move(done), false, err);
+  }
+
+  /// 原始模式的真异步。走同一套协议，只是落地时把 `PGresult` 交给
+  /// `uvcpp_db_raw_result` —— 没有表、也没有逐格转换。
+  bool raw_async_supported() const { return true; }
+
+  bool query_raw_async(uvcpp_loop* loop, const std::string& sql,
+                       const std::vector<uvcpp_db_value>& params,
+                       uvcpp_db_async_done done, std::string* err) {
+    if (loop == nullptr) {
+      *err = "query_raw_async 的 loop 是空的";
+      return false;
+    }
+    if (!conn_) {
+      *err = "PostgreSQL 连接没打开";
+      return false;
+    }
+    return start_async_query(conn_, loop, timeout_ms_, sql, params,
+                             std::move(done), true, err);
   }
 
   uvcpp_db_status open(const uvcpp_db_url& url, std::string* err) {
@@ -623,6 +781,37 @@ class pgsql_driver : public uvcpp_db_driver {
       return fill_table_from(conn_, res.get(), out, err);
     }
     return exec_params(sql, params, out, nullptr, err);
+  }
+
+  /// 原始结果。走**同一条** `PQexec`/`PQexecParams` 通道，区别只在最后一步：
+  /// 把 `PGresult` 整块交给结果对象（零拷贝），而不是逐格构造
+  /// `uvcpp_db_value`。
+  uvcpp_db_status query_raw(const std::string& sql,
+                            const std::vector<uvcpp_db_value>& params,
+                            uvcpp_db_raw_result* out, std::string* err) {
+    if (!conn_) {
+      if (out) *out = db_detail::raw_empty_result();
+      if (err) *err = "PostgreSQL 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    if (!out) {
+      if (err) *err = "query_raw 的 out 是空的";
+      return uvcpp_db_status::MISUSE;
+    }
+    if (params.empty()) {
+      // 所有权直接转进结果：这里**不能**再用 `pg_result`。
+      return fill_raw_from(conn_, api().PQexec(conn_, sql.c_str()), out, err);
+    }
+    std::vector<std::string> storage;
+    std::vector<const char*> values;
+    encode_params(params, &storage, &values);
+    return fill_raw_from(
+        conn_,
+        api().PQexecParams(conn_, sql.c_str(),
+                           static_cast<int>(params.size()), nullptr,
+                           values.empty() ? nullptr : &values[0], nullptr,
+                           nullptr, 0),
+        out, err);
   }
 
   uvcpp_db_status execute(const std::string& sql,
@@ -866,13 +1055,13 @@ class pg_async_task {
   static bool start(PGconn* conn, uvcpp_loop* loop, int timeout_ms,
                     const std::string& sql,
                     const std::vector<uvcpp_db_value>& params,
-                    uvcpp_db_async_done done, std::string* err);
+                    uvcpp_db_async_done done, bool raw, std::string* err);
 
  private:
   pg_async_task(PGconn* conn, uvcpp_loop* loop, int timeout_ms,
-                uvcpp_db_async_done done)
+                uvcpp_db_async_done done, bool raw)
       : conn_(conn), loop_(loop), timeout_ms_(timeout_ms),
-        done_(std::move(done)) {}
+        done_(std::move(done)), raw_(raw) {}
   pg_async_task(const pg_async_task&);
   pg_async_task& operator=(const pg_async_task&);
 
@@ -901,6 +1090,8 @@ class pg_async_task {
   uvcpp_loop* loop_ = nullptr;
   int timeout_ms_ = 0;
   uvcpp_db_async_done done_;
+  /// 交付形态：false = 普通结果表，true = 原始结果。
+  bool raw_ = false;
 
   uv_poll_t poll_;
   uv_timer_t timer_;
@@ -1073,16 +1264,31 @@ void pg_async_task::deliver() {
     // EBADF —— 如果不加这道门，`fill_table_from` 会把已经定好的
     // `NOT_CONNECTED` 改写成 `EXEC_FAILED`，池子于是把一条**死了的**连接
     // 还回空闲表（实测：`test_not_connected_on_peer_death` 就是这么红的）。
+    bool result_owned = false;
     if (uvcpp_db_ok(out.status)) {
-      out.status = fill_table_from(conn_, result_, &out.table, &out.error,
-                                   nullptr);
+      if (raw_) {
+        out.status = fill_raw_from(conn_, result_, &out.raw, &out.error);
+        // `fill_raw_from` 接管 `result_` 的所有权，成功失败都一样。
+        result_owned = true;
+      } else {
+        out.status = fill_table_from(conn_, result_, &out.table, &out.error,
+                                     nullptr);
+      }
     }
-    api().PQclear(result_);
+    // Table mode never took ownership. Raw mode takes it only when
+    // `fill_raw_from` was called; a pre-existing failure status must still
+    // release the libpq result here.
+    if (!result_owned) {
+      api().PQclear(result_);
+    }
     result_ = nullptr;
   }
   if (!uvcpp_db_ok(out.status) && out.error.empty()) {
     out.error = uvcpp_db_status_name(out.status);
   }
+  // 原始模式：失败也要给一个**有效**的空结果（调用方可能已经拿了它的副本），
+  // 与 `query_raw` 同步那条路的契约一致。
+  if (raw_ && !out.raw.valid()) out.raw = db_detail::raw_empty_result();
   auto done = std::move(done_);
   done_ = uvcpp_db_async_done();
   if (done) {
@@ -1096,9 +1302,9 @@ void pg_async_task::deliver() {
 bool pg_async_task::start(PGconn* conn, uvcpp_loop* loop, int timeout_ms,
                           const std::string& sql,
                           const std::vector<uvcpp_db_value>& params,
-                          uvcpp_db_async_done done, std::string* err) {
-  pg_async_task* task =
-      new (std::nothrow) pg_async_task(conn, loop, timeout_ms, std::move(done));
+                          uvcpp_db_async_done done, bool raw, std::string* err) {
+  pg_async_task* task = new (std::nothrow)
+      pg_async_task(conn, loop, timeout_ms, std::move(done), raw);
   if (task == nullptr) {
     *err = "分配异步查询任务失败";
     return false;
@@ -1116,9 +1322,9 @@ bool pg_async_task::start(PGconn* conn, uvcpp_loop* loop, int timeout_ms,
 bool start_async_query(PGconn* conn, uvcpp_loop* loop, int timeout_ms,
                        const std::string& sql,
                        const std::vector<uvcpp_db_value>& params,
-                       uvcpp_db_async_done done, std::string* err) {
+                       uvcpp_db_async_done done, bool raw, std::string* err) {
   return pg_async_task::start(conn, loop, timeout_ms, sql, params,
-                              std::move(done), err);
+                              std::move(done), raw, err);
 }
 
 }  // namespace

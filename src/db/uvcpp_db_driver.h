@@ -37,6 +37,7 @@
 #include <vector>
 
 #include <db/uvcpp_db_params.h>
+#include <db/uvcpp_db_raw.h>
 #include <db/uvcpp_db_status.h>
 #include <db/uvcpp_db_table.h>
 #include <db/uvcpp_db_value.h>
@@ -75,6 +76,9 @@ struct uvcpp_db_url {
 struct uvcpp_db_async_result {
   uvcpp_db_status status = uvcpp_db_status::EXEC_FAILED;
   uvcpp_db_table table;
+  /// 原始模式那条路的产物。表模式这条路上保持无效（`valid() == false`）——
+  /// 两条路不互相伪装成"空结果"。
+  uvcpp_db_raw_result raw;
   std::string error;
 };
 
@@ -108,6 +112,19 @@ class uvcpp_db_driver {
   virtual uvcpp_db_status execute(const std::string& sql,
                                   const std::vector<uvcpp_db_value>& params,
                                   int64_t* affected, std::string* err) = 0;
+
+  /// 原始结果。与 `query` 同一套连接/参数语义，只是输出去掉逐格的
+  /// `uvcpp_db_value`：字节按后端原样给出，所有权归 `out`。
+  ///
+  /// 默认实现返回 `UNSUPPORTED` 并给结果一个有效的空壳 —— 新增后端不会
+  /// 因为漏写它而编译失败，但调用方也不会拿到"看起来成功"的空结果。
+  virtual uvcpp_db_status query_raw(
+      const std::string& /*sql*/,
+      const std::vector<uvcpp_db_value>& /*params*/,
+      uvcpp_db_raw_result* /*out*/, std::string* err) {
+    if (err) *err = "这个后端不支持原始结果查询";
+    return uvcpp_db_status::UNSUPPORTED;
+  }
 
   /// 最近一次 INSERT 生成的自增值。后端不支持（SQLite 无表时、PG 无序列时）
   /// 返回 NULL 值 + `unsupported`。
@@ -154,6 +171,16 @@ class uvcpp_db_driver {
                            const std::vector<uvcpp_db_value>& /*params*/,
                            uvcpp_db_async_done /*done*/, std::string* err) {
     if (err) *err = "这个后端不支持异步查询";
+    return false;
+  }
+
+  /// 原始模式的真异步。**默认不能** —— 能真异步的后端要单独实现。
+  virtual bool raw_async_supported() const { return false; }
+
+  virtual bool query_raw_async(uvcpp_loop* /*loop*/, const std::string& /*sql*/,
+                               const std::vector<uvcpp_db_value>& /*params*/,
+                               uvcpp_db_async_done /*done*/, std::string* err) {
+    if (err) *err = "这个后端不支持原始模式的异步查询";
     return false;
   }
 };

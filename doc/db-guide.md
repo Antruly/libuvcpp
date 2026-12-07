@@ -767,7 +767,53 @@ void transfer(uvcpp::uvcpp_db_pool* pool, int64_t from, int64_t to, int64_t amou
    用例 `tests/functional/db_sqlite_pool_func.cpp` 钉的就是这个 —— 借走唯一一条、投
    异步池查询、断言它在超时后拿到 `NO_CONNECTION` 而**不是挂住**。
 
-### 3.2 C 接口（`include/capi/uvcpp_c_db.h`，1.5.3 起）
+### 3.2 原始结果模式（`query_raw`）
+
+`uvcpp_db_table` 是业务默认：列名、`uvcpp_db_value`、`to_text()`，方便但每格至少
+一次 `std::string` 构造。固定 schema 的高频查询可以显式走原始结果：
+
+```cpp
+#include <db/uvcpp_db.h>
+#include <db/uvcpp_db_raw.h>
+
+uvcpp::uvcpp_db_raw_result raw;
+std::string err;
+const uvcpp::uvcpp_db_status st =
+    db.query_raw("SELECT id, name, payload FROM events WHERE id > ?", {100},
+                 &raw, &err);
+if (uvcpp::uvcpp_db_ok(st)) {
+  for (size_t r = 0; r < raw.row_count(); ++r) {
+    const uvcpp::uvcpp_db_raw_value id = raw.value(r, 0);
+    const uvcpp::uvcpp_db_raw_value name = raw.value(r, 1);
+    // id.bytes / name.bytes 是视图；长度看 size，不要用 strlen。
+    consume(id.bytes.data, id.bytes.size);
+    consume(name.bytes.data, name.bytes.size);
+  }
+}
+```
+
+同一组方法也在 `uvcpp_db_pool`、`uvcpp_db_async` 上；PostgreSQL 还有原生异步
+`uvcpp_db_client::query_raw_async`。返回值/回调契约和 `query()` / `query_async()`
+相同：投递失败返回负值且不回调，成功恰好回调一次、在循环线程上。
+
+**所有权**：`uvcpp_db_raw_result` 自己持有结果（PG 持有 `PGresult`，MySQL/SQLite
+持有一次拼好的连续缓冲）。连接还回池子、甚至关闭之后，结果副本仍然有效。拷贝它
+只增加一次引用计数。`value()` 返回的 `bytes` 只在最后一个结果副本析构前有效。
+
+**零拷贝边界**：PostgreSQL 是真正的 `PQgetvalue` 视图；MySQL/SQLite 因为
+`MYSQL_ROW` / `sqlite3_stmt` 的指针不能越过下一次取行，驱动会在 worker 线程上
+一次性拷进结果缓冲。三种后端对调用方是同一套视图 API。
+
+**类型**：`value().type` 是归一化的 `uvcpp_db_type`，`native_type` 是后端自己的
+类型号（PG OID / MySQL `MYSQL_FIELD.type` / SQLite `SQLITE_*`）。文本和 BLOB 都带
+长度，BLOB 可以含 NUL。MySQL 的 TEXT/BLOB 仍按字符集区分。
+
+**JSON**：`uvcpp_json_builder` 的 `add_string_view()` 不构造 `std::string` 并转义；
+`add_raw_json()` 只接受数据库已经校验过的 JSON/JSONB，不能用于用户输入。
+
+原始模式不改变表模式：同一个连接可以前一条走 `query()`、后一条走 `query_raw()`。
+
+### 3.3 C 接口（`include/capi/uvcpp_c_db.h`，1.5.3 起）
 
 C# / Rust / Python 的 `ctypes` 用数据库模块**不必**先写一层 C++。这一片是上面几组的
 C 面，一格一格对着：
