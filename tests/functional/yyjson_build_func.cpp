@@ -847,6 +847,47 @@ void group_write_side() {
   }
 }
 
+// =========================================================================
+// 第 ⑩ 组：1.15 的两个零拷贝入口
+// =========================================================================
+
+void group_zero_copy_entries() {
+  uvcpp_json_builder b;
+  uvcpp_json_node root = b.make_object();
+  check(b.set_root(root), "10.1 根对象");
+
+  // `add_string_view` 与 `add_string` 的转义语义相同，但不先构造 std::string。
+  const char with_nul[] = {'a', '\0', 'b'};
+  check(b.add_string_view(root, "sv", with_nul, 3),
+        "10.1 add_string_view 接受 (ptr,len)");
+  check(b.add_string_view(root, "empty", "", 0),
+        "10.1 add_string_view 空串");
+  check(b.add_string_view(root, "quote", "a\"b\\c", 5),
+        "10.1 add_string_view 转义字符");
+  check(!b.add_string_view(root, "bad", static_cast<const char*>(nullptr), 1),
+        "10.1 add_string_view(nullptr,len) 失败");
+
+  // `add_raw_json` 只挂原样片段；这里的输入是数据库 JSON/JSONB 会给出的合法值。
+  check(b.add_raw_json(root, "raw", "{\"a\":1,\"b\":[true,null]}", 23),
+        "10.2 add_raw_json 挂对象");
+  check(b.add_raw_json(root, "rawnum", "42", 2), "10.2 add_raw_json 挂数字");
+  check(!b.add_raw_json(root, "badraw", static_cast<const char*>(nullptr), 1),
+        "10.2 add_raw_json(nullptr,len) 失败");
+
+  const std::string out = write_node(root, "10.3");
+  uvcpp_json_doc doc;
+  check_st(doc.parse(out), json_doc_status::OK, "10.3 产出可再解析");
+  const uvcpp_json_value r = doc.root();
+  check(r.get("sv").as_string().size() == 3,
+        "10.3 add_string_view 保留内嵌 NUL 的长度");
+  check_eq_s(r.get("empty").as_string(), "", "10.3 add_string_view 空串");
+  check_eq_s(r.get("quote").as_string(), "a\"b\\c",
+             "10.3 add_string_view 转义");
+  check_eq_ll(r.get("raw").get("a").as_int(), 1, "10.3 add_raw_json 对象内容");
+  check(r.get("raw").get("b").at(0).as_bool(), "10.3 add_raw_json 数组内容");
+  check_eq_ll(r.get("rawnum").as_int(), 42, "10.3 add_raw_json 数字");
+}
+
 }  // namespace
 
 int main() {
@@ -865,6 +906,7 @@ int main() {
 #endif
   group_failure_paths();
   group_write_side();
+  group_zero_copy_entries();
 
   if (g_failures == 0) {
     std::cout << "[yyjson_build] ALL PASS" << std::endl;
