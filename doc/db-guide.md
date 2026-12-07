@@ -773,6 +773,7 @@ void transfer(uvcpp::uvcpp_db_pool* pool, int64_t from, int64_t to, int64_t amou
 一次 `std::string` 构造。固定 schema 的高频查询可以显式走原始结果：
 
 ```cpp
+// doc-snippet: fragment — 查询形状摘录；`db` 与 `consume` 来自宿主程序
 #include <db/uvcpp_db.h>
 #include <db/uvcpp_db_raw.h>
 
