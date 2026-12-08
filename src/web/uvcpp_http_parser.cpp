@@ -445,6 +445,14 @@ int uvcpp_http_parser::ll_on_url(llhttp_t* p, const char* at, size_t len) {
     self->limit_hit_ = size_limit::URL;
     return 1;
   }
+  if (self->max_percent_tokens_ != 0) {
+    for (size_t i = 0; i < len; ++i) {
+      if (at[i] == '%' && ++self->percent_tokens_ > self->max_percent_tokens_) {
+        self->limit_hit_ = size_limit::PERCENT_TOKENS;
+        return 1;
+      }
+    }
+  }
   if (self->url_fn_) self->url_fn_(at, len, self->url_arg_);
   return 0;
 }
@@ -484,6 +492,11 @@ int uvcpp_http_parser::ll_on_header_value(llhttp_t* p, const char* at, size_t le
         (self->exec_begin_ != nullptr && at == self->exec_begin_ &&
          self->prev_input_byte_ == '\n');
     if (after_crlf) return 1;  // non-zero => llhttp parse error => 400
+  }
+  if (self->max_header_value_bytes_ != 0 &&
+      self->cur_header_value_.size() + len > self->max_header_value_bytes_) {
+    self->limit_hit_ = size_limit::HEADER_VALUE;
+    return 1;
   }
   self->cur_header_value_.append(at, len);
   self->header_bytes_ += len;

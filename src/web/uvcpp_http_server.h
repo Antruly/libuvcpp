@@ -601,6 +601,21 @@ class UVCPP_API uvcpp_http_server {
    */
   void set_max_chunk_count(size_t n);
 
+  /** @brief 单个 header value 的字节上限。0 = 不限（默认）。
+   *
+   * 与 `set_max_header_bytes()` 的总量上限分开：一个 6 KiB 的 Cookie 头在
+   * 16 KiB 总量内仍然要通过一次 6 KiB 的拷贝和一次 header 表插入。正常浏览器
+   * 的 Cookie 通常 <1 KiB；RFC 6265 只要求客户端至少支持 4 KiB。
+   */
+  void set_max_header_value_bytes(size_t n);
+
+  /** @brief 请求目标里百分号转义 token 的数量上限。0 = 不限（默认）。
+   *
+   * 路径解码本身是线性的，但让一个请求带两千个 `%XX` 仍会把路由前的扫描和
+   * 拷贝放大。正常路径只有少量转义；超过上限的请求在解析阶段回 414。
+   */
+  void set_max_percent_tokens(size_t n);
+
   /**
    * @brief Close a connection that has not finished its request headers within
    *        this many milliseconds. 0 disables the timeout (default).
@@ -1896,6 +1911,8 @@ class UVCPP_API uvcpp_http_server {
   size_t max_header_bytes_ = 0;
   size_t max_url_bytes_ = 0;
   size_t max_chunk_count_ = 0;
+  size_t max_header_value_bytes_ = 0;
+  size_t max_percent_tokens_ = 0;
   int header_timeout_ms_ = 0;
   int request_timeout_ms_ = 0;
   int idle_timeout_ms_ = 0;

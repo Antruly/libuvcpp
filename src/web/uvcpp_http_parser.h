@@ -314,6 +314,8 @@ class UVCPP_API uvcpp_http_parser {
     URL,     ///< 请求目标超过 `set_max_url_bytes()`
     HEADER,  ///< 请求头超过 `set_max_header_bytes()`
     CHUNKS,  ///< chunked body 的 chunk 数超过 `set_max_chunk_count()`
+    HEADER_VALUE, ///< 单个 header value 超过 `set_max_header_value_bytes()`
+    PERCENT_TOKENS, ///< 请求目标里的 `%` 超过 `set_max_percent_tokens()`
   };
 
   /** @brief 读出撞上的限；`NONE` 表示没撞上。 */
@@ -337,6 +339,21 @@ class UVCPP_API uvcpp_http_parser {
    * 每个 chunk 只有 1 字节。超限时解析器立即停止，调用方回 413。
    */
   void set_max_chunk_count(size_t n) { max_chunk_count_ = n; }
+
+  /** @brief 单个 header value 的字节上限。0 = 不设限（默认）。
+   *
+   * 与 `set_max_header_bytes()` 的总量上限分开：一个 6 KiB 的 Cookie 头在
+   * 16 KiB 总量内仍然要通过一次 6 KiB 的拷贝和一次 header 表插入。正常浏览器
+   * 的 Cookie 通常 <1 KiB；RFC 6265 只要求客户端至少支持 4 KiB。
+   */
+  void set_max_header_value_bytes(size_t n) { max_header_value_bytes_ = n; }
+
+  /** @brief 请求目标里百分号转义 token 的数量上限。0 = 不设限（默认）。
+   *
+   * 路径解码本身是线性的，但让一个请求带两千个 `%XX` 仍会把路由前的扫描和
+   * 拷贝放大。正常路径只有少量转义；超过上限的请求在解析阶段回 414。
+   */
+  void set_max_percent_tokens(size_t n) { max_percent_tokens_ = n; }
 
  private:
   // -------------------------------------------------------------------
@@ -393,8 +410,11 @@ class UVCPP_API uvcpp_http_parser {
   size_t     max_url_bytes_    = 0;
   size_t     max_header_bytes_ = 0;
   size_t     max_chunk_count_  = 0;
+  size_t     max_header_value_bytes_ = 0;
+  size_t     max_percent_tokens_ = 0;
   size_t     header_bytes_     = 0;  ///< 本条消息累计的头部字节
   size_t     chunk_count_      = 0;  ///< 本条消息已解析的 chunk 数
+  size_t     percent_tokens_   = 0;  ///< 本条请求目标里已看到的 `%` 数
   size_limit limit_hit_        = size_limit::NONE;
 
   /** @brief 头部字节超限就置 `limit_hit_`；返回非 0 表示"该停下来了"。 */
@@ -407,6 +427,7 @@ class UVCPP_API uvcpp_http_parser {
   void clear_size_limits() {
     header_bytes_ = 0;
     chunk_count_  = 0;
+    percent_tokens_ = 0;
     limit_hit_    = size_limit::NONE;
   }
 

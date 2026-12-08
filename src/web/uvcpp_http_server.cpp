@@ -1108,6 +1108,8 @@ void uvcpp_http_server::on_tcp_connection(uvcpp_tcp_client* client) {
   ctx.parser->set_max_header_bytes(max_header_bytes_);
   ctx.parser->set_max_url_bytes(max_url_bytes_);
   ctx.parser->set_max_chunk_count(max_chunk_count_);
+  ctx.parser->set_max_header_value_bytes(max_header_value_bytes_);
+  ctx.parser->set_max_percent_tokens(max_percent_tokens_);
   // 先自增再赋值：0 要留给"不在登记表里"，不然"第 0 条连接"和"没连接"就分不开了。
   ctx.generation = ++next_generation_;
   ctxs_of(client)[client] = ctx;
@@ -1380,9 +1382,11 @@ void uvcpp_http_server::on_connection_data(uvcpp_tcp_client* client,
       const uvcpp_http_parser::size_limit hit = ctx.parser->limit_hit();
       if (hit != uvcpp_http_parser::size_limit::NONE) {
         reject_early(ctx, client,
-                     hit == uvcpp_http_parser::size_limit::URL
+                     hit == uvcpp_http_parser::size_limit::URL ||
+                         hit == uvcpp_http_parser::size_limit::PERCENT_TOKENS
                          ? http_status::URI_TOO_LONG
-                         : hit == uvcpp_http_parser::size_limit::HEADER
+                         : hit == uvcpp_http_parser::size_limit::HEADER ||
+                                   hit == uvcpp_http_parser::size_limit::HEADER_VALUE
                                ? http_status::REQUEST_HEADER_FIELDS_TOO_LARGE
                                : http_status::PAYLOAD_TOO_LARGE,
                      /*message_will_complete=*/false);
@@ -1517,9 +1521,11 @@ void uvcpp_http_server::on_connection_data(uvcpp_tcp_client* client,
     // 这次写上（`reject_early` 的默认延迟关闭在这里会等一个不来的事件，连接
     // 就一直挂着：**本层没有闲置清扫**，会来收的是 webapp 层那个，默认 60 s）。
     reject_early(ctx, client,
-                 hit == uvcpp_http_parser::size_limit::URL
+                 hit == uvcpp_http_parser::size_limit::URL ||
+                     hit == uvcpp_http_parser::size_limit::PERCENT_TOKENS
                      ? http_status::URI_TOO_LONG
-                     : hit == uvcpp_http_parser::size_limit::HEADER
+                     : hit == uvcpp_http_parser::size_limit::HEADER ||
+                               hit == uvcpp_http_parser::size_limit::HEADER_VALUE
                            ? http_status::REQUEST_HEADER_FIELDS_TOO_LARGE
                            : http_status::PAYLOAD_TOO_LARGE,
                  /*message_will_complete=*/false);
@@ -3889,6 +3895,14 @@ void uvcpp_http_server::set_max_url_bytes(size_t max_bytes) {
 size_t uvcpp_http_server::max_url_bytes() const { return max_url_bytes_; }
 
 void uvcpp_http_server::set_max_chunk_count(size_t n) { max_chunk_count_ = n; }
+
+void uvcpp_http_server::set_max_header_value_bytes(size_t n) {
+  max_header_value_bytes_ = n;
+}
+
+void uvcpp_http_server::set_max_percent_tokens(size_t n) {
+  max_percent_tokens_ = n;
+}
 
 void uvcpp_http_server::set_raw_data_hook(http_raw_data_hook hook) {
   raw_data_hook_ = std::move(hook);
