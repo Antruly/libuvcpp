@@ -16,6 +16,10 @@
 
 **版本**：`1.15.0` · **作者**：`zhuweiye` · **许可证**：MIT
 
+<p align="center">
+  <a href="./README.md">English</a> · <strong>中文</strong>
+</p>
+
 **基于 libuv 的现代 C++11 封装库。** 保留事件循环的性能，同时提供 RAII 句柄、异步/同步双模式 API，以及可选的完整 Web 栈：HTTP/1.1、HTTP/2、HTTP/3、WebSocket、TLS、数据库、Redis 等。
 
 [快速开始](#快速开始) · [安装](#安装) · [功能](#功能) · [文档](#文档) · [构建选项](#cmake-选项) · [发布页](https://github.com/Antruly/libuvcpp/releases)
