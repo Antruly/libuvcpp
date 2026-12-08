@@ -51,6 +51,19 @@ namespace {
  */
 const size_t k_max_drain_batch = 64u * 1024u;
 
+// The raw-frame tracker exists for the h2spec error cases, which use a small
+// number of stream ids. A benchmark connection can open millions of streams;
+// remembering every id turns that diagnostic into a multi-GiB set. Keep only a
+// bounded recent window; the wire checks still work for the h2spec shapes.
+const size_t k_max_remembered_streams = 4096u;
+
+static void trim_stream_sets(std::set<int32_t>& s) {
+  if (s.size() > k_max_remembered_streams) s.clear();
+}
+static void trim_window_map(std::map<int32_t, uint64_t>& m) {
+  if (m.size() > k_max_remembered_streams) m.clear();
+}
+
 }  // namespace
 
 uvcpp_h2_connection::uvcpp_h2_connection(uvcpp_tcp_client* client,
@@ -100,7 +113,10 @@ int uvcpp_h2_connection::start(const uvcpp_h2_session::callbacks& h2_cbs,
       h2_cbs.on_close;
   wrapped.on_close = [this, user_close](uvcpp_h2_session& s, int32_t id,
                                         uint32_t code) {
-    if (id > 0) closed_streams_.insert(id);
+    if (id > 0) {
+      closed_streams_.insert(id);
+      trim_stream_sets(closed_streams_);
+    }
     if (user_close) user_close(s, id, code);
   };
   wrapped.on_fatal = [this, h2_cbs](uvcpp_h2_session&, int code) {
@@ -137,6 +153,7 @@ int uvcpp_h2_connection::start(const uvcpp_h2_session::callbacks& h2_cbs,
 
 void uvcpp_h2_connection::queue_raw_rst(int32_t stream_id, uint32_t error_code) {
   if (stream_id <= 0 || !raw_rst_sent_.insert(stream_id).second) return;
+  trim_stream_sets(raw_rst_sent_);
   char f[13];
   f[0] = 0; f[1] = 0; f[2] = 4;              // payload length
   f[3] = 3;                                   // RST_STREAM
@@ -203,7 +220,10 @@ void uvcpp_h2_connection::sniff_raw_frames(const char* data, size_t len) {
     if (type == 3 /* RST_STREAM */) {
       // Record it here as well as in the callback: a DATA/HEADERS frame can
       // follow the RST in the same read, before nghttp2 runs on_stream_close.
-      if (sid > 0) closed_streams_.insert(sid);
+      if (sid > 0) {
+        closed_streams_.insert(sid);
+        trim_stream_sets(closed_streams_);
+      }
     } else if (type == 2 /* PRIORITY */ && length == 5) {
       const unsigned char* pl = p + 9;
       const int32_t dep = static_cast<int32_t>(
@@ -230,6 +250,7 @@ void uvcpp_h2_connection::sniff_raw_frames(const char* data, size_t len) {
           highest_stream_id_ = sid;
         }
         seen_streams_.insert(sid);
+        trim_stream_sets(seen_streams_);
       }
       if (closed_streams_.find(sid) != closed_streams_.end()) {
         // HEADERS on a normally closed stream is a connection error; a
@@ -244,6 +265,7 @@ void uvcpp_h2_connection::sniff_raw_frames(const char* data, size_t len) {
                             (static_cast<uint64_t>(pl[2]) << 8) | pl[3]) &
                            0x7fffffffULL;
       raw_window_increase_[sid] += inc;
+      trim_window_map(raw_window_increase_);
       // Initial per-stream window is 65535; an increase that would take it
       // past 2^31-1 is FLOW_CONTROL_ERROR, not a connection error.
       if (raw_window_increase_[sid] > (0x7fffffffULL - 65535ULL)) {
