@@ -1,21 +1,23 @@
-﻿<p align="center">
-  <img src="./uvcpp.svg" alt="libuvcpp logo" width="160" height="160">
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./doc/assets/logo-horizontal-white.svg">
+    <img src="./doc/assets/logo-horizontal-black.svg" alt="libuvcpp — Modern C++11 wrapper for libuv" width="760">
+  </picture>
 </p>
 
-[![version](https://img.shields.io/badge/version-1.15.0-blue.svg)](./RELEASE.md)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
-[![CI · Linux · Ubuntu](https://github.com/Antruly/libuvcpp/actions/workflows/ci-linux-ubuntu.yml/badge.svg)](https://github.com/Antruly/libuvcpp/actions/workflows/ci-linux-ubuntu.yml)
-[![CI · Windows · MSVC](https://github.com/Antruly/libuvcpp/actions/workflows/ci-windows-msvc.yml/badge.svg)](https://github.com/Antruly/libuvcpp/actions/workflows/ci-windows-msvc.yml)
-[![CI · Windows · MinGW-w64](https://github.com/Antruly/libuvcpp/actions/workflows/ci-mingw64.yml/badge.svg)](https://github.com/Antruly/libuvcpp/actions/workflows/ci-mingw64.yml)
-[![CI · macOS](https://github.com/Antruly/libuvcpp/actions/workflows/ci-macos.yml/badge.svg)](https://github.com/Antruly/libuvcpp/actions/workflows/ci-macos.yml)
+<p align="center">
+  <a href="./RELEASE.md"><img src="https://img.shields.io/badge/version-1.15.0-blue.svg" alt="version"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
+  <a href="https://github.com/Antruly/libuvcpp/actions/workflows/ci-linux-ubuntu.yml"><img src="https://github.com/Antruly/libuvcpp/actions/workflows/ci-linux-ubuntu.yml/badge.svg" alt="CI · Linux · Ubuntu"></a>
+  <a href="https://github.com/Antruly/libuvcpp/actions/workflows/ci-windows-msvc.yml"><img src="https://github.com/Antruly/libuvcpp/actions/workflows/ci-windows-msvc.yml/badge.svg" alt="CI · Windows · MSVC"></a>
+  <a href="https://github.com/Antruly/libuvcpp/actions/workflows/ci-mingw64.yml"><img src="https://github.com/Antruly/libuvcpp/actions/workflows/ci-mingw64.yml/badge.svg" alt="CI · Windows · MinGW-w64"></a>
+  <a href="https://github.com/Antruly/libuvcpp/actions/workflows/ci-macos.yml"><img src="https://github.com/Antruly/libuvcpp/actions/workflows/ci-macos.yml/badge.svg" alt="CI · macOS"></a>
+</p>
 
-# libuvcpp
-
-🔧 Modern C++11 wrapper for [libuv](https://github.com/libuv/libuv) — event-driven I/O with
-object-oriented APIs, dual-mode async/sync support, HTTP/1.1, WebSocket (RFC 6455), and SSL/TLS.
-
-- **Version**: `1.15.0` — **Author**: `zhuweiye` — **License**: `MIT`
-- **Languages**: [English](./README.md) · [中文](./README.zh.md)
+<p align="center">
+  <strong>Version</strong> 1.15.0 · <strong>Author</strong> zhuweiye · <strong>License</strong> MIT<br>
+  <a href="./README.md">English</a> · <a href="./README.zh.md">中文</a>
+</p>
 
 ## Download
 
