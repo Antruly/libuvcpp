@@ -16,6 +16,10 @@
 
 **Version**: `1.15.0` · **Author**: `zhuweiye` · **License**: MIT
 
+<p align="center">
+  <strong>English</strong> · <a href="./README.zh.md">中文</a>
+</p>
+
 **A modern C++11 wrapper for libuv.** Event-driven I/O with RAII handles, async and sync APIs, and an optional production web stack: HTTP/1.1, HTTP/2, HTTP/3, WebSocket, TLS, databases, Redis and more.
 
 [Quick start](#quick-start) · [Install](#install) · [Features](#features) · [Documentation](#documentation) · [Build options](#cmake-options) · [Releases](https://github.com/Antruly/libuvcpp/releases)
