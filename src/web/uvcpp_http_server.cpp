@@ -22,6 +22,7 @@
 #include <cstdlib>  // `std::abort()`：`ctxs_at()` 对多循环下的 -1 直接终止
 #include <cstring>
 #include <string>
+#include <unordered_map>
 
 #if UVCPP_NGHTTP2_ENABLE
 #include "http2/uvcpp_h2_connection.h"
@@ -38,6 +39,14 @@
 namespace uvcpp {
 
 namespace {
+
+/// Heap state for one connection's header-read timer.  The timer handle itself is
+/// heap-backed because conn_ctx lives in an unordered_map and is moved on
+/// rehash; a uv_timer_t must never move after uv_timer_init().
+struct header_timer_state {
+  uvcpp_http_server* server;
+  uvcpp_tcp_client* client;
+};
 
 #if UVCPP_NGHTTP2_ENABLE
 /**
@@ -1131,7 +1140,8 @@ void uvcpp_http_server::on_tcp_connection(uvcpp_tcp_client* client) {
   // 第二条请求会**带着上一条的 body**（`body_buf` 是累加的）与上一条的状态
   // （`rejected` / `expect_continue` …）—— 症状是第二条请求收到上一条的 body，
   // 且随着分片位置变化。
-  pctx->parser->set_on_message_begin([pctx]() {
+  pctx->parser->set_on_message_begin([this, pctx, client]() {
+    start_header_timer(client, *pctx);
     pctx->msg_done = false;
     pctx->headers_done = false;
     pctx->body_buf.clear();
@@ -1167,6 +1177,7 @@ void uvcpp_http_server::on_tcp_connection(uvcpp_tcp_client* client) {
     pctx->body_buf.append_data(at, len);
   });
   pctx->parser->set_on_headers_complete([this, pctx, client]() {
+    stop_header_timer(*pctx);
     pctx->headers_done = true;
 
     // 两条**必须在认领钩子之前**判的：(1) RFC 9112 §3.2 的三条 MUST-400
@@ -1294,6 +1305,13 @@ void uvcpp_http_server::on_connection_data(uvcpp_tcp_client* client,
   auto it = tbl.find(client);
   if (it == tbl.end()) return;
   conn_ctx& ctx = it->second;
+
+  // A connection that has sent bytes but has not completed its headers gets a
+  // deadline.  Starting here (rather than at accept) means an idle keep-alive
+  // socket does not hold a timer, while slow-header clients do.
+  if (ctx.parser != nullptr && !ctx.headers_done) {
+    start_header_timer(client, ctx);
+  }
 
   // Raw-data hook: fires ahead of parsing, so a hook can observe the bytes
   // (return true) or take the connection over (return false). This is the only
@@ -3123,6 +3141,7 @@ void uvcpp_http_server::remove_ctx(uvcpp_tcp_client* client) {
     // 抹掉槽，erase 之后再放 —— 与上面两块同一个次序。
     uvcpp_write* wrecycle = it->second.wrecycle;
     it->second.wrecycle = nullptr;
+    stop_header_timer(it->second);
     delete it->second.parser;
 #if UVCPP_NGHTTP2_ENABLE
     // h2 层**不拥有** client（那是 tcp_server 的 close manager 的责任），
@@ -3338,6 +3357,7 @@ void uvcpp_http_server::switch_to_h2c(uvcpp_tcp_client* client,
   std::map<uvcpp_tcp_client*, conn_ctx>::iterator it = tbl.find(client);
   if (it == tbl.end()) return;  // 原始数据钩子里已经把连接关了
   uvcpp_http_parser* parser = it->second.parser;
+  stop_header_timer(it->second);
   tbl.erase(it);
   // 摘了旧的、下面 `on_tcp_connection_h2()` 立刻登记新的（同一句同步代码里），
   // 中间没有任何回调能观察到这个空隙 —— 与表这边的次序逐字一致。
@@ -3748,6 +3768,63 @@ void uvcpp_http_server::set_max_header_bytes(size_t max_bytes) {
 }
 
 size_t uvcpp_http_server::max_header_bytes() const { return max_header_bytes_; }
+
+void uvcpp_http_server::set_header_timeout_ms(int ms) {
+  header_timeout_ms_ = ms > 0 ? ms : 0;
+}
+
+int uvcpp_http_server::header_timeout_ms() const { return header_timeout_ms_; }
+
+void uvcpp_http_server::start_header_timer(uvcpp_tcp_client* client,
+                                           conn_ctx& ctx) {
+  if (header_timeout_ms_ <= 0 || client == nullptr || ctx.parser == nullptr ||
+      ctx.headers_done) {
+    return;
+  }
+  if (ctx.header_timer == nullptr) {
+    header_timer_state* state = new header_timer_state;
+    state->server = this;
+    state->client = client;
+    uv_timer_t* timer = new uv_timer_t;
+    uv_loop_t* loop = reinterpret_cast<uv_loop_t*>(client->get_loop()->get_handle());
+    if (uv_timer_init(loop, timer) != 0) {
+      delete timer;
+      delete state;
+      return;
+    }
+    timer->data = state;
+    ctx.header_timer = timer;
+    ctx.header_timer_state = state;
+  }
+  uv_timer_start(ctx.header_timer, &uvcpp_http_server::on_header_timeout,
+                 static_cast<uint64_t>(header_timeout_ms_), 0);
+}
+
+void uvcpp_http_server::stop_header_timer(conn_ctx& ctx) {
+  if (ctx.header_timer == nullptr) return;
+  uv_timer_stop(ctx.header_timer);
+  uv_close(reinterpret_cast<uv_handle_t*>(ctx.header_timer),
+           &uvcpp_http_server::header_timer_closed);
+  ctx.header_timer = nullptr;
+  ctx.header_timer_state = nullptr;
+}
+
+void uvcpp_http_server::on_header_timeout(uv_timer_t* timer) {
+  if (timer == nullptr || timer->data == nullptr) return;
+  header_timer_state* state = static_cast<header_timer_state*>(timer->data);
+  auto& tbl = state->server->ctxs_of(state->client);
+  auto it = tbl.find(state->client);
+  if (it == tbl.end()) return;
+  state->server->close_connection(state->client);
+}
+
+void uvcpp_http_server::header_timer_closed(uv_handle_t* handle) {
+  if (handle == nullptr) return;
+  uv_timer_t* timer = reinterpret_cast<uv_timer_t*>(handle);
+  header_timer_state* state = static_cast<header_timer_state*>(timer->data);
+  delete state;
+  delete timer;
+}
 
 void uvcpp_http_server::set_max_url_bytes(size_t max_bytes) {
   max_url_bytes_ = max_bytes;
