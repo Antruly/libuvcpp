@@ -558,6 +558,11 @@ int uvcpp_http_parser::ll_on_message_complete(llhttp_t* p) {
 int uvcpp_http_parser::ll_on_chunk_header(llhttp_t* p) {
   auto* self = self_from_llhttp(p);
   self->state_ = http_parser_state::CHUNK_HEADER;
+  if (self->max_chunk_count_ != 0 &&
+      ++self->chunk_count_ > self->max_chunk_count_) {
+    self->limit_hit_ = size_limit::CHUNKS;
+    return 1;  // stop before llhttp walks the next 1-byte chunk
+  }
   self->last_chunk_size_ = static_cast<size_t>(p->content_length);
   if (self->chunk_hdr_fn_) self->chunk_hdr_fn_(self->last_chunk_size_, self->chunk_hdr_arg_);
   // Transition to CHUNK_BODY when body data starts arriving

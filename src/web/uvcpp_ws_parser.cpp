@@ -288,7 +288,8 @@ bool uvcpp_ws_parser::peer_no_context_takeover() const {
   return is_server_ ? client_no_context_takeover_ : server_no_context_takeover_;
 }
 
-int uvcpp_ws_parser::decompress(const uint8_t* in, size_t in_len, uvcpp_buf& out) {
+int uvcpp_ws_parser::decompress(const uint8_t* in, size_t in_len, uvcpp_buf& out,
+                                size_t max_out) {
   out.clear();
   if (!inflate_inited_) {
     std::memset(&inflate_ctx_, 0, sizeof(inflate_ctx_));
@@ -321,7 +322,14 @@ int uvcpp_ws_parser::decompress(const uint8_t* in, size_t in_len, uvcpp_buf& out
       return -1;
     }
     const size_t w = C - inflate_ctx_.avail_out;
-    if (w > 0) out.append_data(reinterpret_cast<const char*>(tmp), w);
+    if (w > 0) {
+      if (max_out != 0 && out.size() + w > max_out) {
+        inflateReset(&inflate_ctx_);
+        out.clear();
+        return -2;  // inflated message exceeds the configured limit
+      }
+      out.append_data(reinterpret_cast<const char*>(tmp), w);
+    }
   } while (inflate_ctx_.avail_out == 0);  // 只有填满输出缓冲才可能有剩余待解
 
   // 只在协商了本方不再复用上下文时才重置（否则会丢掉对端跨消息依赖的字典）

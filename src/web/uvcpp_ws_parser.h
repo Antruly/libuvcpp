@@ -187,7 +187,13 @@ class UVCPP_API uvcpp_ws_parser {
    *
    * @return 0 成功；-1 数据非法（此时 zlib 上下文已被 reset，不会污染后续消息）。
    */
-  int decompress(const uint8_t* in, size_t in_len, uvcpp_buf& out);
+  /** @brief permessage-deflate 解码；@p max_out 为 0 时不限，否则超过即返回 -2。
+   *
+   * 压缩帧本身可能远小于解压结果（deflate bomb）。只在压缩字节上设消息上限
+   * 挡不住它，必须在 inflate 的输出侧同步记账并停。
+   */
+  int decompress(const uint8_t* in, size_t in_len, uvcpp_buf& out,
+                 size_t max_out = 0);
 
   /**
    * @brief 压一条**完整的消息**（RFC 7692 §7.2.1 发送侧）。

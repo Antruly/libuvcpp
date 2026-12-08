@@ -1107,6 +1107,7 @@ void uvcpp_http_server::on_tcp_connection(uvcpp_tcp_client* client) {
   // 头被完整解析一遍"，那就只能在解析**过程中**停，等头收完再看已经晚了。
   ctx.parser->set_max_header_bytes(max_header_bytes_);
   ctx.parser->set_max_url_bytes(max_url_bytes_);
+  ctx.parser->set_max_chunk_count(max_chunk_count_);
   // 先自增再赋值：0 要留给"不在登记表里"，不然"第 0 条连接"和"没连接"就分不开了。
   ctx.generation = ++next_generation_;
   ctxs_of(client)[client] = ctx;
@@ -1381,7 +1382,9 @@ void uvcpp_http_server::on_connection_data(uvcpp_tcp_client* client,
         reject_early(ctx, client,
                      hit == uvcpp_http_parser::size_limit::URL
                          ? http_status::URI_TOO_LONG
-                         : http_status::REQUEST_HEADER_FIELDS_TOO_LARGE,
+                         : hit == uvcpp_http_parser::size_limit::HEADER
+                               ? http_status::REQUEST_HEADER_FIELDS_TOO_LARGE
+                               : http_status::PAYLOAD_TOO_LARGE,
                      /*message_will_complete=*/false);
       } else if (ctx.parser->has_error()) {
         uvcpp_http_response resp = uvcpp_http_response::make(
@@ -1516,7 +1519,9 @@ void uvcpp_http_server::on_connection_data(uvcpp_tcp_client* client,
     reject_early(ctx, client,
                  hit == uvcpp_http_parser::size_limit::URL
                      ? http_status::URI_TOO_LONG
-                     : http_status::REQUEST_HEADER_FIELDS_TOO_LARGE,
+                     : hit == uvcpp_http_parser::size_limit::HEADER
+                           ? http_status::REQUEST_HEADER_FIELDS_TOO_LARGE
+                           : http_status::PAYLOAD_TOO_LARGE,
                  /*message_will_complete=*/false);
     return;
   }
@@ -3882,6 +3887,8 @@ void uvcpp_http_server::set_max_url_bytes(size_t max_bytes) {
 }
 
 size_t uvcpp_http_server::max_url_bytes() const { return max_url_bytes_; }
+
+void uvcpp_http_server::set_max_chunk_count(size_t n) { max_chunk_count_ = n; }
 
 void uvcpp_http_server::set_raw_data_hook(http_raw_data_hook hook) {
   raw_data_hook_ = std::move(hook);

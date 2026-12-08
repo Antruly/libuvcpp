@@ -594,6 +594,13 @@ class UVCPP_API uvcpp_http_server {
   void set_max_header_bytes(size_t max_bytes);
   size_t max_header_bytes() const;
 
+  /** @brief chunked body 的 chunk 数量上限。0 = 不限（默认）。
+   *
+   * 只按字节限 body 拦不住“几百万个 1 字节 chunk”：每个 chunk 都合法，
+   * 但解析开销按 chunk 数增长。超限按 413 拒绝并关闭。
+   */
+  void set_max_chunk_count(size_t n);
+
   /**
    * @brief Close a connection that has not finished its request headers within
    *        this many milliseconds. 0 disables the timeout (default).
@@ -1888,6 +1895,7 @@ class UVCPP_API uvcpp_http_server {
   size_t max_body_size_ = 0;
   size_t max_header_bytes_ = 0;
   size_t max_url_bytes_ = 0;
+  size_t max_chunk_count_ = 0;
   int header_timeout_ms_ = 0;
   int request_timeout_ms_ = 0;
   int idle_timeout_ms_ = 0;

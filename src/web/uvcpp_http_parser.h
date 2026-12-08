@@ -313,6 +313,7 @@ class UVCPP_API uvcpp_http_parser {
     NONE,
     URL,     ///< 请求目标超过 `set_max_url_bytes()`
     HEADER,  ///< 请求头超过 `set_max_header_bytes()`
+    CHUNKS,  ///< chunked body 的 chunk 数超过 `set_max_chunk_count()`
   };
 
   /** @brief 读出撞上的限；`NONE` 表示没撞上。 */
@@ -329,6 +330,13 @@ class UVCPP_API uvcpp_http_parser {
    * 所以判定最多晚 2 字节 —— 方向永远是"不早判"，不会误拒一个没超的请求。
    */
   void set_max_header_bytes(size_t n) { max_header_bytes_ = n; }
+
+  /** @brief chunked body 的 chunk 数量上限。0 = 不设限（默认）。
+   *
+   * 1 字节 chunk 的洪水把 CPU 按 chunk 数放大；总字节上限拦不住它，因为
+   * 每个 chunk 只有 1 字节。超限时解析器立即停止，调用方回 413。
+   */
+  void set_max_chunk_count(size_t n) { max_chunk_count_ = n; }
 
  private:
   // -------------------------------------------------------------------
@@ -384,7 +392,9 @@ class UVCPP_API uvcpp_http_parser {
   // 头部长度上限的账本（API 见上方 `size_limit` 那一节）
   size_t     max_url_bytes_    = 0;
   size_t     max_header_bytes_ = 0;
+  size_t     max_chunk_count_  = 0;
   size_t     header_bytes_     = 0;  ///< 本条消息累计的头部字节
+  size_t     chunk_count_      = 0;  ///< 本条消息已解析的 chunk 数
   size_limit limit_hit_        = size_limit::NONE;
 
   /** @brief 头部字节超限就置 `limit_hit_`；返回非 0 表示"该停下来了"。 */
@@ -396,6 +406,7 @@ class UVCPP_API uvcpp_http_parser {
   /** @brief 一条消息开始时清账。`reset()` 与 `ll_on_message_begin` 都要调。 */
   void clear_size_limits() {
     header_bytes_ = 0;
+    chunk_count_  = 0;
     limit_hit_    = size_limit::NONE;
   }
 

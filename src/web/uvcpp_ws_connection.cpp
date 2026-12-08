@@ -480,7 +480,14 @@ void uvcpp_ws_connection::deliver_message() {
   // 标志可供判断，所以压缩边界和消息边界必须对齐 —— 先重组再解压是唯一顺序。
   uvcpp_buf plain;
   if (compressed) {
-    if (parser_.decompress(data, len, plain) != 0) {
+    const int dr = parser_.decompress(data, len, plain, max_message_size_);
+    if (dr == -2) {
+      message_payload_.clear();
+      protocol_error(ws_close_code::MESSAGE_TOO_BIG,
+                     "decompressed message exceeds configured limit");
+      return;
+    }
+    if (dr != 0) {
       message_payload_.clear();
       protocol_error(ws_close_code::INVALID_PAYLOAD, "permessage-deflate decode failed");
       return;
