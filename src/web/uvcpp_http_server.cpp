@@ -1141,6 +1141,7 @@ void uvcpp_http_server::on_tcp_connection(uvcpp_tcp_client* client) {
   // （`rejected` / `expect_continue` …）—— 症状是第二条请求收到上一条的 body，
   // 且随着分片位置变化。
   pctx->parser->set_on_message_begin([this, pctx, client]() {
+    disarm_timer(*pctx);
     start_header_timer(client, *pctx);
     pctx->msg_done = false;
     pctx->headers_done = false;
@@ -1177,7 +1178,8 @@ void uvcpp_http_server::on_tcp_connection(uvcpp_tcp_client* client) {
     pctx->body_buf.append_data(at, len);
   });
   pctx->parser->set_on_headers_complete([this, pctx, client]() {
-    stop_header_timer(*pctx);
+    disarm_timer(*pctx);
+    if (request_timeout_ms_ > 0) arm_timer(client, *pctx, request_timeout_ms_);
     pctx->headers_done = true;
 
     // 两条**必须在认领钩子之前**判的：(1) RFC 9112 §3.2 的三条 MUST-400
@@ -1275,8 +1277,14 @@ void uvcpp_http_server::on_tcp_connection(uvcpp_tcp_client* client) {
       enqueue_write(*pctx, client, "HTTP/1.1 100 Continue\r\n\r\n");
     }
   });
-  pctx->parser->set_on_message_complete([this, client]() {
+  pctx->parser->set_on_message_complete([this, pctx, client]() {
     on_request_complete(client);
+    // on_request_complete() may have closed the connection and erased this
+    // context (Connection: close, early rejection). Re-check before touching it.
+    if (idle_timeout_ms_ > 0) {
+      auto& tbl = ctxs_of(client);
+      if (tbl.find(client) != tbl.end()) arm_timer(client, *pctx, idle_timeout_ms_);
+    }
   });
 
   // ★ 走**框架层**读（`read_start_events`），不走原始那版 `read_start(cb)`。
@@ -2519,6 +2527,14 @@ void uvcpp_http_server::enqueue_write(conn_ctx& ctx, uvcpp_tcp_client* client,
     return;
   }
 
+  if (max_queued_writes_ != 0 && ctx.write_queue.size() >= max_queued_writes_) {
+    // The peer is not reading its responses. Stop growing the queue; close after
+    // what is already queued drains. Returning without enqueueing is safe: the
+    // caller's response object is dead after this call, and the connection
+    // remains owned by the close path.
+    ctx.close_requested = true;
+    return;
+  }
   queued_write qw;
   qw.bytes = wire;  // 拷一份：这块要活到冲刷时，而 wire 那块得留着容量
   qw.done = std::move(done);
@@ -2534,6 +2550,10 @@ void uvcpp_http_server::enqueue_write(conn_ctx& ctx, uvcpp_tcp_client* client,
     return;
   }
 
+  if (max_queued_writes_ != 0 && ctx.write_queue.size() >= max_queued_writes_) {
+    ctx.close_requested = true;
+    return;
+  }
   queued_write qw;
   qw.bytes = head;  // 拷一份（同上：head 可能是连接上那块复用缓冲）
   // 移动的是**句柄**（共享视图转引用计数、自有块转所有权），不是字节 ——
@@ -3775,10 +3795,35 @@ void uvcpp_http_server::set_header_timeout_ms(int ms) {
 
 int uvcpp_http_server::header_timeout_ms() const { return header_timeout_ms_; }
 
+void uvcpp_http_server::set_request_timeout_ms(int ms) {
+  request_timeout_ms_ = ms > 0 ? ms : 0;
+}
+
+int uvcpp_http_server::request_timeout_ms() const { return request_timeout_ms_; }
+
+void uvcpp_http_server::set_idle_timeout_ms(int ms) {
+  idle_timeout_ms_ = ms > 0 ? ms : 0;
+}
+
+int uvcpp_http_server::idle_timeout_ms() const { return idle_timeout_ms_; }
+
+void uvcpp_http_server::set_max_queued_writes(size_t n) { max_queued_writes_ = n; }
+
+size_t uvcpp_http_server::max_queued_writes() const { return max_queued_writes_; }
+
 void uvcpp_http_server::start_header_timer(uvcpp_tcp_client* client,
                                            conn_ctx& ctx) {
   if (header_timeout_ms_ <= 0 || client == nullptr || ctx.parser == nullptr ||
       ctx.headers_done) {
+    return;
+  }
+  arm_timer(client, ctx, header_timeout_ms_);
+}
+
+void uvcpp_http_server::arm_timer(uvcpp_tcp_client* client, conn_ctx& ctx,
+                                  int ms) {
+  if (ms <= 0 || client == nullptr || ctx.header_timer == nullptr &&
+      ctx.header_timer_state != nullptr) {
     return;
   }
   if (ctx.header_timer == nullptr) {
@@ -3797,7 +3842,13 @@ void uvcpp_http_server::start_header_timer(uvcpp_tcp_client* client,
     ctx.header_timer_state = state;
   }
   uv_timer_start(ctx.header_timer, &uvcpp_http_server::on_header_timeout,
-                 static_cast<uint64_t>(header_timeout_ms_), 0);
+                 static_cast<uint64_t>(ms), 0);
+}
+
+void uvcpp_http_server::disarm_timer(conn_ctx& ctx) {
+  if (ctx.header_timer != nullptr) {
+    uv_timer_stop(ctx.header_timer);
+  }
 }
 
 void uvcpp_http_server::stop_header_timer(conn_ctx& ctx) {

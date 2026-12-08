@@ -611,6 +611,30 @@ class UVCPP_API uvcpp_http_server {
   int header_timeout_ms() const;
 
   /**
+   * @brief Limit the time between the end of the headers and the end of the
+   *        request body. 0 disables (default). A slow body is a slow client,
+   *        not a reason to hold the connection forever.
+   */
+  void set_request_timeout_ms(int ms);
+  int request_timeout_ms() const;
+
+  /**
+   * @brief Limit how long a keep-alive connection may sit idle between
+   *        requests. 0 disables (default).
+   */
+  void set_idle_timeout_ms(int ms);
+  int idle_timeout_ms() const;
+
+  /**
+   * @brief Cap the number of responses waiting for an unread socket. 0 means
+   *        unlimited (default). Once the cap is reached the connection asks to
+   *        close after the queued responses drain, instead of growing without
+   *        bound.
+   */
+  void set_max_queued_writes(size_t n);
+  size_t max_queued_writes() const;
+
+  /**
    * @brief Cap the request target / URL (bytes). 0 = unlimited (default).
    *
    * Same early-stop behaviour and the same per-connection timing as
@@ -1474,6 +1498,10 @@ class UVCPP_API uvcpp_http_server {
 
   /** @brief Start the header-read timeout for one connection (if configured). */
   void start_header_timer(uvcpp_tcp_client* client, conn_ctx& ctx);
+  /** @brief Arm the per-connection timer with a new deadline. */
+  void arm_timer(uvcpp_tcp_client* client, conn_ctx& ctx, int ms);
+  /** @brief Stop the per-connection timer without releasing its handle. */
+  void disarm_timer(conn_ctx& ctx);
   /** @brief Stop and release the header-read timer for one connection. */
   void stop_header_timer(conn_ctx& ctx);
   /** @brief libuv timer callback: close a connection whose headers are late. */
@@ -1861,6 +1889,9 @@ class UVCPP_API uvcpp_http_server {
   size_t max_header_bytes_ = 0;
   size_t max_url_bytes_ = 0;
   int header_timeout_ms_ = 0;
+  int request_timeout_ms_ = 0;
+  int idle_timeout_ms_ = 0;
+  size_t max_queued_writes_ = 0;
 
   /**
    * @brief 下一个要发的连接代次号。
