@@ -55,7 +55,7 @@ const size_t k_max_drain_batch = 64u * 1024u;
 // number of stream ids. A benchmark connection can open millions of streams;
 // remembering every id turns that diagnostic into a multi-GiB set. Keep only a
 // bounded recent window; the wire checks still work for the h2spec shapes.
-const size_t k_max_remembered_streams = 4096u;
+const size_t k_max_remembered_streams = 256u;
 
 static void trim_stream_sets(std::set<int32_t>& s) {
   if (s.size() > k_max_remembered_streams) s.clear();
