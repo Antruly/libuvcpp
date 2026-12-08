@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./doc/assets/logo-horizontal-color-dark.svg">
-    <img src="./doc/assets/logo-horizontal-color.svg" alt="libuvcpp — 基于 libuv 的现代 C++11 封装库" width="760">
+    <source media="(prefers-color-scheme: dark)" srcset="./doc/assets/logo-horizontal-color-dark.png">
+    <img src="./doc/assets/logo-horizontal-color.png" alt="libuvcpp — 基于 libuv 的现代 C++11 封装库" width="760" height="292">
   </picture>
 </p>
 
