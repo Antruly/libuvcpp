@@ -596,6 +596,22 @@ class UVCPP_API uvcpp_http_server {
   size_t max_header_bytes() const;
 
   /**
+   * @brief Close a connection that has not finished its request headers within
+   *        this many milliseconds. 0 disables the timeout (default).
+   *
+   * A client may send an incomplete header block and then stop, holding a
+   * socket and parser for as long as it likes. `set_max_header_bytes()` only
+   * bounds the bytes; this bounds the time. The timer starts when the first
+   * request byte arrives on an HTTP/1.x connection, is stopped when the headers
+   * complete, and is started again for the next keep-alive request.
+   *
+   * This is deliberately separate from the body and header size limits: a
+   * valid but very slow client is still allowed to finish inside the window.
+   */
+  void set_header_timeout_ms(int ms);
+  int header_timeout_ms() const;
+
+  /**
    * @brief Cap the request target / URL (bytes). 0 = unlimited (default).
    *
    * Same early-stop behaviour and the same per-connection timing as
@@ -1205,6 +1221,11 @@ class UVCPP_API uvcpp_http_server {
      */
     uint64_t generation = 0;
 
+    /// Per-connection header-read timer (heap-backed; see start_header_timer).
+    uv_timer_t* header_timer = nullptr;
+    /// Timer callback state; owned by the timer and freed in its close callback.
+    void* header_timer_state = nullptr;
+
     /**
      * @brief 这条连接上**当前这条消息**的请求对象（h1 累积那条路）。
      *
@@ -1451,6 +1472,15 @@ class UVCPP_API uvcpp_http_server {
 
   /** @brief Close a connection exactly once and release its context. */
   void close_connection(uvcpp_tcp_client* client);
+
+  /** @brief Start the header-read timeout for one connection (if configured). */
+  void start_header_timer(uvcpp_tcp_client* client, conn_ctx& ctx);
+  /** @brief Stop and release the header-read timer for one connection. */
+  void stop_header_timer(conn_ctx& ctx);
+  /** @brief libuv timer callback: close a connection whose headers are late. */
+  static void on_header_timeout(uv_timer_t* timer);
+  /** @brief Release heap state after the timer handle has closed. */
+  static void header_timer_closed(uv_handle_t* handle);
 
   /** @brief Apply response compression in place; returns true if applied. */
   bool apply_compression(conn_ctx& ctx, uvcpp_http_response& resp);
@@ -1831,6 +1861,7 @@ class UVCPP_API uvcpp_http_server {
   size_t max_body_size_ = 0;
   size_t max_header_bytes_ = 0;
   size_t max_url_bytes_ = 0;
+  int header_timeout_ms_ = 0;
 
   /**
    * @brief 下一个要发的连接代次号。
