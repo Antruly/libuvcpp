@@ -10,5 +10,5 @@
 
   </svg>
   <text x="346" y="202" fill="#94A3B8" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="26" font-weight="500">Modern C++11 wrapper for libuv</text>
-  <text x="346" y="241" fill="#94A3B8" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="19" font-weight="400">event-driven I/O · HTTP/1.1 · WebSocket · TLS</text>
+  <text x="346" y="241" fill="#94A3B8" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="19" font-weight="400">HTTP/1.1 · HTTP/2 · HTTP/3 · WebSocket · TLS</text>
 </svg>
