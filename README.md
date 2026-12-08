@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./doc/assets/logo-horizontal-white.svg">
-    <img src="./doc/assets/logo-horizontal-black.svg" alt="libuvcpp — Modern C++11 wrapper for libuv" width="760">
+    <source media="(prefers-color-scheme: dark)" srcset="./doc/assets/logo-horizontal-color-dark.svg">
+    <img src="./doc/assets/logo-horizontal-color.svg" alt="libuvcpp — Modern C++11 wrapper for libuv" width="760">
   </picture>
 </p>
 
