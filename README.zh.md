@@ -1,21 +1,23 @@
-﻿<p align="center">
-  <img src="./uvcpp.svg" alt="libuvcpp logo" width="160" height="160">
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./doc/assets/logo-horizontal-color-dark.png">
+    <img src="./doc/assets/logo-horizontal-color.png" alt="libuvcpp — 基于 libuv 的现代 C++11 封装库" width="760" height="292">
+  </picture>
 </p>
 
-[![版本](https://img.shields.io/badge/version-1.15.0-blue.svg)](./RELEASE.md)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
-[![CI · Linux · Ubuntu](https://github.com/Antruly/libuvcpp/actions/workflows/ci-linux-ubuntu.yml/badge.svg)](https://github.com/Antruly/libuvcpp/actions/workflows/ci-linux-ubuntu.yml)
-[![CI · Windows · MSVC](https://github.com/Antruly/libuvcpp/actions/workflows/ci-windows-msvc.yml/badge.svg)](https://github.com/Antruly/libuvcpp/actions/workflows/ci-windows-msvc.yml)
-[![CI · Windows · MinGW-w64](https://github.com/Antruly/libuvcpp/actions/workflows/ci-mingw64.yml/badge.svg)](https://github.com/Antruly/libuvcpp/actions/workflows/ci-mingw64.yml)
-[![CI · macOS](https://github.com/Antruly/libuvcpp/actions/workflows/ci-macos.yml/badge.svg)](https://github.com/Antruly/libuvcpp/actions/workflows/ci-macos.yml)
+<p align="center">
+  <a href="./RELEASE.md"><img src="https://img.shields.io/badge/version-1.15.0-blue.svg" alt="版本"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="许可证：MIT"></a>
+  <a href="https://github.com/Antruly/libuvcpp/actions/workflows/ci-linux-ubuntu.yml"><img src="https://github.com/Antruly/libuvcpp/actions/workflows/ci-linux-ubuntu.yml/badge.svg" alt="CI · Linux · Ubuntu"></a>
+  <a href="https://github.com/Antruly/libuvcpp/actions/workflows/ci-windows-msvc.yml"><img src="https://github.com/Antruly/libuvcpp/actions/workflows/ci-windows-msvc.yml/badge.svg" alt="CI · Windows · MSVC"></a>
+  <a href="https://github.com/Antruly/libuvcpp/actions/workflows/ci-mingw64.yml"><img src="https://github.com/Antruly/libuvcpp/actions/workflows/ci-mingw64.yml/badge.svg" alt="CI · Windows · MinGW-w64"></a>
+  <a href="https://github.com/Antruly/libuvcpp/actions/workflows/ci-macos.yml"><img src="https://github.com/Antruly/libuvcpp/actions/workflows/ci-macos.yml/badge.svg" alt="CI · macOS"></a>
+</p>
 
-# libuvcpp
-
-🔧 基于 [libuv](https://github.com/libuv/libuv) 的现代 C++11 封装库 — 面向对象的异步 I/O，
-支持双模式（异步回调/同步等待）、HTTP/1.1、WebSocket（RFC 6455）和 SSL/TLS。
-
-- **版本**：`1.15.0` — **作者**：`zhuweiye` — **许可证**：`MIT`
-- **语言**：[English](./README.md) · [中文](./README.zh.md)
+<p align="center">
+  <strong>版本</strong> 1.15.0 · <strong>作者</strong> zhuweiye · <strong>许可证</strong> MIT<br>
+  <a href="./README.md">English</a> · <a href="./README.zh.md">中文</a>
+</p>
 
 ## 下载
 
