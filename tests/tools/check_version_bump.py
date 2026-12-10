@@ -39,8 +39,8 @@ VERSION_HEADER = os.path.join(ROOT, "src", "uvcpp", "uvcpp_version.h")
 
 TAG_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
 VERSION_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
-FEATURE_RE = re.compile(r"(?m)^feat(?:\([^)\n]*\))?!?:")
-BREAKING_RE = re.compile(r"(?m)^(?:feat|fix)(?:\([^)\n]*\))?!:|^BREAKING CHANGE:")
+FEATURE_RE = re.compile(r"(?m)^(?:feat(?:\([^)\n]*\))?!?:|Version-Bump:\s*(?:minor|major)\b)")
+BREAKING_RE = re.compile(r"(?m)^(?:(?:feat|fix)(?:\([^)\n]*\))?!:|BREAKING CHANGE:|Version-Bump:\s*major\b)")
 
 
 def parse_version(text: str):
@@ -159,6 +159,7 @@ def main():
             ("patch containing breaking", (1, 15, 0), (1, 15, 1), "feat!: remove old API", "patch", 2),
             ("minor with feature", (1, 15, 0), (1, 16, 0), "feat: add module", "minor", 0),
             ("minor without feature", (1, 15, 0), (1, 16, 0), "fix: avoid a crash", "minor", 1),
+            ("minor with explicit milestone", (1, 15, 0), (1, 16, 0), "fix: stabilization\n\nVersion-Bump: minor", "minor", 0),
             ("major with breaking", (1, 15, 0), (2, 0, 0), "feat!: new ABI", "major", 0),
             ("major with feature only", (1, 15, 0), (2, 0, 0), "feat: new module", "major", 1),
             ("no change", (1, 15, 0), (1, 15, 0), "fix: no release", "none", 1),
