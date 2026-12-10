@@ -1102,6 +1102,7 @@ h2 { max-width: 17ch; margin-bottom: 1.1rem; font-size: clamp(2rem, 4vw, 3.5rem)
   border: 1px solid rgba(126, 145, 255, 0.22);
   border-radius: 50%;
 }
+.uvp-wordmark-img { position: relative; z-index: 1; width: 76px; height: 76px; object-fit: contain; margin-bottom: 0.2rem; }
 .uvp-wordmark { position: relative; z-index: 1; background: var(--gradient); -webkit-background-clip: text; background-clip: text; color: transparent; font-family: var(--font-mono); font-size: 2.6rem; font-weight: 800; letter-spacing: -0.08em; }
 .uvp-caption { position: relative; z-index: 1; color: var(--muted-2); font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.05em; }
 .uvp-status { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.28rem 0.5rem; border: 1px solid rgba(110, 231, 168, 0.35); border-radius: 5px; color: var(--green); font-family: var(--font-mono); font-size: 0.58rem; }
