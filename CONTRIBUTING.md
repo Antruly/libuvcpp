@@ -7,11 +7,11 @@ sharp edge lives in the linked pages, not here.
 | I want to… | Read |
 |---|---|
 | get it building and testing | this page |
-| understand a build switch, or set up another configuration | [`doc/build-guide.md`](doc/build-guide.md) |
-| add or run a test, or find out what a script in `tests/tools/` does | [`doc/testing-guide.md`](doc/testing-guide.md) |
-| cut a release | [`doc/release-process.md`](doc/release-process.md) |
-| fix or extend CI | [`doc/ci-guide.md`](doc/ci-guide.md) |
-| measure throughput on this machine | [`doc/benchmark-rig.md`](doc/benchmark-rig.md) |
+| understand a build switch, or set up another configuration | [`docs/build-guide.md`](docs/build-guide.md) |
+| add or run a test, or find out what a script in `tests/tools/` does | [`docs/testing-guide.md`](docs/testing-guide.md) |
+| cut a release | [`docs/release-process.md`](docs/release-process.md) |
+| fix or extend CI | [`docs/ci-guide.md`](docs/ci-guide.md) |
+| measure throughput on this machine | [`docs/benchmark-rig.md`](docs/benchmark-rig.md) |
 | use the library, not develop it | [`README.md`](README.md) / [`README.zh.md`](README.zh.md) |
 | report a security problem, or read the conduct rules | [`SECURITY.md`](SECURITY.md) / [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) |
 
@@ -27,7 +27,7 @@ Optional and **all off by default**: OpenSSL (`UVCPP_ENABLE_OPENSSL`), zlib
 (`UVCPP_ENABLE_ZLIB`), nghttp2 (`UVCPP_ENABLE_NGHTTP2`, which requires OpenSSL), and the
 web-app framework (`UVCPP_BUILD_WEBAPP`, which pulls llhttp and nlohmann/json through
 `FetchContent`). Nothing is auto-enabled by turning on a module that uses it — see
-[`doc/build-guide.md`](doc/build-guide.md#the-switches) for the full list and the coupling rules.
+[`docs/build-guide.md`](docs/build-guide.md#the-switches) for the full list and the coupling rules.
 
 ## Build and test
 
@@ -77,7 +77,7 @@ preset and pass the flags you want to a plain `cmake -S . -B <tree>`.
 
 Most configurations here are **not** presets. They are hand-made build trees — `build-webapp`,
 `build-ssl`, `build-nopool`, `build-h2` and a dozen more — one tree per feature combination.
-See [`doc/build-guide.md`](doc/build-guide.md#presets-and-build-trees).
+See [`docs/build-guide.md`](docs/build-guide.md#presets-and-build-trees).
 
 ### Re-configure after touching the version header
 
@@ -102,11 +102,11 @@ src/
   uvcpp.h      the aggregate public header
 tests/
   unit/        three consolidated unit-test executables
-  functional/  one executable per .cpp (see doc/testing-guide.md)
+  functional/  one executable per .cpp (see docs/testing-guide.md)
   expand/      memory pool tests
-  tools/       Python tooling — see doc/testing-guide.md for the index
+  tools/       Python tooling — see docs/testing-guide.md for the index
 examples/      runnable examples (webapp_demo)
-doc/           project documentation
+docs/           project documentation
 cmake/         CMake package config templates
 ```
 
@@ -182,7 +182,7 @@ them at once, rewriting line endings across the whole repository inside a single
 
 ### Where new documentation goes
 
-`doc/`, singular, as `.md`. **Not `docs/` and not `.txt`** — both are in `.gitignore`, so a
+`docs/`, singular, as `.md`. **Not `docs/` and not `.txt`** — both are in `.gitignore`, so a
 file placed there is silently untracked and never committed. `docs/` also holds local-only
 reference material (RFC texts, an early development plan) that is deliberately kept out of the
 repository; do not reference those paths from tracked documentation, because they will not
@@ -196,13 +196,13 @@ by hand:
 | `python tests/tools/check_docs.py` | The CMake option tables in both READMEs match the options the build actually defines, every relative link and repo path resolves, and no document is orphaned. |
 | `python tests/tools/check_doc_snippets.py --pkg <package dir>` | Every ```` ```cpp ```` and ```` ```c ```` block in a tracked document actually **compiles** against the packaged headers (C blocks with a C compiler). |
 | `python tests/tools/check_doc_lines.py` | Every `file:line` reference in a tracked document still resolves, still lands on a non-blank line, still points at the same content it did when the lockfile was written, and is not written in the extension-only shorthand (`<file>.cpp:123`). |
-| `python tests/tools/check_ci_layout.py` | `.github/workflows/` is exactly the four per-platform files, each file's jobs and feature-matrix entries match the table in `doc/ci-guide.md` **both ways**, and the CI badges in both READMEs point at files that exist. Adding or renaming a matrix entry without updating that table is red. |
+| `python tests/tools/check_ci_layout.py` | `.github/workflows/` is exactly the four per-platform files, each file's jobs and feature-matrix entries match the table in `docs/ci-guide.md` **both ways**, and the CI badges in both READMEs point at files that exist. Adding or renaming a matrix entry without updating that table is red. |
 
 They use the same three exit codes, which are worth reading carefully: `0` every criterion ran
 and passed, `1` a criterion ran and is **red**, and `3` a criterion's **premise was missing, so
 it never ran**. `3` is not a failure — a red criterion also outranks an unjudged one — so read
 the summary block rather than the exit code. See
-[`testing-guide.md`](doc/testing-guide.md#gate-exit-codes-3-is-not-a-failure) for why the
+[`testing-guide.md`](docs/testing-guide.md#gate-exit-codes-3-is-not-a-failure) for why the
 distinction is worth a convention.
 
 User-facing prose is **one page per module**, and that is where new module prose belongs —
@@ -211,22 +211,22 @@ mostly operates on, so a new module page is a page CI will compile:
 
 | Page | Module |
 |---|---|
-| [`doc/lowlevel-guide.md`](doc/lowlevel-guide.md) | the event loop, handles and requests (the foundation) |
-| [`doc/net-guide.md`](doc/net-guide.md) | TCP/UDP clients and servers |
-| [`doc/web-http-guide.md`](doc/web-http-guide.md) | the HTTP half of the web layer |
-| [`doc/web-ws-guide.md`](doc/web-ws-guide.md) | the WebSocket half of the web layer |
-| [`doc/webapp-guide.md`](doc/webapp-guide.md) | the web app framework |
-| [`doc/webapp-support-guide.md`](doc/webapp-support-guide.md) | the types under webapp the framework guide does not cover |
-| [`doc/ssl-guide.md`](doc/ssl-guide.md) | TLS context and per-connection wrapper |
-| [`doc/http2-guide.md`](doc/http2-guide.md) | the low-level HTTP/2 session and connection layers |
-| [`doc/expand-guide.md`](doc/expand-guide.md) | memory pool, page heap and span |
-| [`doc/json-guide.md`](doc/json-guide.md) | the application-layer JSON builder |
-| [`doc/json-reflect-guide.md`](doc/json-reflect-guide.md) | field-table JSON reflection (one macro, both directions) |
-| [`doc/wsdl-guide.md`](doc/wsdl-guide.md) | WSDL 1.1 document model and publishing |
-| [`doc/soap-guide.md`](doc/soap-guide.md) | SOAP envelopes and faults, dispatch from the WSDL binding, response and fault serialization |
+| [`docs/lowlevel-guide.md`](docs/lowlevel-guide.md) | the event loop, handles and requests (the foundation) |
+| [`docs/net-guide.md`](docs/net-guide.md) | TCP/UDP clients and servers |
+| [`docs/web-http-guide.md`](docs/web-http-guide.md) | the HTTP half of the web layer |
+| [`docs/web-ws-guide.md`](docs/web-ws-guide.md) | the WebSocket half of the web layer |
+| [`docs/webapp-guide.md`](docs/webapp-guide.md) | the web app framework |
+| [`docs/webapp-support-guide.md`](docs/webapp-support-guide.md) | the types under webapp the framework guide does not cover |
+| [`docs/ssl-guide.md`](docs/ssl-guide.md) | TLS context and per-connection wrapper |
+| [`docs/http2-guide.md`](docs/http2-guide.md) | the low-level HTTP/2 session and connection layers |
+| [`docs/expand-guide.md`](docs/expand-guide.md) | memory pool, page heap and span |
+| [`docs/json-guide.md`](docs/json-guide.md) | the application-layer JSON builder |
+| [`docs/json-reflect-guide.md`](docs/json-reflect-guide.md) | field-table JSON reflection (one macro, both directions) |
+| [`docs/wsdl-guide.md`](docs/wsdl-guide.md) | WSDL 1.1 document model and publishing |
+| [`docs/soap-guide.md`](docs/soap-guide.md) | SOAP envelopes and faults, dispatch from the WSDL binding, response and fault serialization |
 
-`doc/<module>/` subdirectories do not exist and should not be created: both gates scan
-`*.md` at the root plus `doc/*.md` **non-recursively**, so a page in a subdirectory is
+`docs/<module>/` subdirectories do not exist and should not be created: both gates scan
+`*.md` at the root plus `docs/*.md` **non-recursively**, so a page in a subdirectory is
 invisible to every criterion and, worse, reported by none of them.
 
 ### Code blocks in documentation
@@ -277,7 +277,7 @@ going unscanned, but write the qualified form.
 (`<file>.cpp:123`).** Both of the gate's citation regexes miss it — one requires a leading
 alphanumeric, the other's lookbehind rejects a `:` that follows a word character — so it was
 the one kind of citation no criterion could falsify and no lockfile entry covered. That is
-exactly where the rot collected: of the 22 in `doc/web-http-guide.md`, 17 were already
+exactly where the rot collected: of the 22 in `docs/web-http-guide.md`, 17 were already
 pointing at the wrong lines. Their line numbers had been frozen since the page was written
 while the files grew around them, and the paragraph nearest one of them named a different
 file than the one the shorthand actually meant. The gate reports each occurrence as red

@@ -23,7 +23,7 @@ CI 里的绝对 URL 没有任何门禁看得见。
 **v1.0.0 切不出来，这是事实不是缺陷**：它早于这套机制，`RELEASE.md` 里就没有它的小节，
 `workflow_dispatch` 重发它会退 1 并直说原因。（实测过：它连 GitHub Release 都没有，
 所以"切不出来"这件事并没有堵住任何真的重发路径 —— 其余五个 tag `v1.1.0`～`v1.5.0`
-都切得出，且逐个对着线上资产列表核过。）已知，记在 `doc/release-process.md` 的
+都切得出，且逐个对着线上资产列表核过。）已知，记在 `docs/release-process.md` 的
 「Known gaps」里。
 
 **tag 与版本头不符，只在版本头自称"发布版"时才判红。** 一开始写的是"不符就退 1"，
@@ -171,7 +171,7 @@ def version_mismatch_reason(header, is_release, version):
     if is_release:
         return ("tag 是 v%s，而 src/uvcpp/uvcpp_version.h 自称发布版 %s —— "
                 "打 tag 与翻版本头是同一件事的两半，别分开做"
-                "（见 doc/release-process.md）。演练用 --allow-version-mismatch"
+                "（见 docs/release-process.md）。演练用 --allow-version-mismatch"
                 % (version, header))
     return None
 

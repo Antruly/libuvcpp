@@ -40,7 +40,7 @@
  * ## 诚实边界：吞吐与常驻内存**不在这里**
  *
  * 相对 nlohmann 的解析吞吐与 DOM 常驻内存是**量出来的**，记在 `CHANGELOG.md`
- * 与 `doc/json-guide.md`；把压测数字写成断言，就是造一条会随机变红的门禁。
+ * 与 `docs/json-guide.md`；把压测数字写成断言，就是造一条会随机变红的门禁。
  *
  * ## 命名
  *
@@ -833,7 +833,7 @@ void group_bridge_vs_nlohmann() {
 
 void group_numbers() {
   // 形态是**量出来的**，不是推出来的：这张表每一条都是拿真实现（本轮改完之后的
-  // `uvcpp_json_write`）打印出来抄的，见 `doc/json-guide.md` §13 与本组末尾那条
+  // `uvcpp_json_write`）打印出来抄的，见 `docs/json-guide.md` §13 与本组末尾那条
   // "阈值"注释。yyjson 的浮点写器跟的是 **ECMAScript 的 Number::toString**
   // （`1e-6 ≤ |x| < 1e21` 走定点、其余走指数），与老写器（最短往返 + 能省就省）
   // 与 nlohmann（`%g` 一族的阈值）**都不是同一条线**。

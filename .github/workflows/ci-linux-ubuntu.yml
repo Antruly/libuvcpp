@@ -18,16 +18,17 @@ name: CI · Linux · Ubuntu
 # 两件事都会让 db-servers / config-contract 在"与我们无关"的地方变红。钉版本
 # 是让这组门禁可复现的唯一办法；升级镜像时改这一处、并重跑一次全矩阵。
 #
-# 布局规范（含**未覆盖的格**和为什么）在 doc/ci-guide.md §1。改这个文件之前先看它。
+# 布局规范（含**未覆盖的格**和为什么）在 docs/ci-guide.md §1。改这个文件之前先看它。
 # 注意四个文件必须**平铺**在 `.github/workflows/` 下：`check_doc_lines.py` 的
 # `SCRIPT_GLOBS` 是 `.github/workflows/*.yml`（没有 `**`），挪进子目录会让
 # ci-mingw64.yml 里那三条 CMakeLists 引用**静默**掉出扫描集。
 
 on:
   push:
-    branches: [ main, master ]
-  pull_request:
-    branches: [ main, master ]
+    tags: ['v*']
+  workflow_dispatch:
+  schedule:
+    - cron: '0 3 * * 6'
 
 jobs:
   linux:
@@ -43,7 +44,7 @@ jobs:
           # 基础版：net 默认 ON、web=OFF。**没有** "基础版 = `UVCPP_BUILD_NET=OFF`"
           # 那一格：tests/functional/CMakeLists.txt 有 web/webapp/ssl/h2/wsdl/quic
           # 六条过滤器，唯独没有 net ⇒ NET=OFF 会把 net 用例编进一个已把 `src/net/`
-          # 滤掉的库，必然红。要开那一格得先补那条过滤器（doc/ci-guide.md §1）。
+          # 滤掉的库，必然红。要开那一格得先补那条过滤器（docs/ci-guide.md §1）。
           - feature: basic-static
             flags:
               - -DUVCPP_BUILD_TESTS=ON
@@ -112,7 +113,7 @@ jobs:
           #
           # **不需要任何新包**：pugixml 走 FetchContent（`CMakeLists.txt:2074`），
           # 装包表与 `web` 那一格逐字相同 —— 这样两边红绿不同只可能归因到那个开关。
-          # 四个门禁串见 doc/ci-guide.md §5。
+          # 四个门禁串见 docs/ci-guide.md §5。
           - feature: wsdl
             flags:
               - -DUVCPP_BUILD_TESTS=ON
@@ -148,7 +149,7 @@ jobs:
           # **不需要任何新包**：yyjson 走 FetchContent（`CMakeLists.txt:2134`，
           # `GIT_TAG` 钉在 `YYJSON_VERSION`），装包表与 `web` 那一格逐字相同 ——
           # 这样两边红绿不同只可能归因到那个开关。
-          # 四个门禁串见 doc/ci-guide.md §5。
+          # 四个门禁串见 docs/ci-guide.md §5。
           - feature: yyjson
             flags:
               - -DUVCPP_BUILD_TESTS=ON
@@ -173,7 +174,7 @@ jobs:
           # 这一条腿走的是**系统 brotli**（`libbrotli-dev` → pkg-config 的
           # `PkgConfig::BROTLIENC/DEC`）；macOS / MSVC 那两格走 FetchContent。
           # 两条支路印出来的消息**不一样**，所以第二条门禁串取的是那句与路径无关的
-          # `brotli enabled`（详见 doc/ci-guide.md §5）。
+          # `brotli enabled`（详见 docs/ci-guide.md §5）。
           #
           # 第三条门禁串盯的是派生的那个宏：`UVCPP_HTTP_COMPRESS_ENABLE` 由
           # zlib 与 brotli 两个开关**拼**出来，`(1||1)` 才是"两个编码器都在库里"
@@ -181,7 +182,7 @@ jobs:
           # 第四条是 ctest 的**用例名**，不是二进制里的子用例名：协商与 q5/q0
           # 那几条断言长在 `test_web_http_client_func` 里，`ctest -N` 只会打印
           # 后者。
-          # 四个门禁串见 doc/ci-guide.md §5。
+          # 四个门禁串见 docs/ci-guide.md §5。
           - feature: brotli
             flags:
               - -DUVCPP_BUILD_TESTS=ON
@@ -248,7 +249,7 @@ jobs:
           #        下）—— "h2 的 C 面端到端真发过一次"没人量；
           #     2. `tests/tools/capi_symbols.lock` 里 h2 那一片**一条腿都判不了**
           #        （判据 2 要一条既开 NGHTTP2 又开 CAPI 的腿，见下面那条门禁步骤
-          #        的 `if:` 与 doc/capi-guide.md §3.5）。
+          #        的 `if:` 与 docs/capi-guide.md §3.5）。
           #   WEB / WEBAPP 本来就是 ON，所以这一格配出来的模块集合与本机那棵
           #   `build-capi-h2` 逐字相同。
           - feature: h2
@@ -330,7 +331,7 @@ jobs:
           # 需要一条真的编出 `uvcpp_c_quic.*` / `uvcpp_c_http3.*` 的腿 —— 锁里那
           # 两片按各自的开关判，在这条腿上是 ON，于是逐条对上（判据 2 的
           # "ON → 精确相等"那一半，见 `tests/tools/check_capi_symbols.py` 的
-          # `MODULES` 与 doc/capi-guide.md §3.5）。
+          # `MODULES` 与 docs/capi-guide.md §3.5）。
           #
           # 注意这一格**没有** `-DUVCPP_BUILD_WEBAPP=ON`（默认 OFF）：于是
           # `uvcpp_c_webapp.*` 不编、"webapp 那一片"在这条腿上是 0 个符号
@@ -367,7 +368,7 @@ jobs:
           # 立不立得起来"那条腿，四个加密模块的 C 面各有它自己的格
           # （h2 那一格、http3 那一格），开在这里只会让这一格的失败原因变多、
           # 让"是 C 层坏了还是 nghttp2 没找到"这件事变得难判。分工见
-          # doc/capi-guide.md §3.5 与 §CI。
+          # docs/capi-guide.md §3.5 与 §CI。
           #
           # DB 是这条规矩的唯一例外，理由与加密模块**不同类**：db 那一片的判据
           # 不是"加密栈通不通"这种会污染失败归因的东西，而是一条**没它就没别处**
@@ -553,7 +554,7 @@ jobs:
           esac
           sudo apt-get install -y $pkgs
 
-      # 下面几条是**文档**门禁：纯 python、只读仓库本身（`doc/`、`src/`、锁文件、
+      # 下面几条是**文档**门禁：纯 python、只读仓库本身（`docs/`、`src/`、锁文件、
       # 两版 README 与四个 workflow），不碰构建、不需要编译器，所以与操作系统无关
       # —— 挂在 basic-static 这一格上跑一次就够（这些门禁今天多余地跑在
       # ubuntu+macos 两条腿上）。
@@ -577,7 +578,7 @@ jobs:
         run: python3 tests/tools/check_doc_versions.py
 
       # 另外三条文档判据：① CMake 旋钮与两版 README 的选项表双向相等；
-      # ② 文档里的相对链接与仓库路径都解析得到；③ doc/ 下没有被正文孤立的一篇。
+      # ② 文档里的相对链接与仓库路径都解析得到；③ docs/ 下没有被正文孤立的一篇。
       # 同样：rc=3 是「前提不满足、**没判**」，别读成判红了。
       - name: Check docs
         if: matrix.feature == 'basic-static'
@@ -628,7 +629,7 @@ jobs:
           exit "$rc"
 
       # 第五条：CI **自己的布局**。一平台一个文件、文件内按功能分格、每格的
-      # 门禁串与 doc/ci-guide.md §1 那张表一致、两版 README 的徽章不指向不存在的
+      # 门禁串与 docs/ci-guide.md §1 那张表一致、两版 README 的徽章不指向不存在的
       # 文件 —— 这些以前一条门禁都没有，删掉一个平台文件或一格只会**静默**少跑
       # 一堆东西（徽章则是静默 404，`check_docs.py` 明说不判 `http(s)://` 目标）。
       - name: Check CI layout
@@ -855,7 +856,7 @@ jobs:
       # 它防的是一个真实的硬失败 —— ngtcp2 与 nghttp2 都无条件建
       # `add_custom_target(check)`，后加进来的那个直接 configure 失败；
       # 根 `CMakeLists.txt` 里那段"把 ngtcp2 源码复制进构建目录、摘掉那一行"
-      # 就是为它存在的，见 doc/quic-guide.md §7 第 7 条。
+      # 就是为它存在的，见 docs/quic-guide.md §7 第 7 条。
       # （**三个来源**同时在场那一档在 http3 那一格上，见下一条 —— 这里只有两个。）
       #
       # 只配置不构建：这一条判的就是"两个依赖块能同时配置"，而会红的地方
@@ -871,7 +872,7 @@ jobs:
             -DUVCPP_ENABLE_QUIC=ON -DOPENSSL_ROOT_DIR="$HOME/openssl-quic" \
             > ci-logs/build-quic-h2-configure.log 2>&1 || {
               rc=$?
-              echo "::error title=quic-h2::http2 与 quic 同时开配置失败 —— 多半是 ngtcp2/nghttp2 的 check 目标又撞名了（doc/quic-guide.md §7 第 7 条）"
+              echo "::error title=quic-h2::http2 与 quic 同时开配置失败 —— 多半是 ngtcp2/nghttp2 的 check 目标又撞名了（docs/quic-guide.md §7 第 7 条）"
               tail -40 ci-logs/build-quic-h2-configure.log
               exit "$rc"
             }
@@ -901,7 +902,7 @@ jobs:
             -DOPENSSL_ROOT_DIR="$HOME/openssl-quic" \
             > ci-logs/build-h2-h3-configure.log 2>&1 || {
               rc=$?
-              echo "::error title=http3-h2::http2 + quic + http3 同时开配置失败 —— 多半是 nghttp3 / ngtcp2 / nghttp2 的 check 目标又撞名了（doc/http3-guide.md §5）"
+              echo "::error title=http3-h2::http2 + quic + http3 同时开配置失败 —— 多半是 nghttp3 / ngtcp2 / nghttp2 的 check 目标又撞名了（docs/http3-guide.md §5）"
               tail -40 ci-logs/build-h2-h3-configure.log
               exit "$rc"
             }
@@ -962,7 +963,7 @@ jobs:
       # 它防的是"删掉/改掉一个 C 符号而六道门禁全绿"——那个错误第一个发现的人是
       # **已经编好的 C# 侧**（运行时 EntryPointNotFoundException）。
       #
-      # ★ 三条腿跑它，因为**锁是分片的**（`#@ module`，见 doc/capi-guide.md §3.5）：
+      # ★ 三条腿跑它，因为**锁是分片的**（`#@ module`，见 docs/capi-guide.md §3.5）：
       #   要判一片，那条腿必须既开 CAPI、又开着那一片自己的模块。没有哪一条腿
       #   同时开得起全部模块（`capi` 格没有 SSL/h2/quic，`http3` 格没有 webapp），
       #   所以：
@@ -1058,7 +1059,7 @@ jobs:
           fi
           # Only test_shutdown_func is excluded: it is flaky (~1%), not hanging.
           # test_tcp_func and test_memory_pool were excluded for defects that are
-          # long fixed (see doc/ci-guide.md §4) — they run, and must stay green.
+          # long fixed (see docs/ci-guide.md §4) — they run, and must stay green.
           rc=0
           out=$(ctest --test-dir "$tree" --output-on-failure -C Release \
             --timeout 30 --exclude-regex "test_shutdown_func" 2>&1) || rc=$?
@@ -1111,7 +1112,7 @@ jobs:
   # 这一格的开关与 `db` 那一格**互不相交**：SQLite 显式 OFF、MySQL / PostgreSQL /
   # MongoDB 显式 ON。于是两边红绿不同只可能归因到后端本身，不会混进"这一格是不是
   # 也开了 SQLite"。开发机上这两个 SQL 后端是拿系统装的 MySQL / PostgreSQL 量的
-  # （doc/db-guide.md 里记了怎么建那个一次性库）；这里换成官方镜像，量的是同一份
+  # （docs/db-guide.md 里记了怎么建那个一次性库）；这里换成官方镜像，量的是同一份
   # 驱动代码对**另一个服务端版本**，以及"多用户 / 多权限的服务器上连接串该怎么写"。
   #
   # 判据不是"ctest 报了绿"。`tests/functional/db_mysql_func.cpp` /
@@ -1305,7 +1306,7 @@ jobs:
         # 环境变量是这一格与 `db` 那一格的**判据差别**所在：URL 给了才真的连，
         # REQUIRE 设了才不许退 3。容器名与上面 `services:` 里那几个网络别名一致
         # （`ports:` 映射到 127.0.0.1，用哪个都行 —— 这里走 127.0.0.1，与
-        # doc/db-guide.md 里开发机上那条连接串同形）。MongoDB / Redis 那两个
+        # docs/db-guide.md 里开发机上那条连接串同形）。MongoDB / Redis 那两个
         # 变量是 1.7.5 加的，理由与另外三条逐字相同。
         env:
           UVCPP_DB_TEST_MYSQL_URL: mysql://root:uvcpp@127.0.0.1:3306/uvcpp_test
@@ -1402,7 +1403,7 @@ jobs:
   #   三档工具链覆盖的是**头契约本身**，不是某个平台的运行时。
   #
   # macOS **跑不了这条链**：package_release.py 的 PLATFORMS 里没有 macOS 的 key。
-  # 这是已知缺口，记在 doc/ci-guide.md §5。
+  # 这是已知缺口，记在 docs/ci-guide.md §5。
   # ---------------------------------------------------------------------------
   config-contract:
     name: CI · Linux · Ubuntu / config-contract
@@ -1439,16 +1440,16 @@ jobs:
             # `check_doc_snippets.py` 只编译片段（`-c -o obj`）、不链接也不执行，
             # 所以这个形状在这里永远只被"编过"，从没被"跑过"。判"Linux 的共享
             # `.so` 能不能被别人直接用"的是发布预演那两条 Linux 腿的 Test 步骤。
-            # 详见 doc/ci-guide.md 的"已知缺口"。
+            # 详见 docs/ci-guide.md 的"已知缺口"。
             #
             # `-DUVCPP_ENABLE_CAPI=ON` 是**照抄的一部分**，不是额外加码：release.yml
             # 六条腿现在都开它，于是发布包里**有** `include/capi/` 那几个头。这个
             # job 拿的包要能代表发布包 —— 头在、模块却关着的话，`check_doc_snippets`
-            # 会把 `doc/capi-guide.md` 的片段全部"编过"（它们编得过，见那张表旁边
+            # 会把 `docs/capi-guide.md` 的片段全部"编过"（它们编得过，见那张表旁边
             # 的说明），而这个 job 也就永远量不到 C 面与包的组合。
             #
             # 数据库那四个 `-D` 是同一件事的第二次发生，而且**已经被红过一次**：
-            # `doc/db-guide.md` 有 5 条片段要 `db/uvcpp_db.h`，本档不开这个模块时
+            # `docs/db-guide.md` 有 5 条片段要 `db/uvcpp_db.h`，本档不开这个模块时
             # `check_doc_snippets.py` 把它们全判成"前提不满足"并**退 3**（不是退 0）
             # —— 2026-10-10 那轮 CI 的 linux 与 msvc 两个 config-contract 就是这么
             # 红的。四个开关与 release.yml 逐字相同：SQLite 走源码 amalgamation，

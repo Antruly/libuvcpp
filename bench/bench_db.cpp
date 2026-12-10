@@ -147,7 +147,7 @@ std::string ddl_create(kind k) {
 /// `dialect::ph()` 存在的理由。这里照抄同一条规矩；第 1 次拿 `?` 打 PG 时它报的
 /// 是 `syntax error at end of input`。
 ///
-/// （这一处早先与 `src/db/uvcpp_db_params.h`、`doc/db-guide.md` §5 里那句"PG 侧
+/// （这一处早先与 `src/db/uvcpp_db_params.h`、`docs/db-guide.md` §5 里那句"PG 侧
 /// 本模块自己转成 `$1..$n`"对不上 —— 是这支量具撞出来的。**已经收敛**：那两处
 /// 改成跟实现一致，`db_suite.h` 也加了 `test_placeholder_dialect()` 钉住
 /// "错的写法必须红"。另注：SQLite 把 `$1` 当**命名**参数收下，所以**光测 SQLite

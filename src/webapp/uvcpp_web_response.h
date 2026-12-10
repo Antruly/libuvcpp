@@ -513,7 +513,7 @@ class UVCPP_API uvcpp_web_response {
    *    另一份报文。
    *  - **响应体为空时也照发**：h2 是只发两段头（Trailers-Only，HEADERS 之后
    *    直接是尾随块，中间没有 DATA）；h1 是一个 `0\r\n` 终止块带字段。这正是
-   *    gRPC 失败路径的形状（不过 gRPC 模块本身仍只接 h2，见 `doc/grpc-guide.md`）。
+   *    gRPC 失败路径的形状（不过 gRPC 模块本身仍只接 h2，见 `docs/grpc-guide.md`）。
    *  - **带尾随头的响应不经过 HTTP 层的压缩。** gRPC 有自己的 `grpc-encoding`，
    *    HTTP 层再压一遍，对端按 gRPC 的规矩解不开；而尾随块本身在压缩之后
    *    还要重算长度，两件事纠缠在一起没有收益。

@@ -11,7 +11,7 @@
 （`EntryPointNotFoundException`，运行时，不是编译期）。
 
 锁文件 `tests/tools/capi_symbols.lock` 是**写下来的承诺**：这批符号属于
-`UVCPP_C_ABI_VERSION` 那一条线，删一个就要 +1（见 `doc/capi-guide.md` §ABI 契约）。
+`UVCPP_C_ABI_VERSION` 那一条线，删一个就要 +1（见 `docs/capi-guide.md` §ABI 契约）。
 门禁把"实际导出的"与"承诺过的"逐条对，两边都报。
 
 两条判据，前提不同
@@ -325,7 +325,7 @@ def write_lock(sections):
                  "# 缺面、是**这一片本来就不该有**。判据 2 按每片自己的开关逐片判：\n"
                  "# 开着 → 逐条相等；关着 → 一个都不许出现（并如实印「未判」）。\n"
                  "#\n"
-                 "# 删/改任何一个都要把 UVCPP_C_ABI_VERSION +1（见 doc/capi-guide.md\n"
+                 "# 删/改任何一个都要把 UVCPP_C_ABI_VERSION +1（见 docs/capi-guide.md\n"
                  "# 的 ABI 契约那节）。\n"
                  "# 共 %d 个，%d 片。\n"
                  % (len(flat(sections)),

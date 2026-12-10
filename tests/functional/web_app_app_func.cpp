@@ -972,7 +972,7 @@ void test_disconnect_mid_request() {
 // 是**默认可达**的组合 —— 在它下面压缩不可能发生，本段那些"真的压过"的断言
 // 必然失败。守卫包住**函数与它在用例表里的登记**，于是这一条在那个配置下
 // **根本不存在**，而不是"静默跳过"：语义与 `tests/functional/CMakeLists.txt:32-38`
-// 一致，CI 也有一条 `zlib-off` 的腿真的编这个组合（见 doc/ci-guide.md §1）。
+// 一致，CI 也有一条 `zlib-off` 的腿真的编这个组合（见 docs/ci-guide.md §1）。
 #if UVCPP_ZLIB_ENABLE
 void test_compression_wiring() {
   uvcpp_web_app app;

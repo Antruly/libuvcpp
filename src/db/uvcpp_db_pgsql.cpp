@@ -283,7 +283,7 @@ class pg_num_text {
 ///
 /// `numeric`（DECIMAL）是**唯一**会丢精度的：它有 128 位有效数字，而本模块
 /// 没有定点类型。整数形态的 numeric 走 int64，带小数点/指数的走 double ——
-/// 要精确的金额请把列建成 text（`doc/db-guide.md` 里写了）。
+/// 要精确的金额请把列建成 text（`docs/db-guide.md` 里写了）。
 uvcpp_db_value value_from_pg(unsigned int oid, const char* data, int len) {
   if (!data) return uvcpp_db_value();
   const size_t n = static_cast<size_t>(len < 0 ? 0 : len);
@@ -1039,7 +1039,7 @@ std::unique_ptr<uvcpp_db_driver> uvcpp_db_make_pgsql() {
 //     PQisBusy           收齐了没有
 //     PQgetResult        取一条结果（多语句会来好几条，最后一条算数，与 PQexec 一致）
 //
-// 为什么值得这么写（本机实测，`/tmp/adbrig`，见 `doc/benchmark.md` §4.24）：
+// 为什么值得这么写（本机实测，`/tmp/adbrig`，见 `docs/benchmark.md` §4.24）：
 // 走线程池时**每条在途查询各占一条工作线程**，池子只能按连接数定大小；而 256 条
 // 工作线程本身就把每请求 CPU 抬到 61.6 µs，同步下界是 31.2 µs。
 

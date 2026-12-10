@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./doc/assets/logo-horizontal-color-dark.png">
-    <img src="./doc/assets/logo-horizontal-color.png" alt="libuvcpp — 基于 libuv 的现代 C++11 封装库" width="760" height="292">
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/logo-horizontal-color-dark.png">
+    <img src="./docs/assets/logo-horizontal-color.png" alt="libuvcpp — 基于 libuv 的现代 C++11 封装库" width="760" height="292">
   </picture>
 </p>
 
@@ -134,15 +134,15 @@ sudo dnf install libuvcpp-devel
 
 ## 文档
 
-所有指南都在 [`doc/`](doc/)；指南里的代码示例由 CI 编译。
+所有指南都在 [`docs/`](docs/)。生成后的开发者文档站见 **<https://antruly.github.io/libuvcpp/guide/>**；指南里的代码示例由 CI 编译。
 
-**入门** — [底层事件循环](doc/lowlevel-guide.md) · [TCP/UDP](doc/net-guide.md) · [HTTP](doc/web-http-guide.md) · [WebSocket](doc/web-ws-guide.md) · [Web 应用](doc/webapp-guide.md) · [Web 应用支撑类型](doc/webapp-support-guide.md) · [TLS](doc/ssl-guide.md)
+**入门** — [底层事件循环](docs/lowlevel-guide.md) · [TCP/UDP](docs/net-guide.md) · [HTTP](docs/web-http-guide.md) · [WebSocket](docs/web-ws-guide.md) · [Web 应用](docs/webapp-guide.md) · [Web 应用支撑类型](docs/webapp-support-guide.md) · [TLS](docs/ssl-guide.md)
 
-**协议与互操作** — [HTTP/2](doc/http2-guide.md) · [HTTP/2 状态](doc/http2-status.md) · [QUIC](doc/quic-guide.md) · [HTTP/3](doc/http3-guide.md) · [gRPC](doc/grpc-guide.md) · [WSDL](doc/wsdl-guide.md) · [SOAP](doc/soap-guide.md) · [SOCKS5](doc/socks5-guide.md) · [C ABI](doc/capi-guide.md)
+**协议与互操作** — [HTTP/2](docs/http2-guide.md) · [HTTP/2 状态](docs/http2-status.md) · [QUIC](docs/quic-guide.md) · [HTTP/3](docs/http3-guide.md) · [gRPC](docs/grpc-guide.md) · [WSDL](docs/wsdl-guide.md) · [SOAP](docs/soap-guide.md) · [SOCKS5](docs/socks5-guide.md) · [C ABI](docs/capi-guide.md)
 
-**数据** — [数据库](doc/db-guide.md) · [驱动策略](doc/db-driver-policy.md) · [ORM](doc/orm-guide.md) · [MongoDB](doc/mongodb-guide.md) · [Redis](doc/redis-guide.md) · [JSON](doc/json-guide.md) · [JSON 反射](doc/json-reflect-guide.md) · [内存池](doc/expand-guide.md)
+**数据** — [数据库](docs/db-guide.md) · [驱动策略](docs/db-driver-policy.md) · [ORM](docs/orm-guide.md) · [MongoDB](docs/mongodb-guide.md) · [Redis](docs/redis-guide.md) · [JSON](docs/json-guide.md) · [JSON 反射](docs/json-reflect-guide.md) · [内存池](docs/expand-guide.md)
 
-**构建与运维** — [构建](doc/build-guide.md) · [兼容性](doc/compatibility.md) · [测试](doc/testing-guide.md) · [CI](doc/ci-guide.md) · [发布流程](doc/release-process.md) · [基准](doc/benchmark.md) · [基准环境](doc/benchmark-rig.md) · [多循环设计](doc/multiloop-design.md) · [多进程设计](doc/worker-process-design.md)
+**构建与运维** — [构建](docs/build-guide.md) · [兼容性](docs/compatibility.md) · [测试](docs/testing-guide.md) · [CI](docs/ci-guide.md) · [发布流程](docs/release-process.md) · [基准](docs/benchmark.md) · [基准环境](docs/benchmark-rig.md) · [多循环设计](docs/multiloop-design.md) · [多进程设计](docs/worker-process-design.md)
 
 ## 环境要求
 
@@ -171,7 +171,7 @@ ctest --test-dir build --output-on-failure
 | Web 应用 | `-DUVCPP_BUILD_WEB=ON -DUVCPP_BUILD_WEBAPP=ON` |
 | SQL + ORM | `-DUVCPP_ENABLE_DB=ON -DUVCPP_BUILD_ORM=ON` |
 
-完整依赖矩阵与 QUIC 的 OpenSSL 3.2 要求见 [`doc/build-guide.md`](doc/build-guide.md)。
+完整依赖矩阵与 QUIC 的 OpenSSL 3.2 要求见 [`docs/build-guide.md`](docs/build-guide.md)。
 
 ### CMake 选项
 
@@ -225,7 +225,7 @@ ctest --test-dir build --output-on-failure
 | `UVCPP_TRY_WRITE_MIN_BYTES` | `32768` | 尝试 uv_try_write 的最小负载 |
 | `UVCPP_ENABLE_UDP_GSO` | `Windows + QUIC 时 ON` | Windows UDP 分段卸载 |
 
-以上选项适用于 v1.15.0；完整说明与相互依赖见 [`doc/build-guide.md`](doc/build-guide.md)。
+以上选项适用于 v1.15.0；完整说明与相互依赖见 [`docs/build-guide.md`](docs/build-guide.md)。
 
 ## 测试
 
@@ -236,7 +236,7 @@ ctest --test-dir build --output-on-failure
 ctest --test-dir build -R 'web_|db_|orm' --output-on-failure
 ```
 
-跳过的模块不等于通过。退出码约定、测试框架细节和可选的 PageHeap 门禁见 [`doc/testing-guide.md`](doc/testing-guide.md)。
+跳过的模块不等于通过。退出码约定、测试框架细节和可选的 PageHeap 门禁见 [`docs/testing-guide.md`](docs/testing-guide.md)。
 
 ## 贡献
 

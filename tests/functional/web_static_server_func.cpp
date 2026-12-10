@@ -1277,7 +1277,7 @@ static bool test_stale_connection_crosstalk() {
  * 它们全是单循环。
  *
  * **判据不去数"多少条循环各处理了多少请求"**：那是统计判据（与
- * `tcp_multiloop_func.cpp` 第 1 条同一个立场，文档 `doc/multiloop-design.md`
+ * `tcp_multiloop_func.cpp` 第 1 条同一个立场，文档 `docs/multiloop-design.md`
  * §6）。这里要的是"并发下数据不错、不崩"，所以判据是逐条比 body/状态码。
  *
  * 负载里**必须有走线程池的那条路**（`big.bin` 的首次读盘 ⇒ `load_async` ⇒

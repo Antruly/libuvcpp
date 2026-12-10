@@ -687,7 +687,7 @@ void uvcpp_tcp_server::accept_and_handoff(uvcpp_stream* s) {
 
   // 取出去了就**立刻**关掉自己这份。这不是优化：Windows 上重复句柄的 FIN 只在
   // **最后一个**句柄关闭时才发出去，拖着不关会让对端一直等不到关闭
-  // （`doc/worker-process-design.md` §9.7 实测把吞吐打到 63 连接/s）。
+  // （`docs/worker-process-design.md` §9.7 实测把吞吐打到 63 连接/s）。
   delete tmp;
 
   // 显式轮转：第 i 条连接必然落到 1 + (i % (n-1)) 号。确定性的，不偶发。

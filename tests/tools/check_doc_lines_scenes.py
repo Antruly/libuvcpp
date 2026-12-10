@@ -158,14 +158,14 @@ CMAKE_NAME = "CMake" + "Lists" + ".txt"
 
 def write_tree(root, src, doc, cmake=None):
     os.makedirs(os.path.join(root, "src", "m"), exist_ok=True)
-    os.makedirs(os.path.join(root, "doc"), exist_ok=True)
+    os.makedirs(os.path.join(root, "docs"), exist_ok=True)
     # 锁文件写在 `<root>/tests/tools/` 下 —— 目录不在的话 `--update` 会在
     # 写锁那一步 FileNotFoundError（而不是报一条像样的红），场景表会整表失去意义。
     os.makedirs(os.path.join(root, "tests", "tools"), exist_ok=True)
     with open(os.path.join(root, "src", "m", "f.cpp"), "w",
               encoding="utf-8", newline="\n") as f:
         f.write(src)
-    with open(os.path.join(root, "doc", "t.md"), "w",
+    with open(os.path.join(root, "docs", "t.md"), "w",
               encoding="utf-8", newline="\n") as f:
         f.write(doc)
     # 只有 S10/S11 需要根 `CMakeLists.txt`（那两格才引用它）。不写的时候连文件都

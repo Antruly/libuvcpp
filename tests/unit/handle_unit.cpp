@@ -34,7 +34,7 @@ using namespace uvcpp;
 // `handle_queue` 上的一个节点。`memcpy` 一个**活着的**它，既得不到合法句柄，
 // 也分不出该由谁来还那块内存 —— 不还就是纯泄漏（改动前的实况），还了则会走
 // `uv_close`，顺着**源句柄邻居**的地址把**还活着的源句柄**从它自己的队列上摘掉。
-// 整段推理见 doc/lowlevel-guide.md §10。
+// 整段推理见 docs/lowlevel-guide.md §10。
 //
 // 这两条在改动前的树上是**编译失败**的（基类当时还是可拷贝的），所以判据有牙。
 #define UVCPP_ASSERT_NOT_COPYABLE(T)                   \
