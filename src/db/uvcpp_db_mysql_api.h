@@ -102,7 +102,9 @@ namespace db_detail {
   X(mysql_stmt_prepare)            \
   X(mysql_stmt_result_metadata)    \
   X(mysql_stmt_store_result)       \
-  X(mysql_store_result)
+  X(mysql_store_result)            \
+  X(mysql_next_result)             \
+  X(mysql_more_results)
 
 /// 函数表。成员名 = 符号名；类型一律 `decltype(&::符号)`，**不手抄函数签名** ——
 /// 手抄的签名在 `STDCALL`（Windows 32 位下 mysql.h 会给这些声明加上调用约定）
