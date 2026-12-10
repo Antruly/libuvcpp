@@ -3084,10 +3084,10 @@ HTTP/2 在 <a href="../http2-guide/">HTTP/2 低层指南</a>。</p>
 </tbody>
 </table>
 <p>两行"响应压缩"是<strong>同一个块的两个来源</strong>：压缩器的总开关是
-<code>UVCPP_HTTP_COMPRESS_ENABLE</code>，它由那两个宏<strong>或</strong>出来（<code>CMakeLists.txt:2494-2494</code>）——
+<code>UVCPP_HTTP_COMPRESS_ENABLE</code>，它由那两个宏<strong>或</strong>出来（<code>CMakeLists.txt:2495-2495</code>）——
 任一为 1 就有这个块，两个都为 0 才整块消失。三个"块"的开关都默认 OFF，brotli
 那条也是（<code>CMakeLists.txt:302-316</code> 那一组 <code>option()</code>，四个块开关默认全是 OFF）。编译进 <code>UVCPP_SRC_FILES</code> 的是
-<code>src/web/*.cpp</code> 全体（<code>CMakeLists.txt:2072-2072</code>），但每个 <code>.cpp</code> 里的功能块同样带宏。</p>
+<code>src/web/*.cpp</code> 全体（<code>CMakeLists.txt:2073-2073</code>），但每个 <code>.cpp</code> 里的功能块同样带宏。</p>
 <p><code>uvcpp_http_server</code> <strong>自己不碰 TLS</strong> —— 它没有任何 SSL API。要上 https 必须
 <code>get_tcp_server()-&gt;set_ssl_context(...)</code>，<strong>而且必须在 <code>listen()</code> 之前</strong>
 （<code>tests/functional/web_ssl_h2_client_func.cpp:186-186</code>）。握手超时归

@@ -2471,18 +2471,18 @@
 <li>打开方式：<code>-DUVCPP_ENABLE_HTTP3=ON</code>。<strong>默认 OFF</strong>（<code>CMakeLists.txt:173-173</code>），
   而且下面两种情况会被<strong>强制</strong>置 OFF 并打 warning，而不是留一个"能配置、链不上、
   跑不起来"的组合：</li>
-<li>没开 QUIC（<code>CMakeLists.txt:1271-1271</code>）—— HTTP/3 是 QUIC 之上的一条应用协议，
+<li>没开 QUIC（<code>CMakeLists.txt:1272-1272</code>）—— HTTP/3 是 QUIC 之上的一条应用协议，
      没有 QUIC 它没有字节可以跑在上面；</li>
-<li>没开 web 层（<code>CMakeLists.txt:1278-1278</code>）—— 这条传输的公开面就在
+<li>没开 web 层（<code>CMakeLists.txt:1279-1279</code>）—— 这条传输的公开面就在
      <code>uvcpp_http_client</code> / <code>uvcpp_http_server</code> 上，web 关掉时它没有使用者。</li>
 <li>包含方式：<code>&lt;http3/uvcpp_h3_common.h&gt;</code>、<code>&lt;http3/uvcpp_h3_connection.h&gt;</code>。
   私有的 <code>&lt;http3/uvcpp_h3_nghttp3.h&gt;</code> 与 <code>&lt;http3/uvcpp_h3_session.h&gt;</code> <strong>都不安装</strong>
-  （<code>CMakeLists.txt:4047-4047</code>）—— 理由见 <a href="#7-典型坑">§7</a> 第一条。</li>
+  （<code>CMakeLists.txt:4048-4048</code>）—— 理由见 <a href="#7-典型坑">§7</a> 第一条。</li>
 <li>两个公开头整段套在 <code>#if UVCPP_HTTP3_ENABLE</code> 里，web 层那边新加的
   <code>listen_quic()</code> / <code>set_http3_enabled()</code> 也是，所以<strong>不开关就一个名字都看不到</strong>。
   这与 <code>quic/</code>、<code>web/</code>、<code>ssl/</code>、<code>http2/</code>、<code>wsdl/</code> 同档。</li>
 <li>开关与依赖：nghttp3 走 FetchContent（<code>NGHTTP3_VERSION</code>，<code>CMakeLists.txt:371-371</code>），
-  静态链入 <code>nghttp3_static</code>（<code>CMakeLists.txt:3603-3603</code>）—— 详见
+  静态链入 <code>nghttp3_static</code>（<code>CMakeLists.txt:3604-3604</code>）—— 详见
   <a href="#5-cmake-接线与那条-check-撞名的坑">§5</a>。</li>
 </ul>
 <blockquote>
@@ -2922,13 +2922,13 @@ h3 取消一条流时必须把真实的应用错误码发出去，写死 0 会�
 <h2 id="5-cmake-check">5. CMake 接线与那条 <code>check</code> 撞名的坑<a class="headerlink" href="#5-cmake-check" title="Permanent link">&para;</a></h2>
 <ol>
 <li><code>option(UVCPP_ENABLE_HTTP3 ...)</code> 挨着 QUIC 那个（<code>CMakeLists.txt:173-173</code>），
-   <strong>默认 OFF</strong>；两条守卫（<code>CMakeLists.txt:1271-1271</code>、<code>CMakeLists.txt:1278-1278</code>）用普通变量 <code>set(... OFF)</code> 降级并出声 ——
+   <strong>默认 OFF</strong>；两条守卫（<code>CMakeLists.txt:1272-1272</code>、<code>CMakeLists.txt:1279-1279</code>）用普通变量 <code>set(... OFF)</code> 降级并出声 ——
    照 QUIC 那套。<strong>别只 grep <code>CMakeCache.txt</code></strong>：降级不是 cache 写，所以 cache 里
    仍然是 <code>UVCPP_ENABLE_HTTP3:BOOL=ON</code>，一个"被降级了"的配置和一个"真开了"的配置
    在 cache 那一层长得一模一样。配置成功的标志是这行 STATUS：</li>
 </ol>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>nghttp3 integrated (tag=v1.18.0, static)          # CMakeLists.txt:1945-1945
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>Including http3 module in build (nghttp3 v1.18.0) # CMakeLists.txt:2740-2740
+<div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>nghttp3 integrated (tag=v1.18.0, static)          # CMakeLists.txt:1946-1946
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>Including http3 module in build (nghttp3 v1.18.0) # CMakeLists.txt:2741-2741
 </span></code></pre></div>
 <ol>
 <li>
@@ -2960,19 +2960,19 @@ h3 取消一条流时必须把真实的应用错误码发出去，写死 0 会�
 <ol>
 <li>
 <p><strong>后置断言两条</strong>：<code>if(NOT TARGET nghttp3_static)</code> FATAL
-   （<code>CMakeLists.txt:2007-2007</code>；<strong>裸目标名，没有 ALIAS</strong>，别去猜
+   （<code>CMakeLists.txt:2008-2008</code>；<strong>裸目标名，没有 ALIAS</strong>，别去猜
    <code>nghttp3::nghttp3_static</code>），以及把 <code>POSITION_INDEPENDENT_CODE</code> 读回来断言
-   （<code>CMakeLists.txt:1736-1736</code>）—— 后者是"Linux 上 <code>libuvcpp.so</code> 链接失败"这件事的成因。</p>
+   （<code>CMakeLists.txt:1737-1737</code>）—— 后者是"Linux 上 <code>libuvcpp.so</code> 链接失败"这件事的成因。</p>
 </li>
 <li>
 <p><strong>三处编译定义同步</strong>：<code>cmake/uvcpp_config.h.in</code> 的 <code>UVCPP_HTTP3_ENABLE</code> 段、
    目录级 <code>add_compile_definitions</code>、PUBLIC <code>target_compile_definitions</code>，
-   外加 <code>_uvcpp_literal01(UVCPP_HTTP3_ENABLE UVCPP_ENABLE_HTTP3)</code>（<code>CMakeLists.txt:3120-3120</code>）。
+   外加 <code>_uvcpp_literal01(UVCPP_HTTP3_ENABLE UVCPP_ENABLE_HTTP3)</code>（<code>CMakeLists.txt:3121-3121</code>）。
    四处不一致会以 <code>#error</code> 或静默的 ABI 错配收场，<code>check_config_contract.py</code> 盯着
    其中一个方向。</p>
 </li>
 <li>
-<p><strong>链接是 PRIVATE</strong>（<code>CMakeLists.txt:3603-3603</code> 的 <code>$&lt;BUILD_INTERFACE:nghttp3_static&gt;</code>）：
+<p><strong>链接是 PRIVATE</strong>（<code>CMakeLists.txt:3604-3604</code> 的 <code>$&lt;BUILD_INTERFACE:nghttp3_static&gt;</code>）：
    nghttp3 的头路径不传播给使用者，所以<strong>功能测试不能</strong> <code>#include
    &lt;nghttp3/nghttp3.h&gt;</code>；想知道版本就用 <code>uvcpp_h3_connection::nghttp3_version()</code>
    （<code>src/http3/uvcpp_h3_connection.h:490-490</code>），它经公开头调用、链接期解析。</p>
@@ -3060,7 +3060,7 @@ h1 写泵、TCP 的 ALPN 列表与分支 —— <strong>全部不改</strong>。
 <li>
 <p><strong>别指望从公开 h3 头里看到 nghttp3。</strong> <code>&lt;nghttp3/nghttp3.h&gt;</code> 只出现在私有的
    <code>src/http3/uvcpp_h3_nghttp3.h</code> 里，而它和持有 nghttp3 句柄的
-   <code>src/http3/uvcpp_h3_session.h</code> <strong>两个都不安装</strong>（<code>CMakeLists.txt:4047-4047</code>）、打包
+   <code>src/http3/uvcpp_h3_session.h</code> <strong>两个都不安装</strong>（<code>CMakeLists.txt:4048-4048</code>）、打包
    也排除。理由与 quic 那一对逐字相同：一是使用者不该被逼着去配 nghttp3 的搜索
    路径才能 include 一个本库的头；二是 <code>uvcpp_h3_session.h</code> 的字段布局直接跟着
    nghttp3 的版本走 —— 一旦漏进公开面，那个版本就变成了本库的 ABI。这处排除与

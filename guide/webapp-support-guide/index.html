@@ -2757,7 +2757,7 @@
 <p><strong>这七个头里没有一个用 <code>UVCPP_WEBAPP_ENABLE</code> 守卫自己。</strong> 21 个 webapp 头
 里只有 <code>src/webapp/uvcpp_web_ws_client.h:52</code> 一处（<code>#endif</code> 在 <code>src/webapp/uvcpp_web_ws_client.h:438-438</code>）用了这个宏。
 所以"没开 webapp 却 include 了这七个头"是<strong>链接期失败</strong>（那几个 <code>.cpp</code> 没进构建，
-<code>CMakeLists.txt:2676-2677</code>），不是编译期被 <code>#if</code> 挡住。这与 <code>uvcpp_web_ws_client.h</code>
+<code>CMakeLists.txt:2677-2678</code>），不是编译期被 <code>#if</code> 挡住。这与 <code>uvcpp_web_ws_client.h</code>
 的做法不一致 —— 看上去是历史的，不是设计。</p>
 <p>头在包里的位置是平铺的 <code>include/webapp/</code>：</p>
 <div class="language-cpp highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;webapp/uvcpp_web_util.h&gt;</span>
