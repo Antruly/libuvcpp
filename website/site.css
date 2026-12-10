@@ -1060,3 +1060,53 @@ h2 { max-width: 17ch; margin-bottom: 1.1rem; font-size: clamp(2rem, 4vw, 3.5rem)
   transition: color 140ms ease, border-color 140ms ease, background 140ms ease;
 }
 .lang-toggle:hover { color: var(--text); border-color: var(--blue); background: rgba(126, 145, 255, 0.12); }
+
+/* Featured project card */
+.project-card--featured {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(180px, 0.6fr);
+  gap: 1.4rem;
+  margin-bottom: 0.9rem;
+  padding: 1.4rem 1.5rem;
+  border-color: rgba(126, 145, 255, 0.38);
+  background:
+    radial-gradient(circle at 84% 16%, rgba(126, 145, 255, 0.22), transparent 38%),
+    linear-gradient(135deg, rgba(74, 53, 150, 0.34), rgba(13, 23, 48, 0.86));
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.project-card--featured .project-feature-copy { min-width: 0; }
+.project-card--featured h3 { margin: 0 0 0.45rem; font-size: clamp(1.6rem, 2.5vw, 2.2rem); letter-spacing: -0.04em; }
+.project-card--featured p { max-width: 52ch; color: var(--muted); font-size: 0.86rem; line-height: 1.7; }
+.project-card--featured p + p { margin-top: 0.55rem; }
+.project-feature-art {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 0.55rem;
+  min-height: 150px;
+  padding: 1.1rem;
+  border: 1px solid rgba(158, 177, 220, 0.2);
+  border-radius: 14px;
+  background: rgba(6, 11, 24, 0.58);
+  overflow: hidden;
+}
+.project-feature-art::before {
+  content: "";
+  position: absolute;
+  right: -30%;
+  bottom: -45%;
+  width: 150%;
+  height: 120%;
+  border: 1px solid rgba(126, 145, 255, 0.22);
+  border-radius: 50%;
+}
+.uvp-wordmark { position: relative; z-index: 1; background: var(--gradient); -webkit-background-clip: text; background-clip: text; color: transparent; font-family: var(--font-mono); font-size: 2.6rem; font-weight: 800; letter-spacing: -0.08em; }
+.uvp-caption { position: relative; z-index: 1; color: var(--muted-2); font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.05em; }
+.uvp-status { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.28rem 0.5rem; border: 1px solid rgba(110, 231, 168, 0.35); border-radius: 5px; color: var(--green); font-family: var(--font-mono); font-size: 0.58rem; }
+.uvp-status i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; box-shadow: 0 0 10px currentColor; }
+@media screen and (max-width: 820px) {
+  .project-card--featured { grid-template-columns: 1fr; }
+  .project-feature-art { min-height: 120px; }
+}

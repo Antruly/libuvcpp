@@ -13,11 +13,11 @@
   <meta property="og:url" content="https://antruly.github.io/libuvcpp/">
   <meta property="og:image" content="https://antruly.github.io/libuvcpp/media/logo-color.png">
   <link rel="icon" href="media/logo-black.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="site.css?v=20261210e">
-  <script src="code-samples.js?v=20261210e" defer></script>
-  <script src="code-widget.js?v=20261210e" defer></script>
-  <script src="site-i18n.js?v=20261210e" defer></script>
-  <script src="site.js?v=20261210e" defer></script>
+  <link rel="stylesheet" href="site.css?v=20261210f">
+  <script src="code-samples.js?v=20261210f" defer></script>
+  <script src="code-widget.js?v=20261210f" defer></script>
+  <script src="site-i18n.js?v=20261210f" defer></script>
+  <script src="site.js?v=20261210f" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
@@ -325,28 +325,63 @@
       <div class="section-heading section-heading--row reveal">
         <div>
           <p class="eyebrow">Built with libuvcpp</p>
-          <h2 id="projects-title">从最小可运行示例开始。</h2>
+          <h2 id="projects-title">从 libuvcpp 生长出来的项目。</h2>
         </div>
-        <p class="heading-aside">这里列出仓库内可直接运行的参考项目。你的项目也可以出现在这里。</p>
+        <p class="heading-aside">真实的 NVR、ONVIF、调试、远程桌面和恢复工具。uvp 是把它们连接起来的 AI 原生工作流。</p>
       </div>
+      <a class="project-card project-card--featured reveal" href="https://antruly.github.io/uvp/" target="_blank" rel="noopener">
+        <div class="project-feature-copy">
+          <div class="project-top">
+            <span class="project-type">FLAGSHIP · AI-NATIVE TOOLCHAIN</span>
+            <span class="project-arrow"><svg aria-hidden="true"><use href="#i-arrow"></use></svg></span>
+          </div>
+          <h3>uvp</h3>
+          <p>描述一个 C++ Web 服务，得到能构建、能运行、能回答的普通 libuvcpp 代码——并且有证据，而不是猜测。</p>
+          <p>一个 CLI 和一个 MCP 共享 23 个工具契约。生成的项目就是 CMake + libuvcpp；离开 uvp，代码仍然是你的。</p>
+          <div class="project-tags"><span>MCP</span><span>CLI</span><span>7 templates</span><span>libuvcpp</span></div>
+        </div>
+        <div class="project-feature-art" aria-hidden="true">
+          <span class="uvp-wordmark">uvp</span>
+          <span class="uvp-caption">generate · build · verify</span>
+          <span class="uvp-status"><i></i> verified</span>
+        </div>
+      </a>
       <div class="project-grid">
-        <a class="project-card project-card--dark reveal" href="https://github.com/Antruly/libuvcpp/blob/master/examples/webapp_demo.cpp" target="_blank" rel="noopener">
-          <div class="project-top"><span class="project-type">REFERENCE APP</span><span class="project-arrow"><svg aria-hidden="true"><use href="#i-arrow"></use></svg></span></div>
-          <h3>webapp_demo</h3>
-          <p>路由、中间件、静态文件、异步 handler、WebSocket echo 和自校验客户端，全部在一个文件里。</p>
-          <div class="project-tags"><span>WebApp</span><span>WebSocket</span><span>HTTP</span></div>
+        <a class="project-card project-card--dark reveal" href="https://github.com/Antruly/uvnvr" target="_blank" rel="noopener">
+          <div class="project-top"><span class="project-type">NVR · ONVIF / RTSP</span><span class="project-arrow"><svg aria-hidden="true"><use href="#i-arrow"></use></svg></span></div>
+          <h3>uvnvr</h3>
+          <p>开源的软件 NVR：ONVIF/RTSP 接入、录像、回放、RTSP 转发；C++/libuvcpp 服务端与 Vue 3 控制台。</p>
+          <div class="project-tags"><span>C++</span><span>ONVIF</span><span>Vue 3</span></div>
         </a>
-        <a class="project-card reveal reveal--delay-1" href="https://github.com/Antruly/libuvcpp/blob/master/examples/orm_crud/main.cpp" target="_blank" rel="noopener">
-          <div class="project-top"><span class="project-type">REFERENCE APP</span><span class="project-arrow"><svg aria-hidden="true"><use href="#i-arrow"></use></svg></span></div>
-          <h3>orm_crud</h3>
-          <p>单表 ORM 的完整增删改查，带模型定义、SQL 生成和 SQLite 持久化。</p>
-          <div class="project-tags"><span>ORM</span><span>SQLite</span><span>C++11</span></div>
+        <a class="project-card reveal reveal--delay-1" href="https://github.com/Antruly/Desk2ONVIF" target="_blank" rel="noopener">
+          <div class="project-top"><span class="project-type">CAMERA · WINDOWS</span><span class="project-arrow"><svg aria-hidden="true"><use href="#i-arrow"></use></svg></span></div>
+          <h3>Desk2ONVIF</h3>
+          <p>把 Windows 桌面变成标准 ONVIF Profile S 网络摄像机：多通道、主/子双码流、音频、OSD，以及 Vue 控制台。</p>
+          <div class="project-tags"><span>ONVIF</span><span>Windows</span><span>Vue</span></div>
         </a>
-        <a class="project-card project-card--invite reveal reveal--delay-2" href="https://github.com/Antruly/libuvcpp/issues/new/choose" target="_blank" rel="noopener">
-          <div class="project-top"><span class="project-type">YOUR PROJECT</span><span class="project-arrow"><svg aria-hidden="true"><use href="#i-plus"></use></svg></span></div>
-          <h3>把你的项目放上来</h3>
-          <p>用 libuvcpp 构建了服务、工具或框架？开一个 issue 或在 Discussions 里告诉我们，我们会把它加入展示。</p>
-          <div class="project-tags"><span>community</span><span>showcase</span></div>
+        <a class="project-card reveal reveal--delay-2" href="https://github.com/Antruly/uvscope" target="_blank" rel="noopener">
+          <div class="project-top"><span class="project-type">DEBUG WORKBENCH</span><span class="project-arrow"><svg aria-hidden="true"><use href="#i-arrow"></use></svg></span></div>
+          <h3>uvscope</h3>
+          <p>基于 libuvcpp 的多协议 Web 调试工作台和网关，覆盖 HTTP、WebSocket、HTTP/2/3、SOCKS5、TLS 等协议。</p>
+          <div class="project-tags"><span>Gateway</span><span>HTTP/3</span><span>SOCKS5</span></div>
+        </a>
+        <a class="project-card reveal" href="https://github.com/Antruly/molink" target="_blank" rel="noopener">
+          <div class="project-top"><span class="project-type">REMOTE DESKTOP · CLIENT</span><span class="project-arrow"><svg aria-hidden="true"><use href="#i-arrow"></use></svg></span></div>
+          <h3>moLink</h3>
+          <p>Web-first 跨平台远程桌面：C++/libuvcpp 核心，加上原生 WebView shell，让控制端和被控端都能轻量运行。</p>
+          <div class="project-tags"><span>C++</span><span>WebView</span><span>Remote</span></div>
+        </a>
+        <a class="project-card reveal reveal--delay-1" href="https://github.com/Antruly/molink-server" target="_blank" rel="noopener">
+          <div class="project-top"><span class="project-type">REMOTE DESKTOP · SERVER</span><span class="project-arrow"><svg aria-hidden="true"><use href="#i-arrow"></use></svg></span></div>
+          <h3>moLink Server</h3>
+          <p>moLink 的设备目录与管理服务：SQLite/PostgreSQL、管理控制台、域组码，以及三平台安装包。</p>
+          <div class="project-tags"><span>Server</span><span>SQLite</span><span>PostgreSQL</span></div>
+        </a>
+        <a class="project-card reveal reveal--delay-2" href="https://github.com/Antruly/fsrec" target="_blank" rel="noopener">
+          <div class="project-top"><span class="project-type">DATA RECOVERY · WINDOWS</span><span class="project-arrow"><svg aria-hidden="true"><use href="#i-arrow"></use></svg></span></div>
+          <h3>fsrec</h3>
+          <p>不依赖第三方恢复引擎的 Windows 数据恢复工具：直接解析 NTFS / FAT / exFAT 结构，重建目录树并恢复文件。</p>
+          <div class="project-tags"><span>NTFS</span><span>FAT</span><span>exFAT</span></div>
         </a>
       </div>
     </section>
