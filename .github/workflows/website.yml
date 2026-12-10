@@ -35,9 +35,11 @@ jobs:
           cp website/packages.html /tmp/libuvcpp-pages/packages.html
           cp website/site.css /tmp/libuvcpp-pages/site.css
           cp website/site.js /tmp/libuvcpp-pages/site.js
+          cp website/code-samples.js /tmp/libuvcpp-pages/code-samples.js
+          cp website/code-widget.js /tmp/libuvcpp-pages/code-widget.js
           rm -rf /tmp/libuvcpp-pages/media
           cp -a website/media /tmp/libuvcpp-pages/media
-          git -C /tmp/libuvcpp-pages add index.html packages.html site.css site.js media
+          git -C /tmp/libuvcpp-pages add index.html packages.html site.css site.js code-samples.js code-widget.js media
           if git -C /tmp/libuvcpp-pages diff --cached --quiet; then
             echo "website output is unchanged"
             exit 0
