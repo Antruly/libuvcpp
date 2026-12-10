@@ -20,6 +20,11 @@ version: '{build}'
 image: Visual Studio 2015
 clone_depth: 1
 
+# Legacy Windows 7 kits are release artifacts. Do not spend an AppVeyor job on
+# every branch or pull request; the GitHub Actions development gate covers the
+# ordinary code path, and the tagged build is the one that ships these kits.
+skip_non_tags: true
+
 environment:
   matrix:
     - TOOLCHAIN: msvc
