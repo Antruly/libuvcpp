@@ -2006,6 +2006,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#version-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Version policy
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#trigger" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2242,6 +2253,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#version-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Version policy
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#trigger" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2412,6 +2434,43 @@ packages are verified, and what the process still does <strong>not</strong> chec
 <a href="https://github.com/Antruly/libuvcpp/blob/master/tests/tools/release_notes.py"><code>tests/tools/release_notes.py</code></a>, which emits a six-platform
 download table, the <code>## vX.Y.Z</code> section for that tag, and a pointer to <code>CHANGELOG.md</code>. This page
 is the procedure.</p>
+<h2 id="version-policy">Version policy<a class="headerlink" href="#version-policy" title="Permanent link">&para;</a></h2>
+<p>The version number describes the <strong>kind of change</strong>, not the size of the diff:</p>
+<table>
+<thead>
+<tr>
+<th>Bump</th>
+<th>Allowed content</th>
+<th>Examples</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>patch (<code>1.15.0</code> → <code>1.15.1</code>)</td>
+<td>fixes, performance, documentation, refactors, CI, packaging corrections</td>
+<td>the Win7 libuv pin fix</td>
+</tr>
+<tr>
+<td>minor (<code>1.15.x</code> → <code>1.16.0</code>)</td>
+<td>a new public capability/module, a milestone, or a deliberately large behaviour change</td>
+<td>a new protocol module</td>
+</tr>
+<tr>
+<td>major (<code>1.x</code> → <code>2.0.0</code>)</td>
+<td>a breaking API/ABI or package-layout change</td>
+<td>removing or renaming a public symbol</td>
+</tr>
+</tbody>
+</table>
+<p>"A lot of small fixes" is <strong>not</strong> a minor release. The 1.9 → 1.15 sequence is a concrete
+counter-example: most of those bumps added little or no new capability and should have been
+patch releases on the same minor line. Keep that line stable while it is being repaired and
+optimised.</p>
+<p>At publish time, <code>tests/tools/check_version_bump.py</code> compares the release tag with the nearest
+reachable <code>v*</code> tag. A patch range containing <code>feat:</code> fails; a minor range with no
+<code>feat:</code>/breaking evidence fails; a major range without <code>feat!:</code> or <code>BREAKING CHANGE:</code> fails.
+The same script runs its self-test in the development CI. The rule is evidence-based and fails
+closed: a missing previous tag means the policy is <strong>not judged</strong>, not silently passed.</p>
 <h2 id="trigger">Trigger<a class="headerlink" href="#trigger" title="Permanent link">&para;</a></h2>
 <p><code>.github/workflows/release.yml</code> runs on either:</p>
 <ul>
@@ -2849,7 +2908,7 @@ controls.</p>
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.0"}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.1"}</script>
     
     
       <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>

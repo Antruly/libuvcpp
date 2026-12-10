@@ -2543,7 +2543,7 @@
 </ul>
 <h3 id="14">1.4 依赖与产物<a class="headerlink" href="#14" title="Permanent link">&para;</a></h3>
 <p><code>nghttp2</code> 是<strong>唯一被强制静态</strong>的依赖：<code>uvcpp_nghttp2_configure()</code>
-（<code>CMakeLists.txt:787-787</code>，在 function 作用域里 <code>BUILD_STATIC_LIBS ON</code>）把一个
+（<code>CMakeLists.txt:921-921</code>，在 function 作用域里 <code>BUILD_STATIC_LIBS ON</code>）把一个
 静态 <code>nghttp2_static</code> 交给链接器。实测 <code>pe_imports()</code>：开了 h2 的 DLL 与没开的
 相比，非白名单依赖集合<strong>都是</strong> <code>llhttp.dll uv.dll zlib1.dll</code> —— 开 h2 不新增
 任何 DLL 依赖。</p>
@@ -2998,7 +2998,7 @@ NONE"的实现也能全绿；<strong>m3</strong> h1 不在头完成时记状态�
 <p><code>copy_test_dlls</code> 是 <code>add_custom_target(... ALL ...)</code>，命令全是
      <code>${CMAKE_COMMAND} -E copy_if_different</code>，<strong>一个 <code>pwsh</code> 都不沾</strong>，构建日志里
      "Copy uvcpp/libuv DLLs into test folders" 那行就是它。它确实会跑。真正
-     <code>0xc0000135</code> 满屏的根因是这张目标<strong>曾经没带 <code>ALL</code></strong>（见 <code>CMakeLists.txt:4226-4226</code>
+     <code>0xc0000135</code> 满屏的根因是这张目标<strong>曾经没带 <code>ALL</code></strong>（见 <code>CMakeLists.txt:4360-4360</code>
      的注释），与 <code>pwsh</code> 无关。</p>
 </li>
 <li>日志里那句 <code>'pwsh.exe' 不是内部或外部命令</code> 来自 <strong>vcpkg 的
@@ -3101,7 +3101,7 @@ NONE"的实现也能全绿；<strong>m3</strong> h1 不在头完成时记状态�
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.0"}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.1"}</script>
     
     
       <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>

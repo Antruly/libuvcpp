@@ -3200,7 +3200,7 @@ removed on 2026-09-17 after measuring them instead of trusting the label:</p>
 </tbody>
 </table>
 <p>Both had been exclusions for defects fixed long before. <code>test_memory_pool</code>'s is
-documented: it was a missing-DLL-copy bug (see <code>CMakeLists.txt:4118-4118</code>), fixed and
+documented: it was a missing-DLL-copy bug (see <code>CMakeLists.txt:4252-4252</code>), fixed and
 left in the exclude list anyway. <code>test_tcp_func</code>'s dual-loop teardown is most
 likely the <code>~uvcpp_tcp_server</code> fix, which is what removed the two <code>sleep_for</code>
 calls that were joining the worker thread — that is an inference from the
@@ -3360,7 +3360,7 @@ MSVC. MinGW and macOS are the gap (see §1).</p>
   entry at all and shipped two classes of defect (#35).</li>
 <li><strong>It is <code>web</code> plus one switch</strong>, exactly as <code>zlib-off</code> is <code>web</code> minus one, and its dep list
   is <strong>byte-identical to <code>web</code>'s</strong>. That is deliberate: <code>pugixml</code> is pulled by <code>FetchContent</code>
-  (<code>CMakeLists.txt:2206</code>, <code>GIT_TAG</code> pinned to <code>PUGIXML_VERSION</code>), not by a package manager, so
+  (<code>CMakeLists.txt:2340</code>, <code>GIT_TAG</code> pinned to <code>PUGIXML_VERSION</code>), not by a package manager, so
   there is nothing to install — and keeping the package set identical means a red/green
   difference between the two legs can only be attributed to the switch itself.</li>
 <li><strong>All four gates are load-bearing here.</strong> Gate ② is <code>pugixml integrated</code> (the FetchContent
@@ -3416,7 +3416,7 @@ table lost its <code>MinGW + yyjson</code> row rather than gaining a row here).<
   compiles this header with <strong>libc++</strong>, whose <code>double</code> formatting is not libstdc++'s. The
   byte-identical write-back assertion is precisely the kind that differs across those two.</li>
 <li><strong><code>flags</code> is <code>web</code> plus one switch, and the dep list is byte-identical to <code>web</code>'s on all
-  three legs.</strong> <code>yyjson</code> is pulled by <code>FetchContent</code> (<code>CMakeLists.txt:2266</code>, <code>GIT_TAG</code> pinned
+  three legs.</strong> <code>yyjson</code> is pulled by <code>FetchContent</code> (<code>CMakeLists.txt:2400</code>, <code>GIT_TAG</code> pinned
   to <code>YYJSON_VERSION</code>) and built as an OBJECT library, not found by a package manager, so
   there is nothing to install — and keeping the package set identical means a red/green
   difference can only be attributed to the switch.</li>
@@ -4134,7 +4134,7 @@ do this step for you: it is a repository setting, not a file.</p>
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.0"}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.1"}</script>
     
     
       <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>

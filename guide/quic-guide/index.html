@@ -2557,16 +2557,16 @@ datagram（<code>1.8.2</code>）都已支持</strong>，仍然没做的只有<st
 <li>打开方式：<code>-DUVCPP_ENABLE_QUIC=ON</code>。<strong>默认 OFF</strong>（<code>CMakeLists.txt:152-152</code>），而且
   下面三种情况会被<strong>强制</strong>置 OFF 并打 warning，而不是留一个"能配置、链不上、
   跑不起来"的组合：</li>
-<li>没开 OpenSSL（<code>CMakeLists.txt:882-882</code>）—— QUIC 建在 TLS 1.3 上，ALPN 是 TLS
+<li>没开 OpenSSL（<code>CMakeLists.txt:1016-1016</code>）—— QUIC 建在 TLS 1.3 上，ALPN 是 TLS
      扩展，<strong>没有明文 QUIC</strong> 这回事；</li>
-<li>没开 net 层（<code>CMakeLists.txt:889-889</code>）—— QUIC 是 net 层的一条链路协议，并且复用
+<li>没开 net 层（<code>CMakeLists.txt:1023-1023</code>）—— QUIC 是 net 层的一条链路协议，并且复用
      <code>src/net/uvcpp_net_read.h</code> 的读事件契约；</li>
-<li>OpenSSL 找得到、但<strong>不带 QUIC API</strong>（<code>CMakeLists.txt:949-949</code>）—— 判据见
+<li>OpenSSL 找得到、但<strong>不带 QUIC API</strong>（<code>CMakeLists.txt:1083-1083</code>）—— 判据见
      <a href="#2-编译期条件一份带-quic-api-的-openssl--32">§2</a>。</li>
 <li>包含方式：<code>&lt;quic/uvcpp_quic_client.h&gt;</code>、<code>&lt;quic/uvcpp_quic_server.h&gt;</code>、
   <code>&lt;quic/uvcpp_quic_connection.h&gt;</code>、<code>&lt;quic/uvcpp_quic_common.h&gt;</code>。私有的
   <code>&lt;quic/uvcpp_quic_ngtcp2.h&gt;</code> 与 <code>&lt;quic/uvcpp_quic_session.h&gt;</code> <strong>都不安装</strong>
-  （<code>CMakeLists.txt:3888-3888</code>）—— 理由见 <a href="#7-典型坑">§7</a> 第一条。</li>
+  （<code>CMakeLists.txt:4022-4022</code>）—— 理由见 <a href="#7-典型坑">§7</a> 第一条。</li>
 <li>四个公开头<strong>全部</strong>整段套在 <code>#if UVCPP_QUIC_ENABLE</code> 里，所以<strong>不开关就一个类都
   看不到</strong>。这与 <code>web/</code>、<code>ssl/</code>、<code>http2/</code>、<code>http3/</code>、<code>wsdl/</code> 同档。</li>
 </ul>
@@ -2722,7 +2722,7 @@ push 一例：本臂跨度 67、组间差 42），所以判据落在噪声里 �
 Windows 且 <code>UVCPP_ENABLE_QUIC=ON</code> → <code>ON</code>，其余一律 <code>OFF</code>。非 Windows 上还有一层
 <strong>降级</strong>：显式传 <code>-DUVCPP_ENABLE_UDP_GSO=ON</code> 也会被按回 <code>OFF</code>（配置期报一行 note），
 所以这个宏在非 Windows 上<strong>恒为 0、整段代码不编进去</strong> —— 是"不生效"，不是"编进来
-但是死的"。派生值必须算在 QUIC 的<strong>静默降级链之后</strong>（<code>CMakeLists.txt:960-960</code> 之后），
+但是死的"。派生值必须算在 QUIC 的<strong>静默降级链之后</strong>（<code>CMakeLists.txt:1094-1094</code> 之后），
 否则一条"QUIC 已被降级掉"的配置会把 GSO 打开。</p>
 <p><strong>两层闸门。</strong></p>
 <ol>
@@ -2794,10 +2794,10 @@ libngtcp2 支持两个分支，判据写在它自己的 <code>CMakeLists.txt</co
 </tr>
 </tbody>
 </table>
-<p>本库的探针<strong>复刻</strong>了这个顺序（<code>CMakeLists.txt:942-942</code>、<code>CMakeLists.txt:942-942</code>）。这不是
+<p>本库的探针<strong>复刻</strong>了这个顺序（<code>CMakeLists.txt:1076-1076</code>、<code>CMakeLists.txt:1076-1076</code>）。这不是
 仪式：只查 <code>SSL_set_quic_tls_cbs</code> 的探针会在 quictls 树上"通过"，然后去链一个<strong>从来
 没被建出来</strong>的目标。所以探针的结论是"没有 provide、但有 cbs"才放行
-（<code>CMakeLists.txt:949-949</code>）；另外两格都强制关闭并出声。</p>
+（<code>CMakeLists.txt:1083-1083</code>）；另外两格都强制关闭并出声。</p>
 <blockquote>
 <p><strong>Ubuntu 24.04 自带的 3.0.13 不行。</strong> 3.0/3.1 没有那两个符号中的任何一个。这不是
 保守估计 —— 对着本机那份 <code>libssl.so.3</code> 量过：两个符号数都是 0。</p>
@@ -2821,8 +2821,8 @@ libngtcp2 支持两个分支，判据写在它自己的 <code>CMakeLists.txt</co
 <p><code>_local_deps/</code> 在 <code>.gitignore</code> 里（<code>_local_*/</code>），<strong>不入库</strong> —— 与 libuv / llhttp /
 nghttp2 / zlib / pugixml 的用法一致。</p>
 <p>配置成功的标志是两行 <code>message(STATUS)</code>，CI 也正是 grep 这两行：</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>ngtcp2 integrated (tag=v1.25.0, static)          # CMakeLists.txt:1117-1117
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>Including quic module in build (ngtcp2 v1.25.0)  # CMakeLists.txt:2581-2581
+<div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>ngtcp2 integrated (tag=v1.25.0, static)          # CMakeLists.txt:1251-1251
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>Including quic module in build (ngtcp2 v1.25.0)  # CMakeLists.txt:2715-2715
 </span></code></pre></div>
 <blockquote>
 <p><strong>只 grep <code>CMakeCache.txt</code> 是不够的。</strong> 三条降级用的都是<strong>普通变量</strong>
@@ -3325,7 +3325,7 @@ nghttp3 的指示走），链路层替它决定只会在"对端已经不要这�
 <li>
 <p><strong>别指望从公开头里看到 ngtcp2。</strong> <code>&lt;ngtcp2/ngtcp2.h&gt;</code> 只出现在私有的
    <code>src/quic/uvcpp_quic_ngtcp2.h</code> 里，而它和持有 ngtcp2 句柄的
-   <code>src/quic/uvcpp_quic_session.h</code> <strong>两个都不安装</strong>（<code>CMakeLists.txt:3888-3888</code>）、打包
+   <code>src/quic/uvcpp_quic_session.h</code> <strong>两个都不安装</strong>（<code>CMakeLists.txt:4022-4022</code>）、打包
    也被排除。理由有两条：一是使用者不该被逼着去配 ngtcp2 的搜索路径才能 include
    一个本库的头；二是 <code>uvcpp_quic_session.h</code> 的成员里就有 <code>ngtcp2_conn*</code>、<code>SSL*</code>、
    <code>ngtcp2_path_storage</code>，它的字段布局直接跟着 ngtcp2 的版本走 —— 一旦漏进公开面，
@@ -3341,8 +3341,8 @@ nghttp3 的指示走），链路层替它决定只会在"对端已经不要这�
 </li>
 <li>
 <p><strong><code>src/quic/</code> 的源文件被 <code>list(FILTER … EXCLUDE REGEX "src/quic/")</code> 排除</strong>
-   （<code>CMakeLists.txt:2576-2576</code>，头文件那一条在 <code>:2228</code>），而且"开了 QUIC 但目录是空的"
-   会<strong>当场 FATAL</strong>（<code>CMakeLists.txt:2590-2590</code>）。后者防的是一棵树同时骗过三道看起来
+   （<code>CMakeLists.txt:2710-2710</code>，头文件那一条在 <code>:2228</code>），而且"开了 QUIC 但目录是空的"
+   会<strong>当场 FATAL</strong>（<code>CMakeLists.txt:2724-2724</code>）。后者防的是一棵树同时骗过三道看起来
    很像门禁的东西：cache 里 <code>QUIC=ON</code>、日志里有 <code>ngtcp2 integrated</code>、编译也过 ——
    而 <code>src/quic/</code> 一个 <code>.cpp</code> 都没有，<strong>零行 QUIC 代码被编译过</strong>。"没测"必须表现为
    <strong>失败</strong>，不是表现为<strong>通过</strong>。</p>
@@ -3547,7 +3547,7 @@ nghttp3 的指示走），链路层替它决定只会在"对端已经不要这�
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.0"}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.1"}</script>
     
     
       <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>

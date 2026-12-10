@@ -2604,12 +2604,12 @@
 <ul>
 <li>打开方式：<code>-DUVCPP_ENABLE_NGHTTP2=ON</code>。<strong>默认 OFF</strong>（<code>CMakeLists.txt:316-316</code>），
   而且缺 OpenSSL 或缺 web 模块时会被<strong>强制</strong>置 OFF 并打 warning
-  （<code>CMakeLists.txt:756-756</code>、<code>CMakeLists.txt:765-765</code>）—— 因为 <code>uvcpp_h2_stream</code>
+  （<code>CMakeLists.txt:890-890</code>、<code>CMakeLists.txt:899-899</code>）—— 因为 <code>uvcpp_h2_stream</code>
   里直接放 <code>uvcpp_http_request</code> / <code>uvcpp_http_response</code>
   （<code>src/http2/uvcpp_h2_session.h:70</code>）。</li>
 <li>包含方式：<code>&lt;http2/uvcpp_h2_session.h&gt;</code>、<code>&lt;http2/uvcpp_h2_connection.h&gt;</code>、
   <code>&lt;http2/uvcpp_h2_common.h&gt;</code>。私有的 <code>&lt;http2/uvcpp_h2_nghttp2.h&gt;</code> <strong>不安装</strong>
-  （<code>CMakeLists.txt:3870-3870</code>）。</li>
+  （<code>CMakeLists.txt:4004-4004</code>）。</li>
 </ul>
 <blockquote>
 <p>本页讲<strong>怎么用</strong>。它与 <a href="../http2-status/">HTTP/2 支持现状</a> 分工：那篇讲
@@ -2654,11 +2654,11 @@
 <hr />
 <h2 id="2">2. 编译期条件<a class="headerlink" href="#2" title="Permanent link">&para;</a></h2>
 <p><code>UVCPP_NGHTTP2_ENABLE</code> <strong>在任何构建里都有定义</strong>，只是值不同：ON ⇒ <code>1</code>，OFF ⇒ <code>0</code>
-（<code>CMakeLists.txt:2982-2982</code>）。三个公开头把<strong>全部内容</strong>包在 <code>#if UVCPP_NGHTTP2_ENABLE</code> 里
+（<code>CMakeLists.txt:3116-3116</code>）。三个公开头把<strong>全部内容</strong>包在 <code>#if UVCPP_NGHTTP2_ENABLE</code> 里
 （<code>src/http2/uvcpp_h2_common.h:19</code>、<code>src/http2/uvcpp_h2_session.h:33</code>、<code>src/http2/uvcpp_h2_connection.h:29</code>）。</p>
 <p>为 0 时：头<strong>还在</strong>（源码树里能 include、也编得过），但里面<strong>一个类型都不声明</strong> ——
 写 <code>uvcpp_h2_session s(true);</code> 会"未定义类型"。安装出来的包里则<strong>根本没有这几个头</strong>
-（<code>CMakeLists.txt:3870-3870</code> 只在开关 ON 时装）。</p>
+（<code>CMakeLists.txt:4004-4004</code> 只在开关 ON 时装）。</p>
 <p>所以使用者的写法是把自己的那段包起来：</p>
 <div class="language-cpp highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;uvcpp/uvcpp_config.h&gt;</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
@@ -3303,7 +3303,7 @@ done)</code> → 最后一块 <code>end_stream = true</code>。三处要点：</
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.0"}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.1"}</script>
     
     
       <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>

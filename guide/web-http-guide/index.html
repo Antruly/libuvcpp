@@ -3084,10 +3084,10 @@ HTTP/2 在 <a href="../http2-guide/">HTTP/2 低层指南</a>。</p>
 </tbody>
 </table>
 <p>两行"响应压缩"是<strong>同一个块的两个来源</strong>：压缩器的总开关是
-<code>UVCPP_HTTP_COMPRESS_ENABLE</code>，它由那两个宏<strong>或</strong>出来（<code>CMakeLists.txt:2358-2358</code>）——
+<code>UVCPP_HTTP_COMPRESS_ENABLE</code>，它由那两个宏<strong>或</strong>出来（<code>CMakeLists.txt:2492-2492</code>）——
 任一为 1 就有这个块，两个都为 0 才整块消失。三个"块"的开关都默认 OFF，brotli
 那条也是（<code>CMakeLists.txt:302-316</code> 那一组 <code>option()</code>，四个块开关默认全是 OFF）。编译进 <code>UVCPP_SRC_FILES</code> 的是
-<code>src/web/*.cpp</code> 全体（<code>CMakeLists.txt:1936-1936</code>），但每个 <code>.cpp</code> 里的功能块同样带宏。</p>
+<code>src/web/*.cpp</code> 全体（<code>CMakeLists.txt:2070-2070</code>），但每个 <code>.cpp</code> 里的功能块同样带宏。</p>
 <p><code>uvcpp_http_server</code> <strong>自己不碰 TLS</strong> —— 它没有任何 SSL API。要上 https 必须
 <code>get_tcp_server()-&gt;set_ssl_context(...)</code>，<strong>而且必须在 <code>listen()</code> 之前</strong>
 （<code>tests/functional/web_ssl_h2_client_func.cpp:186-186</code>）。握手超时归
@@ -4050,7 +4050,7 @@ CPU，产物还<strong>比原文件大</strong>（本仓语料 22 528 → 22 556
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.0"}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.1"}</script>
     
     
       <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>

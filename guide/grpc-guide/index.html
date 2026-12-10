@@ -2433,11 +2433,11 @@
 <p>这个分法不是洁癖，是<strong>依赖事实</strong>：编解码那半的每一个参数都是 <code>std::string</code> / <code>uint32_t</code>
 （<code>src/grpc/uvcpp_grpc.h:122-216</code>），而服务端那半的每个参数都是 web 层的类型
 （<code>src/grpc/uvcpp_grpc_server.h:116-132</code>）。所以关掉 web 模块时前者照编照装、后者
-<strong>从构建与安装里都摘掉</strong>（<code>CMakeLists.txt:2532-2534</code>、<code>CMakeLists.txt:3780-3785</code>）——
+<strong>从构建与安装里都摘掉</strong>（<code>CMakeLists.txt:2666-2668</code>、<code>CMakeLists.txt:3914-3919</code>）——
 装在 <code>include/grpc/</code> 下，而不是 <code>include/web/</code> 下。</p>
 <ul>
 <li>打开方式：<strong>没有开关</strong>。编解码那半任何配置下都在；服务端那半跟着 <code>UVCPP_BUILD_WEB</code>
-  走（<code>CMakeLists.txt:2532-2532</code>）。加一个 <code>UVCPP_ENABLE_GRPC</code> 只会多一个能与
+  走（<code>CMakeLists.txt:2666-2666</code>）。加一个 <code>UVCPP_ENABLE_GRPC</code> 只会多一个能与
   <code>UVCPP_BUILD_WEB</code> 打架的旋钮，而两半的依赖是死的、不需要调用方表态。</li>
 <li>包含方式：<code>&lt;grpc/uvcpp_grpc.h&gt;</code>、<code>&lt;grpc/uvcpp_grpc_server.h&gt;</code>。</li>
 <li>依赖：帧与 varint 那半<strong>只依赖 <code>&lt;cstdint&gt;</code> 与 <code>libuv</code> 的错误码</strong>（
@@ -2931,7 +2931,7 @@ varint 定在 protobuf 的编码规范里，两边都不随调用方变化。放
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.0"}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.1"}</script>
     
     
       <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>

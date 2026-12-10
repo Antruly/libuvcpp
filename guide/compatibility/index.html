@@ -2522,6 +2522,28 @@ consumer is a VS2013 application; do not expect a 1.13.1 <code>msvc2013</code> a
 </span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>UVCPP_BUILD_STATIC=OFF
 </span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>OPENSSL_ROOT_DIR=&lt;OpenSSL 1.1.1w prefix&gt;
 </span></code></pre></div>
+<p><code>LIBUV_VERSION=v1.40.0</code> is no longer something a Win7 build has to remember:
+when <code>UVCPP_WINVER</code> (or the Win7 toolchain's <code>CMAKE_SYSTEM_VERSION=6.1</code>) selects
+the Win7 floor and the caller did not set <code>LIBUV_VERSION</code>, CMake now chooses
+<code>v1.40.0</code> automatically. An explicit <code>v1.45.0</code> or newer is a configure-time
+error, because libuv 1.45+ calls <code>GetSystemTimePreciseAsFileTime</code> and the DLL
+cannot even be loaded on Windows 7. The same check reads the version from a
+fetched source tree, so a <code>FETCHCONTENT_SOURCE_DIR_LIBUV</code> override cannot slip a
+newer checkout past the tag check. After linking, a Win7 build runs an
+<code>objdump -p</code> check for <code>GetSystemTimePreciseAsFileTime</code>, <code>SetThreadDescription</code>,
+<code>GetDpiForWindow</code>, and <code>CreateFile2</code>; AppVeyor still performs the final package
+check on the produced executable and DLL.</p>
+<p><code>LIBUV_VERSION=v1.40.0</code> is no longer something a Win7 build has to remember:
+when <code>UVCPP_WINVER</code> (or the Win7 toolchain's <code>CMAKE_SYSTEM_VERSION=6.1</code>) selects
+the Win7 floor and the caller did not set <code>LIBUV_VERSION</code>, CMake now chooses
+<code>v1.40.0</code> automatically. An explicit <code>v1.45.0</code> or newer is a configure-time
+error, because libuv 1.45+ calls <code>GetSystemTimePreciseAsFileTime</code> and the DLL
+cannot even be loaded on Windows 7. The same check reads the version from a
+fetched source tree, so a <code>FETCHCONTENT_SOURCE_DIR_LIBUV</code> override cannot slip a
+newer checkout past the tag check. After linking, a Win7 build runs an
+<code>objdump -p</code> check for <code>GetSystemTimePreciseAsFileTime</code>, <code>SetThreadDescription</code>,
+<code>GetDpiForWindow</code>, and <code>CreateFile2</code>; AppVeyor still performs the final package
+check on the produced executable and DLL.</p>
 <ul>
 <li><code>web</code> = HTTP/1.1 server and client, WebSocket, static-file server, gzip. All four current
   legs build <strong><code>full</code></strong> (<code>web</code> + webapp).</li>
@@ -3093,7 +3115,7 @@ the full analysis is in <code>src/expand/uvcpp_page_heap.cpp:558-576</code>.</p>
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.0"}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.1"}</script>
     
     
       <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>

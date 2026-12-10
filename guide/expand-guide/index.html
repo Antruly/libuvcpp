@@ -2715,10 +2715,10 @@
 </tr>
 </tbody>
 </table>
-<p>选项到宏的映射在 <code>CMakeLists.txt:2041-2047</code> 一处完成。用预编译包时<strong>什么都不用传</strong> ——
+<p>选项到宏的映射在 <code>CMakeLists.txt:2175-2181</code> 一处完成。用预编译包时<strong>什么都不用传</strong> ——
 包里的 <code>include/uvcpp/uvcpp_config.h</code> 就是那次构建的值，自己再传一个冲突的值是硬 <code>#error</code>。</p>
 <p>关掉时 <code>src/expand/</code> 整目录被 <code>list(FILTER ... EXCLUDE REGEX "src/expand/")</code> 排除
-（<code>CMakeLists.txt:2466-2475</code>）。于是"关掉之后包含它"的表现取决于<strong>你的头是怎么来的</strong>
+（<code>CMakeLists.txt:2600-2609</code>）。于是"关掉之后包含它"的表现取决于<strong>你的头是怎么来的</strong>
 —— 而能不能编过，只由"那个头在不在你的 include 路径里"决定：</p>
 <table>
 <thead>
@@ -2738,7 +2738,7 @@
 </tr>
 <tr>
 <td>自己 <code>cmake --install</code> 到一个前缀（没开开关）</td>
-<td><strong>编译期就报找不到头</strong> —— 这条路按开关装头（<code>CMakeLists.txt:3756-3759</code>），<code>include/expand/</code> 不会被装出去</td>
+<td><strong>编译期就报找不到头</strong> —— 这条路按开关装头（<code>CMakeLists.txt:3890-3893</code>），<code>include/expand/</code> 不会被装出去</td>
 </tr>
 <tr>
 <td>自己跑 <code>package_release.py</code> 打的包（没开开关）</td>
@@ -3279,7 +3279,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.0"}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.1"}</script>
     
     
       <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
