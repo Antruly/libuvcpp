@@ -21,7 +21,7 @@ Windows job 之间隔着 900 行别的平台。改成一平台一个文件、文
   2. 四个文件各有且只有一个顶层 `name:`，且四个 `name:` 互不相同。
   3. 四个文件的 `on:` 里**同时**有 `push` 与 `pull_request`（删掉一个触发条件等于
      那条腿只在半边事件上跑，而这一点在文件里看不出来）。
-  4. 每个文件的 job 名与 `doc/ci-guide.md` §1 那张表里**同一个文件那一行**的 job
+  4. 每个文件的 job 名与 `docs/ci-guide.md` §1 那张表里**同一个文件那一行**的 job
      两向相等（表里多一行、文件里多一个 job 都红）。单向判据挡不住"表里多一行"。
   5. 每个文件的**功能格集合**与表里那一行的 `Features` 单元格两向相等。这条是
      "某一格被悄悄删掉"不可能发生的原因 —— 尤其是 QUIC 那一格。
@@ -108,7 +108,7 @@ def halt(what):
 
 WORKFLOW_DIR = os.path.join(".github", "workflows")
 
-# 四个平台文件。**文件名的 `ci-` 前缀与平台名是规范的一部分**（见 doc/ci-guide.md §1）：
+# 四个平台文件。**文件名的 `ci-` 前缀与平台名是规范的一部分**（见 docs/ci-guide.md §1）：
 # `ci.yml` 这个名字已经被删掉了，别把它加回来 —— 一个"汇总文件"会把刚拆开的
 # 十个 job 又收回来，而那样就没有任何东西拦得住"顺手在里面多跑一遍别人的平台"。
 PLATFORM_FILES = [
@@ -118,11 +118,16 @@ PLATFORM_FILES = [
     "ci-macos.yml",
 ]
 
+# The fast pull-request gate. It is deliberately not a fifth platform file and
+# is not listed in the §1 matrix table; it runs one complete Linux build and
+# the docs checks. Platform workflows are release/nightly only.
+DEV_FILE = "ci-dev.yml"
+
 # 表里那一格写"没有矩阵"时的字面量。MinGW 那个文件是**单 job**：整条 job 挂在
 # job 级 `defaults` 上、尾巴是写死的 package→consumer 合约，按功能拆它是下一批的事。
 NO_MATRIX_CELL = "（无矩阵）"
 
-GUIDE = os.path.join("doc", "ci-guide.md")
+GUIDE = os.path.join("docs", "ci-guide.md")
 TABLE_START = "<!-- ci-layout:start -->"
 TABLE_END = "<!-- ci-layout:end -->"
 
@@ -139,7 +144,7 @@ FEATURE_GATES = {
              "Including quic module in build", "test_quic_api_func"],
     # 1.4.1：web 层多出来的那条 h3 传输。它在三条腿上（linux / macOS / MSVC），
     # **不在 MinGW 那条上** —— 与 quic 同一个理由（单 job，且 h3 还要 QUIC 先开），
-    # 记在 doc/ci-guide.md §1 的"未覆盖的格"里。
+    # 记在 docs/ci-guide.md §1 的"未覆盖的格"里。
     "http3": ["UVCPP_ENABLE_HTTP3:BOOL=ON", "nghttp3 integrated",
               "Including http3 module in build", "test_http3_web_func"],
     # 1.5.2：`UVCPP_ENABLE_WSDL` 默认 OFF，而发布腿自这一版起**显式开**它（发布包
@@ -401,14 +406,14 @@ def feature_entries(lines):
 
 
 def parse_guide_table(text):
-    """`doc/ci-guide.md` §1 那张表 → `[(文件基名, job, Features 单元格原文)]`。
+    """`docs/ci-guide.md` §1 那张表 → `[(文件基名, job, Features 单元格原文)]`。
 
     用两行 HTML 注释当边界（`<!-- ci-layout:start -->` / `<!-- ci-layout:end -->`），
     而不是"§1 那一节里的第一张表"：按节次找太脆 —— 表前面多一段散文、多一张别的表，
     判据就会开始读错东西，而且它读错的样子是"红在一个无关的地方"。
     """
     if TABLE_START not in text or TABLE_END not in text:
-        return None, "doc/ci-guide.md 里找不到 %s / %s 这两行标记" % (TABLE_START, TABLE_END)
+        return None, "docs/ci-guide.md 里找不到 %s / %s 这两行标记" % (TABLE_START, TABLE_END)
     seg = text.split(TABLE_START, 1)[1].split(TABLE_END, 1)[0]
     rows = []
     for raw in seg.splitlines():
@@ -517,11 +522,12 @@ def main():
     print("\n---- 判据 1：四个平台文件恰好存在，`ci.yml` 不在，且没有子目录 ----------------")
     found = sorted(os.path.basename(p) for p in
                    glob.glob(os.path.join(root, WORKFLOW_DIR, "ci*.yml")))
-    if found == sorted(PLATFORM_FILES):
-        ok("恰好四个：%s" % " ".join(found))
+    expected = sorted(PLATFORM_FILES + [DEV_FILE])
+    if found == expected:
+        ok("四个平台文件 + 一个开发门禁：%s" % " ".join(found))
     else:
         fail("`.github/workflows/ci*.yml` 实际是 %s，应当是 %s（`ci.yml` 已废弃，"
-             "别把它加回来）" % (found, sorted(PLATFORM_FILES)))
+             "别把它加回来）" % (found, expected))
     # 子目录会让 check_doc_lines.py 的 `.github/workflows/*.yml`（没有 `**`）扫不到 ——
     # 而"扫不到"这件事在那个门禁的输出里是**看不见**的。
     nested = sorted(os.path.relpath(p, root) for p in
@@ -554,22 +560,27 @@ def main():
                 fail("两个文件的顶层 `name:` 都是 %r：%s —— check 名会撞在一起" % (n, fs))
 
     # ---- 判据 3 ----
-    print("\n---- 判据 3：四个文件的 `on:` 同时有 `push` 与 `pull_request` ----")
-    for name, text in sorted(texts.items()):
-        lines = text.splitlines()
-        starts = [i for i, l in enumerate(lines) if l.rstrip() == "on:"]
-        if not starts:
-            fail("%s 没有顶层 `on:`" % name)
-            continue
-        blk = [l.strip() for l in block_after_key(lines, starts[0])]
-        got = set(l.split(":")[0] for l in blk if l.endswith(":") or ":" in l)
-        missing = [e for e in ("push", "pull_request") if e not in got]
+    print("\n---- 判据 3：开发门禁跑 push/PR，平台矩阵只跑 tag/手动/定时 ----")
+    dev = texts.get(DEV_FILE)
+    if dev is None:
+        dev, derr = read(root, os.path.join(WORKFLOW_DIR, DEV_FILE))
+        if dev is None:
+            fail("缺少开发门禁 %s（%s）" % (DEV_FILE, derr))
+    if dev is not None:
+        missing = [e for e in ("push", "pull_request") if e not in dev]
         if missing:
-            fail("%s 的 `on:` 里少了 %s（只有半边事件会触发）" % (name, missing))
+            fail("%s 的触发事件少了 %s" % (DEV_FILE, missing))
         else:
-            ok("%s：push + pull_request" % name)
+            ok("%s：push + pull_request" % DEV_FILE)
+    for name, text in sorted(texts.items()):
+        if "workflow_dispatch:" not in text:
+            fail("%s 没有 `workflow_dispatch:`，发布/重跑只能等 push" % name)
+        elif "tags:" not in text and "schedule:" not in text:
+            fail("%s 既没有 tag 触发也没有定时触发，矩阵会变成只能手动跑" % name)
+        else:
+            ok("%s：workflow_dispatch + tag/schedule" % name)
 
-    # ---- 判据 4/5：与 doc/ci-guide.md §1 那张表两向对齐 ----
+    # ---- 判据 4/5：与 docs/ci-guide.md §1 那张表两向对齐 ----
     print("\n---- 判据 4：每个文件的 job 名与 §1 表里那一行两向相等 ----")
     rows = None
     if guide is None:
