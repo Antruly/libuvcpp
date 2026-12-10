@@ -2678,7 +2678,7 @@
 <h2 id="2">2. 编译期条件与包含<a class="headerlink" href="#2" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>没有开关。</strong> 它是核心模块，<code>UVCPP_ENABLE_NET</code> / <code>_WEB</code> / <code>_WEBAPP</code> 一个都不影响它；
-  <code>CMakeLists.txt:2056-2056</code> 那个收 <code>src/uvcpp/</code> 下源文件的 GLOB 已经把它收进去了。</li>
+  <code>CMakeLists.txt:2058-2058</code> 那个收 <code>src/uvcpp/</code> 下源文件的 GLOB 已经把它收进去了。</li>
 <li><strong>不需要 nlohmann、不需要 OpenSSL、不需要 zlib。</strong> 头文件只带
   <code>&lt;cstddef&gt;</code> 与 <code>&lt;string&gt;</code>，实现只多带 <code>&lt;cmath&gt; &lt;cstdio&gt; &lt;cstdlib&gt; &lt;cstring&gt; &lt;new&gt; &lt;stdexcept&gt;</code>。</li>
 <li><strong>C++11</strong>（本仓没有 per-target 覆盖），所以没有 <code>std::string_view</code>、没有 <code>if constexpr</code>。</li>

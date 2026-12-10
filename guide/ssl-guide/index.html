@@ -2514,7 +2514,7 @@ ALPN 名单）。另一个 <code>uvcpp_ssl</code> 是<strong>每连接</strong>�
 （<code>cmake/uvcpp_config.h.in:56-61</code>）——理由是类布局会变，而不一致的布局<strong>没有任何编译
 或链接错误</strong>，只会在运行时读到错位的垃圾。</p>
 <p>关掉这个选项时：<code>src/ssl/</code> 会被从源文件与头文件列表里排除，<strong>而且根本不安装 ssl 头</strong>
-（<code>CMakeLists.txt:3994-3995</code>）——使用者连 <code>#include &lt;ssl/uvcpp_ssl_context.h&gt;</code> 都会
+（<code>CMakeLists.txt:3996-3997</code>）——使用者连 <code>#include &lt;ssl/uvcpp_ssl_context.h&gt;</code> 都会
 找不到文件。同理，<code>uvcpp_tcp_server::set_ssl_context()</code> 在关掉时<strong>连声明都不存在</strong>。</p>
 <p>运行时"关掉 TLS"不是宏，是 <code>set_ssl_context(nullptr)</code>。</p>
 <hr />

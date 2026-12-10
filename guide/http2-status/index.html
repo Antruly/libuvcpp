@@ -2543,7 +2543,7 @@
 </ul>
 <h3 id="14">1.4 依赖与产物<a class="headerlink" href="#14" title="Permanent link">&para;</a></h3>
 <p><code>nghttp2</code> 是<strong>唯一被强制静态</strong>的依赖：<code>uvcpp_nghttp2_configure()</code>
-（<code>CMakeLists.txt:921-921</code>，在 function 作用域里 <code>BUILD_STATIC_LIBS ON</code>）把一个
+（<code>CMakeLists.txt:923-923</code>，在 function 作用域里 <code>BUILD_STATIC_LIBS ON</code>）把一个
 静态 <code>nghttp2_static</code> 交给链接器。实测 <code>pe_imports()</code>：开了 h2 的 DLL 与没开的
 相比，非白名单依赖集合<strong>都是</strong> <code>llhttp.dll uv.dll zlib1.dll</code> —— 开 h2 不新增
 任何 DLL 依赖。</p>
@@ -2998,7 +2998,7 @@ NONE"的实现也能全绿；<strong>m3</strong> h1 不在头完成时记状态�
 <p><code>copy_test_dlls</code> 是 <code>add_custom_target(... ALL ...)</code>，命令全是
      <code>${CMAKE_COMMAND} -E copy_if_different</code>，<strong>一个 <code>pwsh</code> 都不沾</strong>，构建日志里
      "Copy uvcpp/libuv DLLs into test folders" 那行就是它。它确实会跑。真正
-     <code>0xc0000135</code> 满屏的根因是这张目标<strong>曾经没带 <code>ALL</code></strong>（见 <code>CMakeLists.txt:4360-4360</code>
+     <code>0xc0000135</code> 满屏的根因是这张目标<strong>曾经没带 <code>ALL</code></strong>（见 <code>CMakeLists.txt:4362-4362</code>
      的注释），与 <code>pwsh</code> 无关。</p>
 </li>
 <li>日志里那句 <code>'pwsh.exe' 不是内部或外部命令</code> 来自 <strong>vcpkg 的

@@ -2469,6 +2469,9 @@ optimised.</p>
 <p>At publish time, <code>tests/tools/check_version_bump.py</code> compares the release tag with the nearest
 reachable <code>v*</code> tag. A patch range containing <code>feat:</code> fails; a minor range with no
 <code>feat:</code>/breaking evidence fails; a major range without <code>feat!:</code> or <code>BREAKING CHANGE:</code> fails.
+For a deliberate stabilization/milestone minor with no single <code>feat:</code> commit, put
+<code>Version-Bump: minor</code> in the release commit body and explain why; <code>Version-Bump: major</code>
+does the same for a major. The marker is the auditable exception, not an implicit escape.
 The same script runs its self-test in the development CI. The rule is evidence-based and fails
 closed: a missing previous tag means the policy is <strong>not judged</strong>, not silently passed.</p>
 <h2 id="trigger">Trigger<a class="headerlink" href="#trigger" title="Permanent link">&para;</a></h2>

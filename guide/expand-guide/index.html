@@ -2715,10 +2715,10 @@
 </tr>
 </tbody>
 </table>
-<p>选项到宏的映射在 <code>CMakeLists.txt:2175-2181</code> 一处完成。用预编译包时<strong>什么都不用传</strong> ——
+<p>选项到宏的映射在 <code>CMakeLists.txt:2177-2183</code> 一处完成。用预编译包时<strong>什么都不用传</strong> ——
 包里的 <code>include/uvcpp/uvcpp_config.h</code> 就是那次构建的值，自己再传一个冲突的值是硬 <code>#error</code>。</p>
 <p>关掉时 <code>src/expand/</code> 整目录被 <code>list(FILTER ... EXCLUDE REGEX "src/expand/")</code> 排除
-（<code>CMakeLists.txt:2600-2609</code>）。于是"关掉之后包含它"的表现取决于<strong>你的头是怎么来的</strong>
+（<code>CMakeLists.txt:2602-2611</code>）。于是"关掉之后包含它"的表现取决于<strong>你的头是怎么来的</strong>
 —— 而能不能编过，只由"那个头在不在你的 include 路径里"决定：</p>
 <table>
 <thead>
@@ -2738,7 +2738,7 @@
 </tr>
 <tr>
 <td>自己 <code>cmake --install</code> 到一个前缀（没开开关）</td>
-<td><strong>编译期就报找不到头</strong> —— 这条路按开关装头（<code>CMakeLists.txt:3890-3893</code>），<code>include/expand/</code> 不会被装出去</td>
+<td><strong>编译期就报找不到头</strong> —— 这条路按开关装头（<code>CMakeLists.txt:3892-3895</code>），<code>include/expand/</code> 不会被装出去</td>
 </tr>
 <tr>
 <td>自己跑 <code>package_release.py</code> 打的包（没开开关）</td>
