@@ -16,7 +16,7 @@
  *     dup 出来的 fd 与原件共用同一个 file description，socket 状态是同一份。
  *   - **Windows**：完成端口的关联**是一次性的** —— 一个 socket 对象只能属于
  *     一个完成端口，重复关联一律 `ERROR_INVALID_PARAMETER`（与在途 I/O、端口
- *     是否活着都无关，见 `doc/worker-process-design.md` §9）。所以"改关联"这条
+ *     是否活着都无关，见 `docs/worker-process-design.md` §9）。所以"改关联"这条
  *     路不存在，只能拿一份**新的 socket 对象**。
  *
  * @warning Windows 这条路造出来的 socket 在 libuv 眼里是 **imported** 的
@@ -41,7 +41,7 @@
  *          BYPASS=1 的是**另一条血统**：源是 **master 裸 `accept()`** 拿到的
  *          （全程不碰 IOCP）⇒ dup 出来的对象也没关联 ⇒ worker 侧关联**成功**
  *          （实测 `flags=0x6f08c`）。`libuv/libuv#5282` 观测到的那一族在这条血统上。
- *          两条血统的判据与读数见 `doc/worker-process-design.md` §9.9。
+ *          两条血统的判据与读数见 `docs/worker-process-design.md` §9.9。
  */
 
 #pragma once

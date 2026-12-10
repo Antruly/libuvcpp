@@ -90,5 +90,5 @@ SQL Server、Oracle、达梦等**没有本仓提供的官方驱动**。要连它
 
 「自包含」在发布包的语境里**只指除 libc / C++ 运行时之外不依赖第三方库**这一条，
 而且有明确例外：Linux 的发行版包链系统的 `libuv.so.1` / `libz.so.1`（理由与公开头
-有关，见 [`packaging/README.md`](../packaging/README.md)）。数据库客户端库从来不在
+有关，见 [`packaging/README.md`](https://github.com/Antruly/libuvcpp/blob/master/packaging/README.md)）。数据库客户端库从来不在
 "自包含"的承诺里 —— 它们从 1.6.54 起就只走运行期加载，1.7.0 起六条发布腿全部如此。

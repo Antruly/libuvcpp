@@ -116,8 +116,7 @@
 ## 2. 做了但有折衷（"写死了"）
 
 - **不自实现帧层与 HPACK，直接用 `nghttp2`。** 这与最初那份模块开发计划里的设想不同
-  —— 那份计划是 `docs/web-module-development-plan.md`，而 `docs/` 在 `.gitignore` 里，
-  **只存在于开发机上**（clone 下来没有这个文件），§1.3 已如实记了一笔。
+  —— 那份计划只存在于开发机上的开发文档里，不在本仓的 `docs/` 中，§1.3 已如实记了一笔。
 - **流控有自己的策略，但只有**协议层**那一半。** 会话层打开
   `nghttp2_option_set_no_auto_window_update()` 并自己归还窗口
   （`src/http2/uvcpp_h2_session.cpp` 的 `on_data_chunk`），对外给出
@@ -175,7 +174,7 @@
 | **`Upgrade: h2c` 协商** | **不做**，而且这是按标准做的：这条机制在 RFC 7540 §3.2，RFC 9113 §3.1 **把它删掉了**。本库也**不做**协议嗅探（那是猜，不是判）。 |
 | **明文 h2（先验知识 h2c）** | **做**（1.6.7 起）：连接的**头 24 个字节**与 `PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n` 逐字节相同时按 h2 处理（RFC 9113 §3.4）。两边都由确定的字节决定，没有"猜"这一档。默认**关**，`set_h2c_enabled(true)` 打开；h2 层与传输层本来就不看 TLS，所以这条路与 ALPN 那条并存。 |
 | **RFC 8441（WebSocket over HTTP/2）** | **做**（1.8.6 起，#58）：`:protocol` 作为伪头接收（只许配 `CONNECT`，否则 `RST_STREAM(PROTOCOL_ERROR)`），会话宣告 `SETTINGS_ENABLE_CONNECT_PROTOCOL=1`；`submit_request` 支持 extended CONNECT（发送方向保持开着，`submit_data` 接着发），活流用 `set_stream_sink()` 逐块交付、**不受请求体上限约束**。帧层在 `uvcpp_h2_ws_connection`（文本/二进制/PING/PONG/Close/分片，**无掩码**，RFC 8441 §5）。用例：`tests/functional/h2_ws_func.cpp`。 |
-| **HTTP/3** | **不在本页范围内，而且 1.4.1 起它已经落地了。** 那一层在 `src/http3/`（nghttp3 解析，跑在 `src/quic/` 上，并接进了 web 层），与 h2 是两条**不同的传输**：本页只记 h2 的账，h3 的账记在 [`doc/http3-guide.md`](./http3-guide.md)。这里删掉的那句"HTTP/3 本身一个字节都没有"在 1.4.1 里不再成立 —— 顺着 git 历史读到它的人请以新那份为准。 |
+| **HTTP/3** | **不在本页范围内，而且 1.4.1 起它已经落地了。** 那一层在 `src/http3/`（nghttp3 解析，跑在 `src/quic/` 上，并接进了 web 层），与 h2 是两条**不同的传输**：本页只记 h2 的账，h3 的账记在 [`docs/http3-guide.md`](./http3-guide.md)。这里删掉的那句"HTTP/3 本身一个字节都没有"在 1.4.1 里不再成立 —— 顺着 git 历史读到它的人请以新那份为准。 |
 | **SERVER_PUSH** | 既不发也不收：`SETTINGS_ENABLE_PUSH = 0` 在 `init()` 里就宣告了。 |
 | **h2spec** | 不引入。协议一致性靠上面 1.5 那四个用例 + 会话层用例。 |
 | **改 `uvcpp_s` / `uvcpp_a_s` 的语义** | 不动。 |

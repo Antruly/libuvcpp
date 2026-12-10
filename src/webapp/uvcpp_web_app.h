@@ -945,7 +945,7 @@ class UVCPP_API uvcpp_web_app : public uvcpp_web_context_host {
    *
    * 前提：h2 要走 `set_http2_enabled(true)`（默认开，ALPN 协商得成才有 h2）；
    * h3 要在 `start()` 之前用 `http_server()->set_quic_ssl_context()` +
-   * `listen_quic()` 把那条腿开起来（见 `doc/http3-guide.md`）。
+   * `listen_quic()` 把那条腿开起来（见 `docs/http3-guide.md`）。
    *
    * @note 注册必须在 `start()` 之前完成（与 HTTP 路由同一条约定）。
    */

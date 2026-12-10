@@ -523,7 +523,7 @@ int main() {
 ---
 
 相关文档：[net 网络层指南](./net-guide.md)、[TLS 与证书指南](./ssl-guide.md)、
-[项目 README](../README.zh.md)。
+[项目 README](https://github.com/Antruly/libuvcpp/blob/master/README.zh.md)。
 
 本页用到的头文件：`<uvcpp.h>`、`<handle/uvcpp_loop.h>`、`<handle/uvcpp_handle.h>`、
 `<handle/uvcpp_timer.h>`、`<handle/uvcpp_idle.h>`、`<handle/uvcpp_async.h>`、

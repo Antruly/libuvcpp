@@ -3,7 +3,7 @@
 `src/quic/` 是 **net 层**上的一条**链路协议** —— QUIC（RFC 9000），后端是
 [ngtcp2](https://github.com/ngtcp2/ngtcp2)。它的位置与 `src/http2/` 对 HTTP/2 完全
 相同：协议栈归上游，本库只做事件循环、缓冲与生命周期的接线。它是 `src/http3/` 的
-地基 —— **HTTP/3 那一层已经落地**（1.4.1，见 [`doc/http3-guide.md`](./http3-guide.md)），
+地基 —— **HTTP/3 那一层已经落地**（1.4.1，见 [`docs/http3-guide.md`](./http3-guide.md)），
 但**它自己不是 HTTP**：这一层不认识请求、响应、流上面的任何语义。
 
 > ## 1.4.1 起它是一条真能通信的链路协议
@@ -20,7 +20,7 @@
 >
 > 1.4.1 顺带把三样只对上层有意义的东西从内核接了出来（FIN 与 RESET 分开报、
 > 流额度事件、STOP_SENDING）—— 它们的调用方是 HTTP/3，所以**形状的说明在
-> [`doc/http3-guide.md`](./http3-guide.md) §2**，本页只记"接出来了"这件事与它在
+> [`docs/http3-guide.md`](./http3-guide.md) §2**，本页只记"接出来了"这件事与它在
 > 哪条断言上（[§4](#4-141-交付了什么)）。
 >
 > 1.4.1 之前在公开头上挂着的那一片 `@warning` 已经整片摘掉了：它们描述的是
@@ -125,7 +125,7 @@ Windows MSVC 各一格）是**唯一**覆盖它的那几格 —— 每一格都�
 **做法。** 一次 `WSASendTo` 交一批**等长**数据报给协议栈，由它按
 `UDP_SEND_MSG_SIZE`（选项号 2，`IPPROTO_UDP`）切开送出去。切在内核里做，所以
 **对端看到的还是一个个正常数据报** —— 变的只有系统调用次数。这条机制本身在原生
-UDP 地板上量过（`doc/benchmark-rig.md`）：`--pkt=1434` 时 11.19 µs/包 →
+UDP 地板上量过（`docs/benchmark-rig.md`）：`--pkt=1434` 时 11.19 µs/包 →
 2.99 µs/包，而同期线上数据报数 1462 → 1473，**一个没少**。
 
 **本库上的实测（同会话交错 A/B，各 4 轮 × 15 rounds，钉核 mask=1）。** 同一台机上交错
@@ -298,7 +298,7 @@ nghttp3 由 HTTP/3 那一层自己接（`CMakeLists.txt` 的 http3 依赖块）�
 | **STOP_SENDING**（`on_stop_sending`）与 `shutdown_stream_read()` | **真实现**（1.4.1 补上的，原是 [§8](#8-没做的如实列出) 那条缺口） | `quic_api_func.cpp`（"客户端收到了对端的 STOP_SENDING"、"应用错误码原样传到"） |
 | 连接迁移、0-RTT、datagram（RFC 9221） | **真实现**（`1.8.2` / `1.8.3-dev`，见 §8） | `quic_early_data_func.cpp` / `quic_migration_func.cpp` / `quic_datagram_func.cpp` |
 | 无状态重置、multipath | **没有** | [§8](#8-没做的如实列出) |
-| HTTP/3（nghttp3） | **不在本层**（1.4.1 落在 `src/http3/`） | [`doc/http3-guide.md`](./http3-guide.md) |
+| HTTP/3（nghttp3） | **不在本层**（1.4.1 落在 `src/http3/`） | [`docs/http3-guide.md`](./http3-guide.md) |
 
 **"判据在哪"这一列不是装饰。** 上面每一格都指得到一条会因为它坏掉而变红的断言；
 指不到的地方**不写**，而是列在下面。这一版**没有**判据的有两处，写出来免得被当成
@@ -312,7 +312,7 @@ nghttp3 由 HTTP/3 那一层自己接（`CMakeLists.txt` 的 http3 依赖块）�
   的迁移那一档，不存在。
 
 一句话：**这一层现在是一条能握手、能开流、能收发、能干净收场的链路协议**；它上面
-那层 HTTP/3 已经落地（[`doc/http3-guide.md`](./http3-guide.md)），但**它自己不
+那层 HTTP/3 已经落地（[`docs/http3-guide.md`](./http3-guide.md)），但**它自己不
 认识"请求"和"响应"** —— 那是上面那一层的活。
 
 ---
@@ -433,7 +433,7 @@ int start_quic_server(uvcpp_ssl_context& tls, uvcpp_quic_server& srv) {
   那套是"接受者 accept 到一条连接、再把 socket 转手给某条工作循环"；UDP 没有 accept，
   这一层走的是**每端点一个 socket、各带 `UV_UDP_REUSEPORT` 抢同一个端口**，由内核按
   4 元组哈希分流。所以它**不是照搬**，也**不是"暂时没写"**：形状不同是这条传输的性质
-  决定的（见 [`doc/multiloop-design.md`](./multiloop-design.md) §9）。
+  决定的（见 [`docs/multiloop-design.md`](./multiloop-design.md) §9）。
 
   两个前提下它才是真的：① 平台给得出 `SO_REUSEPORT` 的分流语义 —— Linux / FreeBSD /
   DragonFly / Solaris 11.4 / AIX 7.2.5；**Windows 的 `uv_udp_bind` 直接返错、macOS 的
@@ -684,7 +684,7 @@ if (conn.stats(st)) {
    后加进来的那个会直接 configure 失败。所以 `CMakeLists.txt` 里那段把 ngtcp2 的
    源码**复制**进构建目录、在副本上摘掉那一行（`build*/_deps/uvcpp-ngtcp2-src/`）。
    （**nghttp3 是同一个坑的第三个来源**，1.4.1 的 HTTP/3 照同一套处置 ——
-   见 [`doc/http3-guide.md`](./http3-guide.md) §5。三个来源里两个同时开就撞上，
+   见 [`docs/http3-guide.md`](./http3-guide.md) §5。三个来源里两个同时开就撞上，
    所以别把这个组合当成"只有一个补丁要打"。）本文下面那三条推论：
 
    - **`-DFETCHCONTENT_SOURCE_DIR_NGTCP2=<本地检出>` 之后改了那份检出，要删掉
@@ -716,7 +716,7 @@ if (conn.stats(st)) {
 按仓库惯例，这一节必须老实写。以下都是**这一版真的没有**，不是"文档没写"：
 
 - **本层里没有 HTTP/3，也不该有。** 1.4.1 把它落在了 `src/http3/`
-  （[`doc/http3-guide.md`](./http3-guide.md)）—— 这一层是它的地基，不是它。
+  （[`docs/http3-guide.md`](./http3-guide.md)）—— 这一层是它的地基，不是它。
 - **DATAGRAM 已支持（`1.8.2` 起，#53）**：`uvcpp_quic_connection::send_datagram()` /
   `callbacks::on_datagram` / `max_datagram_size()`（RFC 9221，不可靠、无顺序、
   无流控；本端宣告的上限是 1400 字节的帧）。
@@ -737,7 +737,7 @@ if (conn.stats(st)) {
   socket + `UV_UDP_REUSEPORT`），回落与边界见 [§5.2](#52-服务端)。
 - **MinGW 的 CI 腿没有开 QUIC。** macOS 与 Windows MSVC 各有一格 `quic`（1.4.1 补的，
   它们用包管理器给的 OpenSSL，只有 ubuntu 那格自建），只有 MSYS2 那条腿还没有 —— 它是
-  单个 job，按功能拆它和加 QUIC 格是同一件事，`doc/ci-guide.md` §1 的"未覆盖的格"里有理由。
+  单个 job，按功能拆它和加 QUIC 格是同一件事，`docs/ci-guide.md` §1 的"未覆盖的格"里有理由。
 - **预编译包（`1.5.0` 起）里这个头是活的**（`UVCPP_QUIC_ENABLE 1`）：六条腿的发布档
   与调试档都开了 QUIC —— 为此每条腿都得有一份带 QUIC API 的 OpenSSL ≥ 3.2，逐条的来路
   与判据（读生成的头，不是 `CMakeCache.txt`）见 `release.yml` 文件头那张表。**在 1.5.0
@@ -765,5 +765,5 @@ if (conn.stats(st)) {
 - **GSO 只做了发送侧。** 收方向（`UDP_RECV_MAX_COALESCED_SIZE` + `WSARecvMsg` + `UDP_COALESCED_INFO`）没做，理由与代价见上面 [§1.2](#12-windows-上的发送侧-udp-gsouso152)：`uv_udp_recv_start` 够不着控制消息，半开会让粘在一起的数据报被当成一次读。另外这个开关**只在 Windows 上生效** —— Linux 上 libuv 那条 `sendmmsg` 批量（每批 20 个）已经在那儿了，不需要本库再做一遍。
 
 下一步是把 h3 接进 web 层的**流式路由**与 **GOAWAY 的平滑退场**（见
-[`doc/http3-guide.md`](./http3-guide.md) §8 的收尾）。连接迁移、0-RTT 那些仍然不在
+[`docs/http3-guide.md`](./http3-guide.md) §8 的收尾）。连接迁移、0-RTT 那些仍然不在
 路线图上 —— 它们要等有真实需求时才谈，本层也**不该**为了它们先动形状。

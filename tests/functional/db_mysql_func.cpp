@@ -54,7 +54,7 @@ class mysql_dialect : public dialect {
     // `flag_val TINYINT(1)`：MySQL 的 `BOOL`/`BOOLEAN` 就是它的同义词，
     // 而本库把它读成**整数**（`MYSQL_TYPE_TINY`）—— 所以共用套件判的是
     // `to_bool()` 的值，不是类型标签。三家在这一点上统一不了：SQLite 连
-    // 声明的地方都没有布尔，见 `doc/db-guide.md` 里那张对照表。
+    // 声明的地方都没有布尔，见 `docs/db-guide.md` 里那张对照表。
     //
     // `e_val` 特意带 `NOT NULL DEFAULT ''`：把空串折成 NULL 的实现会在这里
     // 撞上非空约束，失败得**响亮**。
@@ -72,7 +72,7 @@ class mysql_dialect : public dialect {
   }
 
   /// 原生 `DECIMAL`。本库把它读成 **double** —— 金额在这一步会丢精度，
-  /// 所以 `doc/db-guide.md` 的建议是"要精确就用 TEXT 存"。这条断言就是那句话
+  /// 所以 `docs/db-guide.md` 的建议是"要精确就用 TEXT 存"。这条断言就是那句话
   /// 的见证：类型确实变成 DOUBLE 了，不是"我们以为会"。
   std::string decimal_column_decl() const { return "dec_val DECIMAL(18,2)"; }
 

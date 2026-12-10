@@ -456,7 +456,7 @@ namespace {
 ///
 /// 不清零为什么值钱：libuv 对 TCP 流给的 `suggested_size` 是 **64 KiB**，而一条
 /// 连接在**一次请求**里会让 alloc 回调跑**两趟** ⇒ 每请求白清 **128 KiB**，而请求
-/// 本身只有百来字节。实测合计 −13.66%（见 `doc/benchmark.md` §4.1）。
+/// 本身只有百来字节。实测合计 −13.66%（见 `docs/benchmark.md` §4.1）。
 ///
 /// 契约：拿到之后、读之前，**不能假设它是 0**。
 void* alloc_raw(size_t sz) {

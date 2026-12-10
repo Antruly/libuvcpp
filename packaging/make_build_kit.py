@@ -166,7 +166,7 @@ The output is under out\\{target}\\. You need the matching compiler installed:
 
 {prebuilt_note}{shim_note}Profiles: net, net-ssl, web-lite, web, full.
 Default for this kit: {default_profile}.
-See doc/compatibility.md for the feature/toolchain matrix.
+See docs/compatibility.md for the feature/toolchain matrix.
 """.format(version=version, target=target,
            prebuilt_note=("A ready-to-use build of this exact kit is under prebuilt\\.\n"
                           "You can consume it directly instead of running the compiler.\n\n")

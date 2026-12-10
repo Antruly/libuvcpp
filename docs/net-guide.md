@@ -347,14 +347,14 @@ Windows 上就只剩这一条形状：**一个接受者 + 把连接转手**。**
 > 所以"本库默认走进 `#5282`"是错的。
 >
 > **引 libuv 时只说函数名 + 实参，不给修订行号**（规矩与理由见
-> `doc/worker-process-design.md` §9.9 开头那句：外部贡献者那份 `libuv-clean` 与本仓引用的
+> `docs/worker-process-design.md` §9.9 开头那句：外部贡献者那份 `libuv-clean` 与本仓引用的
 > 修订行号**不等差**）。本节原先在这里写过 `libuv:win/tcp.c:663` —— 那个号是他那份修订的，
 > 在上游 `v1.x` 上不是同一处，2026-09-22 按他的复核改成上面的写法。
 
 **所以 87/55 那两组死亡读数属于「master 裸 `accept()` + 转手」那条血统 ——
 多进程那条形状（以及外部贡献者台架上的同名装置），不是本库任何 `set_loops` 档的。**
 那一组的读数是：**87 次死亡 / 2 170 885 条连接**；把那个开关关掉（= 预期修复）之后是
-**3 462 684 条连接 / 0 / 0**（`doc/worker-process-design.md` §9.8、§9.9）。
+**3 462 684 条连接 / 0 / 0**（`docs/worker-process-design.md` §9.8、§9.9）。
 
 **归因别指错地方**（2026-09-22 按外部贡献者的逐参复核改）：那次失败 `87`、以及"失败被静默
 吞成 EMULATE"这两个后果，都发生在**转手腿自己**那次 `uv__tcp_set_socket(..., 1)` ——
@@ -410,7 +410,7 @@ Windows 上就只剩这一条形状：**一个接受者 + 把连接转手**。**
 > **两者不能互相代替着引**：TCP 是"启动时一次 ⇒ 全局量"，UDP 是"每 socket 一次"。
 
 > **边界："没有入口"是结构判断**（那一族唯一的闸恒假），不等于"这条路已经验过没有别的
-> 问题"。`#5282` 的机制本身仍未定（`doc/worker-process-design.md` §9.1、§9.8），
+> 问题"。`#5282` 的机制本身仍未定（`docs/worker-process-design.md` §9.1、§9.8），
 > 把它写成"多循环这条路是安全的"就是拿"没观察到"当"不存在"。
 
 > **判据别读错**：`imported` 是**观测到的相关性，不是已定的机制** —— 上游那段
@@ -856,7 +856,7 @@ socket 之间流动（`src/net/uvcpp_tcp_client.h:193-205`）。所以 `web/` �
 ---
 
 相关文档：[低层指南](./lowlevel-guide.md)、[TLS 与证书指南](./ssl-guide.md)、
-[webapp 应用框架开发者指南](./webapp-guide.md)、[项目 README](../README.zh.md)。
+[webapp 应用框架开发者指南](./webapp-guide.md)、[项目 README](https://github.com/Antruly/libuvcpp/blob/master/README.zh.md)。
 
 本页用到的头文件：`<net/uvcpp_net_read.h>`、`<net/uvcpp_tcp_server.h>`、
 `<net/uvcpp_tcp_client.h>`、`<net/uvcpp_udp_server.h>`、`<ssl/uvcpp_ssl_context.h>`。

@@ -571,7 +571,7 @@ if (rv < 0) {                        // src/http2/uvcpp_h2_session.cpp:988-988
 
 相关文档：[HTTP/2 支持现状](./http2-status.md)、[web HTTP 指南](./web-http-guide.md)、
 [net 网络层指南](./net-guide.md)、[webapp 应用框架开发者指南](./webapp-guide.md)、
-[项目 README](../README.zh.md)。
+[项目 README](https://github.com/Antruly/libuvcpp/blob/master/README.zh.md)。
 
 本页用到的头文件：`<http2/uvcpp_h2_session.h>`、`<http2/uvcpp_h2_connection.h>`、
 `<http2/uvcpp_h2_common.h>`、`<net/uvcpp_tcp_client.h>`、

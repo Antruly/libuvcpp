@@ -7,7 +7,7 @@
  * QUIC 传输层已经是一条完整的链路：握手、流收发、连接关闭与空闲超时、0-RTT、
  * 连接迁移与 **datagram（RFC 9221，1.8.2 起）** 都通了，一条连接上的多条流共用
  * 同一条 UDP 口。**仍然没做的**是 multipath 与上游的若干加密细节 —— 清单以
- * `doc/quic-guide.md` §8 为准，别在别处另维护一份。HTTP/3 不在这层（它在
+ * `docs/quic-guide.md` §8 为准，别在别处另维护一份。HTTP/3 不在这层（它在
  * `src/http3/`，1.4.1 起）。
  *
  * 本头**不包含** `<ngtcp2/ngtcp2.h>`（理由见 `uvcpp_quic_ngtcp2.h`）。
@@ -82,7 +82,7 @@ inline const char* quic_default_alpn() {
  * @note 没有"`ESTABLISHED` 之前不能开流"这条限制：QUIC 允许在握手完成前就把流
  *       开出去（`ngtcp2_conn_open_bidi_stream` 的说明里写着可以在握手前调），
  *       那些字节排在 0-RTT 队列里，等密钥齐了一起走。本库的 0-RTT 要显式
- *       打开（`set_max_early_data()` / 客户端侧，见 `doc/quic-guide.md` §8），
+ *       打开（`set_max_early_data()` / 客户端侧，见 `docs/quic-guide.md` §8），
  *       默认不发 —— 默认情况下第一个应用数据字节总在握手之后，但那是**时序**，
  *       不是这里的一条规则，用例不该拿 `state()` 当"能不能开流"的判据。
  */

@@ -1106,7 +1106,7 @@ h2 会话的参数在 `uvcpp_h2_session::init()` 上是带默认值的形参，*
   要开就在 `app.http_server()` 拿到的那一个 server 上自己
   `set_quic_ssl_context()` + `listen_quic()`（`run()` / `stop()` 对两种传输一次
   管全）。**h3 上没有流式路由**（`post_stream` / `set_stream_claim`），撞上会被
-  显式拒绝，不是静默错路由。见 [`doc/http3-guide.md`](./http3-guide.md)。
+  显式拒绝，不是静默错路由。见 [`docs/http3-guide.md`](./http3-guide.md)。
 - 不实现优先级树的完整语义（`PRIORITY` 帧照收，只是不据此调度）。
 
 ### 安全边界
@@ -1846,6 +1846,6 @@ cmake --build build --config Release --target webapp_demo
 | 打日志 | `UVCPP_LOG_INFO(category) << ...`（§16） |
 | 装成 Windows 服务 / 前台部署 | `uvcpp_service_run(app, argc, argv)`（§24） |
 
-相关文档：[CI 维护指南](./ci-guide.md)、[项目 README](../README.zh.md)、
+相关文档：[CI 维护指南](./ci-guide.md)、[项目 README](https://github.com/Antruly/libuvcpp/blob/master/README.zh.md)、
 [多进程横向扩展设计](./worker-process-design.md)（仍是设计稿，未实现）、
 [多循环横向扩展设计](./multiloop-design.md)（`net` 层与 `webapp` 层都已落地）。

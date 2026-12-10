@@ -3,7 +3,7 @@
 `uvcpp` 的 WSDL 支持分成上下两半。**这一页只讲上半**：把一份 WSDL 1.1 文档
 解析成模型、按名字查它、原样发出去，以及**从模型生成**一份 WSDL。下半（SOAP
 信封、`soap:Fault`、按 operation 名派发、响应序列化）在
-[`doc/soap-guide.md`](soap-guide.md) —— 两半是同一个模块、同一个开关，读哪一页
+[`docs/soap-guide.md`](soap-guide.md) —— 两半是同一个模块、同一个开关，读哪一页
 取决于你要解决的是"这份文档怎么读"还是"这条报文怎么处理"。
 
 它建在 `webapp` 之上：唯一的开关 `UVCPP_ENABLE_WSDL` 默认 **OFF**，XML 后端是
@@ -415,7 +415,7 @@ import 进来的文档时，就别调它 —— 或者说别拿它的失败当"�
 
 这一半有两条 ctest 用例，都在 `UVCPP_ENABLE_WSDL=ON` 的树上跑（整个模块一共四条；
 下半那两条 —— `soap_message_func` 与 `web_app_soap_func` —— 在
-[`doc/soap-guide.md`](soap-guide.md) §14）：
+[`docs/soap-guide.md`](soap-guide.md) §14）：
 
 | 用例 | 组数 | 钉什么 |
 |---|---|---|
@@ -444,7 +444,7 @@ import 进来的文档时，就别调它 —— 或者说别拿它的失败当"�
 
 **SOAP 那一半不在这里**：`Envelope`/`Header`/`Body` 的解析、`soap:Fault`、
 SOAP 1.1 与 1.2 的命名空间差异、按 operation 名把 Body 里第一个元素派发给处理函数、
-SOAP 响应与 Fault 的序列化 —— 全在 [`doc/soap-guide.md`](soap-guide.md)，那一页也有
+SOAP 响应与 Fault 的序列化 —— 全在 [`docs/soap-guide.md`](soap-guide.md)，那一页也有
 它自己"没做的"清单（那页的 §15）。派发要用的那几个**文档属性**（`soapAction`、
 `style`、`use`、1.1/1.2 之分）**收在模型里**，因为它们属于文档、不属于运行时。
 
@@ -457,7 +457,7 @@ SOAP 响应与 Fault 的序列化 —— 全在 [`doc/soap-guide.md`](soap-guide
 - **不做 XSD 到 C++ 的代码生成**（gSOAP / `wsdl2h` 那一类）。
 - **不解析 `soap:header` / `soap:headerfault`**：模型里没有它们（1.1 的
   `soap:header` 对应 Header 块的静态声明，属于下半，见
-  [`doc/soap-guide.md`](soap-guide.md) §13/§15）。
+  [`docs/soap-guide.md`](soap-guide.md) §13/§15）。
 - **`rpc`/`encoded` 只记录不实现**：`style`、`use`、`encodingStyle`、`namespace`
   都如实读进模型，但本模块不据此组包 —— 组包是下半的事，且 `encoded` 已经是被
   WS-I 基本剖面淘汰的用法（下半同样不实现它，那页的 §15）。

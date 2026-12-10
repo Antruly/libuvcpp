@@ -246,7 +246,7 @@ def main():
 
     tree = os.path.join(ROOT, args.tree)
     if not os.path.isdir(tree):
-        print("没有这棵树：%s —— 先按 doc/quic-guide.md 配一棵 QUIC=ON 的。"
+        print("没有这棵树：%s —— 先按 docs/quic-guide.md 配一棵 QUIC=ON 的。"
               % tree)
         return 3
 

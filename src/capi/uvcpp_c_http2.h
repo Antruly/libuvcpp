@@ -65,9 +65,9 @@
  *   - `recv()` / `drain()` / `want_read()` / `want_write()`：传输层的事，
  *     驱动层自己做。C 侧要的是"接上就能跑"，不是"自己拼一根流水线"。
  *   - **优先级 / 依赖 / push**：`uvcpp_h2_session` 本来就没有这几项
- *     （`doc/http2-guide.md` 的"真实现"那张表写着），C 面不会凭空长出来。
+ *     （`docs/http2-guide.md` 的"真实现"那张表写着），C 面不会凭空长出来。
  *   - `on_begin_headers` / `on_frame_recv` 那类**逐帧**回调：本层的回调表只给
- *     `doc/http2-guide.md` 里已经定成公开面的那七条。
+ *     `docs/http2-guide.md` 里已经定成公开面的那七条。
  *   - `find_stream()` / `window_size()` / `set_max_out_stream_bytes()` 之外那些
  *     纯诊断的读数：`_stream_count()` / `_last_error()` / `_bytes_in()` /
  *     `_bytes_out()` 够用，其余走 C++ 面。
@@ -91,7 +91,7 @@
  * 下这是一条红（`-Wvisibility` / "declared inside parameter list will not be
  * visible outside of this definition"）。伞头之所以看不出来，只是因为 `uvcpp_c.h`
  * 按顺序先 include 了 net 那份。判据就是把每一份头**单独**喂给 C 编译器
- * （见 `doc/capi-guide.md` §6 ②）。
+ * （见 `docs/capi-guide.md` §6 ②）。
  * `UVCPP_ENABLE_NGHTTP2=ON` 本来就要求 `UVCPP_BUILD_WEB=ON`（连带 NET，
  * CMakeLists.txt 那条守卫），所以这份 include 在任何编得出本头的配置里都成立。 */
 #include "capi/uvcpp_c_net.h"

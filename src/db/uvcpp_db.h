@@ -96,7 +96,7 @@ class UVCPP_API uvcpp_db_client {
 
   // ---- 连接 ----
 
-  /// 打开连接。连接串形状见 `doc/db-guide.md`：
+  /// 打开连接。连接串形状见 `docs/db-guide.md`：
   /// `sqlite:///path.db`、`mysql://user:pass@host:3306/db`、
   /// `postgres://user:pass@host:5432/db`。
   /// 已经打开时先关掉旧的再开新的（失败时**不会**退回旧连接）。

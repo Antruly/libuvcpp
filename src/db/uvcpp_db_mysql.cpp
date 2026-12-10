@@ -344,7 +344,7 @@ uvcpp_db_value value_from_text(const char* data, unsigned long len,
     case MYSQL_TYPE_NEWDECIMAL:
       // DECIMAL 用 double 装会丢精度（金额就是这么丢的）。本模块没有定点类型，
       // 所以**文本形态反而更准** —— 但调用方拿到的是 double，
-      // `doc/db-guide.md` 里写了"金额请用 TEXT/DECIMAL 存字符串"。
+      // `docs/db-guide.md` 里写了"金额请用 TEXT/DECIMAL 存字符串"。
       return uvcpp_db_value(std::strtod(text.c_str(), nullptr));
     case MYSQL_TYPE_DATE:
     case MYSQL_TYPE_NEWDATE:
@@ -659,7 +659,7 @@ class mysql_driver : public uvcpp_db_driver {
 
     // CLIENT_MULTI_STATEMENTS：一次 execute() 里能放多条以分号隔开的语句。
     // 开着它是**便利**也是**风险**（拼接的 SQL 能注入第二条语句），所以
-    // `doc/db-guide.md` 里明写：拼接 SQL 时必须参数化。
+    // `docs/db-guide.md` 里明写：拼接 SQL 时必须参数化。
     MYSQL* ok = api().mysql_real_connect(
         conn_, url.host.empty() ? nullptr : url.host.c_str(),
         url.user.empty() ? nullptr : url.user.c_str(),

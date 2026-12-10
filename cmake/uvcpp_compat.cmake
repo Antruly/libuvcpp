@@ -126,13 +126,13 @@ macro(uvcpp_apply_compiler_compat)
     message(FATAL_ERROR
       "uvcpp requires Visual Studio 2013 (MSVC 18.00) or newer. "
       "Current MSVC_VERSION=${MSVC_VERSION}. VS2013 source support is limited "
-      "to the net+ssl and web-lite profiles; see doc/compatibility.md.")
+      "to the net+ssl and web-lite profiles; see docs/compatibility.md.")
   endif()
   if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND
      CMAKE_CXX_COMPILER_VERSION VERSION_LESS "5.3")
     message(FATAL_ERROR
       "uvcpp requires GCC 5.3 or newer. GCC 4.x uses the old libstdc++ ABI "
-      "and is not supported; see doc/compatibility.md.")
+      "and is not supported; see docs/compatibility.md.")
   endif()
 
   set(_uvcpp_is_vs2013 FALSE)
@@ -455,7 +455,7 @@ macro(uvcpp_check_required_features)
         message(FATAL_ERROR
           "UVCPP_REQUIRE_FEATURES: '${_uvcpp_req}' is not enabled in this build. "
           "See the 'uvcpp: disabling ...' lines above for the reason, and "
-          "doc/compatibility.md for the feature/toolchain matrix.")
+          "docs/compatibility.md for the feature/toolchain matrix.")
       endif()
     endforeach()
   endif()

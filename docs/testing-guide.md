@@ -122,7 +122,7 @@ table above rather than one.
 
 That is the difference in one line: if the CMake filter stops working, the two files above go
 green while testing nothing, and this one goes **red**. The `1.4.1` CI job for QUIC leans on
-exactly this (`doc/ci-guide.md` §The `quic` entries) — which is also why the file must be excluded
+exactly this (`docs/ci-guide.md` §The `quic` entries) — which is also why the file must be excluded
 rather than merely skipped, since a non-zero exit is only usable if a mis-registered test can
 actually reach it.
 
@@ -246,9 +246,9 @@ nothing is the failure mode worth spending a rule on: it looks green forever.
 | `run_pageheap_gate.py` | Full suite under PageHeap — the only gate that has ever caught a use-after-free. Optional, slow, Windows-only. |
 | `run_static_fs_gate.py` | **Per-request syscall budget for the static legs**, via an `LD_PRELOAD` counter (`fs_count_shim.c`) — `realpath` must be 0, `statx` exactly 1, no re-`open`, and `cond_signal` exactly 1 under `POOL` / 0 under `LOOP_STAT`. `ptrace` is unavailable here and `strace` does not belong in CI; the numbers are deterministic, so they work as a gate where rps cannot see the difference. Linux only (exit `3` elsewhere). |
 | `ctest_list.py` | Answers "which executables should run" **from the ctest manifest, not the disk**. |
-| `check_docs.py` | Documentation gate — the CMake option tables in both READMEs match the options the build actually defines (both directions), every relative link and repo path resolves, and no `doc/*.md` is orphaned. Runs on every push. |
-| `check_doc_snippets.py` | Documentation gate — every ```` ```cpp ```` block in a tracked document actually compiles against a packaged header set. Runs on every push; see [`CONTRIBUTING.md`](../CONTRIBUTING.md#code-blocks-in-documentation) for the block conventions. |
-| `check_doc_lines.py` | Documentation gate — every `file:line` reference in a tracked document still points where it did, and none is written in the extension-only shorthand (`<file>.cpp:123`). Runs on every push; see [`CONTRIBUTING.md`](../CONTRIBUTING.md#line-references-in-documentation) for the citation conventions. |
+| `check_docs.py` | Documentation gate — the CMake option tables in both READMEs match the options the build actually defines (both directions), every relative link and repo path resolves, and no `docs/*.md` is orphaned. Runs on every push. |
+| `check_doc_snippets.py` | Documentation gate — every ```` ```cpp ```` block in a tracked document actually compiles against a packaged header set. Runs on every push; see [`CONTRIBUTING.md`](https://github.com/Antruly/libuvcpp/blob/master/CONTRIBUTING.md#code-blocks-in-documentation) for the block conventions. |
+| `check_doc_lines.py` | Documentation gate — every `file:line` reference in a tracked document still points where it did, and none is written in the extension-only shorthand (`<file>.cpp:123`). Runs on every push; see [`CONTRIBUTING.md`](https://github.com/Antruly/libuvcpp/blob/master/CONTRIBUTING.md#line-references-in-documentation) for the citation conventions. |
 | `check_ci_layout.py` | **CI-layout gate** — `.github/workflows/` is exactly the four per-platform files, each one's job and feature-matrix entries match the table in [`ci-guide.md`](ci-guide.md) **both ways**, each `h2`/`quic`/`http3`/`db`/`orm` entry still carries its four gate strings, and both READMEs' CI badges point at files that exist. Runs on every push. |
 | `check_orm_ci.py` | **ORM CI gate** — reads the build tree, not the job's colour. `--mode enabled` requires `UVCPP_ORM_ENABLE=1` in the generated `uvcpp_config.h`, `src/orm/` in the source list, and both `test_orm_model_func` and `test_db_sqlite_func` registered; `--mode disabled` requires the opposite for ORM while `test_db_sqlite_func` stays; `--mode forced-off` checks the `DB=OFF + ORM=ON` rule (warning, macro `0`, no ORM target). Used by the three `orm` entries and the three `db` entries; exit `3` means "not judged", not green. |
 | `check_capi_symbols.py` | **C ABI symbol lock** — every function declared `UVCPP_C_API` in `src/capi/*.h` must be in `capi_symbols.lock` *in its own module's slice*, and each slice must match what the library actually exports (`nm -D` / `nm -gU` / `nm` per platform) **both ways**. The lock is sliced by module (`#@ module <name>`) because one CI leg only ever enables part of the module set — the `capi` leg has no NGHTTP2, so the h2 slice is not supposed to be exported there, and a flat lock would call that a deleted symbol. Criterion 2 therefore judges each slice against **that slice's own switch**, read from the tree's `uvcpp_config.h`: on → exact match; off → the slice must appear nowhere, plus an explicit “not judged” line. Criterion 1 needs no build, so a rename is caught even on a machine that never compiled the layer. `--update` rewrites the lock (and refuses to write a declared-but-not-exported symbol into an enabled slice). Runs on every push, on **three** Ubuntu legs — `capi` (common/net/web/webapp judged, h2/quic/http3 not judged), `h2` (five judged, which is why that leg carries `-DUVCPP_ENABLE_CAPI=ON` since batch 3a) and `http3` (six judged — quic and http3 added; webapp not judged, which is why that leg carries the switch since batch 3b). |
@@ -273,7 +273,7 @@ matched **neither** citation regex — one requires a leading alphanumeric, the 
 lookbehind rejects a `:` after a word character — so it was never resolved, never checked
 against a line range, and never covered by a lockfile entry. It is also the shape with the
 most room to be wrong, since the reader has to infer which file `.cpp` means. All 22
-occurrences lived in `doc/web-http-guide.md`, and 17 of them had already rotted: their line
+occurrences lived in `docs/web-http-guide.md`, and 17 of them had already rotted: their line
 numbers were frozen at the revision the page was written against while the cited files grew,
 and one pointed past the end of the file the paragraph's nearest full reference named. The
 criterion now reports each occurrence as red instead of resolving it, because resolving it

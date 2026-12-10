@@ -16,7 +16,7 @@
  * 覆盖的东西：路由（静态 / 参数）、中间件、静态文件服务、异步 handler（工作
  * 线程 + `next()`）、WebSocket 回显、以及框架带的两个客户端。
  *
- * 完整说明见 doc/webapp-guide.md。
+ * 完整说明见 docs/webapp-guide.md。
  */
 #include <atomic>
 #include <chrono>
@@ -222,7 +222,7 @@ bool http_get(int port, const std::string& path, uvcpp_http_response& resp) {
  * 和 `connect_wait()` 内部、以及仓库里的功能用例是同一套。生产路径应该用
  * `connect()` + `run()`；这里不用 `run()` 是因为它的出口只有"使用者主动
  * `stop()`"和"循环里没有活句柄"两种 —— 对端连上了却不说话时会一直不返回
- * （见 doc/webapp-guide.md「已知限制」），而示例挂死比失败难查得多。
+ * （见 docs/webapp-guide.md「已知限制」），而示例挂死比失败难查得多。
  */
 bool ws_echo(int port, const std::string& payload, int budget_ms) {
   uvcpp_web_ws_client cli;

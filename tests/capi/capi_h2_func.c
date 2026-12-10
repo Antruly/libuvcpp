@@ -1135,7 +1135,7 @@ int main(void) {
    *  断言**量不出"摘表那一句执行了没有"** —— 那块栈在回调返回后立刻被后续代码
    *  复用，魔数早就不是登记时的值了，`alive()` 在"读魔数"那一句就判假。这条
    *  收支平衡是那件事**唯一**的可观测形式（`capi_mutation.py` 的 M8 与 M16
-   *  就是这条的代价，记在 `doc/capi-guide.md` §6）。 */
+   *  就是这条的代价，记在 `docs/capi-guide.md` §6）。 */
   CHECK_INT((int)uvcpp_c_live_handle_count(), 0);
 
   printf("[capi h2] checks=%d failures=%d\n", g_checks, g_failed);

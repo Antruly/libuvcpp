@@ -148,7 +148,7 @@
  *   * 键序 = **插入序**（与 nlohmann 的排序对照）。
  *
  * 吞吐与常驻内存这两个数（相对 nlohmann 的倍数）是**量出来的**、记在
- * `CHANGELOG.md` 与 `doc/json-guide.md` 里，不作为断言 —— 压测数字进用例就是
+ * `CHANGELOG.md` 与 `docs/json-guide.md` 里，不作为断言 —— 压测数字进用例就是
  * 造一条会随机变红的门禁。
  */
 

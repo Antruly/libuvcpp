@@ -51,7 +51,7 @@
 `new uvcpp_tcp_server()`），每条连接配一个独立的 `uvcpp_http_parser` 上下文
 （`src/web/uvcpp_http_server.h:1875-1875` 的 `contexts_` —— 装的是**每连接状态**，
 单循环时它是一张 `std::map<uvcpp_tcp_client*, conn_ctx>`；多循环下它按循环分成
-若干张，取表见 `doc/multiloop-design.md` §4.1）。
+若干张，取表见 `docs/multiloop-design.md` §4.1）。
 
 三条贯穿全篇的结论：
 
@@ -132,7 +132,7 @@ int main() {
 返回 libuv 错误码（`src/web/uvcpp_http_server.cpp:688-717`）。`listen` 的默认 backlog 是
 128（`src/web/uvcpp_http_server.h:225-225`）。四个里只有 `listen` 多做一件事：转调之前
 先把每循环的上下文表按 `loop_count()` 定型 —— 多循环时工作循环的线程是在
-`set_loops()` 里放行的，等它接手连接再取表就晚了（`doc/multiloop-design.md` §4）。
+`set_loops()` 里放行的，等它接手连接再取表就晚了（`docs/multiloop-design.md` §4）。
 
 ### 关服是两步，没有 `close()`
 
@@ -964,7 +964,7 @@ CPU，产物还**比原文件大**（本仓语料 22 528 → 22 556、18 432 →
 相关文档：[web WS 指南](./web-ws-guide.md)、[net 网络层指南](./net-guide.md)、
 [TLS 指南](./ssl-guide.md)、[HTTP/2 低层指南](./http2-guide.md)、
 [webapp 应用框架开发者指南](./webapp-guide.md)、[HTTP/2 支持现状](./http2-status.md)、
-[项目 README](../README.zh.md)。
+[项目 README](https://github.com/Antruly/libuvcpp/blob/master/README.zh.md)。
 
 本页用到的头文件：`<web/uvcpp_http_server.h>`、`<web/uvcpp_http_client.h>`、
 `<web/uvcpp_http_request.h>`、`<web/uvcpp_http_response.h>`、

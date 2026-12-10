@@ -218,7 +218,7 @@ const odbc_api& api() { return uvcpp_db_odbc_api(); }
 //
 // 四个后端里只有 ODBC 需要这一层：SQLite 收 UTF-8 字节串、libpq 收 UTF-8 字节串、
 // MySQL 也能收 UTF-8；而 ODBC 的宽接口收的是 `SQLWCHAR`。自己写而不引 ICU —— 本仓
-// 的"薄封装"定位（见 doc/db-guide.md）不允许为一次编码转换拖进一个几十 MB 的依赖。
+// 的"薄封装"定位（见 docs/db-guide.md）不允许为一次编码转换拖进一个几十 MB 的依赖。
 // ---------------------------------------------------------------------------
 
 /// 取下一个 UTF-8 码点。`*i` 是读位置；越界或非法序列返回 false 并把 `*i` 推到
@@ -1486,7 +1486,7 @@ class odbc_driver : public uvcpp_db_driver {
   /// * **定长（DECIMAL/NUMERIC）读成 double** —— 与 MySQL/PG 两个后端一致，本模块
   ///   没有定点类型。整数形态的 numeric 走 int64（判据与 pgsql 的 `value_from_pg`
   ///   逐字相同：没有 `.`/`e`/`E` 且整段落进 int64）。要精确的钱就把列建成 TEXT，
-  ///   见 doc/db-guide.md；
+  ///   见 docs/db-guide.md；
   /// * **日期时间不交给驱动格式化**，拿 `SQL_DATE_STRUCT` 自己拼 `"YYYY-MM-DD"`。
   ///   让驱动格式化的话，同一个 timestamp 在 msodbcsql 与 FreeTDS 下会给出不同的
   ///   小数位与分隔符，而契约要求四个后端的文本形态逐字节相同。

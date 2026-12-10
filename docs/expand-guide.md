@@ -565,4 +565,4 @@ double memory_usage_ratio() const {
 相关文档：[低层指南](./lowlevel-guide.md)（`uvcpp_alloc.h` 所在的 `uvcpp/` 那一层）、
 [构建指南](./build-guide.md)（`UVCPP_BUILD_EXPAND` 与其余开关的全表）、
 [性能测试](./benchmark.md)（池开关对读数的影响）、
-[RELEASE.md](../RELEASE.md)（默认关这件事的来龙去脉）。
+[RELEASE.md](https://github.com/Antruly/libuvcpp/blob/master/RELEASE.md)（默认关这件事的来龙去脉）。

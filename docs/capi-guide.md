@@ -28,7 +28,7 @@ C 层是薄包装（402 个函数的精选门面，见 §4），不新增第三�
 > 到此共 **321 个函数 / 七片**。
 >
 > **批 4（1.5.3）**交付了 `uvcpp_c_db.h`（**81 个**：连接 / 同步查询与事务 /
-> 参数 / 结果集与值 / **连接池** / **异步门面**，见 §4 与 `doc/db-guide.md`）。
+> 参数 / 结果集与值 / **连接池** / **异步门面**，见 §4 与 `docs/db-guide.md`）。
 > 这一片有两处与前面七片不同，都写进了 §3.5：① 它是**唯一一片有自己的模块
 > 开关**的（`UVCPP_DB_ENABLE`，别的几片都被 CAPI 的守卫链顺手拉起来）；② 它
 > 包里带着的后端**不固定**。到此共 **402 个函数 / 八片**。
@@ -37,7 +37,7 @@ C 层是薄包装（402 个函数的精选门面，见 §4），不新增第三�
 > `capi_db_func.c`）：三个端到端用例都是拿 C 写的客户端去打 C 写的服务端
 > （webapp / h2 在 TCP 上，quic + h3 在 UDP 上），body 逐字节比；db 那一份是
 > **逐后端**建表 / 插入 / 查询 / 事务 / 池 / 异步各跑一遍（后端由环境变量里的
-> 连接串给，见 §6 与 `doc/db-guide.md` 的「C 接口」）。全部在
+> 连接串给，见 §6 与 `docs/db-guide.md` 的「C 接口」）。全部在
 > `tests/tools/capi_mutation.py` 那张变异表（二十六条 + 一条基线）下被逐条拆守卫。
 >
 > **没做的**逐条列在 [§7](#7-没做的如实列出)（UDP 的通用面、h3 的 trailers 与
@@ -107,7 +107,7 @@ cmake -S . -B build-capi -DUVCPP_BUILD_TESTS=ON \
 **它是普通变量 `set()`，不是 cache 写** —— 所以被强制关掉之后
 `CMakeCache.txt` 里仍然写着 `UVCPP_ENABLE_CAPI:BOOL=ON`。要判"这一格到底开没开"
 必须看 configure 日志里那句 `Including capi module in build`（CI 就是这么判的，
-见 `doc/ci-guide.md` §5）。
+见 `docs/ci-guide.md` §5）。
 
 **发布与 `full` 都开着它**：`release.yml` 的六条腿（含各自的 Debug 配置，共十个
 configure）都传 `-DUVCPP_ENABLE_CAPI=ON`，CI 的 `full` 格与专门的 `capi` 格也都
@@ -350,7 +350,7 @@ void install(void* ctx, uvcpp_c_tcp_client* c) {
 | `capi/uvcpp_c_web.h`（29 个） | **HTTP 客户端**：`new` / `free` / `set_keep_alive` / `connect` / `get` / `post` / `run` / `stop` / `close` / `is_connected` / `last_error`；响应侧 `http_response_*`（status / header / content-type / body）。**WS 客户端**：`new` / `free` / `set_events` / `connect` / `send_text` / `send_binary` / `close` / `run` / `stop` / `session_count` / `is_open` / `last_error` | **服务端那一侧全都不在这里**（http_server / ws_server / ws_connection 走 webapp 那份头）。HTTP 客户端的流式响应体（`on_body` 逐块）不给 —— C 面只在响应回调里给完整 body。`wss://` 不给（同上，要 SSL 上下文） |
 | `capi/uvcpp_c_http2.h`（46 个） | **连接**：`connection_new` / `free` / `start` / `flush` / `shutdown` / `close_now` / `closed` / `closing` / `last_error` / `stream_count` / `bytes_in` / `bytes_out` / `pause_stream` / `resume_stream` / `begin_goaway` / `submit_goaway` / `submit_rst` / `submit_request` / `peer_goaway_received` / `peer_goaway_error_code` / `peer_goaway_last_stream_id`。**服务端应答**：`send_status` / `send_headers` / `send_response` / `send_data`。**构造器**（调用方建、调用方废）：`h2_request_new` / `set_header` / `set_body` / `free`、`h2_response_new` / `set_status` / `set_header` / `set_content_type` / `set_body` / `free`。**流视图**（回调期句柄）：`id` / `state` / `paused` / `rejected` / `body_bytes` / `expected_body` / `request_method_name` / `request_path` / `request_header` / `request_has_header` / `response_status` / `response_header` | `uvcpp_h2_session` 这个**独立句柄**（那会要求 C 侧自己写 socket；而且两个句柄指向同一份内部状态时，"先 free 哪个"就成了第二份真相）；`recv` / `drain` / `want_read` / `want_write`（传输层的事，驱动层自己做）；**优先级 / 依赖 / push**（`uvcpp_h2_session` 本来就没有这几项）；`on_begin_headers` / `on_frame_recv` 那类**逐帧**回调；`session().take_completed()`（驱动层自己在写完成路径上跑它，使用方没有插手的余地） |
 | `capi/uvcpp_c_quic.h`（42 个） | **进程级**：`crypto_init` / `crypto_free` / `ngtcp2_version` / `error_string`。**TLS**（调用方建、调用方废）：`tls_client_new` / `tls_server_new` / `tls_server_selfsigned` / `set_ca_file` / `set_verify` / `free`。**客户端**：`new` / `connect` / `connection`（借来的连接句柄）/ `set_tls` / `set_alpn_protos` / `set_idle_timeout` / `run` / `run_once` / `stop` / `close` / `free`。**服务端**：`new` / `set_tls` / `set_alpn_protos` / `set_idle_timeout` / `bind` / `configured_ip` / `configured_port` / `listen` / `run` / `run_once` / `stop` / `free`。**连接**（借来的）：`set_callbacks` / `state` / `alpn_selected` / `open_stream` / `write_stream` / `shutdown_stream` / `shutdown_stream_read` / `streams_left` / `close` | 一条流上的**读回调寄存器**（`on_read` 那些走 `_conn_set_callbacks` 那张表，不单开函数）；**每个连接一枚 `*_free()`** —— 借来的句柄没有 `free`（§3.3 第三类）；明文模式（QUIC 没有这回事：不配 TLS 的 `listen` / `connect` 直接失败）；证书/私钥**逐项**入口（服务端只有 `_server_new(证书, 私钥)` 与 `_server_selfsigned()` 两个入口，客户端只吃 CA 文件与一个校验开关）；0-RTT / 迁移 / 版本协商的旋钮 |
-| `capi/uvcpp_c_http3.h`（50 个） | **连接**：`connection_new`（接在一枚借来的 QUIC 连接句柄上）/ `free`（**持有者销毁**，见文件头第 2 条）/ `start` / `send_request` / `take_completed` / `completed_count` / `send_response` / `send_status` / `flush` / `close` / `ready` / `closed` / `server_side` / `bytes_in` / `bytes_out` / `alpn_selected` / 三条关键流各自的流号（`_control_stream_id` / `_qpack_encoder_stream_id` / `_qpack_decoder_stream_id`，还没开出来时 -1）；另有进程级的 `h3_version`（nghttp3 的版本串）。**构造器**（调用方建、调用方废）：`h3_request_new` / `set_scheme` / `set_authority` / `set_header` / `set_body` / `free`，`h3_response_new` / `set_status` / `set_stream_id` / `set_header` / `set_content_type` / `set_body` / `reset` / `free`，加它们的读侧（`status` / `stream_id` / `body` / `body_size` / `error` / `header` / `has_header`）。**请求视图**（回调期句柄）：`method` / `path` / `scheme` / `authority` / `header` / `has_header` / `body` / `body_size` / `stream_id` | **trailers**（两边都不给：请求侧与响应侧都没有）、**server push**（与 `doc/http3-guide.md` 的"真实现"表一致）；**客户端侧的响应回调** —— 客户端拿响应走 `_take_completed()` + 那枚 `h3_response` 的读侧，没有第四条 `on_response` 吊桥；`uvcpp_h3_connection` 那层的 `on_stream_close` **只给收尾信息**（流号 + 四个错误位），逐帧的 `on_frame_*` 不给 |
+| `capi/uvcpp_c_http3.h`（50 个） | **连接**：`connection_new`（接在一枚借来的 QUIC 连接句柄上）/ `free`（**持有者销毁**，见文件头第 2 条）/ `start` / `send_request` / `take_completed` / `completed_count` / `send_response` / `send_status` / `flush` / `close` / `ready` / `closed` / `server_side` / `bytes_in` / `bytes_out` / `alpn_selected` / 三条关键流各自的流号（`_control_stream_id` / `_qpack_encoder_stream_id` / `_qpack_decoder_stream_id`，还没开出来时 -1）；另有进程级的 `h3_version`（nghttp3 的版本串）。**构造器**（调用方建、调用方废）：`h3_request_new` / `set_scheme` / `set_authority` / `set_header` / `set_body` / `free`，`h3_response_new` / `set_status` / `set_stream_id` / `set_header` / `set_content_type` / `set_body` / `reset` / `free`，加它们的读侧（`status` / `stream_id` / `body` / `body_size` / `error` / `header` / `has_header`）。**请求视图**（回调期句柄）：`method` / `path` / `scheme` / `authority` / `header` / `has_header` / `body` / `body_size` / `stream_id` | **trailers**（两边都不给：请求侧与响应侧都没有）、**server push**（与 `docs/http3-guide.md` 的"真实现"表一致）；**客户端侧的响应回调** —— 客户端拿响应走 `_take_completed()` + 那枚 `h3_response` 的读侧，没有第四条 `on_response` 吊桥；`uvcpp_h3_connection` 那层的 `on_stream_close` **只给收尾信息**（流号 + 四个错误位），逐帧的 `on_frame_*` 不给 |
 | `capi/uvcpp_c_db.h`（81 个） | **进程级 / 值**：`status_name` / `drivers`（这份库真编了哪几个后端）/ `value_type` / `value_type_name` / `value_is_null` / `value_to_text·int64·uint64·double·bool` / `value_bytes` / `value_size`。**参数**：`params_new` / `free` / 八个 `add_null·int64·uint64·double·bool·text·blob` / `clear` / `count`。**结果集**：`table_free` / `row_count` / `column_count` / `column_name` / `column_index` / `cell` / `affected_rows` / `table_name` / `to_json` / `to_csv`。**连接 + 同步**：`client_new` / `free` / `open` / `close` / `is_open` / `reconnect` / `ping` / `driver_name` / `url` / `last_error` / `set_timeout_ms` / `query` / `execute` / `insert` / `last_insert_id` / `begin·commit·rollback` / `table_names` / `table_schema` / `escape` / `escape_identifier`。**连接池**：`pool_new` / `free` / `init` / `close` / `acquire` / `release` / `discard` / `query` / `execute` / `ping` / `size` / `in_use` / `idle` / `min_size` / `max_size` / `created_total` / `reused_total` / `close_idle` / `set_acquire_timeout_ms` / `last_error`。**异步**：`async_new`（绑 client）/ `async_new_pool` / `free` / `query` / `execute` / `in_flight` | `set_log()`（C++ 那侧收 `std::function`，跨 FFI 要另立一份字符串生命周期约定，而诊断有 `last_error` + `status_name` 两条路）；**异步接口的循环参数** —— 见 §3.5 最后一条，C 面没有合法的东西可填；**池子上的事务**：代借代还那组每个语句一条连接，要有事务就用 `_acquire()` 独占一条（头里写死）；**驱动专属旋钮**（字符集 / SSL 选项 / 连接选项那类）—— C++ 侧本来也没有对应入口；`uvcpp_c_db_async_*` 出来的表是**回调期**交给你、**之后仍然有效**的，但**装结果的那条循环线程是本片自己的**，不是你的（要把结果搬回自己的循环见 §3.5 那一段） |
 | `capi/uvcpp_c.h` | 伞头：按各模块宏 include 上面几份 | 任何 C++ 类型、任何 libuv 类型（§1 第 2 条） |
 
@@ -374,7 +374,7 @@ C# 侧本来就是一个 `P/Invoke` 到别处的字符串转换。
 条 `DllImport`，与 `tests/tools/capi_symbols.lock` 里**前七片**那 321 条一一对账）
 + 一个能跑的 QUIC 例子，用法、动态库名字那一栏（Windows 上 MinGW 包与 MSVC 包
 **不一样**）、以及**别手写声明**的理由都在
-[`bindings/csharp/README.md`](../bindings/csharp/README.md)。下面的清单是那一层的
+[`bindings/csharp/README.md`](https://github.com/Antruly/libuvcpp/blob/master/bindings/csharp/README.md)。下面的清单是那一层的
 总纲；具体到某一条的实测后果，那份 README 的 §八 有一张逐条的对照表。
 
 **db 那一片（81 个）的 C# 绑定这一批没做，这是如实列出的缺口，不是遗漏。** 锁里
@@ -821,7 +821,7 @@ python3 tests/tools/capi_mutation.py --tree build-capi-h3  --only M17
 
 ### 文档片段与"关掉开关还能不能编"
 
-`doc/capi-guide.md` 的 C 片段由 `tests/tools/check_doc_snippets.py` 编。**注意
+`docs/capi-guide.md` 的 C 片段由 `tests/tools/check_doc_snippets.py` 编。**注意
 `capi/` 那几份头没有模块守卫**（它们无条件声明全部函数与句柄），所以在
 `UVCPP_CAPI_ENABLE=0` 的包上这些片段**照样编得过** —— 本门只编到 `.o`、不链接，
 "符号其实不在库里"这件事它看不见。实测（2026-09-30）：
@@ -829,12 +829,12 @@ python3 tests/tools/capi_mutation.py --tree build-capi-h3  --only M17
 ```
 # 发布包（CAPI=ON 的树出的）：
 python3 tests/tools/check_doc_snippets.py --pkg dist/libuvcpp-1.4.3-linux-x64 \
-    --cxx g++ --docs doc/capi-guide.md
+    --cxx g++ --docs docs/capi-guide.md
   包里的模块: CAPI=1 HTTP3=0 NET=1 NGHTTP2=0 OPENSSL=0 QUIC=0 TRY_WRITE=1 WEBAPP=1 WEB=1 …
-  [绿] doc/capi-guide.md          编过 1/1 条，片段 0 条（其中 C 片段 1/1）（648 B）
+  [绿] docs/capi-guide.md          编过 1/1 条，片段 0 条（其中 C 片段 1/1）（648 B）
 
 # 把包里生成头的 UVCPP_CAPI_ENABLE 改成 0，同一条命令重跑：
-  [绿] doc/capi-guide.md          编过 1/1 条，片段 0 条（其中 C 片段 1/1）（648 B）
+  [绿] docs/capi-guide.md          编过 1/1 条，片段 0 条（其中 C 片段 1/1）（648 B）
 ```
 
 （两份输出都是 2026-09-30 在这棵树上量的；注意上面那行 `包里的模块` 里
@@ -860,7 +860,7 @@ python3 tests/tools/check_doc_snippets.py --pkg dist/libuvcpp-1.4.3-linux-x64 \
 
 - **UDP 的通用面**（`uvcpp_udp_*` 那一层）：C 面没给。quic 那一块是**例外**，它
   自己那条 UDP 传输走的是 `uvcpp_c_quic_*`（§4），不是给调用方一枚裸 UDP 句柄。
-- **h3 的 trailers 与 server push**：见 §4 那张表（C++ 侧的 `doc/http3-guide.md`
+- **h3 的 trailers 与 server push**：见 §4 那张表（C++ 侧的 `docs/http3-guide.md`
   "真实现"表里也没有这两项）。
 - **h2/h3 的逐帧回调**：`on_begin_headers` / `on_frame_recv` / `on_frame_*` 那一类
   不给 —— C 面给的是"这条流上发生了什么"（请求视图 / 流关闭信息），不是帧。

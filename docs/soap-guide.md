@@ -2,7 +2,7 @@
 
 `uvcpp` 的 WSDL 支持分成上下两半。**这一页只讲下半**：一段报文是不是 SOAP、它是不是
 发给我的、它是哪个 operation、我该回什么。上半（WSDL 1.1 的文档模型、按名字查它、
-把 WSDL 发出去）在 [`doc/wsdl-guide.md`](wsdl-guide.md)。
+把 WSDL 发出去）在 [`docs/wsdl-guide.md`](wsdl-guide.md)。
 
 开关、依赖、编译期条件、以及"模型长什么样"都在那一页（§2 与 §4）：**两半是同一个
 模块**（`UVCPP_ENABLE_WSDL`、同一个 pugixml 后端），下面只重复一句最要紧的
@@ -47,7 +47,7 @@ operation"没有运行时依据，只有文档依据 —— 派发键是从 `bin
 ## 2. 编译期条件与包含
 
 与上半同一批（开关、pugixml、`UVCPP_WSDL_ENABLE`、`webapp` 依赖、C++11），见
-[`doc/wsdl-guide.md`](wsdl-guide.md) §2。这里只列这一页用到的两个头：
+[`docs/wsdl-guide.md`](wsdl-guide.md) §2。这里只列这一页用到的两个头：
 
 ```cpp
 #include <wsdl/uvcpp_soap_message.h>   // 信封、Fault、版本

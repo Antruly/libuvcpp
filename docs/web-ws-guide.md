@@ -635,7 +635,7 @@ PageHeap 下实测 SEGFAULT（`src/web/uvcpp_ws_client.cpp:124-145`）。
 ---
 
 相关文档：[web HTTP 指南](./web-http-guide.md)、[webapp 应用框架开发者指南](./webapp-guide.md)、
-[net 网络层指南](./net-guide.md)、[项目 README](../README.zh.md)。
+[net 网络层指南](./net-guide.md)、[项目 README](https://github.com/Antruly/libuvcpp/blob/master/README.zh.md)。
 
 本页用到的头文件：`<web/uvcpp_ws_server.h>`、`<web/uvcpp_ws_client.h>`、
 `<web/uvcpp_ws_connection.h>`、`<web/uvcpp_ws_sessions.h>`、`<web/uvcpp_ws_parser.h>`、

@@ -8,7 +8,7 @@
 # 缺面、是**这一片本来就不该有**。判据 2 按每片自己的开关逐片判：
 # 开着 → 逐条相等；关着 → 一个都不许出现（并如实印「未判」）。
 #
-# 删/改任何一个都要把 UVCPP_C_ABI_VERSION +1（见 doc/capi-guide.md
+# 删/改任何一个都要把 UVCPP_C_ABI_VERSION +1（见 docs/capi-guide.md
 # 的 ABI 契约那节）。
 # 共 402 个，8 片。
 #@ module common  (5 个)
