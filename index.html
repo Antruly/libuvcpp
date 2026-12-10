@@ -13,8 +13,10 @@
   <meta property="og:url" content="https://antruly.github.io/libuvcpp/">
   <meta property="og:image" content="https://antruly.github.io/libuvcpp/media/logo-color.png">
   <link rel="icon" href="media/logo-black.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="site.css">
-  <script src="site.js" defer></script>
+  <link rel="stylesheet" href="site.css?v=20261210">
+  <script src="code-samples.js?v=20261210" defer></script>
+  <script src="code-widget.js?v=20261210" defer></script>
+  <script src="site.js?v=20261210" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
@@ -83,35 +85,73 @@
         </div>
       </div>
 
-      <div class="hero-visual reveal reveal--delay-2" aria-label="libuvcpp HTTP server 示例">
-        <div class="terminal-card">
-          <div class="terminal-top">
-            <div class="window-dots" aria-hidden="true"><i></i><i></i><i></i></div>
-            <span class="terminal-title">hello_server.cpp</span>
-            <span class="terminal-lang">C++11</span>
-          </div>
-          <pre class="code"><code><span class="ln">1</span><span class="kw">#include</span> <span class="str">&lt;web/uvcpp_http_server.h&gt;</span>
+      <div class="hero-visual reveal reveal--delay-2" aria-label="libuvcpp 3D 代码示例">
+        <div class="code-orbit code-orbit--one" aria-hidden="true"></div>
+        <div class="code-orbit code-orbit--two" aria-hidden="true"></div>
+        <div class="code-stage" id="code-stage">
+          <div class="code-node-orbit" id="code-node-orbit" aria-label="示例轨道"></div>
+          <div class="code-frame" id="code-frame">
+            <article class="code-card">
+              <div class="terminal-card" data-label="HTTP">
+                <div class="terminal-top">
+                  <div class="window-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+                  <span class="terminal-title">hello_server.cpp</span>
+                  <span class="terminal-lang">C++11</span>
+                </div>
+                <pre class="code"><code><span class="ln">1</span><span class="kw">#include</span> <span class="str">&lt;web/uvcpp_http_server.h&gt;</span>
 <span class="ln">2</span><span class="kw">#include</span> <span class="str">&lt;web/uvcpp_http_response.h&gt;</span>
 <span class="ln">3</span>
 <span class="ln">4</span><span class="type">int</span> <span class="fn">main</span>() {
 <span class="ln">5</span>  uvcpp::<span class="type">uvcpp_http_server</span> server;
-<span class="ln">6</span>
-<span class="ln">7</span>  server.<span class="fn">get</span>(<span class="str">"/hello"</span>, [](<span class="type">uvcpp_http_request</span>&amp; req,
-<span class="ln">8</span>                         <span class="type">uvcpp_http_response</span>&amp; resp,
-<span class="ln">9</span>                         <span class="type">uvcpp_tcp_client</span>* client) {
-<span class="ln">10</span>    resp = uvcpp::<span class="type">uvcpp_http_response</span>::<span class="fn">ok</span>(
-<span class="ln">11</span>      <span class="str">"Hello, C++!"</span>, <span class="num">11</span>);
-<span class="ln">12</span>  });
-<span class="ln">13</span>
-<span class="ln">14</span>  server.<span class="fn">bind</span>(<span class="str">"0.0.0.0"</span>, <span class="num">8080</span>);
-<span class="ln">15</span>  server.<span class="fn">listen</span>();
-<span class="ln">16</span>  server.<span class="fn">run</span>();
-<span class="ln">17</span>}</code></pre>
-          <div class="terminal-footer">
-            <span class="terminal-status"><i></i> listening on :8080</span>
-            <span class="terminal-doc">docs / web-http-guide</span>
+<span class="ln">6</span>  server.<span class="fn">get</span>(<span class="str">"/hello"</span>, [](<span class="type">uvcpp_http_request</span>&amp; req,
+<span class="ln">7</span>                         <span class="type">uvcpp_http_response</span>&amp; resp,
+<span class="ln">8</span>                         <span class="type">uvcpp_tcp_client</span>* client) {
+<span class="ln">9</span>    resp = uvcpp::<span class="type">uvcpp_http_response</span>::<span class="fn">ok</span>(
+<span class="ln">10</span>      <span class="str">"Hello, C++!"</span>, <span class="num">11</span>);
+<span class="ln">11</span>  });
+<span class="ln">12</span>  server.<span class="fn">bind</span>(<span class="str">"0.0.0.0"</span>, <span class="num">8080</span>);
+<span class="ln">13</span>  server.<span class="fn">listen</span>();
+<span class="ln">14</span>  server.<span class="fn">run</span>();
+<span class="ln">15</span>}</code></pre>
+              </div>
+            </article>
           </div>
         </div>
+
+        <div class="sample-tabs-wrap">
+          <div class="sample-tabs" id="sample-tabs" role="tablist" aria-label="libuvcpp 代码示例">
+            <button class="sample-tab" type="button" role="tab" data-sample="loop" aria-selected="false">Loop</button>
+            <button class="sample-tab" type="button" role="tab" data-sample="timer" aria-selected="false">Timer</button>
+            <button class="sample-tab" type="button" role="tab" data-sample="tcp" aria-selected="false">TCP</button>
+            <button class="sample-tab" type="button" role="tab" data-sample="udp" aria-selected="false">UDP</button>
+            <button class="sample-tab" type="button" role="tab" data-sample="quic" aria-selected="false">QUIC</button>
+            <button class="sample-tab is-active" type="button" role="tab" data-sample="http" aria-selected="true">HTTP</button>
+            <button class="sample-tab" type="button" role="tab" data-sample="ws" aria-selected="false">WebSocket</button>
+            <button class="sample-tab" type="button" role="tab" data-sample="socks5" aria-selected="false">SOCKS5</button>
+            <button class="sample-tab" type="button" role="tab" data-sample="tls" aria-selected="false">TLS</button>
+            <button class="sample-tab" type="button" role="tab" data-sample="webapp" aria-selected="false">WebApp</button>
+          </div>
+        </div>
+
+        <div class="code-hud">
+          <div class="code-hud-meta">
+            <span class="terminal-status"><i></i> <span id="sample-index">06 / 10</span></span>
+            <span class="terminal-doc" id="sample-source-label">docs / web-http-guide</span>
+          </div>
+          <div class="terminal-tools">
+            <button class="tool-button" type="button" id="copy-code" aria-label="复制代码">
+              <svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg><span>复制</span>
+            </button>
+            <button class="tool-button" type="button" id="view-source" aria-label="查看完整源码">
+              <svg class="icon" aria-hidden="true"><use href="#i-code"></use></svg><span>查看源码</span>
+            </button>
+            <button class="tool-button tool-button--icon" type="button" id="toggle-cycle" aria-label="暂停自动滚动" aria-pressed="true">
+              <svg class="icon" aria-hidden="true"><use id="cycle-icon" href="#i-pause"></use></svg>
+            </button>
+          </div>
+        </div>
+        <div class="cycle-track" aria-hidden="true"><span id="cycle-progress"></span></div>
+
         <div class="float-chip float-chip--http2">HTTP/2 <b>#3</b></div>
         <div class="float-chip float-chip--h3">HTTP/3 <b>#5</b></div>
         <div class="float-chip float-chip--latency"><span></span> event-driven</div>
@@ -365,6 +405,21 @@
     </section>
   </main>
 
+  <dialog class="source-dialog" id="source-dialog" aria-labelledby="source-title">
+    <div class="source-dialog-head">
+      <div>
+        <span class="eyebrow">Source</span>
+        <h2 id="source-title">完整源码</h2>
+      </div>
+      <button class="dialog-close" type="button" id="close-source" aria-label="关闭源码窗口">×</button>
+    </div>
+    <pre class="source-dialog-code"><code id="source-code"></code></pre>
+    <div class="source-dialog-foot">
+      <span id="source-file-label"></span>
+      <a id="source-link" href="https://github.com/Antruly/libuvcpp" target="_blank" rel="noopener">在 GitHub 查看指南 <svg aria-hidden="true"><use href="#i-external"></use></svg></a>
+    </div>
+  </dialog>
+
   <footer class="site-footer">
     <div class="footer-shell">
       <div class="footer-brand">
@@ -395,6 +450,10 @@
     <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9Z"/></symbol>
     <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M4 10h3M4 14h3M17 10h3M17 14h3M10 4v3M14 4v3M10 17v3M14 17v3"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 9-4 3 4 3M16 9l4 3-4 3M14 5l-4 14"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7V5z"/></symbol>
   </svg>
 </body>
 </html>
