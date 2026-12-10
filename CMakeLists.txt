@@ -412,12 +412,12 @@ if(WIN32)
     if(_uvcpp_winver_num LESS_EQUAL 1537) # 0x0601 = Windows 7
       set(_uvcpp_target_win7 TRUE)
     endif()
-  elseif(UVCPP_WINVER STREQUAL "0x000000" AND CMAKE_CROSSCOMPILING AND
+  elseif(UVCPP_WINVER STREQUAL "0x000000" AND
+         CMAKE_TOOLCHAIN_FILE MATCHES "win7" AND
          CMAKE_SYSTEM_VERSION AND CMAKE_SYSTEM_VERSION VERSION_LESS "6.2")
-    # A Win7 cross-toolchain can set the platform version without forwarding the
-    # cache variable; do not silently fetch the modern libuv in that case.
-    # Native Windows builds must opt in with UVCPP_WINVER: MSYS2/CMake can report
-    # a low CMAKE_SYSTEM_VERSION by default even when the release target is Win10+.
+    # Only the repository's Win7 cross toolchains opt in without forwarding
+    # UVCPP_WINVER. Native Windows builds must pass UVCPP_WINVER themselves:
+    # MSYS2/CMake can report a low CMAKE_SYSTEM_VERSION even for a modern target.
     set(_uvcpp_target_win7 TRUE)
   endif()
 endif()
