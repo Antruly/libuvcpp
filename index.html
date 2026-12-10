@@ -1,30 +1,400 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>libuvcpp packages</title></head>
-<body><pre># libuvcpp — Modern C++ wrapper for libuv
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#070b18">
+  <title>libuvcpp — Modern C++11 networking on libuv</title>
+  <meta name="description" content="libuvcpp 是基于 libuv 的现代 C++11 封装库：事件循环、TCP/UDP、HTTP/1.1、HTTP/2、HTTP/3、QUIC、WebSocket、数据库与单表 ORM。">
+  <link rel="canonical" href="https://antruly.github.io/libuvcpp/">
+  <meta property="og:title" content="libuvcpp — Modern C++11 networking on libuv">
+  <meta property="og:description" content="A modern C++11 wrapper for libuv. Event-driven I/O, HTTP/1.1, HTTP/2, HTTP/3, WebSocket, TLS, databases and a WebApp framework.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://antruly.github.io/libuvcpp/">
+  <meta property="og:image" content="https://antruly.github.io/libuvcpp/media/logo-color.png">
+  <link rel="icon" href="media/logo-black.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="site.css">
+  <script src="site.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <div class="page-glow page-glow--one" aria-hidden="true"></div>
+  <div class="page-glow page-glow--two" aria-hidden="true"></div>
+  <div class="grid-fade" aria-hidden="true"></div>
 
-## Debian / Ubuntu
+  <header class="site-header" id="top">
+    <div class="nav-shell">
+      <a class="brand" href="#top" aria-label="libuvcpp home">
+        <img src="media/logo-white.svg" alt="libuvcpp" class="brand-mark">
+      </a>
+      <nav class="site-nav" id="site-nav" aria-label="主导航">
+        <a href="#why">为什么</a>
+        <a href="#modules">模块</a>
+        <a href="#performance">跑分</a>
+        <a href="#usecases">场景</a>
+        <a href="#projects">项目</a>
+        <a href="guide/">文档</a>
+        <a href="packages.html">安装</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="ghost-link" href="https://github.com/Antruly/libuvcpp" target="_blank" rel="noopener">
+          <svg class="icon" aria-hidden="true"><use href="#i-github"></use></svg>
+          GitHub
+        </a>
+        <a class="star-button" href="https://github.com/Antruly/libuvcpp/stargazers" target="_blank" rel="noopener">
+          <svg class="icon" aria-hidden="true"><use href="#i-star"></use></svg>
+          <span>Star</span>
+          <span class="star-count" data-star-count>—</span>
+        </a>
+        <button class="menu-button" id="menu-toggle" aria-label="打开导航" aria-expanded="false" aria-controls="site-nav">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </div>
+  </header>
 
-    sudo install -d -m 0755 /etc/apt/keyrings
-    curl -fsSL https://antruly.github.io/libuvcpp/apt/key.asc |
-      sudo tee /etc/apt/keyrings/libuvcpp.asc &gt;/dev/null
-    echo "deb [signed-by=/etc/apt/keyrings/libuvcpp.asc] https://antruly.github.io/libuvcpp/apt stable main" |
-      sudo tee /etc/apt/sources.list.d/libuvcpp.list
-    sudo apt update
-    sudo apt install libuvcpp-dev
+  <main id="main">
+    <section class="hero section-shell" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow reveal"><span class="pulse-dot"></span> v1.15.0 · MIT · C++11</p>
+        <h1 id="hero-title" class="reveal reveal--delay-1">
+          把网络服务<br>
+          <span class="gradient-text">写得像 C++<br>一样漂亮。</span>
+        </h1>
+        <p class="hero-lead reveal reveal--delay-2">
+          libuvcpp 是 libuv 的现代 C++11 封装：一个事件循环，
+          从 TCP/UDP 一路覆盖到 HTTP/3、WebSocket、TLS、数据库和 Web 应用框架。
+          高性能，但不牺牲可读性。
+        </p>
+        <div class="hero-actions reveal reveal--delay-3">
+          <a class="button button--primary" href="guide/build-guide/">
+            开始构建
+            <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+          </a>
+          <a class="button button--quiet" href="https://github.com/Antruly/libuvcpp" target="_blank" rel="noopener">
+            <svg class="icon" aria-hidden="true"><use href="#i-github"></use></svg>
+            查看源码
+          </a>
+        </div>
+        <div class="hero-proof reveal reveal--delay-4">
+          <span><strong>6</strong> 个预编译平台</span>
+          <span><strong>1</strong> 个核心依赖</span>
+          <span><strong>35</strong> 篇开发者指南</span>
+        </div>
+      </div>
 
-## Fedora / RHEL / openSUSE（dnf / zypper）
+      <div class="hero-visual reveal reveal--delay-2" aria-label="libuvcpp HTTP server 示例">
+        <div class="terminal-card">
+          <div class="terminal-top">
+            <div class="window-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+            <span class="terminal-title">hello_server.cpp</span>
+            <span class="terminal-lang">C++11</span>
+          </div>
+          <pre class="code"><code><span class="ln">1</span><span class="kw">#include</span> <span class="str">&lt;web/uvcpp_http_server.h&gt;</span>
+<span class="ln">2</span><span class="kw">#include</span> <span class="str">&lt;web/uvcpp_http_response.h&gt;</span>
+<span class="ln">3</span>
+<span class="ln">4</span><span class="type">int</span> <span class="fn">main</span>() {
+<span class="ln">5</span>  uvcpp::<span class="type">uvcpp_http_server</span> server;
+<span class="ln">6</span>
+<span class="ln">7</span>  server.<span class="fn">get</span>(<span class="str">"/hello"</span>, [](<span class="type">uvcpp_http_request</span>&amp; req,
+<span class="ln">8</span>                         <span class="type">uvcpp_http_response</span>&amp; resp,
+<span class="ln">9</span>                         <span class="type">uvcpp_tcp_client</span>* client) {
+<span class="ln">10</span>    resp = uvcpp::<span class="type">uvcpp_http_response</span>::<span class="fn">ok</span>(
+<span class="ln">11</span>      <span class="str">"Hello, C++!"</span>, <span class="num">11</span>);
+<span class="ln">12</span>  });
+<span class="ln">13</span>
+<span class="ln">14</span>  server.<span class="fn">bind</span>(<span class="str">"0.0.0.0"</span>, <span class="num">8080</span>);
+<span class="ln">15</span>  server.<span class="fn">listen</span>();
+<span class="ln">16</span>  server.<span class="fn">run</span>();
+<span class="ln">17</span>}</code></pre>
+          <div class="terminal-footer">
+            <span class="terminal-status"><i></i> listening on :8080</span>
+            <span class="terminal-doc">docs / web-http-guide</span>
+          </div>
+        </div>
+        <div class="float-chip float-chip--http2">HTTP/2 <b>#3</b></div>
+        <div class="float-chip float-chip--h3">HTTP/3 <b>#5</b></div>
+        <div class="float-chip float-chip--latency"><span></span> event-driven</div>
+      </div>
+    </section>
 
-    sudo curl -fsSL -o /etc/yum.repos.d/libuvcpp.repo https://antruly.github.io/libuvcpp/rpm/libuvcpp.repo
-    sudo dnf install libuvcpp-devel
+    <section class="stats-strip section-shell" aria-label="libuvcpp 概览">
+      <div class="stat reveal">
+        <strong data-count="2.0" data-suffix="M">2.0M</strong>
+        <span>baseline request/s<br><small>HttpArena published round</small></span>
+      </div>
+      <div class="stat reveal reveal--delay-1">
+        <strong data-count="8.8" data-suffix="M">8.8M</strong>
+        <span>pipelined request/s<br><small>HttpArena published round</small></span>
+      </div>
+      <div class="stat reveal reveal--delay-2">
+        <strong data-count="6" data-suffix="">6</strong>
+        <span>prebuilt platforms<br><small>Linux · Windows · ARM64</small></span>
+      </div>
+      <div class="stat reveal reveal--delay-3">
+        <strong data-count="1" data-suffix="">1</strong>
+        <span>core dependency<br><small>libuv — everything else optional</small></span>
+      </div>
+    </section>
 
-## 文件
+    <section class="section-shell section" id="why" aria-labelledby="why-title">
+      <div class="section-heading reveal">
+        <p class="eyebrow">Why libuvcpp</p>
+        <h2 id="why-title">libuv 的能力，C++ 的表达。</h2>
+        <p>不做另一套运行时，也不要求你放弃现有 C++ 代码。只把 libuv 的异步能力包成可读、可组合、可测试的类型。</p>
+      </div>
+      <div class="feature-grid">
+        <article class="feature-card reveal">
+          <div class="card-icon card-icon--blue"><svg aria-hidden="true"><use href="#i-bolt"></use></svg></div>
+          <h3>异步是默认，同步是选择</h3>
+          <p>同一套 API 提供 callback、future 和同步等待模式。事件循环、句柄生命周期和错误路径都有明确的所有权规则。</p>
+          <span class="card-tag">RAII handles</span>
+        </article>
+        <article class="feature-card reveal reveal--delay-1">
+          <div class="card-icon card-icon--purple"><svg aria-hidden="true"><use href="#i-layers"></use></svg></div>
+          <h3>一个栈，从 socket 到服务</h3>
+          <p>TCP/UDP、TLS、HTTP/1.1、HTTP/2、HTTP/3、WebSocket、WebApp、数据库和 ORM 共享同一个 loop。</p>
+          <span class="card-tag">opt-in modules</span>
+        </article>
+        <article class="feature-card reveal reveal--delay-2">
+          <div class="card-icon card-icon--cyan"><svg aria-hidden="true"><use href="#i-gauge"></use></svg></div>
+          <h3>为每请求成本而设计</h3>
+          <p>零拷贝缓冲、可复用 peer、内存池和可选的优化写路径。基准与回归门禁一起放进仓库，而不是发布前才想起。</p>
+          <span class="card-tag">measured, not guessed</span>
+        </article>
+        <article class="feature-card reveal reveal--delay-3">
+          <div class="card-icon card-icon--orange"><svg aria-hidden="true"><use href="#i-shield"></use></svg></div>
+          <h3>为生产而约束</h3>
+          <p>请求上限、慢客户端超时、监听队列、解析器边界和 C ABI 符号锁。默认值保守，需要时再打开。</p>
+          <span class="card-tag">hard limits included</span>
+        </article>
+      </div>
+    </section>
 
-- `apt/` — Debian 仓库（`InRelease` 已签名）
-- `rpm/` — RPM 仓库（`repomd.xml.asc`）
-- 源码与发布包：&lt;https://github.com/Antruly/libuvcpp&gt;
+    <section class="section-shell section section--modules" id="modules" aria-labelledby="modules-title">
+      <div class="section-heading section-heading--row reveal">
+        <div>
+          <p class="eyebrow">Modules</p>
+          <h2 id="modules-title">按需打开，而不是一开始全押上。</h2>
+        </div>
+        <p class="heading-aside">从小核心开始。每个模块一个 CMake 开关，关闭时连源文件都不参与编译。</p>
+      </div>
+      <div class="module-grid">
+        <a class="module-card module-card--wide reveal" href="guide/lowlevel-guide/">
+          <span class="module-index">01</span>
+          <div>
+            <h3>Core &amp; loop</h3>
+            <p>事件循环、timer、async、stream、process、signal。其他一切模块的地基。</p>
+          </div>
+          <span class="module-arrow"><svg aria-hidden="true"><use href="#i-arrow"></use></svg></span>
+        </a>
+        <a class="module-card reveal reveal--delay-1" href="guide/net-guide/">
+          <span class="module-index">02</span>
+          <div><h3>TCP / UDP</h3><p>服务器、客户端、socket handoff、SOCKS5 与低层读写。</p></div>
+        </a>
+        <a class="module-card reveal reveal--delay-2" href="guide/web-http-guide/">
+          <span class="module-index">03</span>
+          <div><h3>HTTP / WebSocket</h3><p>HTTP/1.1 客户端与服务端、WS、静态文件、压缩、路由。</p></div>
+        </a>
+        <a class="module-card reveal" href="guide/webapp-guide/">
+          <span class="module-index">04</span>
+          <div><h3>WebApp</h3><p>路由、中间件、上传、会话、SSE、WS 房间和可观测性。</p></div>
+        </a>
+        <a class="module-card reveal reveal--delay-1" href="guide/http2-guide/">
+          <span class="module-index">05</span>
+          <div><h3>HTTP/2 · HTTP/3</h3><p>多路复用、流控、ALPN、QUIC 与 WebTransport。</p></div>
+        </a>
+        <a class="module-card reveal reveal--delay-2" href="guide/db-guide/">
+          <span class="module-index">06</span>
+          <div><h3>Data</h3><p>SQLite / MySQL / PostgreSQL / ODBC、连接池、ORM、MongoDB、Redis、JSON。</p></div>
+        </a>
+      </div>
+      <a class="text-link reveal" href="guide/">查看全部 35 篇开发者指南 <svg aria-hidden="true"><use href="#i-arrow"></use></svg></a>
+    </section>
 
-## 注意
+    <section class="section-shell section section--perf" id="performance" aria-labelledby="perf-title">
+      <div class="perf-copy reveal">
+        <p class="eyebrow">Benchmarks</p>
+        <h2 id="perf-title">快，不是形容词。</h2>
+        <p>libuvcpp 的公开跑分来自 <a href="https://www.http-arena.com/" target="_blank" rel="noopener">HttpArena</a>：同一套机器、同一套生成器、可复核的原始结果。下面是一轮公开榜单的代表性读数；最新结果见平台。</p>
+        <a class="text-link" href="https://www.http-arena.com/" target="_blank" rel="noopener">打开 HttpArena 实时榜单 <svg aria-hidden="true"><use href="#i-external"></use></svg></a>
+      </div>
+      <div class="perf-panel reveal reveal--delay-1">
+        <div class="perf-panel-head">
+          <span class="status-pill"><i></i> published platform round</span>
+          <span class="perf-unit">requests / second</span>
+        </div>
+        <div class="perf-metric">
+          <div class="metric-label"><span>baseline</span><span>2.0M</span></div>
+          <div class="metric-track"><span style="--fill: 22.7%"></span></div>
+          <small>single request, keep-alive</small>
+        </div>
+        <div class="perf-metric perf-metric--hero">
+          <div class="metric-label"><span>pipelined</span><span>8.8M</span></div>
+          <div class="metric-track"><span style="--fill: 100%"></span></div>
+          <small>multiple requests in flight, one connection</small>
+        </div>
+        <div class="perf-note">
+          <span class="note-dot"></span>
+          <span>Measured by the platform, not by a local “best of” run. Client, CPU and network setup are documented with the result.</span>
+        </div>
+      </div>
+      <div class="rank-row reveal reveal--delay-2">
+        <div class="rank-card"><span>HTTP/2</span><strong>#3</strong><small>family rank</small></div>
+        <div class="rank-card"><span>HTTP/3</span><strong>#5</strong><small>family rank</small></div>
+        <div class="rank-card"><span>gRPC</span><strong>#2</strong><small>family rank</small></div>
+        <div class="rank-card"><span>HTTP/1</span><strong>#1</strong><small>by language</small></div>
+      </div>
+    </section>
 
-这些包链接**系统的** `libuv` 与 `zlib`；GitHub Release 里的 zip 是自包含的，
-两者不要混用（同一个进程里出现两份 libuv 是内存破坏风险）。
-</pre></body></html>
+    <section class="section-shell section" id="usecases" aria-labelledby="usecases-title">
+      <div class="section-heading reveal">
+        <p class="eyebrow">Where it fits</p>
+        <h2 id="usecases-title">适合那些“延迟就是功能”的地方。</h2>
+        <p>如果你已经在写 C++，又不想为了一个 HTTP 服务引入第二套运行时，libuvcpp 把事件循环和业务代码放在同一层。</p>
+      </div>
+      <div class="usecase-grid">
+        <article class="usecase-card reveal">
+          <div class="usecase-icon"><svg aria-hidden="true"><use href="#i-server"></use></svg></div>
+          <h3>API 与微服务</h3>
+          <p>HTTP/1.1 + JSON + 连接池，适合低延迟内部服务、边缘服务和网关后端。</p>
+          <span class="usecase-meta">HTTP · DB · JSON</span>
+        </article>
+        <article class="usecase-card reveal reveal--delay-1">
+          <div class="usecase-icon"><svg aria-hidden="true"><use href="#i-signal"></use></svg></div>
+          <h3>实时连接</h3>
+          <p>WebSocket、SSE 与事件驱动模型，适合协作、推送、监控和游戏后端。</p>
+          <span class="usecase-meta">WebSocket · SSE · rooms</span>
+        </article>
+        <article class="usecase-card reveal reveal--delay-2">
+          <div class="usecase-icon"><svg aria-hidden="true"><use href="#i-globe"></use></svg></div>
+          <h3>现代协议边缘</h3>
+          <p>HTTP/2、HTTP/3、QUIC 和 TLS 在同一个连接生命周期内管理，不再拼接多套栈。</p>
+          <span class="usecase-meta">H2 · H3 · QUIC · TLS</span>
+        </article>
+        <article class="usecase-card reveal reveal--delay-3">
+          <div class="usecase-icon"><svg aria-hidden="true"><use href="#i-cpu"></use></svg></div>
+          <h3>嵌入式与桌面</h3>
+          <p>核心依赖只有 libuv；按需裁剪模块，适合设备控制、桌面工具和本地服务。</p>
+          <span class="usecase-meta">C++11 · small core</span>
+        </article>
+      </div>
+    </section>
+
+    <section class="section-shell section section--projects" id="projects" aria-labelledby="projects-title">
+      <div class="section-heading section-heading--row reveal">
+        <div>
+          <p class="eyebrow">Built with libuvcpp</p>
+          <h2 id="projects-title">从最小可运行示例开始。</h2>
+        </div>
+        <p class="heading-aside">这里列出仓库内可直接运行的参考项目。你的项目也可以出现在这里。</p>
+      </div>
+      <div class="project-grid">
+        <a class="project-card project-card--dark reveal" href="https://github.com/Antruly/libuvcpp/blob/master/examples/webapp_demo.cpp" target="_blank" rel="noopener">
+          <div class="project-top"><span class="project-type">REFERENCE APP</span><span class="project-arrow"><svg aria-hidden="true"><use href="#i-arrow"></use></svg></span></div>
+          <h3>webapp_demo</h3>
+          <p>路由、中间件、静态文件、异步 handler、WebSocket echo 和自校验客户端，全部在一个文件里。</p>
+          <div class="project-tags"><span>WebApp</span><span>WebSocket</span><span>HTTP</span></div>
+        </a>
+        <a class="project-card reveal reveal--delay-1" href="https://github.com/Antruly/libuvcpp/blob/master/examples/orm_crud/main.cpp" target="_blank" rel="noopener">
+          <div class="project-top"><span class="project-type">REFERENCE APP</span><span class="project-arrow"><svg aria-hidden="true"><use href="#i-arrow"></use></svg></span></div>
+          <h3>orm_crud</h3>
+          <p>单表 ORM 的完整增删改查，带模型定义、SQL 生成和 SQLite 持久化。</p>
+          <div class="project-tags"><span>ORM</span><span>SQLite</span><span>C++11</span></div>
+        </a>
+        <a class="project-card project-card--invite reveal reveal--delay-2" href="https://github.com/Antruly/libuvcpp/issues/new/choose" target="_blank" rel="noopener">
+          <div class="project-top"><span class="project-type">YOUR PROJECT</span><span class="project-arrow"><svg aria-hidden="true"><use href="#i-plus"></use></svg></span></div>
+          <h3>把你的项目放上来</h3>
+          <p>用 libuvcpp 构建了服务、工具或框架？开一个 issue 或在 Discussions 里告诉我们，我们会把它加入展示。</p>
+          <div class="project-tags"><span>community</span><span>showcase</span></div>
+        </a>
+      </div>
+    </section>
+
+    <section class="section-shell section section--split" id="dependencies" aria-labelledby="deps-title">
+      <div class="split-copy reveal">
+        <p class="eyebrow">Dependencies</p>
+        <h2 id="deps-title">小内核，宽边界。</h2>
+        <p>核心只要求 C++11、CMake 3.20+ 和 libuv。TLS、压缩、HTTP/2、HTTP/3、数据库和 JSON 后端都是可选模块；不打开就不编译。</p>
+        <div class="dep-chips">
+          <span class="chip chip--on">C++11</span>
+          <span class="chip chip--on">CMake ≥ 3.20</span>
+          <span class="chip chip--on">libuv</span>
+          <span class="chip">OpenSSL</span>
+          <span class="chip">zlib / brotli</span>
+          <span class="chip">nghttp2</span>
+          <span class="chip">ngtcp2 + nghttp3</span>
+          <span class="chip">SQLite / MySQL / PostgreSQL</span>
+        </div>
+        <a class="text-link" href="guide/build-guide/">查看完整依赖矩阵 <svg aria-hidden="true"><use href="#i-arrow"></use></svg></a>
+      </div>
+      <div class="support-card reveal reveal--delay-1">
+        <div class="support-head"><span>Supported targets</span><span>v1.15.0</span></div>
+        <ul class="support-list">
+          <li><span class="platform-mark">Linux</span><span>x64 · arm64 · GCC / Clang</span></li>
+          <li><span class="platform-mark">Windows</span><span>x64 · arm64 · MSVC / MinGW</span></li>
+          <li><span class="platform-mark">macOS</span><span>Apple clang · arm64</span></li>
+          <li><span class="platform-mark">Legacy</span><span>Windows 7 · VS2015 / GCC 8.1</span></li>
+        </ul>
+        <div class="support-foot"><span class="ok-dot"></span> CMake package · pkg-config · static / shared</div>
+      </div>
+    </section>
+
+    <section class="section-shell community" id="community" aria-labelledby="community-title">
+      <div class="community-glow" aria-hidden="true"></div>
+      <div class="community-copy reveal">
+        <p class="eyebrow">Open source, MIT</p>
+        <h2 id="community-title">如果它省下了你一个周末，<br><span class="gradient-text">给它一颗 star。</span></h2>
+        <p>libuvcpp 在 GitHub 上公开开发。报告问题、提交 PR、分享你的项目，或者只是来看看事件循环还能怎么写。</p>
+        <div class="community-actions">
+          <a class="button button--primary" href="https://github.com/Antruly/libuvcpp/stargazers" target="_blank" rel="noopener">
+            <svg class="icon" aria-hidden="true"><use href="#i-star"></use></svg>
+            Star libuvcpp
+            <span class="star-count star-count--button" data-star-count>—</span>
+          </a>
+          <a class="button button--quiet" href="https://github.com/Antruly/libuvcpp/issues/new/choose" target="_blank" rel="noopener">报告问题 / 提建议</a>
+          <a class="button button--quiet" href="https://github.com/Antruly/libuvcpp/blob/master/CONTRIBUTING.md" target="_blank" rel="noopener">参与贡献</a>
+        </div>
+        <p class="follow-line">关注作者 <a href="https://github.com/Antruly" target="_blank" rel="noopener">@Antruly</a> · <a href="https://github.com/Antruly/libuvcpp" target="_blank" rel="noopener">github.com/Antruly/libuvcpp</a></p>
+      </div>
+      <div class="community-panel reveal reveal--delay-1">
+        <div class="community-item"><span class="community-number">01</span><span><strong>Read</strong><small>从 35 篇指南和编译过的代码片段开始</small></span><svg aria-hidden="true"><use href="#i-arrow"></use></svg></div>
+        <a class="community-item" href="https://github.com/Antruly/libuvcpp/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22" target="_blank" rel="noopener"><span class="community-number">02</span><span><strong>Contribute</strong><small>找 good first issue，或从文档和示例开始</small></span><svg aria-hidden="true"><use href="#i-arrow"></use></svg></a>
+        <a class="community-item" href="https://github.com/Antruly/libuvcpp/releases" target="_blank" rel="noopener"><span class="community-number">03</span><span><strong>Ship</strong><small>取一个预编译包，或从源码构建</small></span><svg aria-hidden="true"><use href="#i-arrow"></use></svg></a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-shell">
+      <div class="footer-brand">
+        <img src="media/logo-white.svg" alt="libuvcpp">
+        <p>Modern C++11 wrappers for libuv.<br>MIT licensed · v1.15.0</p>
+      </div>
+      <div class="footer-links">
+        <a href="guide/">开发者文档</a>
+        <a href="packages.html">安装</a>
+        <a href="https://github.com/Antruly/libuvcpp/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/Antruly/libuvcpp/blob/master/LICENSE" target="_blank" rel="noopener">License</a>
+      </div>
+      <div class="footer-meta">Built for the C++ community.</div>
+    </div>
+  </footer>
+
+  <svg class="svg-defs" aria-hidden="true">
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 5h5v5M19 5l-8 8M18 13v5a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h5"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path d="M12 2.6a9.4 9.4 0 0 0-3 18.3c.5.1.6-.2.6-.5v-1.7c-2.4.5-2.9-1-2.9-1-.4-1-.9-1.3-.9-1.3-.8-.5.1-.5.1-.5.9.1 1.4 1 1.4 1 .8 1.3 2.1.9 2.6.7.1-.6.3-1 .6-1.3-1.9-.2-3.9-1-3.9-4.3 0-.9.3-1.7.9-2.3-.1-.2-.4-1.1.1-2.2 0 0 .7-.2 2.3.9a7.9 7.9 0 0 1 4.2 0c1.6-1.1 2.3-.9 2.3-.9.5 1.1.2 2 .1 2.2.6.6.9 1.4.9 2.3 0 3.3-2 4.1-3.9 4.3.3.3.6.8.6 1.6v2.4c0 .3.1.6.6.5A9.4 9.4 0 0 0 12 2.6Z"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3Z"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="m13 2-8 12h6l-1 8 9-13h-6l1-7Z"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></symbol>
+    <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M20 15a8 8 0 1 0-16 0h16ZM12 15l3-4"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 20 6v6c0 4.4-3.4 7.5-8 9-4.6-1.5-8-4.6-8-9V6l8-3Z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><path d="M4 5h16v5H4V5Zm0 9h16v5H4v-5Z"/><path d="M8 7h.01M8 16h.01"/></symbol>
+    <symbol id="i-signal" viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9Z"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M4 10h3M4 14h3M17 10h3M17 14h3M10 4v3M14 4v3M10 17v3M14 17v3"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  </svg>
+</body>
+</html>

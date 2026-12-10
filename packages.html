@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>安装 libuvcpp — packages</title>
+  <meta name="description" content="通过 APT、DNF、预编译包或源码安装 libuvcpp。">
+  <link rel="icon" href="media/logo-black.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="site.css">
+  <style>
+    .package-page { max-width: 880px; margin: 0 auto; padding: 4rem 1.5rem 6rem; }
+    .package-page h1 { margin-bottom: 0.8rem; font-size: clamp(2.3rem, 5vw, 4rem); }
+    .package-lead { max-width: 42rem; color: var(--muted); line-height: 1.8; }
+    .package-back { display: inline-flex; align-items: center; gap: 0.45rem; margin-bottom: 2.4rem; color: var(--blue); font-size: 0.8rem; text-decoration: none; }
+    .package-card { margin-top: 1rem; padding: 1.4rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: rgba(16, 24, 46, 0.6); }
+    .package-card h2 { margin-bottom: 0.5rem; font-size: 1.2rem; }
+    .package-card p { color: var(--muted); font-size: 0.84rem; line-height: 1.7; }
+    .package-card pre { overflow-x: auto; padding: 1rem; border: 1px solid var(--line); border-radius: 8px; background: #09101f; color: #c9d3ed; font-family: var(--font-mono); font-size: 0.75rem; line-height: 1.75; }
+    .package-note { color: var(--muted-2); font-size: 0.7rem; }
+    .package-links { display: flex; flex-wrap: wrap; gap: 0.7rem; margin-top: 1.2rem; }
+  </style>
+</head>
+<body>
+  <main class="package-page">
+    <a class="package-back" href="./">← 返回 libuvcpp 首页</a>
+    <p class="eyebrow">Install</p>
+    <h1>安装 libuvcpp</h1>
+    <p class="package-lead">选择发行版仓库、预编译包，或者从源码构建。发行版包链接系统的 <code>libuv</code> 与 <code>zlib</code>；GitHub Release 的 zip 是自包含的，二者不要混用。</p>
+
+    <section class="package-card">
+      <h2>Debian / Ubuntu · APT</h2>
+      <pre><code>sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://antruly.github.io/libuvcpp/apt/key.asc |
+  sudo tee /etc/apt/keyrings/libuvcpp.asc &gt;/dev/null
+echo "deb [signed-by=/etc/apt/keyrings/libuvcpp.asc] https://antruly.github.io/libuvcpp/apt stable main" |
+  sudo tee /etc/apt/sources.list.d/libuvcpp.list
+sudo apt update
+sudo apt install libuvcpp-dev</code></pre>
+    </section>
+
+    <section class="package-card">
+      <h2>Fedora / RHEL / openSUSE · DNF / Zypper</h2>
+      <pre><code>sudo curl -fsSL -o /etc/yum.repos.d/libuvcpp.repo https://antruly.github.io/libuvcpp/rpm/libuvcpp.repo
+sudo dnf install libuvcpp-devel</code></pre>
+    </section>
+
+    <section class="package-card">
+      <h2>预编译包</h2>
+      <p>Linux x64/arm64、Windows MSVC x64/arm64 与 MinGW x64/arm64 的 zip 包，包含 Release/Debug 库、公开头文件和 CMake 包配置。</p>
+      <div class="package-links">
+        <a class="button button--primary" href="https://github.com/Antruly/libuvcpp/releases" target="_blank" rel="noopener">打开 Releases</a>
+        <a class="button button--quiet" href="guide/build-guide/">从源码构建</a>
+      </div>
+    </section>
+
+    <p class="package-note">包内模块取决于对应发布版本的构建配置；完整依赖与模块说明见 <a href="guide/compatibility/">兼容性指南</a>。</p>
+  </main>
+</body>
+</html>
