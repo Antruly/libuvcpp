@@ -1,0 +1,4681 @@
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Modern C++11 wrappers for libuv — networking, HTTP, WebSocket, HTTP/2, HTTP/3, QUIC, databases and WebApp.">
+      
+      
+      
+        <link rel="canonical" href="https://antruly.github.io/libuvcpp/guide/benchmark-rig/">
+      
+      
+        <link rel="prev" href="../benchmark/">
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/logo-black.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>基准靶场 - libuvcpp</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#_1" class="md-skip">
+          跳转至
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href=".." title="libuvcpp" class="md-header__button md-logo" aria-label="libuvcpp" data-md-component="logo">
+      
+  <img src="../assets/logo-black.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            libuvcpp
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              基准靶场
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="搜索" placeholder="搜索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="查找">
+        
+        <button type="reset" class="md-search__icon md-icon" title="清空当前内容" aria-label="清空当前内容" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            正在初始化搜索引擎
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Antruly/libuvcpp" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Antruly/libuvcpp
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="标签" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  首页
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../build-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  开始使用
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../lowlevel-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  核心
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../net-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  网络
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../web-http-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Web
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../http2-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  协议
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../db-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  数据
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../api/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  API 与类型
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../testing-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  测试与运维
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="libuvcpp" class="md-nav__button md-logo" aria-label="libuvcpp" data-md-component="logo">
+      
+  <img src="../assets/logo-black.svg" alt="logo">
+
+    </a>
+    libuvcpp
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Antruly/libuvcpp" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Antruly/libuvcpp
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    首页
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+          
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../examples/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    开始使用
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    开始使用
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../build-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    构建与安装
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    平台与特性
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    核心
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    核心
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../lowlevel-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    事件循环与 handle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../multiloop-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    多循环设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../expand-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    内存池
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../worker-process-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    多进程设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    网络
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    网络
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../net-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TCP / UDP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../socks5-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SOCKS5
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ssl-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TLS / SSL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Web
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../web-http-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../web-ws-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WebSocket
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../webapp-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web 应用框架
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../webapp-support-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web 应用支撑类型
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    协议
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    协议
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http2-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http2-status/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/2 实际状态
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quic-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    QUIC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http3-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../grpc-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    gRPC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wsdl-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WSDL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../soap-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SOAP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../capi-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C ABI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    数据
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../db-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据库
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../db-driver-policy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据库驱动策略
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../orm-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ORM
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mongodb-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MongoDB
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../redis-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Redis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../json-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JSON
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../json-reflect-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JSON 反射
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../api/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API 与类型
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API 与类型
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    测试与运维
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    测试与运维
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../testing-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    测试指南
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ci-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CI 规则
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../release-process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    发布流程
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    基准
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    基准靶场
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    基准靶场
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        为什么要单独开一个靶场
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        建与跑
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        驱动器：为什么是多个生成器进程
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="驱动器：为什么是多个生成器进程">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        判据是「服务端占了几个核」，不是 RPS
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        本机不是一台安静的压测机
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        已经量出来的三件事
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#quic-benchbench_quiccpp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QUIC 吞吐量具（bench/bench_quic.cpp）
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="QUIC 吞吐量具（bench/bench_quic.cpp）">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#2026-10-09windows-11mingw64-rounds15-15" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        本机实测（2026-10-09，Windows 11，MinGW64，--rounds=15，每档 15 轮取最小值）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        分块大小是量出来的，不是拍的
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pmtud" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        数据报大小：一条被自己的常量关死的 PMTUD
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msquic" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        对照组：同一台机器上跑 MsQuic
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-mib-128-mib" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        尺寸从 2 MiB 拉到 128 MiB：差距不但不缩小，还满格
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        并发流与双向：差距不会缩小，反而拉宽
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        这个量具是怎么被用上的：一次崩溃的根因
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#httparena-h3-h2load" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        HttpArena 的 h3 量具：上游 h2load
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="HttpArena 的 h3 量具：上游 h2load">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#deb-libev" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        建：三步 + 一个从 deb 里拆出来的 libev
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        跑：条目裸机起，命令照抄平台
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2026-10-12-18-intel-core-ultra-5-125h" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2026-10-12 的基线（本机 18 核，Intel Core Ultra 5 125H）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ab-set_loops" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        扇出 A/B：同一条目，只换 set_loops()
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#h1h2-ab" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        h1/h2 那三档的 A/B：同一份条目 + 一个环境变量
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_11" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        预压缩孪生：两条静态腿各自的探针
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_12" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        这个量具什么时候不作数
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_13" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        平台自己的读数从哪读
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#callgrind" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        每请求指令数的量具（callgrind）
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="每请求指令数的量具（callgrind）">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#ab-ld_library_path-so" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A/B 怎么摆：只换 LD_LIBRARY_PATH 指的那份 .so
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dumppart" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        两次 dump、part: 是增量不是快照
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_14" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        同时量到的两条旁证
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_15" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        这一路上被证伪的三个假设
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#h3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        h3 那条腿怎么套进同一套装置，以及一条必须先做的标定
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#memspy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        用户态拷贝的量具（memspy）
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="用户态拷贝的量具（memspy）">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#__nss_database_lookup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        为什么不能靠采样器：__nss_database_lookup 是个假名字
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ld_preload" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        装置本身：LD_PRELOAD + 精确计费（不是采样）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ab-so" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A/B 怎么摆：只换 .so，负对照要一起读
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_16" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        变异臂：把一次改动拆成两半
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#json" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        JSON 写出器的量具（仓外探针）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_17" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        这一页不是什么
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_18" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        出处
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        为什么要单独开一个靶场
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        建与跑
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        驱动器：为什么是多个生成器进程
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="驱动器：为什么是多个生成器进程">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        判据是「服务端占了几个核」，不是 RPS
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        本机不是一台安静的压测机
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        已经量出来的三件事
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#quic-benchbench_quiccpp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QUIC 吞吐量具（bench/bench_quic.cpp）
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="QUIC 吞吐量具（bench/bench_quic.cpp）">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#2026-10-09windows-11mingw64-rounds15-15" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        本机实测（2026-10-09，Windows 11，MinGW64，--rounds=15，每档 15 轮取最小值）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        分块大小是量出来的，不是拍的
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pmtud" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        数据报大小：一条被自己的常量关死的 PMTUD
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#msquic" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        对照组：同一台机器上跑 MsQuic
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-mib-128-mib" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        尺寸从 2 MiB 拉到 128 MiB：差距不但不缩小，还满格
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        并发流与双向：差距不会缩小，反而拉宽
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        这个量具是怎么被用上的：一次崩溃的根因
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#httparena-h3-h2load" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        HttpArena 的 h3 量具：上游 h2load
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="HttpArena 的 h3 量具：上游 h2load">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#deb-libev" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        建：三步 + 一个从 deb 里拆出来的 libev
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        跑：条目裸机起，命令照抄平台
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2026-10-12-18-intel-core-ultra-5-125h" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2026-10-12 的基线（本机 18 核，Intel Core Ultra 5 125H）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ab-set_loops" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        扇出 A/B：同一条目，只换 set_loops()
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#h1h2-ab" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        h1/h2 那三档的 A/B：同一份条目 + 一个环境变量
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_11" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        预压缩孪生：两条静态腿各自的探针
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_12" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        这个量具什么时候不作数
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_13" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        平台自己的读数从哪读
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#callgrind" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        每请求指令数的量具（callgrind）
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="每请求指令数的量具（callgrind）">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#ab-ld_library_path-so" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A/B 怎么摆：只换 LD_LIBRARY_PATH 指的那份 .so
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dumppart" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        两次 dump、part: 是增量不是快照
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_14" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        同时量到的两条旁证
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_15" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        这一路上被证伪的三个假设
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#h3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        h3 那条腿怎么套进同一套装置，以及一条必须先做的标定
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#memspy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        用户态拷贝的量具（memspy）
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="用户态拷贝的量具（memspy）">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#__nss_database_lookup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        为什么不能靠采样器：__nss_database_lookup 是个假名字
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ld_preload" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        装置本身：LD_PRELOAD + 精确计费（不是采样）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ab-so" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A/B 怎么摆：只换 .so，负对照要一起读
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_16" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        变异臂：把一次改动拆成两半
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#json" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        JSON 写出器的量具（仓外探针）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_17" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        这一页不是什么
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_18" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        出处
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/Antruly/libuvcpp/edit/master/docs/benchmark-rig.md" title="编辑此页" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="_1">压测靶场<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h1>
+<p>怎么在本机量出可信的 RPS 与 QUIC 大载荷吞吐，以及<strong>为什么这件事比看上去难</strong>。</p>
+<p>这一页不是读数记录 —— 读数在 <a href="../benchmark/"><code>benchmark.md</code></a>。这里是<strong>量具本身</strong>：
+怎么建、怎么跑、什么情况下读数不作数。</p>
+<h2 id="_2">为什么要单独开一个靶场<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
+<p><code>examples/webapp_demo</code> 看上去可以直接当靶场：它有个 <code>--serve</code> 模式，<code>/hello</code> 返回一份
+内存里的 JSON，正是 <code>benchmark.md</code> 测的那类动态路由。但它<strong>每个请求都写一行访问日志</strong>，
+而那一行要过全局日志锁（一次请求五次）、两次 <code>vsnprintf</code>，再 <code>fwrite</code> 到 stdout。</p>
+<p>实测这个差别很大：同一台机器、同样的负载下，把访问日志关掉，<strong>吞吐从 ~26 000 涨到
+~34 500 RPS（+33%）</strong>。拿 demo 当靶场，量到的主要是日志系统的价钱。</p>
+<p>所以靶场 <code>bench/bench_server.cpp</code> 默认<strong>一个中间件都不装</strong>，把日志变成一根能单独扳动的
+旋钮（<code>--access-log</code>），于是「日志值多少 RPS」本身也成了一个可以量出来的量。</p>
+<h2 id="_3">建与跑<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h2>
+<p>靶场默认<strong>不建</strong>，也不进 CI —— 它是量具，不是功能。</p>
+<p>靶场建在 webapp 之上，所以<strong>任何已经能建 webapp 的树</strong>，加一个开关重新 configure 就能建它：</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build-webapp<span class="w"> </span>-DUVCPP_BUILD_BENCH<span class="o">=</span>ON
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>cmake<span class="w"> </span>--build<span class="w"> </span>build-webapp<span class="w"> </span>--config<span class="w"> </span>Release<span class="w"> </span>--target<span class="w"> </span>uvcpp_bench_server
+</span></code></pre></div>
+<p>（全新工作区也行，只是要先把 webapp 的依赖拉下来 —— llhttp 与 nlohmann/json 走
+<code>FetchContent</code>，和建 webapp 是同一套。多配置生成器下 <code>--config Release</code> 不能省，
+否则建出来是 Debug，读数就没有意义了。）</p>
+<p><code>UVCPP_BUILD_BENCH=ON</code> 配一个 <code>UVCPP_BUILD_WEBAPP=OFF</code> 的树不会报错，只是不建靶场
+（靶场是 webapp 上的一个服务）。</p>
+<p>Windows 上 <code>copy_test_dlls</code> 会把 <code>uvcpp.dll</code> / <code>uv.dll</code> / <code>llhttp.dll</code> 一并拷到靶场输出
+目录 —— 少了这一步，靶场会以 <code>0xc0000135</code> 静默退出，而<strong>静默退出的靶场在压测脚本眼里
+和"服务起不来"是同一件事</strong>，很容易被误读成服务端的锅。</p>
+<p>跑起来：</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>uvcpp_bench_server<span class="w"> </span>--port<span class="w"> </span><span class="m">8080</span>
+</span></code></pre></div>
+<p>启动横幅会把这份读数的<strong>全部配置</strong>打出来 —— 版本、端口、是否装访问日志、日志等级、
+内存池开关、try_write 开关。这不是装饰：<strong>一份不带配置的 RPS 不是结论，是传闻</strong>。端口传
+<code>0</code> 时由内核分配，实际端口只有横幅里有。</p>
+<table>
+<thead>
+<tr>
+<th>开关</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--port N</code></td>
+<td>监听端口，<code>0</code>（默认）= 内核分配</td>
+</tr>
+<tr>
+<td><code>--access-log</code></td>
+<td>装上访问日志中间件（用来量它的价钱），默认不装</td>
+</tr>
+<tr>
+<td><code>--log-level L</code></td>
+<td><code>TRACE</code>/<code>DEBUG</code>/<code>INFO</code>/<code>WARN</code>/<code>ERR</code>/<code>FATAL</code>，默认 <code>WARN</code></td>
+</tr>
+<tr>
+<td><code>--static &lt;dir&gt;</code></td>
+<td>额外把静态根挂到 <code>/assets</code>，默认不挂</td>
+</tr>
+<tr>
+<td><code>--loops N</code></td>
+<td>事件循环数，<code>1..64</code>，默认 <code>1</code>。<code>N == 1</code> 与<strong>不传这个开关逐字节相同</strong>；<code>N &gt; 1</code> 是「1 条接受者 + N−1 条工作循环」</td>
+</tr>
+<tr>
+<td><code>--help</code></td>
+<td>打用法就退，不启服务</td>
+</tr>
+</tbody>
+</table>
+<p>路由有三条：<code>GET /json</code>（内存里预先拼好的 JSON）、<code>GET /text</code>、<code>GET /stats</code>。
+<code>/stats</code> 打 <code>{"loops":n,"per_loop":[…],"total":N}</code> 的连接分布，<strong>只在 curl 时被访问</strong>，
+不在 <code>/json</code> 热路径上。它是多循环那条判据的取证口：</p>
+<blockquote>
+<p><strong>分布不是判据，能看见分布才是判据。</strong> 只报「RPS 涨了」说明不了「涨是因为几条工作
+循环都在干活」—— 「只有一个循环真干活」与完全成功的读数<strong>逐字相同</strong>。</p>
+</blockquote>
+<h2 id="_4">驱动器：为什么是多个生成器进程<a class="headerlink" href="#_4" title="Permanent link">&para;</a></h2>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nb">cd</span><span class="w"> </span>bench<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>npm<span class="w"> </span>install<span class="w">         </span><span class="c1"># 依赖声明在 bench/package.json；本仓不 vendor 它</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>node<span class="w"> </span>bench/driver.js<span class="w"> </span>--url<span class="w"> </span>http://127.0.0.1:8080/json<span class="w"> </span>--proc<span class="w"> </span>uvcpp_bench_server<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">     </span>--nproc<span class="w"> </span><span class="m">4</span><span class="w"> </span>--duration<span class="w"> </span><span class="m">15</span><span class="w"> </span>--connections<span class="w"> </span><span class="m">25</span>
+</span></code></pre></div>
+<p><code>bench/package.json</code> 把 <code>autocannon</code> 钉在<strong>精确</strong> <code>8.0.0</code>（不写 <code>^</code>）：现有全部读数是
+这个版本跑出来的，换版本就换了量具，旧数不能比。<code>package-lock.json</code> 一并入库
+（钉传递依赖，对量具比对应用更要紧）。锁里的 <code>resolved</code> <strong>一律指向 <code>registry.npmjs.org</code></strong>，
+不带本机 npm 配置里的镜像 —— 否则等于把某一面镜像钉进仓库。装出来的 <code>node_modules/</code>
+已在 <code>.gitignore</code> 里。</p>
+<p>单个 <code>autocannon</code> 是单线程 JS，<strong>它自己会先到顶</strong>。本机实测：单进程时生成器吃满一个核、
+服务端也吃满一个核，两边同时到顶 —— 这种读数是<strong>没有分辨力</strong>的，既说明不了服务端能跑多少，
+也说明不了还能不能更快。所以驱动器铺 N 个生成器进程，把生成器这一侧的算力摊到多个核上。</p>
+<h3 id="rps">判据是「服务端占了几个核」，不是 RPS<a class="headerlink" href="#rps" title="Permanent link">&para;</a></h3>
+<p>驱动器每次都会报服务端占了多少个核，并且<strong>按它判结论</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>服务端占用</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>≥ 0.9 × <strong>工作循环数</strong></td>
+<td>服务端到顶 —— 这个 RPS <strong>是服务端的能力</strong></td>
+</tr>
+<tr>
+<td>&lt; 0.9 × <strong>工作循环数</strong></td>
+<td>服务端没到顶 —— 这个数只是<strong>生成器的上限</strong>，不能当服务端性能</td>
+</tr>
+</tbody>
+</table>
+<p><strong>门槛是「工作循环数」，不是 <code>--loops N</code>。</strong> 这两者差一，而且差得很要命：<code>--loops N</code>
+是「1 条接受者 + N−1 条工作循环」，而 <strong>0 号那条接受者不承载任何连接</strong>（只看它转发，
+<code>/stats</code> 里 <code>per_loop[0]</code> 恒为 <code>0</code>）。所以 <code>--loops 4</code> 的服务端最多只能占 <strong>~3 个核</strong> ——
+拿 <code>0.9 × 4 = 3.6</code> 去判，<strong>永远</strong>判「没到顶」，把真实能力印成「没量到」。<code>N == 1</code> 时
+没有接受者/工作之分，那条循环自己干全部活，门槛就是 <code>0.9</code>。</p>
+<p>驱动器（<code>bench/driver.js --loops N</code>）按这个规则给门槛。<code>--loops N</code> 的<strong>绝对值</strong>同样只在
+同一台机器上可比，理由与上面那条一样。</p>
+<p>量不到服务端 CPU 时驱动器退出 <code>3</code>（<strong>没判</strong>），而不是当成 0 报绿。退出码沿用本仓的
+三值约定：<code>0</code> 判过 / <code>3</code> 前提不满足。</p>
+<p>这一条是整页最要紧的规矩。少了它，"RPS 涨了"和"这次生成器恰好更闲"长得一模一样。</p>
+<h2 id="_5">本机不是一台安静的压测机<a class="headerlink" href="#_5" title="Permanent link">&para;</a></h2>
+<p>量之前先看清机器。本机（2026-09-21）是 <strong>Intel Core Ultra 5 125H，14 核 / 18 线程，
+移动端 P+E 混合，3.6 GHz</strong>，而且是一台<strong>有人用的工作站</strong>：基线负载 ~40%、559 个进程、
+远程桌面与浏览器常驻。</p>
+<p>这有两个后果。</p>
+<p><strong>一、P 核与 E 核差很多。</strong> 服务端线程落在哪一类核上，读数能差一倍。所以量之前<strong>把服务端
+钉在一个核上</strong>，别让它中途迁移：</p>
+<div class="language-powershell highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nv">$p</span> <span class="p">=</span> <span class="nb">Get-Process</span> <span class="n">uvcpp_bench_server</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="nv">$p</span><span class="p">.</span><span class="n">ProcessorAffinity</span> <span class="p">=</span> <span class="n">1</span>        <span class="c"># 逻辑 CPU 0，在本机是 P 核</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="nv">$p</span><span class="p">.</span><span class="n">PriorityClass</span> <span class="p">=</span> <span class="s1">'High'</span>
+</span></code></pre></div>
+<p>不钉核时同一个配置连跑两轮能差 <strong>104%</strong>；钉核后落到 ~9%。<strong>9% 也只是能用，不是很好</strong> ——
+所以下面说的"相对测量"要按多轮最小值判，不要按单轮。</p>
+<p><strong><code>--loops N&gt;1</code> 时钉的不是一个核，是一个核集</strong>，而且有一条容易踩空的规矩：<strong>每个物理 P 核
+只给一个逻辑 CPU</strong>。本机的 P 核 HT 对是 <code>{0,1} {10,11} {12,13} {14,15}</code> —— 把 8 个逻辑
+核全给出去，HT 兄弟会<strong>被算成两个核</strong>，占核数虚高，那个比值就没意义了：</p>
+<div class="language-powershell highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nv">$p</span> <span class="p">=</span> <span class="nb">Get-Process</span> <span class="n">uvcpp_bench_server</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="nv">$p</span><span class="p">.</span><span class="n">ProcessorAffinity</span> <span class="p">=</span> <span class="n">0x5401</span>   <span class="c"># {0,10,12,14}：4 个不同物理 P 核，每核一个逻辑 CPU</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="nv">$p</span><span class="p">.</span><span class="n">PriorityClass</span> <span class="p">=</span> <span class="s1">'High'</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="c"># 回读！不读回 = 静默失败（本仓撞过：五档数字照打、一次都没绑上）</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="s1">'{0:x}'</span> <span class="o">-f</span> <span class="no">[int64]</span><span class="nv">$p</span><span class="p">.</span><span class="n">ProcessorAffinity</span>
+</span></code></pre></div>
+<p>掩码要和臂一起换：单循环臂给 <code>0x1</code>，<code>--loops 4</code> 给 <code>0x5401</code>。生成器一律避开<strong>全部 8 个
+P 逻辑核</strong>（兄弟线程偷的是同一份执行资源），本机给 <code>{2..9,16,17}</code>。读数对不上就先怀疑钉核，
+<strong>钉核回读不符要退 3，不能当一次测量记下来</strong>。</p>
+<p><code>--loops N&gt;1</code> 还有一个只有真跑过才知道的前提：<strong>这台机器推不动 4 条循环的服务端到顶</strong>。
+两种驱动方式各撞一头，<strong>形状</strong>是稳的（下面是同一时段的扫描，只用来看方向，<strong>不是读数</strong>）：</p>
+<table>
+<thead>
+<tr>
+<th>驱动方式</th>
+<th>谁先到顶</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>流水线 <code>1</code>、10 连接</td>
+<td><strong>回环路径</strong>：服务端只到 ~3.2 核、生成器 ~79%，两边都不满</td>
+</tr>
+<tr>
+<td>流水线 <code>4~16</code></td>
+<td><strong>生成器</strong>：99%，服务端掉到 ~170%</td>
+</tr>
+<tr>
+<td>连接数 <code>10 → 25 → 50</code></td>
+<td>反而<strong>更慢</strong>（与上面第 3 条同源：每次读事件的固定开销随连接数放大）</td>
+</tr>
+</tbody>
+</table>
+<p>所以多循环的<strong>绝对值</strong>在本机目前拿不到 —— 这不是库的问题，是<strong>装置</strong>的两头都够不着。
+要拿到得换一台更闲的机器，或把生成器摊到更多物理核上（本机生成器只有 10 个 E/LP-E 核；
+把 P 核让给生成器就得先减服务端的循环数，那是另一套臂）。</p>
+<p><strong>二、绝对值只在同一台机器上可比。</strong> <code>benchmark.md</code> 那条 <strong>75 791 RPS</strong> 是在另一台机器
+（Windows 10 1903）上量的；本机同口径只有 <strong>~35 000</strong>。这不是回归，是硬件不同 ——
+<strong>两台的数不能相减，也不能相除。</strong></p>
+<h2 id="_6">已经量出来的三件事<a class="headerlink" href="#_6" title="Permanent link">&para;</a></h2>
+<p>单事件循环、<code>GET /json</code>、Release、内存池 ON、try_write ON：</p>
+<table>
+<thead>
+<tr>
+<th>靶场</th>
+<th>访问日志</th>
+<th>生成器</th>
+<th>RPS</th>
+<th>服务端占核</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>webapp_demo /hello</code></td>
+<td><strong>ON</strong></td>
+<td>1 × 10</td>
+<td>~26 000</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>webapp_demo /hello</code></td>
+<td><strong>ON</strong></td>
+<td>4 × 25</td>
+<td>19 827</td>
+<td>0.94</td>
+</tr>
+<tr>
+<td><code>bench /json</code></td>
+<td>off</td>
+<td>1 × 10</td>
+<td><strong>34 483</strong></td>
+<td>0.93</td>
+</tr>
+<tr>
+<td><code>bench /json</code></td>
+<td>off</td>
+<td>4 × 25</td>
+<td>26 106</td>
+<td>0.95</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li><strong>服务端在每一种配置下都钉在 ~0.94 核</strong> ⇒ 瓶颈在服务端，不在生成器（4 个生成器时
+   每个只占 ~42%）。</li>
+<li><strong>访问日志值约 25% 的吞吐</strong>（26 000 → 34 483）。它每请求过多次全局锁加两次
+   <code>vsnprintf</code>，中间件在 <code>src/webapp/uvcpp_web_middleware.cpp:92</code>。</li>
+<li><strong>连接越多越慢</strong>：10 连接 34 483 → 100 连接 26 106，<strong>服务端 CPU 基本没变</strong>。
+   同样的 CPU 干更少的活 ⇒ 存在一个<strong>每次读事件的固定开销</strong>，且它随连接数放大。
+   头号嫌疑是接收缓冲：每次读都按 64 KiB 分配，而分配函数<strong>整块清零</strong> ——
+   <code>uvcpp_alloc_arry</code> 是 <code>malloc</code> 紧跟一次 <code>memset</code>，见
+   <code>src/uvcpp/uvcpp_alloc.h:102-105</code>。一次读事件白写 64 KiB，这笔钱与收到多少字节无关。</li>
+</ol>
+<p>第 3 条还没有定论（<strong>上表是四次独立运行，不是同一轮的对照</strong>），要坐实它得先把
+「按读事件计价」和「按请求计价」分开量。在那之前，它是<strong>嫌疑</strong>，不是结论。</p>
+<h2 id="quic-benchbench_quiccpp">QUIC 吞吐量具（<code>bench/bench_quic.cpp</code>）<a class="headerlink" href="#quic-benchbench_quiccpp" title="Permanent link">&para;</a></h2>
+<p>上面那一套量的是 HTTP/1.1 的 RPS。QUIC 是另一条路（跑在 UDP 上、由 ngtcp2 驱动），
+上面的靶场够不着它，于是「大载荷吞吐」这个数只能从库外引一份靶场。那个缺口本身就是
+个洞：<strong>「改一处到底有没有用」在本仓里无法回答</strong>。这个量具补的就是这条能力。</p>
+<p>它建在 net 层上，所以 <strong><code>UVCPP_BUILD_WEBAPP=OFF</code> 的树照样建得出来</strong>（上面那一套建不出来）：</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build-quic<span class="w"> </span>-DUVCPP_BUILD_NET<span class="o">=</span>ON<span class="w"> </span>-DUVCPP_ENABLE_OPENSSL<span class="o">=</span>ON<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">      </span>-DUVCPP_ENABLE_QUIC<span class="o">=</span>ON<span class="w"> </span>-DUVCPP_BUILD_BENCH<span class="o">=</span>ON
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>cmake<span class="w"> </span>--build<span class="w"> </span>build-quic<span class="w"> </span>--target<span class="w"> </span>uvcpp_bench_quic<span class="w"> </span>--parallel<span class="w"> </span><span class="m">2</span>
+</span></code></pre></div>
+<p>三种模式：</p>
+<table>
+<thead>
+<tr>
+<th>模式</th>
+<th>量什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--mode=push</code></td>
+<td><strong>纯发送方向</strong>：客户端 <code>write_stream(N)</code> 带 FIN，服务端只收不回</td>
+</tr>
+<tr>
+<td><code>--mode=echo</code></td>
+<td><strong>往返</strong>：服务端把收到的原样回写（issue #34 那张表就是这个形状）</td>
+</tr>
+<tr>
+<td><code>--mode=udpfloor</code></td>
+<td><strong>地板</strong>：裸 <code>uv_udp</code> 对打同尺寸报文 —— 它不是本库的读数。<code>--pkt=N</code> 定每个数据报装多少字节，<strong>必须与 QUIC 那一档实际用的数据报一样大</strong>，否则两条读数不可比：地板也是按包数付内核税的</td>
+</tr>
+</tbody>
+</table>
+<p>两条口径是<strong>量具的一部分</strong>，不是随手选的：</p>
+<ul>
+<li><strong>每个尺寸换一条新连接。</strong> 拥塞窗口是连接级的：同一条连接上先跑 2 MB 再跑 8 KB，
+  第二笔量到的是被第一笔养肥的 cwnd，而不是「8 KB 该有多快」。</li>
+<li><strong>丢掉第一轮。</strong> 冷启动那轮会把握手尾巴与初始窗口一起量进去，不是稳态吞吐。</li>
+</ul>
+<h3 id="2026-10-09windows-11mingw64-rounds15-15">本机实测（2026-10-09，Windows 11，MinGW64，<code>--rounds=15</code>，每档 15 轮取最小值）<a class="headerlink" href="#2026-10-09windows-11mingw64-rounds15-15" title="Permanent link">&para;</a></h3>
+<p>六档一次跑完，push / echo / 地板三张表<strong>同一次运行</strong>。跨次运行会漂（这台机器上同一份
+二进制、同一个尺寸，换个 session 复量能差 ~6%，见下面 ⚠️），所以引用这些数时连
+<strong>是哪一次运行</strong>一起说。</p>
+<p><strong>下面这一版是 <code>ack_thresh = 16</code> 之后的那一次</strong>（理由、代价与交错 A/B 见
+<code>src/quic/uvcpp_quic_session.cpp</code> 里 <code>kAckThreshold</code> 那段注释）。原始输出：
+<code>_probe/quicack/rig_after_ack16.log</code>。</p>
+<table>
+<thead>
+<tr>
+<th>尺寸</th>
+<th>push 最小</th>
+<th>push cyc/B</th>
+<th>echo 最小</th>
+<th>echo cyc/B</th>
+<th>裸 UDP 地板（<code>--pkt=1444</code>）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 KiB</td>
+<td>0.016 ms</td>
+<td>46.80</td>
+<td>0.025 ms</td>
+<td>72.24</td>
+<td>0.013 ms（74.6 MB/s）</td>
+</tr>
+<tr>
+<td>8 KiB</td>
+<td>0.052 ms</td>
+<td>18.90</td>
+<td>0.100 ms</td>
+<td>36.60</td>
+<td>0.051 ms</td>
+</tr>
+<tr>
+<td>64 KiB</td>
+<td>0.400 ms</td>
+<td>18.27</td>
+<td>0.769 ms</td>
+<td>35.16</td>
+<td>0.438 ms</td>
+</tr>
+<tr>
+<td>256 KiB</td>
+<td>1.585 ms</td>
+<td>18.07</td>
+<td>3.158 ms</td>
+<td>35.88</td>
+<td>1.758 ms</td>
+</tr>
+<tr>
+<td>1 MiB</td>
+<td>6.611 ms（151.3 MB/s）</td>
+<td>18.72</td>
+<td>13.472 ms（74.2 MB/s）</td>
+<td>37.86</td>
+<td>7.176 ms（139.4 MB/s）</td>
+</tr>
+<tr>
+<td>2 MiB</td>
+<td><strong>13.916 ms</strong>（143.7 MB/s）</td>
+<td>19.62</td>
+<td><strong>27.245 ms</strong>（73.4 MB/s）</td>
+<td>38.44</td>
+<td><strong>14.569 ms</strong>（137.3 MB/s）</td>
+</tr>
+</tbody>
+</table>
+<p>⚠️ <strong>这一版读数取自"数据报上限放开之后"</strong>（见下面 PMTUD 那一节）。地板那一列
+也因此换了口径 —— 上限还钉在 1200 时记的 17.759 ms 是 <code>--pkt=1200</code> 量的，而 QUIC
+现在发到 1444，拿旧地板当分母会<strong>高估</strong>库的开销（上一轮里、同一台机器同一次运行，
+<code>--pkt=1200</code> 的 2 MiB 地板是 17.096 ms，<code>--pkt=1444</code> 是 14.390 ms）。<strong>地板自己会动</strong>
+这一点正是那个缺陷的量：地板也按包数付内核税。</p>
+<p>读法：<strong>push 那一列已经贴着地板了</strong>（2 MiB：13.916 对 14.569 ms）—— 单向大载荷上，
+本库的 QUIC 栈相对裸 UDP <strong>没有可测的开销</strong>。往返那一列是地板的 <strong>1.87 倍</strong>，多出来
+的那一倍是反向的 ACK/流控反馈，地板没有对端要回话。而地板那 14.569 ms 里全是本机
+UDP 回环的税（10.0 µs/包），本库一个字节都没摊上。绝对数只在同一台机器、同一次运行
+内可比。</p>
+<p><strong>小尺寸那几行说明这个量具量的是什么</strong>：push 的 cyc/B 在 1 KiB 是 46.80、8 KiB 是
+18.90、2 MiB 是 19.62 —— <strong>非单调</strong>，因为小尺寸那端单笔只有 0.016～0.052 ms，几乎
+全是建流尾巴与首次发送的固定开销，<code>cyc/B</code> 在那一点上不是吞吐指标。要比"库快不快"
+看 1 MiB / 2 MiB 两行。</p>
+<p><strong>对照：<code>ack_thresh</code> = ngtcp2 默认的 2（改动前的那一轮）</strong></p>
+<table>
+<thead>
+<tr>
+<th>尺寸</th>
+<th>push 最小</th>
+<th>push cyc/B</th>
+<th>echo 最小</th>
+<th>echo cyc/B</th>
+<th>裸 UDP 地板（<code>--pkt=1444</code>）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 KiB</td>
+<td>0.014 ms</td>
+<td>40.36</td>
+<td>0.022 ms</td>
+<td>64.64</td>
+<td>0.012 ms（78.8 MB/s）</td>
+</tr>
+<tr>
+<td>8 KiB</td>
+<td>0.062 ms</td>
+<td>22.81</td>
+<td>0.135 ms</td>
+<td>49.25</td>
+<td>0.051 ms</td>
+</tr>
+<tr>
+<td>64 KiB</td>
+<td>0.538 ms</td>
+<td>24.18</td>
+<td>1.170 ms</td>
+<td>53.09</td>
+<td>0.438 ms</td>
+</tr>
+<tr>
+<td>256 KiB</td>
+<td>2.320 ms</td>
+<td>26.46</td>
+<td>4.409 ms</td>
+<td>50.11</td>
+<td>1.760 ms</td>
+</tr>
+<tr>
+<td>1 MiB</td>
+<td>9.691 ms（103.2 MB/s）</td>
+<td>27.44</td>
+<td>17.775 ms（56.3 MB/s）</td>
+<td>50.05</td>
+<td>7.072 ms（141.4 MB/s）</td>
+</tr>
+<tr>
+<td>2 MiB</td>
+<td>19.364 ms（103.3 MB/s）</td>
+<td>27.58</td>
+<td>35.575 ms（56.2 MB/s）</td>
+<td>50.40</td>
+<td>14.390 ms（139.0 MB/s）</td>
+</tr>
+</tbody>
+</table>
+<p>⚠️ 这两轮是<strong>不同的 session</strong>，而本节开头那句"跨次运行能差 ~6%"正是针对这种比法 ——
+所以别把下表之间的小差别当成信号。严格的前后对照是同一 session 里<strong>交错</strong>跑的两个
+二进制（<code>_probe/quicack/ab.sh</code>），那一组给的 2 MiB push 是 1.37×。</p>
+<p>两轮的<strong>地板几乎没动</strong>（14.390 → 14.569，落在漂移里），差的全在 push / echo 两列：
+2 MiB push 19.364 → 13.916 ms（<strong>−28%</strong>，cyc/B 27.58 → 19.62），2 MiB echo
+35.575 → 27.245 ms（<strong>−23%</strong>）。<code>cyc/B</code> 同向掉了近三成，说明省下来的是<strong>本线程真少
+干的活</strong>（每包少一次 <code>sendto</code>），不是墙钟运气。</p>
+<h3 id="_7">分块大小是量出来的，不是拍的<a class="headerlink" href="#_7" title="Permanent link">&para;</a></h3>
+<p>发送队列的分块大小（<code>uvcpp_quic_session.h</code> 的 <code>kChunkSize</code>）在三档上量过
+（<code>--mode=push --rounds=9 --sizes=2097152</code>，同一台机器）：</p>
+<table>
+<thead>
+<tr>
+<th><code>kChunkSize</code></th>
+<th>2 MiB 最小</th>
+<th>cyc/B</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>16 KiB</td>
+<td>25.410 ms</td>
+<td>35.95</td>
+</tr>
+<tr>
+<td><strong>64 KiB</strong></td>
+<td><strong>21.907 ms</strong></td>
+<td>30.68</td>
+</tr>
+<tr>
+<td>256 KiB</td>
+<td>21.913 ms</td>
+<td>30.85</td>
+</tr>
+</tbody>
+</table>
+<p>⚠️ 这张表量于<strong>数据报上限放开之前</strong>（那时 QUIC 被自己的常量钉在 1200 字节），所以
+64 KiB 那行的 21.907 ms <strong>不等于</strong>上面<strong>对照表</strong>（<code>ack_thresh=2</code> 那一轮）里 2 MiB 那一档
+的 19.364 ms —— 两处不可直接比，
+它跟的是更早的那一版绝对值。放开之后<strong>没有复量过</strong>这三档，所以这张表只当"当初为什么
+选 64 KiB"的记录读，别当今天的三档读数。</p>
+<p>64 KiB 与 256 KiB 差 0.03%（噪声内），16 KiB 慢 16% —— 拐点在 64 KiB，往上加没有
+回报，而一块的容量是<strong>每条约活的流都要占的</strong>，所以取小的那个。三档都由同一个脚本
+改一个常量重编得来，原始输出在 <code>_probe/sweep.log</code>。</p>
+<h3 id="pmtud">数据报大小：一条被自己的常量关死的 PMTUD<a class="headerlink" href="#pmtud" title="Permanent link">&para;</a></h3>
+<p><code>uvcpp_quic_session.cpp</code> 里那个 <code>settings.max_tx_udp_payload_size</code> 原本逐字写着
+<code>NGTCP2_MAX_UDP_PAYLOAD_SIZE</code>(1200) —— 也就是"任何路径都保证能过"的那个<strong>下限</strong>。
+看着最保守，实际是<strong>把 ngtcp2 自带的 PMTUD 整条关掉</strong>：</p>
+<ul>
+<li><code>conn_start_pmtud()</code> 拿 <code>min(对端 max_udp_payload_size, 本端 max_tx_udp_payload_size)</code>
+  当硬上限；上限 =1200 时，ngtcp2 自带探测表 {1406, 1342, 1232, 1444} <strong>四档全部越界</strong>
+  （<code>ngtcp2_pmtud.c</code> 里那个 <code>for</code> 循环把四档一路 <code>continue</code> 过去）；</li>
+<li>于是 <code>ngtcp2_pmtud_finished()</code> 立刻为真 → <code>conn_stop_pmtud()</code>，此后每个数据报都被
+  <code>conn_shape_udp_payload()</code> 钉死在 1200 字节。</li>
+</ul>
+<p>症状就是包数：2 MiB 单向要 <strong>1748</strong> 个数据报，而本机每包约 10 µs 的内核税不打折。
+改成 1500（典型以太网 MTU）之后 PMTUD 才真的会跑，路径上限停在探测表最大一档
+<strong>1444</strong>（<code>ngtcp2_rtb.c</code> 只在<strong>探测包</strong>被确认时抬它）。</p>
+<p>A/B：同一个 2 MiB，两组二进制<strong>交错</strong>跑，各 5 轮取最小值。</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>数据报上限钉在 1200（对照臂）</th>
+<th>放开之后</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>接收侧 <code>on_read(DATA)</code> 次数</td>
+<td>1743 / 1761 / 1766 / 1761 / 1747</td>
+<td>1444 / 1407 / 1446 / 1442 / 1392</td>
+</tr>
+<tr>
+<td>push 最小</td>
+<td>21.603 ms</td>
+<td><strong>17.539 ms</strong>（−18.8%）</td>
+</tr>
+<tr>
+<td>echo 最小</td>
+<td>39.866 ms</td>
+<td><strong>35.459 ms</strong>（−11.1%）</td>
+</tr>
+</tbody>
+</table>
+<p>第一行才是这个改动的<strong>结构</strong>证据：两组读数<strong>一次都没有重叠</strong>，而它不受墙钟噪声
+影响 —— 这台机器上同一份二进制、同一个尺寸，最小值在 20.7～24.9 ms 之间跳，
+<strong>单看墙钟是分不出结论的</strong>，交错 + 取最小值才分得出。cyc/B 同向：2 MiB 单向
+33.51 → 25.25，往返 60.59 → 50.14。</p>
+<p>全尺寸扫描（1024 B … 2 MiB，push/echo 各 3 轮交错）：<strong>每一档都变快</strong>
+（+4.2% ～ +23.8%），没有一档变慢。</p>
+<p>⚠️ 同一个常量还决定了<strong>对外的 <code>max_udp_payload_size</code> 传输参数</strong>，这次也一起从默认的
+65527 收到 1500：我们宣布"收得下 65527 字节的数据报"，而两只端点的接收缓冲只有
+4096 —— 以前撞不上，纯粹因为对端也是本库、也被同一个常量钉着；换一个照 RFC 走的
+第三方实现就会在内核那层被截断。它进 Initial 包，是<strong>线上一档行为</strong>。</p>
+<p><strong>两个入口各有一条 <code>static_assert</code> 守着</strong>（同文件）：把上限钉回 1200、或把落点缓冲
+缩到探测表最大一档(1444)以下 —— 编译就过不去。两种情况都会把 PMTUD <strong>静默</strong>关掉，
+而静默正是它危险的地方（关掉之后一切照常工作，只是慢）。两条都用对照臂验过：
+把常量改成 1200，两条断言同时报出各自的理由、构建失败；改回来即通过。</p>
+<h3 id="msquic">对照组：同一台机器上跑 MsQuic<a class="headerlink" href="#msquic" title="Permanent link">&para;</a></h3>
+<p>上面这些读数一直<strong>没有对照臂</strong> —— 只能证明本库自己变快了。2026-10-09 补上：装置是
+.NET 10 自带的 <code>System.Net.Quic</code>（即 MsQuic），在仓库外的 <code>_probe/quiccmp/</code>，口径与
+本量具对齐（2 MiB 单向、15 轮取最小值）。</p>
+<p><strong>先钉核再比。</strong> 不钉核时 MsQuic 快约 1.7 倍，看着像"它在用更多核"；钉到同一个 P 核
+（<code>start /affinity 1</code>）之后<strong>差距基本不变</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>2 MiB push，钉 core 0（P 核）</th>
+<th>min_ms</th>
+<th>MB/s</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>uvcpp QUIC</td>
+<td>15.273</td>
+<td>131.0</td>
+</tr>
+<tr>
+<td><strong>MsQuic QUIC</strong></td>
+<td><strong>8.345</strong></td>
+<td>239.7</td>
+</tr>
+<tr>
+<td>.NET 自己的裸 UDP 地板</td>
+<td>16.365</td>
+<td>122.2</td>
+</tr>
+</tbody>
+</table>
+<p><strong>核数解释不了它。</strong> MsQuic 从 1 个逻辑核到 18 个几乎不缩放（不钉核 8.04 / 钉 P 核
+8.345 / 钉 LP-E 核 11.071），而本量具本来就是单线程的 —— 所以「给 QUIC 加多循环」
+<strong>不是这笔账的解法</strong>（多循环是"单核装不下时横向扩展"的账，不是"单核跑得慢"的账）。</p>
+<p><strong>贵的是每一个数据报，不是每一个字节。</strong> 同样 2 MiB、同样一个核，只把 .NET 裸 UDP
+地板的<strong>报文尺寸</strong>换掉：</p>
+<table>
+<thead>
+<tr>
+<th>pkt</th>
+<th>数据报数</th>
+<th>min_ms</th>
+<th>MB/s</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1434</td>
+<td>1462</td>
+<td>16.365</td>
+<td>122</td>
+</tr>
+<tr>
+<td>8192</td>
+<td>256</td>
+<td>3.326</td>
+<td>601</td>
+</tr>
+<tr>
+<td>65507</td>
+<td>32</td>
+<td>0.930</td>
+<td>2148</td>
+</tr>
+</tbody>
+</table>
+<p>一个 QUIC 栈（8.345 ms）能比裸 UDP 灌包（16.365 ms）快一倍，只可能是它的<strong>每个系统
+调用搬的字节数</strong>跟别人不一样。<strong>在 Windows 上</strong>本库是一个数据报一次 syscall（平台差异
+见本节末尾的 ⚠️），数据报上限还被 ngtcp2 的 PMTUD 探测表钉在 1444（见上一节）。</p>
+<p><strong>但"报文开大"不是 MsQuic 用的那一招。</strong> 用 <code>netstat -s -p udp</code> 的累计值取差，数线上
+真正走了多少个数据报：</p>
+<table>
+<thead>
+<tr>
+<th>2 MiB push</th>
+<th>线上数据报/轮（每方向）</th>
+<th>min_ms</th>
+<th>µs/包</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>uvcpp QUIC</td>
+<td>1689 / 1691</td>
+<td>13.586</td>
+<td>8.04</td>
+</tr>
+<tr>
+<td><strong>MsQuic QUIC</strong></td>
+<td><strong>1507 / 1508</strong></td>
+<td><strong>6.838</strong></td>
+<td><strong>4.54</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>MsQuic 线上的数据报只少 11%</strong>（≈1392 B/个，和本库的 1434 基本一样），时间却少一半
+⇒ 不是"它的包更大"，是"它每个包更便宜"。</p>
+<p>便宜在哪，还是用 .NET 裸 UDP 地板直接验（同一台机、同一个核、pkt=1434、<code>--uso=1</code>）：</p>
+<table>
+<thead>
+<tr>
+<th>地板这一档</th>
+<th>线上数据报</th>
+<th>min_ms</th>
+<th>µs/包</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>两个选项都不开（≈ 本库的处境）</td>
+<td>1462</td>
+<td>16.365</td>
+<td>11.19</td>
+</tr>
+<tr>
+<td>开 <code>UDP_SEND_MSG_SIZE</code>(=2)</td>
+<td>1473</td>
+<td><strong>4.368</strong></td>
+<td>2.99</td>
+</tr>
+<tr>
+<td>再开 <code>UDP_RECV_MAX_COALESCED_SIZE</code>(=3)</td>
+<td>1473</td>
+<td>3.860</td>
+<td>2.64</td>
+</tr>
+</tbody>
+</table>
+<p><strong>线上数据报一个没少（1462 → 1473），时间少 3.7 倍</strong> —— 省掉的只能是<strong>系统调用</strong>：一次
+<code>SendTo</code> 交给协议栈 64 KiB，由它按 1434 字节切开送出去。这就是 Windows 的 <strong>UDP 分段
+卸载（USO）</strong>，收方向对应的是<strong>收合并</strong>。MsQuic 的 4.54 µs/包正落在这个区间里，而本库
+连它自己的裸 UDP 地板都在 11 µs/包那一档 ⇒ <strong>「一个数据报一次 syscall」就是本库慢的
+全部原因</strong>，ngtcp2 那层没有可测开销。</p>
+<p>⚠️ <strong>代价与边界</strong>：</p>
+<p>① <strong>上面那张 11.19 → 2.99 µs/包的表是 Windows 的数，别当成"libuv 的固有开销"。</strong>
+两个平台在这件事上差得很远，而且<strong>分水岭在 libuv 里，不在本库里</strong>：</p>
+<ul>
+<li><strong>Linux：libuv 已经自己做了这件事，一行代码都不用改。</strong> <code>src/unix/udp.c</code> 的
+  <code>uv__udp_sendmsg()</code> 一次从 <code>write_queue</code> 里取最多 <strong>20</strong> 个待发请求，折成<strong>一次
+  <code>sendmmsg()</code></strong>（<code>uv__udp_sendmsgv()</code> 里 <code>if (count &gt; 1)</code> 那条分支；Linux/FreeBSD/
+  Solaris 走 <code>sendmmsg</code>，macOS 走 <code>sendmsg_x</code>）。触发条件恰好就是本库 QUIC 的自然形状：
+  写循环在一次同步调用里连发 K 个数据报 ⇒ <strong>第 1 个</strong>走单发 <code>sendmsg</code>，<strong>后面 K−1 个</strong>
+  只进队列并起 <code>POLLOUT</code>，由回调按 20 个一批发出去。也就是说 Linux 上这条账<strong>已经塌缩了
+  约 20 倍</strong>，不是 1。</li>
+<li>
+<p><strong>Windows：libuv 里完全没有这条路。</strong> <code>src/win/udp.c</code> 的 <code>uv__send()</code> 每个请求一次
+  <code>WSASendTo</code>，<code>uv__udp_try_send2()</code> 就是个 <code>for</code> 循环；而 Windows 根本没有 <code>sendmmsg</code>
+  这种"一次系统调用发 N 个数据报"的原语。</p>
+</li>
+<li>
+<p>⚠️ <strong>Linux 那半边是读码读出来的，本库没有在 Linux 上量过。</strong> 直接判据是
+  <code>strace -f -c -e trace=sendmmsg,sendmsg &lt;bench&gt;</code>：若 <code>sendmmsg</code> 次数 ≈ 数据报数/20，
+  批量就真的生效了。<strong>在跑出这张表之前，不要对外说"Linux 上没这个问题"。</strong></p>
+</li>
+<li>
+<p>所以 Windows 上要拿到同样的效果<strong>只有 USO 一条路</strong>，而它必须绕开 <code>uv_udp_send</code>
+  （<code>uv_fileno()</code> 拿句柄设 <code>UDP_SEND_MSG_SIZE</code> + 把 K 个数据报攒成一次发送）——
+  那确实背离了"只用 libuv 的 I/O 原语"这个初衷。于是当时摆在面前的是两条路：
+  <strong>要么不做，要么把这条能力做进 libuv 自己</strong>（Linux 那半边上游已经做了，
+  Windows 这半边本该也是上游的事）。</p>
+</li>
+</ul>
+<p>⚠️ <strong>这一段是当时的分析结论，不是现在的决定 —— 后来的取舍跟它不一样。</strong>
+  <code>1.5.2</code> 选了第三条路：把发送侧 USO 做进<strong>本库</strong>，用一个默认派生的开关关着
+  （<code>UVCPP_ENABLE_UDP_GSO</code>，Windows + QUIC 上默认 ON，非 Windows 整段编掉、宏恒为 0）。
+  落地后的实测（<strong>1.33–1.35× 墙钟</strong>，而线上数据报数在噪声内不变）、两层闸门、
+  以及这里没提到的几个坑（<code>uv_fileno</code> 要 <code>bind()</code> 之后才有 socket；
+  <code>setsockopt</code> 返回成功 ≠ 协议栈真会切）都在
+  <a href="../quic-guide/#12-windows-上的发送侧-udp-gsouso152">quic-guide.md §1.2</a>。
+  收方向仍然没做 —— 半开比不开更糟（粘在一起的数据报会被当成一次读），理由见那一节。</p>
+<p><strong>这段原文留着，是故意的</strong>：它是"先定根因、再谈做不做"的现场。改成事后叙述，
+  就看不出当初的取舍了 —— 而那个取舍恰好被推翻了。</p>
+<p>② 本库每轮比 MsQuic 多发 ~12% 的数据报（1690 对 1507）—— 那是控制包/ACK 策略的差，
+是<strong>另一笔</strong>、且小得多的账。上面那张「报文开大」的表（1434→65507）则是<strong>回环特有</strong>的
+便宜（回环 MTU 是 4294967295），真实 1500 MTU 的网上两边都只能发 ~1400 字节，
+<strong>别拿它外推</strong>；USO 这一条不受它限制（真网卡支持就有效，不支持则设选项会失败）。</p>
+<p>另注：<code>_probe/quiccmp</code> 里那两个常量原本写成 19 / 20，<strong>两个都错</strong>（正确值是 <strong>2 / 3</strong>，
+见 <code>ws2ipdef.h</code>；20 其实是 <code>UDP_CHECKSUM_COVERAGE</code>）。在改对之前探针一直报"无效参数"，
+于是"USO 在这台机器上装不上"被误当成了结论 —— 那是装置的错。改对之后全部档位都 OK。</p>
+<h3 id="2-mib-128-mib">尺寸从 2 MiB 拉到 128 MiB：差距不但不缩小，还满格<a class="headerlink" href="#2-mib-128-mib" title="Permanent link">&para;</a></h3>
+<p>两个量具的默认尺寸表都封顶在 2 MiB（<code>bench_quic.cpp</code> 是 1 K/8 K/64 K/256 K/2 M），
+所以「只测了 2 MiB，大文件未必输」是个<strong>必须量掉</strong>的问题。<code>--sizes=</code> 两边都收，
+同一张表重跑（<code>--rounds=5</code>，丢第一轮）：</p>
+<table>
+<thead>
+<tr>
+<th>单流 push</th>
+<th>uvcpp min_ms</th>
+<th>uvcpp MB/s</th>
+<th>MsQuic min_ms</th>
+<th>MsQuic MB/s</th>
+<th>比</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2 MiB</td>
+<td>14.895</td>
+<td>134.3</td>
+<td>8.804</td>
+<td>227.2</td>
+<td>1.69×</td>
+</tr>
+<tr>
+<td>8 MiB</td>
+<td>59.117</td>
+<td>135.3</td>
+<td>30.270</td>
+<td>264.3</td>
+<td>1.95×</td>
+</tr>
+<tr>
+<td>32 MiB</td>
+<td>230.093</td>
+<td>139.1</td>
+<td>119.347</td>
+<td>268.1</td>
+<td>1.93×</td>
+</tr>
+<tr>
+<td>128 MiB</td>
+<td>901.212</td>
+<td>142.0</td>
+<td>445.037</td>
+<td>287.6</td>
+<td><strong>2.02×</strong></td>
+</tr>
+</tbody>
+</table>
+<p>两边都钉到核 0 再跑其中两档（对照臂不钉核时那个 2 MiB 的历史值也是这个量级）：</p>
+<table>
+<thead>
+<tr>
+<th>钉核 0</th>
+<th>uvcpp min_ms</th>
+<th>MB/s</th>
+<th>MsQuic min_ms</th>
+<th>MB/s</th>
+<th>比</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>32 MiB</td>
+<td>238.848</td>
+<td>134.0</td>
+<td>107.188</td>
+<td>298.5</td>
+<td>2.23×</td>
+</tr>
+<tr>
+<td>128 MiB</td>
+<td>1000.126</td>
+<td>128.0</td>
+<td>424.209</td>
+<td>301.7</td>
+<td><strong>2.36×</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>两条独立的结论：</strong></p>
+<ol>
+<li><strong>本库从 2 MiB 起就已经在稳态了。</strong> 数据量翻 64 倍，吞吐只从 134.3 涨到 142.0 MB/s
+   （+5.8%）；MsQuic 则到 8 MiB 才爬满（227.2 → 287.6，+27%）。所以「2 MiB 那组对本库
+   不公、它还欠一个爬坡」这个假设<strong>不成立</strong> —— 那个 134 MB/s <strong>就是它的稳态</strong>，而
+   MsQuic 在 2 MiB 上量到的反而是被爬坡压过的数。<strong>拿 128 MiB 那一格去比才是公平的，
+   而那一格是 2.02×（钉核 2.36×），比 2 MiB 那一格还难看。</strong></li>
+<li><strong>每数据报成本在 64 倍量程上是个常数</strong>，这是"机制就是那个机制"最硬的证据：</li>
+<li>本库：<code>recv_calls</code> 那一列 128 MiB 是 <strong>92505</strong> 次、每次 1452.4 B ⇒ 一次系统调用一个
+     数据报；901.2 ms ÷ 92505 = <strong>9.74 µs/次</strong>（钉核 10.8）。</li>
+<li>MsQuic：128 MiB ÷ ~1440 B ≈ 93200 个数据报；445.0 ms ÷ 93200 ≈ <strong>4.78 µs/个</strong>
+     （钉核 4.55）。</li>
+<li>与 2 MiB 那一档量到的 <strong>8.04 / 4.54 µs</strong> 是同一个数。<strong>常数 ⇒ 不是小尺寸的假象。</strong></li>
+</ol>
+<p><strong>还没测的面</strong>（要下更大结论得先补）：单笔超过 128 MiB。日志在 <code>_probe/quicsize/</code>（仓库外）。</p>
+<h3 id="_8">并发流与双向：差距不会缩小，反而拉宽<a class="headerlink" href="#_8" title="Permanent link">&para;</a></h3>
+<p>两个量具原本都只支持<strong>单流</strong>。给两边都加了 <code>--streams=N</code>（<code>--sizes=</code> 仍写一个数，语义
+变成<strong>每条流</strong>的字节数，所以一轮总量 = <code>streams × size</code>）。</p>
+<p><strong>先做对照</strong>（新开关必须在 N=1 时回到加它之前的形状，否则装置本身变了）。本库
+<code>streams=1</code> 的 32 MiB 有三个独立读数：不传开关 <strong>232.953 ms</strong>、显式 <code>--streams=1</code>
+<strong>226.509 ms</strong>、扫描里的第一档 <strong>228.411 ms</strong> —— 全部落在 226.5 ~ 233.0 ms，而改动前
+那一档是 230.093 ms，就在这个区间里。<code>recv_calls</code> 分别是 23131 / 23115 / 23094
+（<strong>±0.16%</strong>，比时间还紧 —— 数据报个数才是那个稳的量）。MsQuic 侧 108.3 ms
+（改动前 119.3）—— 但<strong>同一档的会话间漂移就有 9%</strong>（这台机器不是安静的压测机），
+所以下面的表<strong>只比自己会话内的相对值</strong>。</p>
+<p><strong>固定总量 32 MiB、扫并发流数</strong>（同一个会话里逐档交错：先 uvcpp，再 MsQuic）：</p>
+<table>
+<thead>
+<tr>
+<th>streams</th>
+<th>uvcpp min_ms</th>
+<th>uvcpp MB/s</th>
+<th>MsQuic min_ms</th>
+<th>MsQuic MB/s</th>
+<th>比</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>225.7</td>
+<td>141.8</td>
+<td>101.9</td>
+<td>314.0</td>
+<td>2.21×</td>
+</tr>
+<tr>
+<td>2</td>
+<td>230.2</td>
+<td>139.0</td>
+<td>93.7</td>
+<td>341.7</td>
+<td>2.46×</td>
+</tr>
+<tr>
+<td>4</td>
+<td>236.0</td>
+<td>135.6</td>
+<td>89.9</td>
+<td>356.1</td>
+<td>2.63×</td>
+</tr>
+<tr>
+<td>8</td>
+<td>236.2</td>
+<td>135.5</td>
+<td>92.3</td>
+<td>346.7</td>
+<td>2.56×</td>
+</tr>
+<tr>
+<td>16</td>
+<td>237.6</td>
+<td>134.7</td>
+<td>89.5</td>
+<td>357.4</td>
+<td><strong>2.65×</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>并发流对两边的作用是反的</strong>：本库 <strong>−5%</strong>（141.8 → 134.7 MB/s），MsQuic <strong>+14%</strong>
+（314.0 → 357.4）。所以「我们可能只在单流上吃亏、并发起来就追上了」<strong>是错的 —— 差距
+从 2.2× 拉宽到 2.6× 并在那里停住。</strong></p>
+<p><strong>两边的线上数据报在 1 流和 16 流下几乎一模一样</strong>，这是"多流改不了这笔账"的直接证据：</p>
+<ul>
+<li>本库：<code>recv_calls</code> 在 1/2/4/8/16 流下是 23105 / 23119 / 23089 / 23165 / 23132，
+  <code>B/call</code> 恒定 ~1450 ⇒ <strong>一次系统调用一个数据报，与流数无关</strong>。</li>
+<li>MsQuic：<code>netstat -s -p udp</code> 增量，1 流每轮 23886 / 23894 个，16 流 24012 / 24020
+  （<strong>+0.5%</strong>），而时间从 97.7 降到 89.9 ms ⇒ <strong>数据报没少，只是每个便宜了 8%</strong>
+  （4.09 → 3.75 µs/个）。</li>
+</ul>
+<p><strong>每数据报成本（32 MiB 档）：本库 9.8 ~ 10.3 µs，MsQuic 3.8 ~ 4.1 µs。</strong> 这两个数各自
+正好贴着自己那一侧的地板（不开 USO 是 11.19、开了是 2.99）⇒ 分水岭仍是"每个数据报几次
+系统调用"，<strong>多流改不了它，因为流的条数不改变数据报的个数</strong>。</p>
+<p><strong>echo（双向回写）</strong>，同一个尺寸表、单流：</p>
+<table>
+<thead>
+<tr>
+<th>单流 echo</th>
+<th>uvcpp min_ms</th>
+<th>MB/s</th>
+<th>MsQuic min_ms</th>
+<th>MB/s</th>
+<th>比</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2 MiB</td>
+<td>28.259</td>
+<td>70.8</td>
+<td>13.042</td>
+<td>153.4</td>
+<td>2.17×</td>
+</tr>
+<tr>
+<td>8 MiB</td>
+<td>111.076</td>
+<td>72.0</td>
+<td>46.648</td>
+<td>171.5</td>
+<td>2.38×</td>
+</tr>
+<tr>
+<td>32 MiB</td>
+<td>437.619</td>
+<td>73.1</td>
+<td>199.747</td>
+<td>160.2</td>
+<td>2.19×</td>
+</tr>
+</tbody>
+</table>
+<p>双向把两边的吞吐都砍掉约一半（本库 142 → 73 MB/s，MsQuic 288 → 160），而<strong>比例几乎不动</strong>
+（push 2.0× → echo 2.2×）⇒ 每数据报那笔账在两个方向各付一次，比例守恒。</p>
+<p><strong>仍未测</strong>：<code>echo</code> × <code>--streams=N</code> 的组合。</p>
+<h3 id="_9">这个量具是怎么被用上的：一次崩溃的根因<a class="headerlink" href="#_9" title="Permanent link">&para;</a></h3>
+<p>issue #34 报的是「大载荷下崩」。<code>--mode=echo --sizes=2097152</code> 20 次里崩 3 次
+（<code>0xC0000005</code>），出错的那次读在 <code>ngtcp2_cpymem</code> ← <code>ngtcp2_pkt_encode_stream_frame</code>
+里，目标区域是 <code>MEM_RESERVE</code> —— 也就是<strong>读过了某个堆块已提交区的末尾</strong>。</p>
+<p>根因写在 <code>ngtcp2.h</code> 里：调用方必须把交给 <code>ngtcp2_conn_writev_stream()</code> 的那段数据
+<strong>原样留着</strong>（"keep ... in tact"），直到 <code>acked_stream_data_offset</code> 说它被对端确认。
+ngtcp2 存的是<strong>指针</strong>（重传帧链里 <code>ngtcp2_vec_copy</code> 只拷那个指针数组），所以任何
+再分配都是 UB。当时那份实现在<strong>两个方向</strong>上都违反了它：</p>
+<ol>
+<li>缓冲区会<strong>增长</strong> —— <code>std::vector</code> 扩容把地址整个搬走；</li>
+<li>缓冲区会<strong>前移</strong> —— 丢掉已确认的前缀时把尾巴 <code>memmove</code> 上来，地址没变、字节变了。</li>
+</ol>
+<p>先做的是对照：把「地址与字节都不许动」临时焊死（预留够 + 不做前移），
+<strong>20 次 0 崩</strong>，而未修的对照是 <strong>3/20</strong>。正式修法是<strong>分块发送队列</strong> —— 每块出生时
+<code>reserve()</code> 一次定下容量、此后只写到这里为止，只在<strong>整块</strong>都被确认时才丢 —— 于是两条
+约束都按构造成立，丢块 O(1) 且一个字节都不搬。</p>
+<p>⚠️ <strong>"一次定下多少"这条后来（1.7.2）改过：</strong> 上面那句原先写的是无条件
+<code>reserve(64 KiB)</code>，那对 2 MiB 的大块传输是对的，可 HTTP/3 的常态是"每条流只发几百字节"。
+现在容量按<strong>这次要写多少</strong>取（<code>stream_send::kMinChunkSize</code> 是下限、<code>kChunkSize</code> 仍是
+上限），所以一条只发几百字节的流只占一块 1 KiB。本机 h3 量具（<code>-c 64 -m 64</code>）上的读数：
+分配字节/请求 <strong>72 374.8 → 7 507.5</strong>、峰值 RSS <strong>91 MiB → 51 MiB</strong>（A B B A 两序各一次），
+分配<strong>次数</strong>几乎不动（53.3891 → 53.3875）。下面那张 <code>kChunkSize</code> 的表量的仍是<strong>上限</strong>，
+它的结论不变。</p>
+<p><strong>「代价百分之几」这句话在这里量不出来，而且原因本身是个发现。</strong> 把 HEAD 那份存储
+换回来重编、跑同一个量具（3 次独立构建 × push/echo 各一次，<code>--rounds=15
+--sizes=2097152</code>），<strong>6/6 次都在 15 轮内报 <code>DATA MISMATCH</code></strong>：</p>
+<table>
+<thead>
+<tr>
+<th>第几次</th>
+<th>push 首个不符的流偏移</th>
+<th>echo 首个不符的流偏移</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>1 811 177</td>
+<td>186 107</td>
+</tr>
+<tr>
+<td>2</td>
+<td>63 612</td>
+<td>63 612</td>
+</tr>
+<tr>
+<td>3</td>
+<td>63 612</td>
+<td>63 605</td>
+</tr>
+</tbody>
+</table>
+<p>旧形状在那 6 次里<strong>没有一次</strong>吐出过完整的 2 MiB：量具连一行耗时都不打印，直接报
+「第一个不符在流偏移 N」。所以它不是"比新版慢一点"，而是<strong>交付的字节是错的</strong>，
+那个基线在 2 MiB 上根本不存在 —— 拿它当分母算百分比是没有意义的。崩（3/20）只是
+这份实现最响的那种症状，<strong>静默坏字节才是常态</strong>。这也是为什么新用例
+（<code>quic_stream_func.cpp</code> 第四阶段）宁可多花时间做<strong>整条流的逐字节比对</strong>：计数式判据
+看这两种症状长得一模一样。</p>
+<p>同一次调查还顺手拿掉了发送路径上每包一次的拷贝：两个端点现在先试
+<code>uv_udp_try_send()</code>（同步，返回时 <code>data</code> 已死，不必拷），只有不是「已发出」才落回
+原来那条异步拷贝入队的路。2 MB 一笔就是约 1700 次
+<code>new char[]</code> + <code>memcpy</code> + <code>delete[]</code> 与约 1700 次多余的循环轮转。</p>
+<h2 id="httparena-h3-h2load">HttpArena 的 h3 量具：上游 <code>h2load</code><a class="headerlink" href="#httparena-h3-h2load" title="Permanent link">&para;</a></h2>
+<p>榜单 <code>baseline-h3</code> 那一档<strong>不是</strong>用本仓的量具量的。它的负载是上游 nghttp2 的 <code>h2load</code>
+（用 <code>--enable-http3</code> 编的，容器里钉 v1.69.0），对端是别人写的客户端；而
+<code>bench/bench_quic.cpp</code>（见上一节）的两端都是本库 —— 凡是「两端恰好一致」的假设，
+在那个量具上都不成立，而 h3 这一档的读数恰恰取决于<strong>对端</strong>怎么选 CID、什么时候 ACK、
+什么时候重传。要复现它，只能把那个对端建出来。</p>
+<p>这套装置建于 2026-10-12，是那之后所有 h3 A/B 的唯一量具。它同时验证了另一件事：
+<strong>换对端不是可选的严谨，是能不能看见 bug 的分界线</strong> —— 两端同源时，两个实现里
+任何「恰好一致」的错误都会互相抵消。</p>
+<h3 id="deb-libev">建：三步 + 一个从 deb 里拆出来的 libev<a class="headerlink" href="#deb-libev" title="Permanent link">&para;</a></h3>
+<p><code>h2load</code> 的 h3 腿要 <code>libngtcp2_crypto_ossl</code>（nghttp2 只认这个名字的 crypto helper）：</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nv">PFX</span><span class="o">=</span>/tmp/h3lab/prefix
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="nv">OSSL</span><span class="o">=</span>&lt;repo&gt;/_local_deps/openssl-3.5-inst<span class="w">    </span><span class="c1"># 3.5 才有 SSL_set_quic_tls_cbs</span>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="c1"># ① nghttp3：只要静态库</span>
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>&lt;repo&gt;/_local_deps/nghttp3/configure<span class="w"> </span>--prefix<span class="o">=</span><span class="nv">$PFX</span><span class="w"> </span><span class="se">\</span>
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">  </span>--enable-lib-only<span class="w"> </span>--enable-shared<span class="o">=</span>no<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>make<span class="w"> </span>-j<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>make<span class="w"> </span>install
+</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>
+</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="c1"># ② ngtcp2：--with-openssl 指到 3.5，产出 libngtcp2_crypto_ossl.a</span>
+</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a>&lt;repo&gt;/_local_deps/ngtcp2/configure<span class="w"> </span>--prefix<span class="o">=</span><span class="nv">$PFX</span><span class="w"> </span><span class="se">\</span>
+</span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="w">  </span>--enable-lib-only<span class="w"> </span>--enable-shared<span class="o">=</span>no<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-6-11"><a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="w">  </span><span class="nv">PKG_CONFIG_PATH</span><span class="o">=</span><span class="nv">$OSSL</span>/lib/pkgconfig:<span class="nv">$PFX</span>/lib/pkgconfig<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>make<span class="w"> </span>-j<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>make<span class="w"> </span>install
+</span><span id="__span-6-12"><a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a>
+</span><span id="__span-6-13"><a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="c1"># ③ nghttp2 1.69.0：--enable-app 才会建 h2load</span>
+</span><span id="__span-6-14"><a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a>/tmp/h3lab/src/nghttp2-1690/configure<span class="w"> </span>--prefix<span class="o">=</span><span class="nv">$PFX</span><span class="w"> </span><span class="se">\</span>
+</span><span id="__span-6-15"><a id="__codelineno-6-15" name="__codelineno-6-15" href="#__codelineno-6-15"></a><span class="w">  </span>--enable-shared<span class="o">=</span>no<span class="w"> </span>--enable-app<span class="w"> </span>--enable-http3<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-6-16"><a id="__codelineno-6-16" name="__codelineno-6-16" href="#__codelineno-6-16"></a><span class="w">  </span>--disable-examples<span class="w"> </span>--disable-python-bindings<span class="w"> </span><span class="nv">CXXFLAGS</span><span class="o">=</span>-std<span class="o">=</span>c++20<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-6-17"><a id="__codelineno-6-17" name="__codelineno-6-17" href="#__codelineno-6-17"></a><span class="w">  </span><span class="nv">LIBEV_CFLAGS</span><span class="o">=</span>-I<span class="nv">$PFX</span>/usr/include<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-6-18"><a id="__codelineno-6-18" name="__codelineno-6-18" href="#__codelineno-6-18"></a><span class="w">  </span><span class="nv">LIBEV_LIBS</span><span class="o">=</span><span class="s2">"-L</span><span class="nv">$PFX</span><span class="s2">/usr/lib/x86_64-linux-gnu -lev"</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>make<span class="w"> </span>-j
+</span></code></pre></div>
+<p>三处<strong>不是照抄就行</strong>的地方，每一处都先花掉了一次误判：</p>
+<ul>
+<li><strong>上游那份 <code>h2load.cc</code> 直接用 <code>ev_loop</code>/<code>ev_io</code>/<code>ev_timer</code></strong> —— 驱动器是 libev，不是
+  libuv，也不是「h2load 顺带的依赖」。本机没有 libev 而 sudo 要密码，但
+  <strong><code>apt-get download libev-dev</code> 不需要 root</strong>：落盘后 <code>dpkg-deb -x</code> 到 <code>$PFX</code> 即可。
+  而且那两个变量是<strong>必需的</strong>：<code>configure.ac</code> 里那条 <code>AC_CHECK_LIB([ev],[ev_time])</code>
+  在 <code>LIBEV_CFLAGS</code> 与 <code>LIBEV_LIBS</code> 都设了的时候会<strong>跳过</strong>检查 —— 不设它反而更容易过，
+  设了才是「明确告诉它库在哪」。libev 只属于这个生成器进程，与本库无关。</li>
+<li><strong>最后一步会以 <code>cannot find -lcares</code> 收场</strong>，而那<strong>不是</strong>「没装 c-ares」。
+  <code>libc-ares-dev</code> 给的是 <code>libcares.so</code> 与 <code>libcares_static.a</code>，它链接指向的
+  <code>libcares.so.2</code> 在<strong>运行时包</strong> <code>libc-ares2</code> 里，而那个包没下 —— 前缀里于是躺着一条
+  悬空符号链接。补 <code>libcares.so.2</code> 的链接即可；去改 <code>CARES_LIBS</code> 是在治症状。</li>
+<li><strong>nghttp2 1.70 要 GCC 14</strong>（新加的 <code>&lt;print&gt;</code>），1.69.0 + <code>-std=c++20</code> 用 GCC 13 能过。
+  容器里钉的就是 1.69.0，本机跟它对齐 —— 生成器换版本，读数就不可比。</li>
+</ul>
+<h3 id="_10">跑：条目裸机起，命令照抄平台<a class="headerlink" href="#_10" title="Permanent link">&para;</a></h3>
+<p>条目本身照 HttpArena 仓里 <code>frameworks/libuvcpp/Dockerfile</code> 的 flags 手工配一遍，
+不用 docker：<code>_local_deps</code> 的 OpenSSL 与 pgsql-dev 顶上，八个
+<code>FETCHCONTENT_SOURCE_DIR_*</code> 指到 <code>_local_deps</code>，那份 Dockerfile 里的四个硬编码路径
+（证书、密钥、数据集、静态根）sed 成本机的实际路径。建完把 <code>libuvcpp.so</code> 装到一个前缀，
+条目的 <code>rpath</code> 指过去 —— 之后<strong>改库不用重编条目</strong>，A/B 因此是同一个二进制在跑。</p>
+<p>平台那条命令（<code>scripts/lib/tools/h2load-h3.sh</code>；<code>profiles.sh</code> 给 <code>baseline-h3</code> 的
+连接数是 <strong>64</strong>，<code>H3THREADS</code> 默认 <strong>64</strong>）：</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>h2load<span class="w"> </span>--alpn-list<span class="o">=</span>h3<span class="w"> </span><span class="s2">"https://localhost:8443/baseline2?a=1&amp;b=1"</span><span class="w"> </span>-c<span class="w"> </span><span class="m">64</span><span class="w"> </span>-m<span class="w"> </span><span class="m">64</span><span class="w"> </span>-t<span class="w"> </span><span class="m">64</span><span class="w"> </span>-D<span class="w"> </span>5s
+</span></code></pre></div>
+<p><strong><code>--alpn-list=h3</code> 不是修饰，它同时是唯一的判别开关。</strong> 不加它，<code>h2load</code> 会在 8443 上
+按 <strong>h2 over TLS</strong> 谈，读数照样一片漂亮而与 h3 毫无关系 —— 本仓为此误判过一次
+（把一个 266 975 的数字当成了 h3 的结果）。</p>
+<p>读数要看<strong>两个数</strong>：<code>req/s</code>，以及 <code>requests:</code> 那行除以 <code>-c</code> —— 也就是<strong>每连接出了几个
+响应</strong>。只报 rps，会把「停滞没被触及」与「瓶颈换了地方」混成同一种东西：这两种情况的
+rps 可以一模一样。</p>
+<h3 id="2026-10-12-18-intel-core-ultra-5-125h">2026-10-12 的基线（本机 18 核，Intel Core Ultra 5 125H）<a class="headerlink" href="#2026-10-12-18-intel-core-ultra-5-125h" title="Permanent link">&para;</a></h3>
+<p>改前（1.6.4 那份实现）：</p>
+<table>
+<thead>
+<tr>
+<th>命令</th>
+<th><code>requests</code></th>
+<th>2xx</th>
+<th>req/s</th>
+<th>每连接响应数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-c 64 -m 64 -t 64 -D 5s</code> ×3</td>
+<td>315 / 255 / 150</td>
+<td>315 / 255 / 150</td>
+<td>63.0 / 51.0 / 30.0</td>
+<td>4.9 / 4.0 / 2.3</td>
+</tr>
+<tr>
+<td><code>-c 1 -m 1 -t 1 -D 5s</code></td>
+<td>1</td>
+<td><strong>0</strong></td>
+<td>0.20</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>-c 1 -m 64 -t 1 -D 5s</code></td>
+<td>14</td>
+<td>12</td>
+<td>2.80</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>平台在它自己那台机器上量到的是 <strong>58 rps / 294 个 2xx</strong>（<code>baseline-h3-64</code>）—— 正落在这三格
+的区间里。这是这套量具<strong>保真</strong>的证据：本机的绝对值不必等于平台，但同一条命令下<strong>病理的
+形状</strong>必须一致。</p>
+<p>第三行是<strong>分水岭那一格</strong>：单连接、单路流水，改前 5 秒只出 1 个请求，而且它失败了。
+「64 条连接一起卡」与「一条连接也卡」是两种病，这一格把它们分开 —— 它说明病在
+<strong>每一条连接</strong>里面，扇出（多循环）救不了它，必须先修连接本身。</p>
+<p>同一天、同一个量具、改后：</p>
+<table>
+<thead>
+<tr>
+<th>命令</th>
+<th><code>requests</code></th>
+<th>2xx</th>
+<th>req/s</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-c 64 -m 64 -t 64 -D 5s</code> ×3</td>
+<td>429 553 / 412 692 / 399 236</td>
+<td>全 2xx，<strong>0 个 5xx</strong></td>
+<td>85 910.6 / 82 538.4 / 79 847.2</td>
+</tr>
+<tr>
+<td><code>-c 1 -m 1 -t 1 -D 5s</code></td>
+<td>4 386</td>
+<td>4 385</td>
+<td>877.2</td>
+</tr>
+<tr>
+<td><code>-c 1 -m 64 -t 1 -D 5s</code></td>
+<td>480 131</td>
+<td>480 129</td>
+<td>96 026.2</td>
+</tr>
+</tbody>
+</table>
+<p>每连接响应数从 ~4.9 变成 ~6 700。改法与判据写在那一条提交与 <code>CHANGELOG.md</code> 里；
+这一页只留量具，读数归 <a href="../benchmark/"><code>benchmark.md</code></a>。</p>
+<h3 id="ab-set_loops">扇出 A/B：同一条目，只换 <code>set_loops()</code><a class="headerlink" href="#ab-set_loops" title="Permanent link">&para;</a></h3>
+<p>同一台机器、同一个 <code>server</code> 二进制、同一份条目与同一条命令行（<code>-c 64 -m 64 -t 4 -D 5s</code>），
+<strong>只把 <code>h3.set_loops(n)</code> 的 n 换掉</strong>（条目里那个 <code>H3_LOOPS</code> 环境变量就是它；h1/h2
+三条腿各自 <code>set_loops(worker_loops())</code>，两轮里一个字没动）。每一格 2–3 次取整段：</p>
+<table>
+<thead>
+<tr>
+<th><code>h3.set_loops(n)</code></th>
+<th>req/s</th>
+<th>每连接响应数</th>
+<th>服务端 CPU</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>1</code>（= 不调用，改动前的形状）</td>
+<td>88 738 / 89 708 / 91 433</td>
+<td>6 933 / 7 008 / 7 143</td>
+<td><strong>0.89 核</strong>（5.02 CPU·s ÷ 5.67 s）</td>
+</tr>
+<tr>
+<td><code>4</code></td>
+<td>267 124 / 273 215</td>
+<td>20 869 / 21 345</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>8</code></td>
+<td>388 024 / 389 482 / 437 385</td>
+<td>30 314 / 30 428 / 34 171</td>
+<td><strong>5.62 核</strong>（37.56 CPU·s ÷ 6.68 s）</td>
+</tr>
+</tbody>
+</table>
+<p>CPU 那两格是<strong>另跑的一对</strong>（同一命令行，读 <code>/proc/&lt;pid&gt;/stat</code> 的 utime+stime 差分；
+<code>pidstat</code> 本机没装），rps 分别是 84 092 与 430 899。三件事从这张表里读得出来，
+第三件是<strong>必须写清楚否则这张表会被误读</strong>的那一件：</p>
+<ol>
+<li><strong><code>n = 1</code> 与改动前的形状一致。</strong> 上一节那张「改后」表是 79 847–85 910 req/s、
+   每连接 ~6 700；这里是 88 738–91 433、~7 000。同一格命令、同一天、同一台机器上
+   的两次测量，落在彼此的 run-to-run 离散里。</li>
+<li><strong>单循环那一格是被服务端自己顶住的</strong>：0.89 核 / 84 k req/s ⇒ <strong>一条循环就是一个
+   核的上限</strong>；<code>n = 8</code> 时单核产出（431 k ÷ 5.62 ≈ 77 k）也在同一档。所以这条线的
+   天花板是<strong>核数</strong>，不是别的东西。</li>
+<li><strong>它不到 8×，而且不该拿它当"还差多少"</strong>：8 条循环只拿到 4.3–4.9×。原因是
+   <strong>两端在同一台 18 核机器上</strong>，<code>h2load</code> 自己也在抢核 —— 服务端固定 <code>n = 8</code>、
+   只扫生成器的线程数：<code>-t 1</code> → <strong>203 281</strong>、<code>-t 2</code> → <strong>355 583</strong>、<code>-t 8</code> → <strong>333 474</strong>
+   （<code>-t 4</code> 那三格就是上表的 388 024–437 385）。<strong>光换生成器的线程数，读数就从
+   203 k 跳到 356 k</strong>，说明它在这条线上已经是共同瓶颈。要报"扇出到底能到几倍"，
+   得把生成器搬到另一台机器上 —— 在那之前，这一页只报"随循环数上升"，不报倍数上限。</li>
+</ol>
+<h3 id="h1h2-ab">h1/h2 那三档的 A/B：同一份条目 + 一个环境变量<a class="headerlink" href="#h1h2-ab" title="Permanent link">&para;</a></h3>
+<p>h3 那两节的形状（"同一份二进制、只换一个旋钮"）在 h1/h2 上要难一点：上面那条 h3 的
+A/B 换的是<strong>条目</strong>里的 <code>set_loops(n)</code>，而库里绝大多数改动没有这样一个现成的开关。做法
+是把条目复制成一份 <code>server_ab</code>，改动点读到哪个臂由<strong>环境变量</strong>决定（第一个用到它的
+是预压缩孪生文件那一步的 <code>UVCPP_ABL_PRECOMPRESSED=0|1</code>，后来缓存校验跑哪条线程那一步
+用了同一个办法：<code>UVCPP_ABL_LOOPSTAT=0|1</code>（h1/h2 那条腿，读数见 <code>docs/benchmark.md</code> §4.7）；
+h3 那条腿走的是<strong>另一份静态实现</strong>，于是同一个旋钮在条目里是另一个名字
+<code>UVCPP_ABL_H3_LOOPSTAT=0|1</code>（读数见 §4.8），其余一个字
+不动；库装到一个前缀、条目的 <code>rpath</code> 指过去，于是<strong>改库不用重编条目</strong>，两臂跑的是同一
+份二进制。</p>
+<p>驱动器是 <code>wrk</code> 那一路形状的小脚本：固定 <code>-t 8</code> 条连接、<code>-D 5s</code>、按 URI 列表轮流发，
+报 2xx 数、rps、每请求微秒。服务端 <code>taskset -c 0-7</code>、驱动器 <code>taskset -c 8-15</code>
+（照上一节那条教训：两端同机时生成器自己也会成为共同瓶颈，先在核上把它们分开），
+两臂<strong>交替起停</strong>（<code>0 1 1 0</code>）把时间漂移摊到两边，每格两次取整段。</p>
+<p><strong>起停之间必须断言端口上只有一个监听地址、一个持有进程。</strong> 这一条不是洁癖，是这一轮
+真的误判过一次：条目里每个 app 都 <code>set_loops(n)</code>，于是同一个端口上有 n 个
+<code>SO_REUSEPORT</code> 监听套接字，而<strong>内核按 4 元组哈希在"进程"之间也分流</strong> —— 上一轮遗留的
+一个 <code>server_fastfs</code> 还绑着 8443 时，驱动器每次新连接被随机分给两个进程中的任一个，
+而它们一个开了预压缩孪生、一个没开，看上去就是"孪生文件时好时坏"。查了半天库，最后
+<code>ss -ltnp 'sport = :8443'</code> 一次就露出了两个 pid。<strong>库里没有那个缺陷。</strong> 别名要按
+<code>ss</code> 报出的 pid 反查（不能按 <code>/proc/*/exe</code> 匹配二进制名 —— 那要穷举所有名字），杀完
+再断言端口真的空了；<code>set_loops(n)</code> 的 n 个套接字是 C 臂的合法形状，所以断言写的是
+"恰好一个<strong>地址</strong>、恰好一个<strong>持有进程</strong>"，不是"恰好一个套接字"。</p>
+<p>读数（同一天、同一台机器、同一份条目）：</p>
+<table>
+<thead>
+<tr>
+<th>形状</th>
+<th>臂 0</th>
+<th>臂 1</th>
+<th>差</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>一轮 <code>static-h2</code> 的 20 个 URI 实际下发字节</td>
+<td>434 605</td>
+<td>325 461</td>
+<td><strong>−25.1%</strong></td>
+</tr>
+<tr>
+<td><code>icon-sprite.svg</code>（<code>-c 64</code>，在 MIME 排除表里 ⇒ 改前根本没压过）</td>
+<td>19 764 rps / 384.3 µs</td>
+<td>64 473 rps / 110.7 µs</td>
+<td><strong>+226.2%</strong></td>
+</tr>
+<tr>
+<td><code>vendor.js</code>（<code>-c 64</code>）</td>
+<td>17 099 / 445.0 µs</td>
+<td>21 639 / 349.3 µs</td>
+<td>+26.6%</td>
+</tr>
+<tr>
+<td>整轮 <code>static-h2</code>（<code>-c 256</code>）</td>
+<td>41 899</td>
+<td>46 645</td>
+<td>+11.3%</td>
+</tr>
+<tr>
+<td>整轮 <code>static-h2</code>（<code>-c 1024</code>）</td>
+<td>37 108</td>
+<td>39 779</td>
+<td>+7.2%</td>
+</tr>
+</tbody>
+</table>
+<p>rps 那四行是两臂各 <strong>4 次</strong>的均值，同臂内的极值：<code>static-h2-c256</code> 36 039–48 054 对
+39 579–52 057、<code>static-h2-c1024</code> 32 873–43 745 对 37 219–41 735、<code>svgbig</code> 18 221–21 138
+对 61 837–68 539、<code>vendor</code> 16 769–17 590 对 20 289–22 208。<strong><code>svgbig</code> 与 <code>vendor</code> 两行的
+两臂区间不重叠</strong>，另外两行只是"方向一致、量级对得上"（相邻格本来就差 15%）。字节数那
+一行是精确值不是采样 —— 它读的是每个响应的 <code>content-length</code>，同一份资源每次请求都一样。</p>
+<p><code>icon-sprite.svg</code> 那一格是这几行里<strong>唯一能把归因钉死</strong>的：它在 MIME 排除表里
+（<code>image/svg+xml</code>），改前<strong>压根没被压过</strong>，两臂唯一的差别就是线上 71 680 → 11 739 字节
+⇒ 那一格量到的是纯带宽。其余几格的差值里同时含带宽与"请求线程上那次 zlib 压缩"。</p>
+<h3 id="_11">预压缩孪生：两条静态腿各自的探针<a class="headerlink" href="#_11" title="Permanent link">&para;</a></h3>
+<p><code>1.6.15-dev</code> 给 <code>uvcpp_web_app::serve_static</code> 那条腿加了 <code>precompressed</code>（见上一节），
+<code>1.6.18-dev</code> 给它补到 <code>uvcpp_static_server</code> 上 —— 而那是<strong>另一份实现</strong>，挂在
+<code>uvcpp_http_server::on_request()</code> 上，条目里只有 h3 那条腿用它（<code>uvcpp_web_app</code> 没有
+<code>uvcpp_http_server</code> 那样的裸监听器，h3 要挂静态文件就只能用 <code>uvcpp_static_server</code>）。
+所以这一轮的量具不是"条目的一个环境变量"，而是一支<strong>探针</strong>（<code>probe.cpp</code>，在仓外）：
+<code>probe &lt;srv|app&gt; &lt;root&gt; &lt;precompressed 0|1&gt; &lt;loops&gt;</code> 一次只起<strong>一条</strong>腿、只起<strong>一个</strong>
+监听器，<code>srv</code> 走 <code>uvcpp_http_server + uvcpp_static_server</code>，<code>app</code> 走
+<code>uvcpp_web_app + serve_static</code>。语料就是条目那份 <code>data/static</code>（20 个文件 + 30 个孪生
+= 50 个，原件合计 1 271 603 B），驱动器是 <code>h2load -p http/1.1</code> 打一份把 20 个 URI 全
+列上的清单。</p>
+<p><strong>坑一：语料挂在哪个文件系统上会直接决定结论。</strong> 本机那份 <code>data/static</code> 的原路径
+（<code>/home/zwy/mintSet/...</code>）是一个 <strong>ntfs-3g（FUSE）挂载</strong>（<code>findmnt</code> 报
+<code>/dev/nvme0n1p4 fuseblk</code>），在那里<strong>一次 <code>stat</code> 要 45.9 µs</strong>；同一批 50 个文件
+<code>cp -a</code> 到 ext4 上之后是 <strong>1.35 µs —— 34 倍</strong>：</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>/home/zwy/mintSet/public/HttpArena/data/static   5000 stats in 229.8 ms = 45.95 us/stat
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>/tmp/arena-run/pc/withtwin                        5000 stats in   6.8 ms =  1.35 us/stat
+</span></code></pre></div>
+<p>两条静态腿都<strong>每请求 stat 一次</strong>（那是 mtime 实时更新那条设计），而开了孪生之后还要
+再多 stat 一次候选结尾名。于是同一份代码、同一批字节，只在原路径上量会得到<strong>反的</strong>
+结论：<code>app</code> 腿 pc=1 看上去比 pc=0 <strong>慢 2.4 倍</strong>（23 982 → 9 806 rps），而那正是"多出来
+的那次 stat 乘 46 µs"本身 —— 那条腿当时已经整个卡在 stat 上（关掉它也只跑 24 k，
+关/开只差一次 stat 的量）。<strong>此后凡是量静态腿，语料一律先 <code>cp -a</code> 到 ext4</strong>，下面这张
+表就是在那份拷贝上量的。平台是把数据集挂进容器的，落在普通文件系统上，所以 ext4 那组
+才是能外推的一组。</p>
+<p><strong>坑二：<code>h2load -p http/1.1</code> 的 <code>-m</code> 是「每连接在途请求数」（流水线深度），不是
+并发流数。</strong> <code>uvcpp_web_app</code> 有一条自带的闸（<code>cfg_.max_pipelined_requests</code>，<strong>默认 8</strong>，
+<code>uvcpp_web_app.cpp</code>），越界时回 <strong>503 "too many pipelined requests"</strong> 并关连接。于是
+<code>-m 32</code> 打 <code>app</code> 腿会得到这样一行：</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>requests: 20000 total, 156082 started, 35696 done, 31528 succeeded, 168472 failed,
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>          164304 errored, 0 timeout
+</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>status codes: 31566 2xx, 0 3xx, 0 4xx, 4168 5xx
+</span></code></pre></div>
+<p>—— 看着像服务端崩了，其实是驱动器的参数越了闸。<code>-m 2</code> 才稳（8000 个里 0 个 503），
+<code>-m 4</code> 已经偶尔越（40 ~ 660 个）。<strong>两条腿在同一个 <code>-m</code> 下表现还不一样</strong>：
+<code>uvcpp_static_server</code> 挂在 <code>uvcpp_http_server::on_request()</code> 上，那一层没有这道闸，
+同一个 <code>-m 32</code> 它 40 000 个请求全 2xx。所以"5xx 数"在两条腿之间不可比，它量的是驱动器。</p>
+<p><strong>坑三：<code>-c 256</code> 那一档是双峰的，别拿它当判据。</strong> 上面那些越界的 503 每个都会带走一条
+连接，h2load 要重连，于是同一格读数能落在大相径庭的两个值上（pc=1 一次 38 299 rps、
+重跑 219 398 rps）。<code>-c 64 -m 2</code> 下三次重复的散布在 5% 以内，所以下表取那一档；
+<code>-c 256</code> 只用来量<strong>字节数</strong>（那一栏与并发无关）。</p>
+<p>读数（同一份 ext4 拷贝、8 条循环、<code>h2load -p http/1.1 -c 64 -m 2 -n 8000</code>、
+<code>Accept-Encoding: br;q=1, gzip;q=0.8</code>，20 个文件轮转）。下表是 <strong>2026-10-14 在
+<code>1.6.44-dev</code> 上重跑的</strong>，每一臂都是同一次会话内交替跑 3 次取中位数：</p>
+<table>
+<thead>
+<tr>
+<th>腿</th>
+<th><code>precompressed=0</code></th>
+<th><code>precompressed=1</code></th>
+<th>差</th>
+<th>8000 请求送出字节</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>uvcpp_static_server</code>（h3 那条腿）</td>
+<td>66 554.63 rps（120.20 ms）</td>
+<td><strong>89 791.80</strong>（89.10 ms）</td>
+<td><strong>+34.9%</strong></td>
+<td>173 843 446 → 131 194 904（−24.5%）</td>
+</tr>
+<tr>
+<td><code>uvcpp_web_app::serve_static</code></td>
+<td>68 464.43（三次中位）</td>
+<td><strong>92 262.63</strong>（三次中位）</td>
+<td><strong>+34.8%</strong></td>
+<td>173 843 446 → 131 194 904（−24.5%）</td>
+</tr>
+<tr>
+<td><code>uvcpp_static_server</code>，<strong>连 <code>cache_tag</code> 也不填</strong>（<code>1.6.44-dev</code> 之前的形状）</td>
+<td>977.00（8.19 s）</td>
+<td>—</td>
+<td>—</td>
+<td>173 843 446</td>
+</tr>
+</tbody>
+</table>
+<p>三次原始读数：<code>srv</code> pc=0 为 67 303.24 / 66 554.63 / 64 449.08、pc=1 为
+89 791.80 / 90 780.14 / 84 193.69；<code>app</code> pc=0 为 62 364.55 / 68 464.43 / 71 858.44、
+pc=1 为 92 262.63 / 92 065.14 / 92 707.40；第三行为 941.33 / 979.10 / 977.00。
+字节那一栏是精确值（读每个响应的 <code>content-length</code>）。</p>
+<p><strong>第三行是消融臂，这张表全靠它才读得动</strong>：同一份源码，只把 <code>fill_cached_response()</code>
+里填 tag 的那一段关掉、单独链一份 <code>libuvcpp.so</code>，其余一个字节不改。它复刻出旧版记的
+933.15 rps 那个量级（每请求在<strong>循环线程</strong>上把整份文件 deflate 一遍：<code>compress_enabled_</code>
+默认就是 true，而变体缓存按 <code>resp.cache_tag</code> 做键、本类从前不填 ⇒ 缓存对它不生效；
+20 个文件平均 63.6 KB、最大的 <code>app.js</code> 204 800 B ⇒ 每请求 2 ~ 7 ms 的 zlib）。<strong>补上
+<code>cache_tag</code> 让这一臂跳到 66 554.63（68.1×）</strong>，"发盘上孪生"这个选项自己只剩
+66 554.63 → 89 791.80（+34.9%）。</p>
+<p><strong>旧版这张表（<code>srv</code> 933.15 → 82 451.28 的 88×、<code>app</code> 110 773 → 185 280 的 +67%）不要
+再引用</strong>，理由是两条：一是 <code>1.6.44-dev</code> 补上了 <code>cache_tag</code>，"关"那一臂的起点整个抬上去了
+（88× 里 68.1× 是补 tag 的功劳，不是这个选项的）；二是<strong>同一台机器今天整体慢得多</strong> ——
+把 <code>1.6.18</code> 那份发布包挂上同一装置跑同一条孪生命令（那条路与今天逐字节同策），
+<code>srv</code> pc=1 只得 78 174 ~ 79 411、<code>app</code> pc=1 得 74 663 ~ 83 365，而当时那一臂记的是
+82 451.28 / 185 280。<strong>跨会话的绝对值在这套装置上不可比，只有同一次会话内的比值可比。</strong></p>
+<p>顺带把<strong>每请求 CPU</strong> 也量了（<code>cpr.sh</code> 的 <code>us_per_req</code>，同一装置、同一个孪生臂，用
+<code>-n 80000</code> 让 10 ms 的 tick 精度够用，两臂交替各 3 次）：<code>uvcpp_static_server</code> 从 <code>1.6.18</code>
+发布包的 <strong>19.125 µs/req</strong> 掉到本树的 <strong>17.375 µs/req</strong>（<strong>−1.75 µs，−9.2%</strong>）。这一臂
+每请求只送 ~16 KB（发的是孪生），所以这一跳量的就是"命中时把这份字节整块拷一遍"那一次
+memcpy —— 它由 <code>1.6.27-dev</code> 的 <code>8ddd6b1</code>（<code>shared_ptr</code> + <code>body_share</code>）做掉，
+<code>1.6.44-dev</code>（补 <code>cache_tag</code> 与表的上界）在<strong>这条臂上量不出差别</strong>：孪生命中时本来就不设
+tag。<strong>别把这个数读成"<code>1.6.44-dev</code> 值 10 µs"</strong>：计划里那条 <code>≥10 µs</code> 是照平台 <code>static-h3</code>
+的形状（218 µs/req，h2/QUIC + TLS + 64 连接）定的，而在这台机器上一条 h1 请求总共才
+17 µs —— 同一处改动在两种形状里能占的份额本来就差一个量级。</p>
+<p>另有一条口径要声明：<strong><code>precompressed=0</code> 那一臂发出去的不是原文件</strong>，是实时 deflate 出来
+的 gzip。它每圈 20 个 URI 送 431 160 B（= 172 463 836 ÷ 400 圈），比盘上那套 <code>.gz</code> 孪生
+（含 5 个无孪生文件共 363 783 B）还大 —— 实时压缩器是按延迟配的，不是按体积配的。
+所以 −24.5% 那一栏里同时含"省掉一次白压"和"换成一份压得更狠的字节"两件事；纯带宽那一份
+是 br 与 gz 之间的 10.5%（15 个有孪生的文件上是 14.6%）。</p>
+<h3 id="_12">这个量具什么时候不作数<a class="headerlink" href="#_12" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>它量的是对端的脸色。</strong> 同一份服务端换一个 h3 客户端（<code>nghttpx --http3</code> 也行），
+  读数就变。这不是缺陷，是这一档的性质 —— 所以这里的数不能当「本库的 h3 吞吐」引用。</li>
+<li><strong>别拿它跟 <code>bench_quic.cpp</code> 的数比。</strong> 后者两端同源、载荷可控；这里两端不同源，
+  路径上还多一层 TLS 与 ALPN 协商。</li>
+<li>回环上的数不外推（理由同上一节）。</li>
+</ul>
+<h3 id="_13">平台自己的读数从哪读<a class="headerlink" href="#_13" title="Permanent link">&para;</a></h3>
+<p>本仓每一节的读数都要自己造量具；平台不用 —— 它自己就是量具，而且把原始读数<strong>公开</strong>了。
+要引用平台的数（例如 <a href="../benchmark/"><code>benchmark.md</code></a> §4.5），从这四个地方取：</p>
+<table>
+<thead>
+<tr>
+<th>要什么</th>
+<th>在哪</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>每档读数（rps / 延迟 / <code>2xx</code> / <code>5xx</code> / CPU / RSS / <code>reconnects</code>）</td>
+<td>推送条目的那条分支上的 <code>site/data/results/&lt;条目&gt;.json</code></td>
+</tr>
+<tr>
+<td>该档的原始服务端输出</td>
+<td>同仓 <code>site/static/logs/&lt;档&gt;/&lt;连接数&gt;/&lt;条目&gt;.log</code></td>
+</tr>
+<tr>
+<td>家族分与名次</td>
+<td><code>https://www.http-arena.com/badge/index.json</code></td>
+</tr>
+<tr>
+<td>参考机、核绑定、内核调参</td>
+<td><code>site/content/docs/hardware/_index.md</code>、<code>scripts/lib/system.sh</code></td>
+</tr>
+</tbody>
+</table>
+<p>四个坑：</p>
+<ul>
+<li><strong>读的是 bot 的提交，不是 PR 评论。</strong> 平台跑完会把结果<strong>提交回</strong>推送条目的那条分支
+  （<code>Benchmark results: &lt;条目&gt;  [skip ci]</code>），所以 <code>git show &lt;sha&gt;:site/data/results/&lt;条目&gt;.json</code>
+  就是权威原文。PR 评论里那份是摘要，而且<strong>发出去还能改</strong> —— 引用它等于引用一份会变的副本。</li>
+<li><strong><code>badge/index.json</code> 里同一个家族并列着两份名次</strong>：<code>default</code>（<code>tuned=0</code> 且
+  <code>type ∈ {flagship, emerging}</code>）与 <code>withTuned</code>。同一份数据、同一个分、<strong>名次不同</strong>，
+  引用时不说清是哪一份就没有意义。</li>
+<li><strong>家族分是同家族各档之和</strong> ⇒ <strong>没订阅的档等于整档 0 分</strong>，不是"没参加"。所以
+  <code>results/&lt;条目&gt;.json</code> 里<strong>少一个键</strong>要读成「这一档还没订阅」，而不是「这一档跑挂了」。</li>
+<li><strong><code>rps</code> 只把 <code>2xx</code> 算进去。</strong> 一档只要还有 5xx，<code>rps × duration</code> 与 <code>2xx + 5xx</code> 就对不上
+  —— 而那正是"负载没变、只是拒了一批"与"负载真的涨了"的分界线。引用任何一档之前先做这
+  一次除法，<code>benchmark.md</code> §4.5 里 <code>static-h2</code> 那条闭合的归因就是这么读出来的。</li>
+</ul>
+<h2 id="callgrind">每请求指令数的量具（<code>callgrind</code>）<a class="headerlink" href="#callgrind" title="Permanent link">&para;</a></h2>
+<p>上面那几节的读数都是 <strong>rps / 微秒</strong>，它们有一个共同的毛病：<strong>这台机器的 CPU 频率会漂</strong>。
+<code>/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor</code> 是 <code>powersave</code>，实测
+<code>scaling_cur_freq</code> 在 2.36 GHz 上下浮动，而量程是 400–4500 MHz。同一份二进制、同一条
+命令行、同一个下午，<code>µs/请求</code> 能摆到 <strong>35%</strong>（<code>/proc/&lt;pid&gt;/stat</code> 差分那一路尤其明显）——
+于是"改前 15.5、改后 17.1"这种对比<strong>什么都没说明</strong>，除非两臂<strong>交替</strong>跑（<code>A B B A</code>），
+而且<strong>只认同轮次内的差</strong>。这一节补的量具绕开了这条：<strong>每请求指令数</strong>。</p>
+<p><code>valgrind --tool=callgrind</code> 数的是<strong>指令条数</strong>，与频率、与缓存命中无关，同一份二进制上是
+确定性的。实测同一版本连跑三次：<strong>11 285.8 / 11 283.3 / 11 291.8</strong>（散度 0.08%）——
+比 rps 那一路稳两个数量级。代价是慢（本机约 50×），所以它只配在<strong>小窗口</strong>上用。</p>
+<h3 id="ab-ld_library_path-so">A/B 怎么摆：只换 <code>LD_LIBRARY_PATH</code> 指的那份 <code>.so</code><a class="headerlink" href="#ab-ld_library_path-so" title="Permanent link">&para;</a></h3>
+<p>被测服务端（HttpArena 条目的裸机版 <code>server_ab</code>）是<strong>动态</strong>链 <code>libuvcpp.so</code> 的，所以
+"改前/改后"两版可以共存：各留一份 <code>.so</code> 在两个目录里，跑的时候把 <code>LD_LIBRARY_PATH</code>
+指到其中一个。比 <code>git stash</code> + 重编可靠，也不会把工作树搅乱 —— <strong>两臂跑的是同一份
+二进制</strong>，唯一的变量就是库里那几个字节。驱动器 <code>cg-diff.sh &lt;so 目录&gt; &lt;标签&gt; &lt;连接数&gt; &lt;URI&gt;</code>
+一次只跑一个臂，外面套一层交替顺序的小脚本。</p>
+<p>窗口取 <code>-c 2000 -t 8 -d 5s</code>。<strong>每次都要记下这一次的 2xx 数</strong>，因为下面的分母是它。</p>
+<h3 id="dumppart">两次 dump、<code>part:</code> 是<strong>增量</strong>不是快照<a class="headerlink" href="#dumppart" title="Permanent link">&para;</a></h3>
+<p>跑法是：起 valgrind（在 <code>taskset -c 0</code> 上），等端口起来、<code>sleep 3</code> 让初始化落定，
+<code>callgrind_control -d &lt;vgpid&gt;</code> 打第一份；然后才是那 5 秒负载；负载跑完再 <code>-d</code> 打第二份。
+<code>--combine-dumps=yes</code> 让两次 dump <strong>追加进同一个文件、共用一份压缩符号表</strong>，文件里按
+<code>part: 1</code>、<code>part: 2</code> 切开。于是 <strong><code>part 2</code> 就是这 5 秒窗口里的增量</strong>，把它除以这一次的
+2xx 才是"每请求"。</p>
+<p>这一路上踩过的坑，按会不会让你得出<strong>错的数</strong>排序：</p>
+<ol>
+<li><strong><code>totals:</code> 行不是代价行。</strong> 每个 part 末尾有一行 <code>totals: &lt;N&gt;</code>，它的首字符是 <code>t</code>
+   所以不会撞上"首字符是数字才当代价行"的判据 —— 但<strong>一旦解析器写松了</strong>（比如按
+   "两个字段、第二个是数字"来判），这一行的 N 会被加到 part 的<strong>最后一个函数</strong>头上，
+   总量直接翻几倍。这个坑真的吃到过：曾经算出 31 876.9 条/请求，而真值是 11 285。</li>
+<li><strong>分组键必须归一。</strong> callgrind 记对象名的方式<strong>在不同 dump 里可以不一样</strong>（一会儿是
+   <code>/tmp/.../so-before/libuvcpp.so</code>、一会儿是 <code>libuvcpp.so</code>）。做逐函数 A/B 时如果不拿
+   <code>os.path.basename(ob)</code> 归一，<strong>同一个函数会以「−X / +X」成对出现</strong>，看上去像"每个
+   函数都被改到了"—— 而实际上那是同一个函数的两条键各算了一次自己。</li>
+<li><strong>part 分隔符是 <code>part:</code>，带冒号。</strong> 写成 <code>part</code>（空格）就一条边都抽不出来，而脚本
+   <strong>静默返回 0</strong>，看上去像"这个函数没人调"。</li>
+<li><strong><code>cfn=</code> / <code>fn=</code> 的名字可能就写在同一行</strong>（<code>cfn=(664) __strlen_avx2</code>），此时去查
+   <code>(664) -&gt; name</code> 的定义表是查不到的 —— 表面现象是"调 strlen 的边合计 0 条"。</li>
+<li><strong><code>$!</code> 必须是 valgrind 自己的 pid。</strong> 拿它去 <code>callgrind_control -d</code>；而 <code>kill -9</code>
+   直接杀 valgrind 会<strong>丢掉符号表</strong>（那个文件此后解析出来全是地址）。所以先 <code>-d</code> 再杀。</li>
+<li><strong>一次 dump 的 <code>part 1</code> 是"起完到开跑"那段</strong>（初始化、建监听、3 秒空闲）。它是
+   <strong>几十倍</strong>于 part 2 的十分之一量级（本机 21.8 M 对 319 M），不要拿它算每请求。</li>
+</ol>
+<h3 id="_14">同时量到的两条旁证<a class="headerlink" href="#_14" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>系统调用</strong>：读 <code>/proc/&lt;pid&gt;/io</code> 的 <code>syscr</code> / <code>syscw</code> 差分除以 2xx。h1 baseline 是
+  <strong>write/req = 1.0040、read/req = 1.0047</strong> —— 恰好一条请求一次 <code>read</code> 一次 <code>write</code>，
+  没有可省的系统调用；pipelined（<code>-p 16</code>）则降到 <strong>0.126 / 0.064</strong>。</li>
+<li><strong>服务端 CPU</strong>：读 <code>/proc/&lt;pid&gt;/stat</code> 的 utime+stime 差分除以 2xx（HZ 由
+  <code>getconf CLK_TCK</code> 给）。<strong>这条只能同轮次比</strong>（理由见本节开头那个 35%）。</li>
+</ul>
+<h3 id="_15">这一路上被<strong>证伪</strong>的三个假设<a class="headerlink" href="#_15" title="Permanent link">&para;</a></h3>
+<p>写下来是因为它们看上去都很像"大的那个杠杆"，而三个都不是：</p>
+<ul>
+<li><strong>「<code>uv_write</code> 每条响应多一次 <code>epoll_ctl</code>」是错的。</strong> 读 <code>_local_deps/libuv/src/unix/stream.c</code>
+  可以确认：<code>uv_write2</code> 在写队列为空时<strong>直接调 <code>uv__write(stream)</code> 并且不挂 <code>POLLOUT</code></strong>；
+  <code>uv__io_start(POLLOUT)</code> 只在部分写 / <code>UV_EAGAIN</code> 那条"没写完"的支路上才走到。一条
+  装得下的响应<strong>一次 <code>epoll_ctl</code> 都不多花</strong>。</li>
+<li><strong>「每请求不止一次 <code>write</code>」也是错的。</strong> 见上面 <code>syscr</code>/<code>syscw</code> 那两个 1.004 —— 就是各一次。</li>
+<li><strong>「<code>result += "字面量"</code> 每次都要 <code>strlen</code>」是错的</strong> —— <code>-O3</code> 下 GCC 已经把它<strong>常量折叠</strong>
+  掉了。这条值得单独记：<code>__strlen_avx2</code> 在 h1 baseline 上是 <strong>16.10 次/请求</strong>，看上去正好
+  对得上序列化里那十来处字面量落笔，于是"改成 <code>append(ptr, n)</code> 就能省掉它们"是极自然的
+  推断。实测是 <strong>0</strong>：把 <code>to_string_into</code> 里九处 <code>result += "…"</code> 全换成显式长度之后，
+  同量具两轮夹逼 <strong>10 927.7 / 10 920.2 → 10 927.0</strong>，落在散布里 —— 改动已整体还原。
+  原因是 <code>char_traits&lt;char&gt;::length(const char*)</code> 在 libstdc++ 里就是 <code>__builtin_strlen</code>，
+  实参是字面量时编译期就折叠了；<code>objdump</code> 上两个二进制在 <code>to_string_into</code> 里<strong>都是 17 处
+  <code>_M_append(char const*, unsigned long)</code>、一处 <code>strlen@plt</code></strong>，一模一样。
+  那 16.10 次的真身在别处：把 <code>strlen</code> 的 PLT 桩（一个匿名地址，所以按名字找调用者永远
+  是 <code>?</code>）反查回去，落在 <code>uvcpp_http_response::set_header(const char*, const char*)</code> 上
+  的只有 <strong>2.01/req</strong>（<code>http_header{std::string(name, n), value}</code> 里 <code>value</code> 那一下）；
+  其余的调用者是 <strong>libstdc++ 自己</strong>（<code>std::string(const char*)</code> 那一族），在库这一侧
+  根本看不见 —— 想再往下走就得先数清每请求 11 次 <code>malloc</code> 是谁要的，而不是盯着 <code>strlen</code>。</li>
+</ul>
+<h3 id="h3">h3 那条腿怎么套进同一套装置，以及一条<strong>必须先做的标定</strong><a class="headerlink" href="#h3" title="Permanent link">&para;</a></h3>
+<p>4.9 用的就是这一节的装置，只换了两处：客户端换成 <code>h2load --alpn-list=h3</code>（那条腿的
+服务端是另一个类 <code>uvcpp_static_server</code>），端口等的是 <strong>UDP</strong> 8443（<code>ss -lun</code>，不是 <code>-ltn</code>）。
+其余照旧：两臂各留一份 <code>.so</code>、只换 <code>LD_LIBRARY_PATH</code>、两次 dump、取 <code>part 2</code> 除以客户端
+自报的 2xx。</p>
+<p><strong>连接数别照抄平台形状</strong>：<code>-c 64 -m 64 -t 8 -D 5s</code> 在 callgrind 下只跑出 <strong>136</strong> 个 2xx，
+而握手的 RSA（<code>rsaz_1024_sqr_avx2</code> + <code>rsaz_1024_mul_avx2</code>）占了 <strong>47.6%</strong> 的指令 ——
+64 条连接各握一次手，除以 136 就是每请求几百万条。压到 <code>-c 16</code> 并把窗口拉到 <code>-D 20s</code>
+之后，两臂的 RSA <strong>绝对值逐条相同</strong>，它就从干扰项变成了对照组。<strong>先把握手摊薄，再看表。</strong></p>
+<p><strong><code>rep movsb</code> 是按字节计费的 —— 这条一定要先标定，否则会把"字节数"读成"时间"。</strong>
+callgrind 下 glibc 的 <code>memmove-vec-unaligned-erms</code> 一次 16 483 B 的搬运记成 <strong>16 515 条 Ir</strong>
+（= 字节数 + 32），而真机上同一段只要 <strong>73 ~ 80 ns</strong>（215 GB/s，源在 L2）。所以
+"<code>__memcpy_avx_unaligned_erms</code> 占了 19.6%"这句话的真实含义是"<strong>搬运了 41 KB/请求</strong>"，
+不是"花掉 19.6% 的时间"。读到一条 <code>memcpy</code> 占比很高的画像时，先把它的字节数除以实测
+带宽，再决定要不要动它。标定代码 20 行、两次跑完（裸跑 + 同一个二进制过一遍 callgrind），
+这条比值是后面所有"整块拷贝值不值得消"的判断的地基。</p>
+<h2 id="memspy">用户态拷贝的量具（<code>memspy</code>）<a class="headerlink" href="#memspy" title="Permanent link">&para;</a></h2>
+<p>4.10 用的装置。它回答的问题是 callgrind 与采样器都答不了的那个：<strong>每一字节是被哪一行代码拷的</strong>。</p>
+<h3 id="__nss_database_lookup">为什么不能靠采样器：<code>__nss_database_lookup</code> 是个<strong>假名字</strong><a class="headerlink" href="#__nss_database_lookup" title="Permanent link">&para;</a></h3>
+<p>上一轮那个定时抓 PC 的采样器（按 <code>/proc/&lt;pid&gt;/maps</code> 折成「模块 + 偏移」，再取该模块里
+<strong>最近的前一个符号</strong>）在 h2 两条腿上排第一的都是 <code>libc.so.6:__nss_database_lookup@GLIBC_2.2.5</code>
+（34.16% / 34.10%）。它其实是 <strong><code>memcpy</code>/<code>memmove</code> 的真实现</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>读数（读 <code>/proc/self/maps</code> 自己算、<strong>不走 <code>dladdr</code></strong>）</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>memcpy</code> / <code>memmove</code> 真实现</td>
+<td><code>libc+0x188a80</code>（同一个地址）</td>
+</tr>
+<tr>
+<td>前面最近的一个<strong>导出</strong>符号</td>
+<td><code>__nss_database_lookup</code> <code>libc+0x188040</code>（相隔 2 624 B）</td>
+</tr>
+<tr>
+<td>后面下一个导出符号</td>
+<td><code>_thread_db_dtv_slotinfo_list_slotinfo</code> <code>libc+0x1c5d58</code></td>
+</tr>
+</tbody>
+</table>
+<p>⇒ 中间是 <strong>247 KiB 没有任何导出符号</strong>的 <code>.dynsym</code> 空洞，glibc 把 AVX/ERMS 那几份
+<code>memcpy</code>/<code>memmove</code>/<code>memset</code> 实现都放在里面（<code>.dynsym</code> 只留 <code>memcpy@GLIBC_2.14</code> 一类 IFUNC 入口）。
+<strong>任何</strong>"最近前一个符号"的解析都会把这一簇记到 <code>__nss_database_lookup</code> 头上 ——
+数字是真的，名字是假的。</p>
+<p>两个坑记下来：<code>dlsym(h, "memcpy")</code> 会<strong>直接穿到</strong>真实现，所以这条路拿到的是地址不是名字；
+<code>*(void**)dlsym(...)</code> 想读 GOT 的话读到的是<strong>指令字节</strong>（<code>0x48f88948fa1e0ff3</code>，<code>endbr64</code> 开头）。
+唯一可靠的做法是自己读 <code>maps</code> 算 <code>libc</code> 基址再减。</p>
+<h3 id="ld_preload">装置本身：<code>LD_PRELOAD</code> + <strong>精确计费</strong>（不是采样）<a class="headerlink" href="#ld_preload" title="Permanent link">&para;</a></h3>
+<ul>
+<li>拦 <code>memcpy</code> / <code>memmove</code> / <code>memset</code> / <code>__memcpy_chk</code>；</li>
+<li>分组键是 <strong><code>__builtin_return_address(0)</code></strong>，即<strong>调用点</strong>而不是被调函数；
+  16 384 槽开放寻址表，无锁 CAS 插入（多线程下不丢样本）；</li>
+<li>每组记调用次数 / 总字节 / 四个尺寸档（<code>&lt;64</code> / <code>&lt;1K</code> / <code>&lt;16K</code> / <code>≥16K</code>）；</li>
+<li><code>SIGUSR2</code> 或析构时 dump，前附一份带 <code>MSPY_MAP</code> 前缀的 <code>/proc/self/maps</code>，离线 <code>resolve.py</code> 折符号。</li>
+</ul>
+<p><strong>三个必须记住的坑</strong>：</p>
+<ol>
+<li><strong><code>MSPY_MAP</code> 前缀不能省</strong>。第一版把 <code>maps</code> 直接 <code>fputs</code> 到 stderr，解析器一行都没认出来
+   （<code>grep -c MSPY_MAP</code> = 0），于是<strong>全部模块显示 <code>(未知)</code></strong>，看起来像"libc 里没有拷贝"。</li>
+<li><strong>编译要带 <code>-fno-builtin-memcpy -fno-builtin-memmove -fno-builtin-memset</code></strong>，
+   否则拦截器自己的实现会被编译器改成对自己 <code>always_inline</code> 的递归。
+   构造函数还没跑到时 <code>real_memcpy</code> 是空的 ⇒ 留一条逐字节的兜底，不然在 <code>memcpy</code> 早于
+   构造函数的路径上会崩。</li>
+<li><strong>它有一个已知盲区</strong>：GCC 对<strong>编译期长度已知</strong>的小 <code>memcpy</code> 会内联成几条 <code>mov</code>，
+   根本不经过 <code>memcpy</code> —— <strong><code>-O0</code> 也一样</strong>。自测：1000 次 16 字节<strong>常量</strong>长度的拷贝
+   <strong>一次都没拦到</strong>，而同样 16 字节、长度取自运行时的循环全拦到了。
+   ⇒ 这张表的大块（16 KB 级）是准的，<strong>小碎块会系统性漏</strong>；读的时候只用 <code>≥16K</code> 那一档。</li>
+</ol>
+<h3 id="ab-so">A/B 怎么摆：只换 <code>.so</code>，负对照要一起读<a class="headerlink" href="#ab-so" title="Permanent link">&para;</a></h3>
+<ul>
+<li>两臂各留一份 <code>.so</code>（<code>libuvcpp.t0.so</code> / <code>libuvcpp.t1.so</code>），运行时 <code>LD_LIBRARY_PATH</code> 里
+  第一段换掉；<code>.so</code> 之间只差一个编译单元，所以任何差异只能来自那一处改动。</li>
+<li><strong>负对照必须同时跑</strong>：改动只该在 h2+TLS 那条腿上生效，所以 h1 明文与 h2 明文两条腿
+  就是现成的对照。4.10 里 h1 那条腿两臂<strong>逐字节相同</strong>（942 303 166 B），h2 是 +0.75%。</li>
+<li><strong>判据取每请求字节数</strong>，不是总量：两臂的 2xx 数天然不同（同样的 5 秒窗口），
+  总量会跟着分母变。<code>t1</code> 两轮分别 143 461 B/请求与 143 029 B/请求 —— <strong>差 0.3%</strong>，
+  比任何 µs 读数都稳。</li>
+<li><strong>µs 腿一律交错</strong>：非交错跑（<code>t0</code> 全跑完再跑 <code>t1</code>）在这台机器上会读出 <strong>+1.2% 的假倒退</strong>，
+  因为同一轮里两条负对照也跟着涨了 +1.6% / +1.0%。<strong>三条腿一起动 = 机器在动。</strong>
+  改成交错（<code>t0</code>,<code>t1</code>,<code>t0</code>,<code>t1</code>,<code>t0</code>,<code>t1</code>）再取中位数，才拿到 82.1 → 76.0 µs（−7.4%，3–0）。</li>
+</ul>
+<h3 id="_16">变异臂：把一次改动拆成两半<a class="headerlink" href="#_16" title="Permanent link">&para;</a></h3>
+<p>4.10 那次改动其实是<strong>两件事</strong>（<code>reserve</code> + 共享视图）。为了不把两件事混成一个数，
+多建了第三个 <code>.so</code>：<strong>只把 <code>reserve</code> 去掉、视图保留</strong>。</p>
+<table>
+<thead>
+<tr>
+<th>臂</th>
+<th>改了哪半</th>
+<th style="text-align: right;">每请求拷贝字节</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>t0</code></td>
+<td>—</td>
+<td style="text-align: right;">184 141 B</td>
+</tr>
+<tr>
+<td><code>t2</code>（变异）</td>
+<td>只要视图，不要 <code>reserve</code></td>
+<td style="text-align: right;">167 641 B</td>
+</tr>
+<tr>
+<td><code>t1</code></td>
+<td>两半都要</td>
+<td style="text-align: right;">143 461 B</td>
+</tr>
+</tbody>
+</table>
+<p><code>t0 − t2</code> = 视图那半，<code>t2 − t1</code> = <code>reserve</code> 那半；两个数加起来正好等于 <code>t0 − t1</code>。
+再配上两条独立旁证（<code>t1</code> 里 <code>tls_flush_out</code> 调用点<strong>整个消失</strong>；<code>reserve</code> 治的那两个
+<code>std::string</code> 站点 <code>≥16K</code> 档次数在 <code>t2</code> 里<strong>原样回来</strong>），这条归因才算钉死。</p>
+<h2 id="json">JSON 写出器的量具（仓外探针）<a class="headerlink" href="#json" title="Permanent link">&para;</a></h2>
+<p><code>json-*</code> 那几档要的是「每请求从活数据现算现序列化」，所以想量「序列化本身值多少」，就得
+把服务端剥到只剩这一件事：<strong>不起事件循环、不发包</strong>，一根只读语料的探针。</p>
+<ul>
+<li><strong>语料</strong>：HttpArena 仓的 <code>data/dataset.json</code>（50 项），与条目 <code>main.cc</code> 读的是同一份
+  （平台侧由 <code>DATASET_PATH</code> 注入）。</li>
+<li><strong>形状</strong>：<code>{"items":[...],"count":N}</code>，每项 8 个字段 + 一个现算的 <code>"total"</code>，整份
+  <strong>8 397 B</strong>（对应平台的 <code>json-50</code> 档）。</li>
+<li><strong>四个臂</strong>：A 每项 <code>nlohmann::json::dump()</code> 后拼；W 走 <code>uvcpp_json_writer</code> 一趟直写；
+  F 手写一趟（栈上两位一取的整数表、光标直推）；E 直接拼<strong>预先算好的</strong>每项字符串
+  —— <strong>E 只是下界诊断</strong>，预序列化缓存在 <code>json</code> 档的两种 type 上都不合规。</li>
+<li><strong>两处必须做对，否则读数是假的</strong>：</li>
+<li><strong>两臂都返回 <code>std::string</code>，不要一臂复用外部缓冲。</strong> 第一版让 A 臂复用一个缓冲、
+     W 臂每轮新开一个串，量到的就成了「开缓冲」而不是序列化。条目里 <code>build_json</code> 本来就是
+     返回一个 <code>std::string</code>，两臂都得照这个形状。</li>
+<li><strong><code>taskset -c 2-3</code> 绑核。</strong> 这台机器同时是桌面机（见上面「本机不是一台安静的压测机」），
+     不绑核时读数被同机负载污染，两版代码的差会被埋掉。</li>
+<li><strong><code>append_raw</code> 计数</strong>：另编一份「把库里那个计数器打开」的副本（在 <code>append_raw</code> 开头
+  <code>++g_appends</code> —— 注意它落在 <code>namespace uvcpp</code> 里，探针侧要写
+  <code>namespace uvcpp { extern size_t g_appends; }</code>，否则链接期报未定义，而报错信息里
+  只出现裸名字 <code>g_appends</code>，看不出是名字空间不对）。量到 <strong>4 073 → 1 536 次</strong>/响应，这是
+  「一个键 4~5 次追加 → 1 次」的直接证据。</li>
+<li><strong>A/B 怎么摆</strong>：两臂从同一份源码树编，只有 <code>uvcpp_json_writer.cpp</code> 一个文件不同 ——
+  「改前」那份用 <code>git show HEAD:src/uvcpp/uvcpp_json_writer.cpp</code> 取。</li>
+<li><strong>别用 Python 文本模式拷这个 <code>.cpp</code></strong>：它在 <code>src/</code> 下且带 BOM，文本模式读写会<strong>静默</strong>
+  把 CRLF 与 BOM 一起吃掉（本仓撞过，症状只是 Linux 的 <code>config-contract</code> 一条红）。A/B 一律
+  走 <code>git show</code> 那种二进制安全的取法。</li>
+</ul>
+<p>读数在 <a href="../benchmark/"><code>benchmark.md</code></a> §4.6。</p>
+<h2 id="_17">这一页不是什么<a class="headerlink" href="#_17" title="Permanent link">&para;</a></h2>
+<ul>
+<li>不是读数记录 —— 读数属于跑它的那套硬件加配置，写在 <a href="../benchmark/"><code>benchmark.md</code></a>。</li>
+<li>不是回归门禁 —— 靶场不进 CI，本机的噪声也不支持一个绝对阈值。</li>
+<li>不是「本库比 X 快」的证据 —— 对照臂（MsQuic）只说明<strong>差距落哪一类成本上</strong>：每个
+  数据报的系统调用，不是核数；而且那是<strong>回环</strong>上的数，别外推（见「对照组」那一节）。</li>
+</ul>
+<h2 id="_18">出处<a class="headerlink" href="#_18" title="Permanent link">&para;</a></h2>
+<ul>
+<li>靶场与驱动器：<code>bench/bench_server.cpp</code> / <code>bench/driver.js</code> / <code>bench/gen.js</code>。</li>
+<li>QUIC 吞吐量具：<code>bench/bench_quic.cpp</code>（<code>--mode=push|echo|udpfloor</code>）。</li>
+<li>HttpArena 的 h3 量具：上游 nghttp2 的 <code>h2load</code>（<code>--enable-http3</code>），钉 v1.69.0。</li>
+<li>每请求指令数的量具：<code>valgrind --tool=callgrind</code> + <code>callgrind_control -d</code>；
+  A/B 靠 <code>LD_LIBRARY_PATH</code> 换 <code>libuvcpp.so</code>，解析与逐函数对比是一次性脚本（不随库发布）。</li>
+<li>JSON 写出器的量具：一根不起服务的仓外探针（语料是 HttpArena 的 <code>data/dataset.json</code>），
+  四个臂 A / W / F / E，加一份把 <code>append_raw</code> 计数器打开的副本；同样不随库发布。</li>
+<li>平台自己的读数：HttpArena 仓 <code>site/data/results/&lt;条目&gt;.json</code>（bot 提交回推送条目的分支）、
+  <code>site/static/logs/</code>、<code>site/content/docs/hardware/_index.md</code>，以及
+  <code>https://www.http-arena.com/badge/index.json</code>。位置与四个坑见上面「平台自己的读数从哪读」。</li>
+<li>口径与历史读数：<a href="../benchmark/"><code>benchmark.md</code></a>。</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  回到页面顶部
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="页脚" >
+        
+          
+          <a href="../benchmark/" class="md-footer__link md-footer__link--prev" aria-label="上一页: 基准">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                上一页
+              </span>
+              <div class="md-ellipsis">
+                基准
+              </div>
+            </div>
+          </a>
+        
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.0"}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

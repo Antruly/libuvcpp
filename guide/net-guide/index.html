@@ -1,0 +1,3677 @@
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Modern C++11 wrappers for libuv — networking, HTTP, WebSocket, HTTP/2, HTTP/3, QUIC, databases and WebApp.">
+      
+      
+      
+        <link rel="canonical" href="https://antruly.github.io/libuvcpp/guide/net-guide/">
+      
+      
+        <link rel="prev" href="../worker-process-design/">
+      
+      
+        <link rel="next" href="../socks5-guide/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/logo-black.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>TCP / UDP - libuvcpp</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#net" class="md-skip">
+          跳转至
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href=".." title="libuvcpp" class="md-header__button md-logo" aria-label="libuvcpp" data-md-component="logo">
+      
+  <img src="../assets/logo-black.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            libuvcpp
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              TCP / UDP
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="搜索" placeholder="搜索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="查找">
+        
+        <button type="reset" class="md-search__icon md-icon" title="清空当前内容" aria-label="清空当前内容" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            正在初始化搜索引擎
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Antruly/libuvcpp" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Antruly/libuvcpp
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="标签" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  首页
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../build-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  开始使用
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../lowlevel-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  核心
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="./" class="md-tabs__link">
+          
+  
+  
+    
+  
+  网络
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../web-http-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Web
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../http2-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  协议
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../db-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  数据
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../api/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  API 与类型
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../testing-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  测试与运维
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="libuvcpp" class="md-nav__button md-logo" aria-label="libuvcpp" data-md-component="logo">
+      
+  <img src="../assets/logo-black.svg" alt="logo">
+
+    </a>
+    libuvcpp
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Antruly/libuvcpp" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Antruly/libuvcpp
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    首页
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+          
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../examples/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    开始使用
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    开始使用
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../build-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    构建与安装
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    平台与特性
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    核心
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    核心
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../lowlevel-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    事件循环与 handle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../multiloop-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    多循环设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../expand-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    内存池
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../worker-process-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    多进程设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    网络
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    网络
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TCP / UDP
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TCP / UDP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        目录
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. 这一层是什么
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. 最小可运行程序
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. 服务端生命周期
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-set_loopsn" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. 多循环（set_loops(n)）
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. 多循环（set_loops(n)）">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.1 装上之后，谁在哪个线程上
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42-windows-emulate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.2 Windows：默认开着，代价是 EMULATE 那一档
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#43-2026-09-22" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.3 在本库这套形状上量到的扩展与税（外部装置，2026-09-22）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#44-set_loop_start_hook" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.4 在每条工作循环上跑一次：set_loop_start_hook()
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#45-set_loop_exit_hook-rollback_loops" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.5 收尾那两件事：set_loop_exit_hook() 与 rollback_loops()
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. 读的三条路
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-net_read_result" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. net_read_result 的事件契约
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. 连接归谁管
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. 写
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. 同步与异步
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-udp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. UDP
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-tls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. TLS 接线
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        12. 错误处理
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#13" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        13. 典型坑
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#14" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        14. 没做的（如实列出）
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../socks5-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SOCKS5
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ssl-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TLS / SSL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Web
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../web-http-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../web-ws-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WebSocket
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../webapp-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web 应用框架
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../webapp-support-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web 应用支撑类型
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    协议
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    协议
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http2-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http2-status/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/2 实际状态
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quic-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    QUIC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http3-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../grpc-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    gRPC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wsdl-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WSDL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../soap-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SOAP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../capi-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C ABI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    数据
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../db-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据库
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../db-driver-policy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据库驱动策略
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../orm-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ORM
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mongodb-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MongoDB
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../redis-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Redis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../json-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JSON
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../json-reflect-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JSON 反射
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../api/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API 与类型
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API 与类型
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    测试与运维
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    测试与运维
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../testing-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    测试指南
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ci-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CI 规则
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../release-process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    发布流程
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    基准
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmark-rig/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    基准靶场
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        目录
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. 这一层是什么
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. 最小可运行程序
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. 服务端生命周期
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-set_loopsn" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. 多循环（set_loops(n)）
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. 多循环（set_loops(n)）">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.1 装上之后，谁在哪个线程上
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42-windows-emulate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.2 Windows：默认开着，代价是 EMULATE 那一档
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#43-2026-09-22" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.3 在本库这套形状上量到的扩展与税（外部装置，2026-09-22）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#44-set_loop_start_hook" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.4 在每条工作循环上跑一次：set_loop_start_hook()
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#45-set_loop_exit_hook-rollback_loops" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.5 收尾那两件事：set_loop_exit_hook() 与 rollback_loops()
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. 读的三条路
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-net_read_result" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. net_read_result 的事件契约
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. 连接归谁管
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. 写
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. 同步与异步
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-udp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. UDP
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-tls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. TLS 接线
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        12. 错误处理
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#13" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        13. 典型坑
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#14" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        14. 没做的（如实列出）
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/Antruly/libuvcpp/edit/master/docs/net-guide.md" title="编辑此页" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="net">net 网络层指南<a class="headerlink" href="#net" title="Permanent link">&para;</a></h1>
+<p><code>src/net/</code> 是<strong>应用层传输模块</strong>：TCP 服务端/客户端、UDP 服务端/客户端，加一个把读事件
+分出语义的 <code>net_read_result</code>。它建在 <code>handle/</code> 与 <code>req/</code> 之上，比那层好用，比
+<code>web/</code> 层更裸——<code>web/</code> 的 HTTP 与 WebSocket 就建在它上面。</p>
+<ul>
+<li>打开方式：<code>-DUVCPP_BUILD_NET=ON</code>（默认开）</li>
+<li>包含方式：<code>&lt;net/uvcpp_tcp_server.h&gt;</code> / <code>&lt;net/uvcpp_tcp_client.h&gt;</code> /
+  <code>&lt;net/uvcpp_udp_server.h&gt;</code> / <code>&lt;net/uvcpp_udp_client.h&gt;</code> / <code>&lt;net/uvcpp_net_read.h&gt;</code></li>
+<li>五个头都用命名空间 <code>uvcpp</code>，<strong>没有</strong> <code>uvcpp_net_read</code> 这个类——那个是头文件名，
+  里面装的是 <code>net_read_result</code></li>
+</ul>
+<blockquote>
+<p>本指南里的签名、默认值、行为都对着当前源码核过。凡是"这一层没做"的地方都明确标出来
+——那些地方比 API 更容易踩。</p>
+</blockquote>
+<p>SOCKS5（CONNECT / BIND / UDP ASSOCIATE，客户端 + 服务端）建在这一层之上，
+单独成页：<a href="../socks5-guide/"><code>socks5-guide.md</code></a>。</p>
+<hr />
+<h2 id="_1">目录<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h2>
+<ol>
+<li><a href="#1-这一层是什么">这一层是什么</a></li>
+<li><a href="#2-最小可运行程序">最小可运行程序</a></li>
+<li><a href="#3-服务端生命周期">服务端生命周期</a></li>
+<li><a href="#4-多循环set_loopsn">多循环（set_loops(n)）</a></li>
+<li><a href="#5-读的三条路">读的三条路</a></li>
+<li><a href="#6-net_read_result-的事件契约">net_read_result 的事件契约</a></li>
+<li><a href="#7-连接归谁管">连接归谁管</a></li>
+<li><a href="#8-写">写</a></li>
+<li><a href="#9-同步与异步">同步与异步</a></li>
+<li><a href="#10-udp">UDP</a></li>
+<li><a href="#11-tls-接线">TLS 接线</a></li>
+<li><a href="#12-错误处理">错误处理</a></li>
+<li><a href="#13-典型坑">典型坑</a></li>
+<li><a href="#14-没做的如实列出">没做的（如实列出）</a></li>
+</ol>
+<hr />
+<h2 id="1">1. 这一层是什么<a class="headerlink" href="#1" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>类</th>
+<th>头</th>
+<th>角色</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>uvcpp_tcp_server</code></td>
+<td><code>src/net/uvcpp_tcp_server.h:123</code></td>
+<td><code>bind</code> / <code>listen</code>，<strong>拥有</strong>每一条 accept 出来的连接，给所有连接共用一份读回调</td>
+</tr>
+<tr>
+<td><code>uvcpp_tcp_client</code></td>
+<td><code>src/net/uvcpp_tcp_client.h:99</code></td>
+<td>双模式（异步回调 / 同步 <code>*_wait</code>）TCP 连接；服务端交给你的那条连接也是它</td>
+</tr>
+<tr>
+<td><code>uvcpp_udp_server</code></td>
+<td><code>src/net/uvcpp_udp_server.h:51</code></td>
+<td>绑定的 UDP 套接字，交付数据报时带来源 ip/port；没有"连接对象"</td>
+</tr>
+<tr>
+<td><code>uvcpp_udp_client</code></td>
+<td><code>src/net/uvcpp_udp_client.h:74</code></td>
+<td>UDP 客户端，<code>bind</code>/<code>connect</code>、异步与同步发送、内部接收缓存</td>
+</tr>
+<tr>
+<td><code>net_read_result</code></td>
+<td><code>src/net/uvcpp_net_read.h:68</code></td>
+<td>一次读事件的载体：数据 / 对端关闭 / 读错误</td>
+</tr>
+</tbody>
+</table>
+<p><code>src/net/uvcpp_tcp_server.h:31</code> include 了 <code>net/uvcpp_tcp_client.h</code>，后者又 include 了
+<code>net/uvcpp_net_read.h</code>。所以<strong>只写一句 <code>#include &lt;net/uvcpp_tcp_server.h&gt;</code> 就够</strong>。</p>
+<hr />
+<h2 id="2">2. 最小可运行程序<a class="headerlink" href="#2" title="Permanent link">&para;</a></h2>
+<p>一个回显服务端。</p>
+<p>比"读回调里直接 <code>write</code> 回去"多了十几行，是因为<strong>写这一侧有一条在途契约</strong>：
+一条连接上同时只允许一笔异步写在途，上一笔没完成时再写返回 <code>UV_EALREADY</code> 且
+<strong>那一笔的字节不会被发出</strong>（§9）。负载一上来（同一连接的两次读先后脚到）就会撞上，
+撞上的形状是"回显偶尔少一截"，而单条连接手工测是看不出来的。所以回显自己攒一层。</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdio&gt;</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;map&gt;</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;uv.h&gt;</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;net/uvcpp_net_read.h&gt;</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;net/uvcpp_tcp_client.h&gt;</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;net/uvcpp_tcp_server.h&gt;</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="k">namespace</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="c1">// 每条连接一份待发字节。示例用 map 记账；挂在自己的连接结构上等价。</span>
+</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Pending</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">bytes</span><span class="p">;</span>
+</span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">in_flight</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+</span><span id="__span-0-16"><a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="p">};</span>
+</span><span id="__span-0-17"><a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="n">std</span><span class="o">::</span><span class="n">map</span><span class="o">&lt;</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_tcp_client</span><span class="o">*</span><span class="p">,</span><span class="w"> </span><span class="n">Pending</span><span class="o">&gt;</span><span class="w"> </span><span class="n">g_pending</span><span class="p">;</span>
+</span><span id="__span-0-18"><a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>
+</span><span id="__span-0-19"><a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="kt">void</span><span class="w"> </span><span class="nf">flush</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_tcp_client</span><span class="o">&amp;</span><span class="w"> </span><span class="n">client</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-20"><a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a><span class="w">  </span><span class="n">Pending</span><span class="o">&amp;</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">g_pending</span><span class="p">[</span><span class="o">&amp;</span><span class="n">client</span><span class="p">];</span>
+</span><span id="__span-0-21"><a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">p</span><span class="p">.</span><span class="n">in_flight</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">bytes</span><span class="p">.</span><span class="n">empty</span><span class="p">())</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+</span><span id="__span-0-22"><a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>
+</span><span id="__span-0-23"><a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a><span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">out</span><span class="p">;</span>
+</span><span id="__span-0-24"><a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a><span class="w">  </span><span class="n">out</span><span class="p">.</span><span class="n">swap</span><span class="p">(</span><span class="n">p</span><span class="p">.</span><span class="n">bytes</span><span class="p">);</span><span class="w">            </span><span class="c1">// `write` 返回前会把字节拷进自有缓冲，所以 out 可以就地析构</span>
+</span><span id="__span-0-25"><a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a><span class="w">  </span><span class="n">p</span><span class="p">.</span><span class="n">in_flight</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span>
+</span><span id="__span-0-26"><a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a>
+</span><span id="__span-0-27"><a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a><span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">rc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">client</span><span class="p">.</span><span class="n">write</span><span class="p">(</span><span class="n">out</span><span class="p">.</span><span class="n">data</span><span class="p">(),</span><span class="w"> </span><span class="n">out</span><span class="p">.</span><span class="n">size</span><span class="p">(),</span><span class="w"> </span><span class="p">[</span><span class="o">&amp;</span><span class="n">client</span><span class="p">](</span><span class="kt">int</span><span class="w"> </span><span class="n">status</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-28"><a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">status</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-29"><a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a><span class="w">      </span><span class="n">std</span><span class="o">::</span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"write failed: %d</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">);</span>
+</span><span id="__span-0-30"><a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-0-31"><a id="__codelineno-0-31" name="__codelineno-0-31" href="#__codelineno-0-31"></a><span class="w">    </span><span class="c1">// 能在这里接着写：框架是在把在途标志清掉**之后**才调这个回调的。</span>
+</span><span id="__span-0-32"><a id="__codelineno-0-32" name="__codelineno-0-32" href="#__codelineno-0-32"></a><span class="w">    </span><span class="c1">// 用 find 不用 []：这一笔在飞的时候对端可能已经关了、待发被扔掉了。</span>
+</span><span id="__span-0-33"><a id="__codelineno-0-33" name="__codelineno-0-33" href="#__codelineno-0-33"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">it</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">g_pending</span><span class="p">.</span><span class="n">find</span><span class="p">(</span><span class="o">&amp;</span><span class="n">client</span><span class="p">);</span>
+</span><span id="__span-0-34"><a id="__codelineno-0-34" name="__codelineno-0-34" href="#__codelineno-0-34"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">it</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">g_pending</span><span class="p">.</span><span class="n">end</span><span class="p">())</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+</span><span id="__span-0-35"><a id="__codelineno-0-35" name="__codelineno-0-35" href="#__codelineno-0-35"></a><span class="w">    </span><span class="n">it</span><span class="o">-&gt;</span><span class="n">second</span><span class="p">.</span><span class="n">in_flight</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+</span><span id="__span-0-36"><a id="__codelineno-0-36" name="__codelineno-0-36" href="#__codelineno-0-36"></a><span class="w">    </span><span class="n">flush</span><span class="p">(</span><span class="n">client</span><span class="p">);</span>
+</span><span id="__span-0-37"><a id="__codelineno-0-37" name="__codelineno-0-37" href="#__codelineno-0-37"></a><span class="w">  </span><span class="p">});</span>
+</span><span id="__span-0-38"><a id="__codelineno-0-38" name="__codelineno-0-38" href="#__codelineno-0-38"></a>
+</span><span id="__span-0-39"><a id="__codelineno-0-39" name="__codelineno-0-39" href="#__codelineno-0-39"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">rc</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">                </span><span class="c1">// 非 0 = 这一笔没提交，字节还在手上，放回队首</span>
+</span><span id="__span-0-40"><a id="__codelineno-0-40" name="__codelineno-0-40" href="#__codelineno-0-40"></a><span class="w">    </span><span class="n">Pending</span><span class="o">&amp;</span><span class="w"> </span><span class="n">q</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">g_pending</span><span class="p">[</span><span class="o">&amp;</span><span class="n">client</span><span class="p">];</span>
+</span><span id="__span-0-41"><a id="__codelineno-0-41" name="__codelineno-0-41" href="#__codelineno-0-41"></a><span class="w">    </span><span class="n">q</span><span class="p">.</span><span class="n">in_flight</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+</span><span id="__span-0-42"><a id="__codelineno-0-42" name="__codelineno-0-42" href="#__codelineno-0-42"></a><span class="w">    </span><span class="n">q</span><span class="p">.</span><span class="n">bytes</span><span class="p">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">out</span><span class="p">);</span>
+</span><span id="__span-0-43"><a id="__codelineno-0-43" name="__codelineno-0-43" href="#__codelineno-0-43"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"write: %d</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">rc</span><span class="p">);</span>
+</span><span id="__span-0-44"><a id="__codelineno-0-44" name="__codelineno-0-44" href="#__codelineno-0-44"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-0-45"><a id="__codelineno-0-45" name="__codelineno-0-45" href="#__codelineno-0-45"></a><span class="p">}</span>
+</span><span id="__span-0-46"><a id="__codelineno-0-46" name="__codelineno-0-46" href="#__codelineno-0-46"></a>
+</span><span id="__span-0-47"><a id="__codelineno-0-47" name="__codelineno-0-47" href="#__codelineno-0-47"></a><span class="p">}</span><span class="w">  </span><span class="c1">// namespace</span>
+</span><span id="__span-0-48"><a id="__codelineno-0-48" name="__codelineno-0-48" href="#__codelineno-0-48"></a>
+</span><span id="__span-0-49"><a id="__codelineno-0-49" name="__codelineno-0-49" href="#__codelineno-0-49"></a><span class="kt">int</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-50"><a id="__codelineno-0-50" name="__codelineno-0-50" href="#__codelineno-0-50"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_tcp_server</span><span class="w"> </span><span class="n">server</span><span class="p">;</span>
+</span><span id="__span-0-51"><a id="__codelineno-0-51" name="__codelineno-0-51" href="#__codelineno-0-51"></a>
+</span><span id="__span-0-52"><a id="__codelineno-0-52" name="__codelineno-0-52" href="#__codelineno-0-52"></a><span class="w">  </span><span class="c1">// 必须在 listen() 之前设好。一份回调，所有连接共用。</span>
+</span><span id="__span-0-53"><a id="__codelineno-0-53" name="__codelineno-0-53" href="#__codelineno-0-53"></a><span class="w">  </span><span class="n">server</span><span class="p">.</span><span class="n">set_read_callback</span><span class="p">(</span>
+</span><span id="__span-0-54"><a id="__codelineno-0-54" name="__codelineno-0-54" href="#__codelineno-0-54"></a><span class="w">      </span><span class="p">[](</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_tcp_client</span><span class="o">&amp;</span><span class="w"> </span><span class="n">client</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">net_read_result</span><span class="o">&amp;</span><span class="w"> </span><span class="n">r</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-55"><a id="__codelineno-0-55" name="__codelineno-0-55" href="#__codelineno-0-55"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">r</span><span class="p">.</span><span class="n">is_data</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-56"><a id="__codelineno-0-56" name="__codelineno-0-56" href="#__codelineno-0-56"></a><span class="w">          </span><span class="n">g_pending</span><span class="p">[</span><span class="o">&amp;</span><span class="n">client</span><span class="p">].</span><span class="n">bytes</span><span class="p">.</span><span class="n">append</span><span class="p">(</span><span class="n">r</span><span class="p">.</span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="n">size</span><span class="p">);</span>
+</span><span id="__span-0-57"><a id="__codelineno-0-57" name="__codelineno-0-57" href="#__codelineno-0-57"></a><span class="w">          </span><span class="n">flush</span><span class="p">(</span><span class="n">client</span><span class="p">);</span>
+</span><span id="__span-0-58"><a id="__codelineno-0-58" name="__codelineno-0-58" href="#__codelineno-0-58"></a><span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">r</span><span class="p">.</span><span class="n">event</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">net_read_event</span><span class="o">::</span><span class="n">PEER_CLOSED</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-59"><a id="__codelineno-0-59" name="__codelineno-0-59" href="#__codelineno-0-59"></a><span class="w">          </span><span class="n">g_pending</span><span class="p">.</span><span class="n">erase</span><span class="p">(</span><span class="o">&amp;</span><span class="n">client</span><span class="p">);</span><span class="w">   </span><span class="c1">// 连接没了，它那份待发也扔掉</span>
+</span><span id="__span-0-60"><a id="__codelineno-0-60" name="__codelineno-0-60" href="#__codelineno-0-60"></a><span class="w">          </span><span class="n">std</span><span class="o">::</span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"peer closed</span><span class="se">\n</span><span class="s">"</span><span class="p">);</span>
+</span><span id="__span-0-61"><a id="__codelineno-0-61" name="__codelineno-0-61" href="#__codelineno-0-61"></a><span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-62"><a id="__codelineno-0-62" name="__codelineno-0-62" href="#__codelineno-0-62"></a><span class="w">          </span><span class="n">std</span><span class="o">::</span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"read error: %d</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="n">error</span><span class="p">);</span>
+</span><span id="__span-0-63"><a id="__codelineno-0-63" name="__codelineno-0-63" href="#__codelineno-0-63"></a><span class="w">        </span><span class="p">}</span>
+</span><span id="__span-0-64"><a id="__codelineno-0-64" name="__codelineno-0-64" href="#__codelineno-0-64"></a><span class="w">      </span><span class="p">});</span>
+</span><span id="__span-0-65"><a id="__codelineno-0-65" name="__codelineno-0-65" href="#__codelineno-0-65"></a>
+</span><span id="__span-0-66"><a id="__codelineno-0-66" name="__codelineno-0-66" href="#__codelineno-0-66"></a><span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="n">rc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="n">bind</span><span class="p">(</span><span class="s">"0.0.0.0"</span><span class="p">,</span><span class="w"> </span><span class="mi">8080</span><span class="p">);</span>
+</span><span id="__span-0-67"><a id="__codelineno-0-67" name="__codelineno-0-67" href="#__codelineno-0-67"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">rc</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-68"><a id="__codelineno-0-68" name="__codelineno-0-68" href="#__codelineno-0-68"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"bind: %d</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">rc</span><span class="p">);</span>
+</span><span id="__span-0-69"><a id="__codelineno-0-69" name="__codelineno-0-69" href="#__codelineno-0-69"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+</span><span id="__span-0-70"><a id="__codelineno-0-70" name="__codelineno-0-70" href="#__codelineno-0-70"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-0-71"><a id="__codelineno-0-71" name="__codelineno-0-71" href="#__codelineno-0-71"></a>
+</span><span id="__span-0-72"><a id="__codelineno-0-72" name="__codelineno-0-72" href="#__codelineno-0-72"></a><span class="w">  </span><span class="n">rc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="n">listen</span><span class="p">([](</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_tcp_client</span><span class="o">*</span><span class="w"> </span><span class="n">client</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-73"><a id="__codelineno-0-73" name="__codelineno-0-73" href="#__codelineno-0-73"></a><span class="w">    </span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="n">client</span><span class="p">;</span><span class="w">   </span><span class="c1">// 连接已登记、已起读、断开时自动释放，这里通常什么都不用做</span>
+</span><span id="__span-0-74"><a id="__codelineno-0-74" name="__codelineno-0-74" href="#__codelineno-0-74"></a><span class="w">  </span><span class="p">});</span>
+</span><span id="__span-0-75"><a id="__codelineno-0-75" name="__codelineno-0-75" href="#__codelineno-0-75"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">rc</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-76"><a id="__codelineno-0-76" name="__codelineno-0-76" href="#__codelineno-0-76"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"listen: %d</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">rc</span><span class="p">);</span>
+</span><span id="__span-0-77"><a id="__codelineno-0-77" name="__codelineno-0-77" href="#__codelineno-0-77"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+</span><span id="__span-0-78"><a id="__codelineno-0-78" name="__codelineno-0-78" href="#__codelineno-0-78"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-0-79"><a id="__codelineno-0-79" name="__codelineno-0-79" href="#__codelineno-0-79"></a>
+</span><span id="__span-0-80"><a id="__codelineno-0-80" name="__codelineno-0-80" href="#__codelineno-0-80"></a><span class="w">  </span><span class="n">server</span><span class="p">.</span><span class="n">run</span><span class="p">();</span><span class="w">   </span><span class="c1">// 直到 stop() 关掉监听句柄才返回</span>
+</span><span id="__span-0-81"><a id="__codelineno-0-81" name="__codelineno-0-81" href="#__codelineno-0-81"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span id="__span-0-82"><a id="__codelineno-0-82" name="__codelineno-0-82" href="#__codelineno-0-82"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>对应的客户端：</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdio&gt;</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;uv.h&gt;</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;net/uvcpp_net_read.h&gt;</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;net/uvcpp_tcp_client.h&gt;</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_tcp_client</span><span class="w"> </span><span class="n">client</span><span class="p">;</span>
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="n">rc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">client</span><span class="p">.</span><span class="n">connect</span><span class="p">(</span><span class="s">"127.0.0.1"</span><span class="p">,</span><span class="w"> </span><span class="mi">8080</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="o">&amp;</span><span class="n">client</span><span class="p">](</span><span class="kt">int</span><span class="w"> </span><span class="n">status</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">status</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">      </span><span class="n">std</span><span class="o">::</span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"connect: %d</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">);</span>
+</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">      </span><span class="n">client</span><span class="p">.</span><span class="n">stop</span><span class="p">();</span>
+</span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w">      </span><span class="k">return</span><span class="p">;</span>
+</span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-1-16"><a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a>
+</span><span id="__span-1-17"><a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="w">    </span><span class="c1">// 与 read_start() 互斥，二选一。</span>
+</span><span id="__span-1-18"><a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="w">    </span><span class="n">client</span><span class="p">.</span><span class="n">read_start_events</span><span class="p">(</span>
+</span><span id="__span-1-19"><a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="w">        </span><span class="p">[](</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_tcp_client</span><span class="o">&amp;</span><span class="w"> </span><span class="n">c</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">net_read_result</span><span class="o">&amp;</span><span class="w"> </span><span class="n">r</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-1-20"><a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a><span class="w">          </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">r</span><span class="p">.</span><span class="n">is_data</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-1-21"><a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a><span class="w">            </span><span class="n">std</span><span class="o">::</span><span class="n">fwrite</span><span class="p">(</span><span class="n">r</span><span class="p">.</span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="n">size</span><span class="p">,</span><span class="w"> </span><span class="n">stdout</span><span class="p">);</span><span class="w">   </span><span class="c1">// 二进制安全</span>
+</span><span id="__span-1-22"><a id="__codelineno-1-22" name="__codelineno-1-22" href="#__codelineno-1-22"></a><span class="w">            </span><span class="n">std</span><span class="o">::</span><span class="n">fputc</span><span class="p">(</span><span class="sc">'\n'</span><span class="p">,</span><span class="w"> </span><span class="n">stdout</span><span class="p">);</span>
+</span><span id="__span-1-23"><a id="__codelineno-1-23" name="__codelineno-1-23" href="#__codelineno-1-23"></a><span class="w">            </span><span class="n">std</span><span class="o">::</span><span class="n">fflush</span><span class="p">(</span><span class="n">stdout</span><span class="p">);</span>
+</span><span id="__span-1-24"><a id="__codelineno-1-24" name="__codelineno-1-24" href="#__codelineno-1-24"></a><span class="w">            </span><span class="n">c</span><span class="p">.</span><span class="n">close</span><span class="p">();</span>
+</span><span id="__span-1-25"><a id="__codelineno-1-25" name="__codelineno-1-25" href="#__codelineno-1-25"></a><span class="w">          </span><span class="p">}</span>
+</span><span id="__span-1-26"><a id="__codelineno-1-26" name="__codelineno-1-26" href="#__codelineno-1-26"></a><span class="w">        </span><span class="p">});</span>
+</span><span id="__span-1-27"><a id="__codelineno-1-27" name="__codelineno-1-27" href="#__codelineno-1-27"></a>
+</span><span id="__span-1-28"><a id="__codelineno-1-28" name="__codelineno-1-28" href="#__codelineno-1-28"></a><span class="w">    </span><span class="n">client</span><span class="p">.</span><span class="n">write</span><span class="p">(</span><span class="s">"hello, echo"</span><span class="p">,</span><span class="w"> </span><span class="mi">11</span><span class="p">,</span><span class="w"> </span><span class="p">[](</span><span class="kt">int</span><span class="w"> </span><span class="n">ws</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-1-29"><a id="__codelineno-1-29" name="__codelineno-1-29" href="#__codelineno-1-29"></a><span class="w">      </span><span class="n">std</span><span class="o">::</span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"write done: %d</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">ws</span><span class="p">);</span>
+</span><span id="__span-1-30"><a id="__codelineno-1-30" name="__codelineno-1-30" href="#__codelineno-1-30"></a><span class="w">    </span><span class="p">});</span>
+</span><span id="__span-1-31"><a id="__codelineno-1-31" name="__codelineno-1-31" href="#__codelineno-1-31"></a><span class="w">  </span><span class="p">});</span>
+</span><span id="__span-1-32"><a id="__codelineno-1-32" name="__codelineno-1-32" href="#__codelineno-1-32"></a>
+</span><span id="__span-1-33"><a id="__codelineno-1-33" name="__codelineno-1-33" href="#__codelineno-1-33"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">rc</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-1-34"><a id="__codelineno-1-34" name="__codelineno-1-34" href="#__codelineno-1-34"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"connect start: %d</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">rc</span><span class="p">);</span>
+</span><span id="__span-1-35"><a id="__codelineno-1-35" name="__codelineno-1-35" href="#__codelineno-1-35"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+</span><span id="__span-1-36"><a id="__codelineno-1-36" name="__codelineno-1-36" href="#__codelineno-1-36"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-1-37"><a id="__codelineno-1-37" name="__codelineno-1-37" href="#__codelineno-1-37"></a>
+</span><span id="__span-1-38"><a id="__codelineno-1-38" name="__codelineno-1-38" href="#__codelineno-1-38"></a><span class="w">  </span><span class="n">client</span><span class="p">.</span><span class="n">run</span><span class="p">();</span>
+</span><span id="__span-1-39"><a id="__codelineno-1-39" name="__codelineno-1-39" href="#__codelineno-1-39"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span id="__span-1-40"><a id="__codelineno-1-40" name="__codelineno-1-40" href="#__codelineno-1-40"></a><span class="p">}</span>
+</span></code></pre></div>
+<p><strong><code>connect()</code> 的 host 可以是域名。</strong> 异步与同步两条解析路径都用 <code>AF_UNSPEC</code>
+（A + AAAA），解析结果按 <code>getaddrinfo</code> 返回的顺序<strong>逐个尝试</strong>：每次失败换一个
+新句柄（libuv 在 connect 失败后不允许复用同一个），全部失败才回调/返回<strong>最后
+一次尝试的真实错误</strong>（<code>ECONNREFUSED</code> 之类），而不是笼统的 <code>EAI_NONAME</code>。
+同一套逻辑覆盖 <code>connect_wait()</code> 与 SOCKS5 的代理连接；数字 IPv4 / IPv6
+字面量走快速路径、不触网。SNI 与证书校验始终用调用方给的那个名字，不随地址族
+变化。<code>1.8.2</code> 之前两条路径都写死 <code>AF_INET</code>，IPv6-only 的域名主机连不上。</p>
+<hr />
+<h2 id="3">3. 服务端生命周期<a class="headerlink" href="#3" title="Permanent link">&para;</a></h2>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1">// doc-snippet: fragment — 接口签名摘录。凑成完整 TU 就得造一个假的类定义把这几行</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="c1">// 包起来，那反而看不出"这就是 uvcpp_tcp_server 上的签名"。</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="kt">int</span><span class="w"> </span><span class="nf">bind</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">ip</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">port</span><span class="p">);</span><span class="w">                              </span><span class="c1">// 自动选 IPv4/IPv6</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="kt">int</span><span class="w"> </span><span class="nf">bindIpv4</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">ip</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">port</span><span class="p">);</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="kt">int</span><span class="w"> </span><span class="nf">bindIpv6</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">ip</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">port</span><span class="p">);</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="kt">int</span><span class="w"> </span><span class="nf">listen</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">function</span><span class="o">&lt;</span><span class="kt">void</span><span class="p">(</span><span class="n">uvcpp_tcp_client</span><span class="o">*</span><span class="p">)</span><span class="o">&gt;</span><span class="w"> </span><span class="n">connection_cb</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">backlog</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">128</span><span class="p">);</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="kt">void</span><span class="w"> </span><span class="nf">stop</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">function</span><span class="o">&lt;</span><span class="kt">void</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="n">on_stopped</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">);</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="kt">size_t</span><span class="w"> </span><span class="nf">close_all_clients</span><span class="p">();</span>
+</span></code></pre></div>
+<p><strong>连接回调是 <code>listen()</code> 的第一个参数</strong>，backlog 第二。<code>uvcpp_tcp_server</code> <strong>没有</strong>
+<code>on_connection(...)</code> 这种 setter——名字像的那个是别的类。<code>listen(nullptr)</code> 返回
+<code>UV_EINVAL</code>。</p>
+<p><strong><code>bind</code> 不监听</strong>，必须先 <code>bind*</code> 再 <code>listen</code>。</p>
+<p><strong><code>stop()</code> 只关监听句柄，不碰已经建立的连接</strong>。要整个停掉是两步：
+<code>stop()</code> 然后 <code>close_all_clients()</code>。<code>close_all_clients()</code> 返回"发起了关闭"的条数
+——句柄已经死掉的连接会被回收但不计数。</p>
+<p>三个 setter 有<strong>顺序约束</strong>，而且<strong>都没有被强制</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>setter</th>
+<th>约束</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>set_read_callback</code></td>
+<td>必须在 loop 线程调用，且应当在 <code>listen()</code> 之前设好（<code>src/net/uvcpp_tcp_server.h:574-574</code>）</td>
+</tr>
+<tr>
+<td><code>set_ssl_context</code></td>
+<td>必须在 <code>listen()</code> 之前设置（<code>src/net/uvcpp_tcp_server.h:708-709</code>）</td>
+</tr>
+<tr>
+<td><code>set_tcp_nodelay</code></td>
+<td>必须在 <code>listen()</code>（以及 <code>set_loops(n &gt; 1)</code>，如果要用）之前调（<code>src/net/uvcpp_tcp_server.h:235-235</code>）</td>
+</tr>
+</tbody>
+</table>
+<p><code>set_read_callback</code> 的实现就是一句赋值（<code>src/net/uvcpp_tcp_server.cpp:1061-1063</code>），
+<strong><code>listen()</code> 之后调不会报错、也不会生效于已有连接</strong>——只有那之后 accept 的连接才吃得到。
+这是个静默的半失效状态，别踩。</p>
+<p><code>set_tcp_nodelay</code> <strong>默认 true</strong>，也就是说新连接默认就带上 <code>TCP_NODELAY</code>。这不是可有可无的
+调优：libuv 建出来的 socket 不设它，于是 Nagle 开着，而 Linux 的延迟 ACK 是 40 ms —— 一次
+应答只要被写成两段，第二段就得等那 40 ms。h2 上的 gRPC 正是两段（头块+DATA、尾随头），
+而 h1 是一段：同一台服务器、同一个 <code>h2load</code>、同一条回环上，h1 路由的 <code>request</code> 中位数
+<strong>21 µs</strong>，h2c 上的 gRPC 路由 <strong>41.00 ms</strong>，<code>-c 1 -m 1</code> 五秒只出 121 个请求（开 <code>TCP_NODELAY</code>
+后 29 µs / 147 447 个）。<strong>但 <code>-c 256 -m 100</code> 那种持续流水上量不出差别</strong> —— ACK 一直在流，
+Nagle 最多压住一个 RTT（回环上几十 µs）：它是低并发请求/应答的时延开关，不是吞吐旋钮。
+要<strong>关</strong>它的是自己成批小写的调用方（Nagle 会替它们合并成满 MSS 的段、省包），请求/应答型
+服务端都不属于这一类 —— nginx 的 <code>tcp_nodelay</code> 与 Go 的 <code>net/http</code> 同样默认开。</p>
+<blockquote>
+<p>规矩是<strong>回调里不要用同步的 <code>write_wait</code>/<code>read_wait</code></strong>（<code>src/net/uvcpp_tcp_server.h:92-97</code>）：
+它们会把 loop 线程按住，一个慢对端能拖住这条 loop 上的<strong>所有</strong>连接。坑在于这两个函数
+的完成回调是可选参数，<strong>省略它就等于同步</strong> —— 按 <code>src/net/uvcpp_tcp_client.h:506-506</code>，
+<code>cb == nullptr</code> <strong>正是</strong> <code>write_wait(data, len, 30000)</code>。同文件 <code>:99</code> 的官方示例回显
+现在传的是显式回调（异步）。本页的例子同样传显式回调来避开它。</p>
+</blockquote>
+<hr />
+<h2 id="4-set_loopsn">4. 多循环（<code>set_loops(n)</code>）<a class="headerlink" href="#4-set_loopsn" title="Permanent link">&para;</a></h2>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1">// doc-snippet: fragment — 接口签名摘录，同上：凑成完整 TU 要造一个假的类定义。</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kt">int</span><span class="w"> </span><span class="nf">set_loops</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="p">);</span><span class="w">                  </span><span class="c1">// 必须在 listen() 之前调；不调用 = 1 = 今天的行为</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="kt">int</span><span class="w"> </span><span class="nf">loop_count</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span><span class="w">                </span><span class="c1">// 1 + 工作循环数</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="kt">size_t</span><span class="w"> </span><span class="nf">client_count_at</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">loop_index</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span><span class="w">   </span><span class="c1">// 0 号是接受者；越界返回 0</span>
+</span></code></pre></div>
+<p><strong><code>set_loops(n)</code> 把"一条循环"变成 n 条各跑自己循环的线程</strong>，<code>1..n-1</code> 号各一条
+<strong>专用 <code>std::thread</code></strong>（不是 libuv 线程池里的那种）。<strong>"新连接怎么落到哪一条上"分两种
+形状，同一个二进制在不同平台上不一样</strong>（运行时探测；<code>tcp_server-&gt;is_fanout()</code> 告诉你
+这次是哪一种）：</p>
+<ul>
+<li><strong>内核分流</strong>（平台接受 <code>UV_TCP_REUSEPORT</code>，Linux 是）：n 条循环<strong>各自 <code>bind()</code> 同一个
+  端口</strong>，内核按四元组把新连接分给其中任意一条 —— <strong>0 号自己也收属于它的那一份</strong>。
+  哪条落哪条由内核哈希定：<strong>不保证均匀</strong>，只保证逐格之和 == <code>client_count()</code>。</li>
+<li><strong>接受者 + 转手</strong>（Windows，以及那个标志被拒时的回落）：0 号（就是 <code>get_loop()</code> 那条、
+  由调用者的线程跑）accept 到连接之后把 socket <strong>转手</strong>给 <code>1 + (i % (n-1))</code> 号循环 ——
+  <strong>显式轮转</strong>决定去向，所以分布是确定的、不会偶发，0 号一条都不留。</li>
+</ul>
+<p><strong>两条腿各有一份正证据</strong>：Windows 上转手是<strong>唯一</strong>形状（libuv 无条件拒绝那个标志），
+本机跑的<strong>就是</strong>它 —— 那台机器上 <code>dup()</code> 那条腿编不到，跑的是同一函数的 Windows 支；
+Linux 上 <code>UV_TCP_REUSEPORT</code> 恒绑得上 ⇒ 转手那条腿<strong>本来永远跑不到</strong>。macOS 按本仓自己
+那份平台清单同样不支持那个标志 ⇒ 也应当回落，但这一点<strong>没有</strong>被任何一条腿直接见证过，
+别写"macOS 验过"。补的测试口子是 <code>set_handoff_forced(true)</code>（<strong>必须在 <code>set_loops()</code>
+之前调</strong>）：它只让 <code>bind_flags_for_loops()</code> 返回 0，于是走的是与 Windows <strong>同一条</strong>
+回落路径，<strong>不新增运行分支</strong>。判据在 <code>tests/functional/tcp_multiloop_func.cpp</code> 的
+"转手(强制 n=4)"那一档：回显 16/16、分布落满全部 n−1 条工作循环、<strong>接受者线程一条
+连接回调都不跑</strong> —— 连接<strong>能落到别的线程上</strong>这件事，只有 <code>dup()</code> 转手这一条路解释
+得了，这就是那条腿的正证据。<strong>生产上别用它</strong>：它是把内核分流换成用户态转手，代价更高。</p>
+<p><code>client_count_at()</code> 两条路上都看得见分布，但<strong>别把两端写进同一套判据</strong>。</p>
+<p><strong>不调用它、或 <code>set_loops(1)</code>，与今天逐字节相同</strong>：不建线程、不碰 fd、不看环境变量。
+<code>n</code> 取 1..64，越界 <code>UV_EINVAL</code>；已经 <code>listen()</code> 过、或已经用 <code>n&gt;1</code> 装过一遍，都返回
+<code>UV_EBUSY</code>（装好之后不能再改）。</p>
+<p><strong>工作线程是在 <code>set_loops()</code> 里起的，不是 <code>listen()</code> 里</strong> —— 所以调用之后（哪怕还没
+<code>listen()</code>）就已经有 n−1 条线程在跑。这也是它必须在 <code>listen()</code> 之前调的原因之一。</p>
+<h3 id="41">4.1 装上之后，谁在哪个线程上<a class="headerlink" href="#41" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>n=1（今天）</th>
+<th>n&gt;1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>listen()</code> 的连接回调、读/写/关闭回调</td>
+<td>调用者的线程（loop 线程）</td>
+<td>在<strong>那条连接自己那条循环的线程</strong>上</td>
+</tr>
+<tr>
+<td>同一个服务端上不同连接的回调</td>
+<td>顺序</td>
+<td><strong>可能并发</strong>（不同工作线程）</td>
+</tr>
+<tr>
+<td><code>set_read_callback</code> / <code>set_auto_read</code> / <code>set_ssl_context</code> / <code>set_tls_handshake_timeout_ms</code></td>
+<td>loop 线程</td>
+<td><strong>工作线程读</strong>这些 ⇒ 必须在 <code>listen()</code> 之前设好，之后再改是数据竞争（<code>src/net/uvcpp_tcp_server.h:282-284</code>）</td>
+</tr>
+<tr>
+<td><code>client_count()</code> / <code>owns_client()</code> / <code>take_client()</code> / <code>return_client()</code></td>
+<td>loop 线程</td>
+<td>登记表是<strong>加锁</strong>的，从任何线程调都对</td>
+</tr>
+<tr>
+<td>驱动一条连接（<code>write</code> / <code>read_start</code> / <code>close</code>）</td>
+<td>loop 线程</td>
+<td>仍然<strong>只能在它自己那条循环的线程</strong>上 —— 跨线程直接驱动是未定义行为（<code>src/net/uvcpp_tcp_server.h:279-281</code>）</td>
+</tr>
+<tr>
+<td><code>close_all_clients()</code></td>
+<td>立即关本循环名下的</td>
+<td>本循环名下的就地关，<strong>别的循环是异步发起</strong>（返回值只数"发起了"）</td>
+</tr>
+</tbody>
+</table>
+<p><strong>你的回调要按"可能并发"写</strong>：连接回调、数据回调都可能同时从几条工作线程进来。
+每条连接自身的状态不用锁（一条连接永远在同一条线程上），<strong>跨连接的共享状态要自己护</strong>。</p>
+<h3 id="42-windows-emulate">4.2 Windows：默认开着，代价是 EMULATE 那一档<a class="headerlink" href="#42-windows-emulate" title="Permanent link">&para;</a></h3>
+<p><strong>这一段要读，而且是 2026-09-22 改过的一段。</strong> Windows 上没有 <code>REUSEPORT</code>、
+<code>SO_REUSEADDR</code> 也当不了它的替代品（依据见<a href="../multiloop-design/">多循环设计</a> §2），
+Windows 上就只剩这一条形状：<strong>一个接受者 + 把连接转手</strong>。<strong>Linux 侧自 <code>1.3.5-dev</code>
+起不再走这条</strong> —— 那边 n 条循环各自绑同一个端口、由内核分流（§4.1；<code>is_fanout()</code> 可问
+是哪一种），本节讲的转手税在 Linux 上不再付。Windows 上的转手只能靠
+<code>WSADuplicateSocketW</code> + <code>WSASocketW(FROM_PROTOCOL_INFO)</code> + <code>uv_tcp_open</code>
+（<code>src/net/uvcpp_socket_handoff.h</code>）。</p>
+<p><strong>"这样造出来的 socket 是 imported 的，所以落在 <code>libuv/libuv#5282</code> 上"是错的。</strong>
+闸是 <code>UV_HANDLE_SYNC_BYPASS_IOCP</code>：它只在 worker 侧那次 <code>CreateIoCompletionPort</code>
+<strong>成功</strong>时才置（<code>libuv:win/tcp.c:103-110</code> 与 <code>:117-124</code>），而成功与否取决于<strong>源 socket
+有没有被关联过</strong>，不取决于谁造的句柄。两条血统的实测（外部贡献者仪器里的 worker 句柄
+标志位，位值见 <code>libuv:src/uv-common.h:102</code>/<code>:104</code>）：</p>
+<table>
+<thead>
+<tr>
+<th>血统（socket 从哪来）</th>
+<th>源 socket</th>
+<th>worker 侧关联</th>
+<th>EMULATE</th>
+<th>BYPASS</th>
+<th><code>#5282</code> 那一族</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>本库 <code>set_loops(n&gt;1)</code></strong>（被收养句柄）</td>
+<td><strong>已关联</strong></td>
+<td>失败 <code>87</code></td>
+<td><strong>1</strong></td>
+<td><strong>0</strong></td>
+<td><strong>否：没有入口</strong></td>
+</tr>
+<tr>
+<td><strong>本库 <code>set_loops(1)</code></strong>（= 不调用，<strong>默认</strong>；同循环 <code>uv_accept</code>）</td>
+<td><strong>已关联</strong></td>
+<td><strong>没有这一步</strong></td>
+<td><strong>0</strong></td>
+<td><strong>1</strong></td>
+<td><strong>否：不是入口</strong></td>
+</tr>
+<tr>
+<td>master 裸 <code>accept()</code> 再 dup</td>
+<td>未关联</td>
+<td>成功</td>
+<td>0</td>
+<td><strong>1</strong></td>
+<td>在（<code>87 次死亡</code> 是它的）</td>
+</tr>
+</tbody>
+</table>
+<p>实测 <code>flags</code>：<code>set_loops(n&gt;1)</code> 那条腿（worker 侧 <code>uv_tcp_open</code> 收养之后）<strong><code>0x8e088</code></strong>
+（EMULATE=1 / BYPASS=0）；<code>set_loops(1)</code> 在同循环 <code>uv_accept</code> 之后 arm 了读时是
+<strong><code>0x0007f08c</code></strong>。<strong>未 arm 时那个 <code>0x6f08c</code> 是推得的，不是测的</strong> —— 它是
+<code>0x0007f08c</code> 减掉 <code>READ_PENDING</code>（<code>0x10000</code>）那一位算出来的（外部贡献者交这个数时
+自己标了）；它等于第 3 行 rig 那条腿<strong>独立测到</strong>的同值，而"同档"这条论断本来就
+依赖这个等式成立，所以照旧列在这里，<strong>但量程要跟着写</strong>（他自己的原话：需要的话可以
+在 uvcpp arm 读<strong>之前</strong>挂钩子把它变成实测，本仓没有要那台仪器 —— 等式两边已有一边是实测）。
+<code>UV_SUCCEEDED_WITHOUT_IOCP</code>（<code>libuv:win/req-inl.h:69</code>）<strong>只查 BYPASS 这一个位</strong>。</p>
+<blockquote>
+<p><strong>"同一档"与"同一个入口"是两件事 —— 别把上面三行压成一行。</strong> 第 1 行与第 2 行是<strong>档不同</strong>
+（第 1 行那位没置上，同步腿根本不触发）；第 2 行与第 3 行是<strong>档相同、入口不同</strong> ——
+<code>set_loops(1)</code> 那个 socket 是 libuv 自己 <code>accept</code> 出来的（<code>uv__tcp_accept</code> 里那次
+<code>uv__tcp_set_socket(..., 0)</code>，<code>imported=0</code>）⇒ 不是那一族的入口。<strong>默认配置落在第 2 行</strong>，
+所以"本库默认走进 <code>#5282</code>"是错的。</p>
+<p><strong>引 libuv 时只说函数名 + 实参，不给修订行号</strong>（规矩与理由见
+<code>docs/worker-process-design.md</code> §9.9 开头那句：外部贡献者那份 <code>libuv-clean</code> 与本仓引用的
+修订行号<strong>不等差</strong>）。本节原先在这里写过 <code>libuv:win/tcp.c:663</code> —— 那个号是他那份修订的，
+在上游 <code>v1.x</code> 上不是同一处，2026-09-22 按他的复核改成上面的写法。</p>
+</blockquote>
+<p><strong>所以 87/55 那两组死亡读数属于「master 裸 <code>accept()</code> + 转手」那条血统 ——
+多进程那条形状（以及外部贡献者台架上的同名装置），不是本库任何 <code>set_loops</code> 档的。</strong>
+那一组的读数是：<strong>87 次死亡 / 2 170 885 条连接</strong>；把那个开关关掉（= 预期修复）之后是
+<strong>3 462 684 条连接 / 0 / 0</strong>（<code>docs/worker-process-design.md</code> §9.8、§9.9）。</p>
+<p><strong>归因别指错地方</strong>（2026-09-22 按外部贡献者的逐参复核改）：那次失败 <code>87</code>、以及"失败被静默
+吞成 EMULATE"这两个后果，都发生在<strong>转手腿自己</strong>那次 <code>uv__tcp_set_socket(..., 1)</code> ——
+也就是 <code>uv_tcp_open</code>（<code>libuv:win/tcp.c</code> 的 <code>uv__tcp_set_socket</code> 调用点，<code>imported=1</code>）。
+第 1 行括注里"源是 <code>uv_accept</code>"说的是<strong>源 socket 为什么已经被关联上</strong>（<code>uv__tcp_accept</code> 那次
+<code>imported=0</code>），<strong>不是</strong> 87 发生的地点 ⇒ <strong>EMULATE 这个后果的作者是 <code>imported=1</code></strong>。</p>
+<blockquote>
+<p><strong>这里是两组不同的数，别接错。</strong> 上面那一对来自同一台 rig 的两大批。另有<strong>一组单变量 A/B</strong>
+（同一份 <code>uv.dll</code>、只翻那一个开关，§9.7）：Release <strong>55 → 0</strong>（581 955 / 578 296 条连接）、
+ASan 报告 <strong>54 → 0</strong>（死亡 27 / 25）。<strong>两组的口径也不同</strong> —— Release 那对是单轮，ASan 两行
+的连接数与事件数都是<strong>两轮之和</strong>。把 87 直接接到 55 后面，等于把两组读数拼成了一个实验。</p>
+</blockquote>
+<p><strong>代价是个数，而数要带量程 —— 别只引一个</strong>。2026-09-22 的三臂读数（同一会话、单条工作循环、
+8 条并发连接、每请求 64 B 回显）：</p>
+<table>
+<thead>
+<tr>
+<th>臂</th>
+<th>接受者</th>
+<th>转手</th>
+<th>worker 句柄</th>
+<th>回显 /s（两轮）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>raw</td>
+<td>裸 <code>accept</code></td>
+<td>有</td>
+<td>正常 IOCP</td>
+<td>150 527 / 148 118</td>
+</tr>
+<tr>
+<td>inline</td>
+<td>libuv <code>uv_accept</code></td>
+<td><strong>无</strong></td>
+<td>正常 IOCP</td>
+<td>145 534 / 141 893</td>
+</tr>
+<tr>
+<td>accept（<strong>本库的形状</strong>）</td>
+<td>libuv <code>uv_accept</code></td>
+<td>有</td>
+<td><strong>EMULATE</strong></td>
+<td>111 810 / 110 977</td>
+</tr>
+</tbody>
+</table>
+<p><code>inline</code> 与 <code>raw</code> 差 3~4% ⇒ <strong>接受者用哪一套不值钱，转手本身也不贵</strong>；而 <code>accept</code> 比 <code>raw</code>
+低 <strong>25~26%</strong>、比 <code>inline</code> 低 <strong>22~23%</strong> —— 它和 <code>inline</code> 之间只差"句柄有没有被翻成 EMULATE"
+一件事 ⇒ <strong>那 22~23% 是那个翻转的价格，不是转手的价格</strong>（<code>inline</code> 这一臂就是为把这两件事
+拆开才加的；翻转的独立单价另见 §4.3 的 <code>l2</code>）。</p>
+<p>端到端的 <strong>2.5% rps</strong> 是<strong>另一个量程</strong>：库在那套端到端台架上只占服务端 CPU 约 13%，
+0.25 × 13% ≈ 3%，与 2.5% 同量级、可以对上 —— 所以<strong>不要</strong>把 2.5% 单独读成"这个缺陷的代价很小"。</p>
+<blockquote>
+<p><strong>这是性能读数，不是正确性读数。</strong> 三臂都没有错回显、写请求数与写完成回调数逐条相等，
+但"EMULATE 下会不会真的出现杂包 / 错派发"<strong>仍然是留白</strong> —— 别拿它当缺陷不存在的证据。</p>
+</blockquote>
+<p><strong>本库这一版在 Windows 上默认就走这条路</strong>（维护者知情并选择默认开：拒绝启动等于把 Windows
+用户直接挡在多循环门外，而"静默退化"在这里是更坏的那个选项）。代价不是崩溃风险，而是上面
+那条 EMULATE 折扣；要避开它就在 Windows 上 <code>set_loops(1)</code> 或干脆不调 —— 单循环那条路
+不碰转手。</p>
+<blockquote>
+<p><strong>那个代价只在 <code>n&gt;1</code> 上付</strong>，这一点现在有读数（不再只是推导）：上游那笔候选修复
+（(乙1)）就是往 TCP 那条守卫 <code>if (!(handle-&gt;flags &amp; UV_HANDLE_EMULATE_IOCP) &amp;&amp; !non_ifs_lsp)</code>
+后面再补一个 <code>&amp;&amp; !imported</code>，而它在 <code>set_loops(1)</code> 上<strong>按构造是空操作</strong>
+—— <code>&amp;&amp; !imported</code> 碰不到 <code>imported=0</code> 的句柄，实测那条路的 flags 与补丁无关（上面第 2 行
+的 <code>0x0007f08c</code> 就是<strong>没打补丁</strong>的树）。⇒ 采纳它<strong>不会</strong>让默认配置变慢；25~26% 那一档
+只落在主动开多循环的人身上。</p>
+<p>⚠️ <strong>别把 <code>ProtocolChain.ChainLen == 1</code> 接到这条 TCP 守卫上</strong>（2026-09-22 按他的复核改正；
+本节原先就写成 <code>ChainLen == 1 &amp;&amp; !imported</code>）。TCP 这条里<strong>没有 <code>ChainLen</code></strong>，那两个词
+说的是两件事：<code>!(flags &amp; EMULATE_IOCP)</code> 是<strong>每句柄</strong>的位，<code>!non_ifs_lsp</code> 是<strong>进程级一次
+探测</strong>的结果（<code>win/winsock.c</code> 建一个 dummy socket、读 <code>SO_PROTOCOL_INFOW</code> 的
+<code>dwServiceFlags1 &amp; XP1_IFS_HANDLES</code>，写进两个全局量 <code>uv_tcp_non_ifs_lsp_ipv4/ipv6</code>；
+<code>win/tcp.c</code> 那里只是<strong>读</strong>那两个全局量，自己不做任何探测）。<code>ChainLen == 1</code> 确实存在，
+但在<strong>另一条路</strong>上、形状也不同：UDP 侧是<strong>每 socket 一次</strong> <code>getsockopt</code>，判据就是它
+（<code>win/udp.c</code> 的 <code>uv__udp_set_socket</code> 一族 —— 那正是他自己另开的那个 UDP 同族 issue）。
+<strong>两者不能互相代替着引</strong>：TCP 是"启动时一次 ⇒ 全局量"，UDP 是"每 socket 一次"。</p>
+<p><strong>边界："没有入口"是结构判断</strong>（那一族唯一的闸恒假），不等于"这条路已经验过没有别的
+问题"。<code>#5282</code> 的机制本身仍未定（<code>docs/worker-process-design.md</code> §9.1、§9.8），
+把它写成"多循环这条路是安全的"就是拿"没观察到"当"不存在"。</p>
+<p><strong>判据别读错</strong>：<code>imported</code> 是<strong>观测到的相关性，不是已定的机制</strong> —— 上游那段
+<code>SetFileCompletionNotificationModes</code> 两种血统都会走到。证据包与复现装置见
+<a href="../worker-process-design/">多进程横向扩展设计</a> §9。</p>
+<p><strong>口径</strong>：多循环<strong>不进</strong> README 那个 <strong>75 k RPS</strong>（流水线档 88 k）的单循环口径，也不与
+hical 的单 acceptor 数并列。扩展性读数只在同一台机器上可比 —— README 的多循环一节讲用法
+与契约，读数的<strong>装置、门槛与前提</strong>单开在 <a href="../benchmark-rig/">benchmark-rig.md</a>，
+与上面这个口径是两回事。</p>
+</blockquote>
+<h3 id="43-2026-09-22">4.3 在本库这套形状上量到的扩展与税（外部装置，2026-09-22）<a class="headerlink" href="#43-2026-09-22" title="Permanent link">&para;</a></h3>
+<p>口径：master <code>18c7d5a</code>、net 层直接驱动 <code>uvcpp_tcp_server</code>、同一会话、每臂 5 s、回环、
+<strong>客户端与服务端在同一个进程里</strong>。同一臂两轮能差 ±9%，所以<strong>只读比值、别读绝对值</strong>。</p>
+<table>
+<thead>
+<tr>
+<th>臂</th>
+<th>谁做 I/O</th>
+<th>c=8 回显/s</th>
+<th>c=64 回显/s</th>
+<th>相对 <code>l1</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>raw</code>（libuv 裸 <code>accept</code>，不转手）</td>
+<td>1 条</td>
+<td>142 123</td>
+<td>145 251</td>
+<td>1.04× / 1.16×</td>
+</tr>
+<tr>
+<td><code>inline</code>（libuv <code>uv_accept</code>，不转手）</td>
+<td>1 条</td>
+<td><strong>149 506</strong></td>
+<td>140 826</td>
+<td><strong>1.09× / 1.12×</strong></td>
+</tr>
+<tr>
+<td><code>off</code>（<strong>根本不调</strong> <code>set_loops</code>）</td>
+<td>1 条</td>
+<td>131 032</td>
+<td>—</td>
+<td>0.96×</td>
+</tr>
+<tr>
+<td><code>l1</code>（<code>set_loops(1)</code>）</td>
+<td>1 条</td>
+<td>137 064</td>
+<td>125 654</td>
+<td>1.00×</td>
+</tr>
+<tr>
+<td><code>l2</code>（<code>set_loops(2)</code>，<strong>每条都转手 + 翻转</strong>）</td>
+<td>1 条</td>
+<td><strong>97 526</strong></td>
+<td>95 518</td>
+<td><strong>0.71× / 0.76×</strong> ← 税</td>
+</tr>
+<tr>
+<td><code>l4</code>（<code>set_loops(4)</code>）</td>
+<td>3 条</td>
+<td><strong>199 334</strong></td>
+<td>205 632</td>
+<td><strong>1.45× / 1.64×</strong></td>
+</tr>
+<tr>
+<td><code>l8</code>（<code>set_loops(8)</code>）</td>
+<td>7 条</td>
+<td>203 050</td>
+<td><strong>403 383</strong></td>
+<td>1.48× / <strong>3.21×</strong></td>
+</tr>
+</tbody>
+</table>
+<p>三条读法：</p>
+<ol>
+<li><strong>税单独量出来了</strong>：<code>l2</code> 是"同样只有一条循环做 I/O，但每条连接都走转手 + 被翻成 EMULATE"
+   ⇒ 它相对 <code>l1</code> 的 <strong>0.71~0.76×</strong>（低 24~29%）落在 §4.2 那条翻转折扣的邻域，<strong>在本库这套
+   形状上直接量到</strong>，不必再靠推断（与他 libuv 层装置上的 0.735~0.764× 同值）。</li>
+<li><strong>收益压过税</strong>：<code>l4</code> 在 <code>inline</code> 之上（199–206k vs 141–150k，四个交叉比值 1.33~1.46、
+   中位 ≈1.4×）⇒ <code>l4/l1</code> 的
+   1.45~1.64× 里既有 <code>n−1</code> 条循环的扩展、也有全部连接那份翻转折扣，<strong>精确归因做不到</strong>
+   （两者同时在动），能做的是边界：<code>l4</code> 高于"没有翻转税的天花板" ⇒ 收益压过税。</li>
+<li><code>l8</code> 在 c=64 上 = <strong>3.21× <code>l1</code></strong> —— 与本库早先那对 3.29× / 3.45× 落在同一邻域，
+   但<strong>这次是自己的形状、另一台装置</strong>。上面那条"折扣不要乘进 3.29×"照旧。</li>
+</ol>
+<p><strong>边界（照他的原文）</strong>：8 条连接那几档是<strong>延迟受限</strong>的（<code>l4</code> ≈ <code>l8</code>，多出来的循环买不到东西），
+要谈扩展只能看 c=64 那列；c=64 那列里客户端与服务端<strong>同进程抢核</strong>，<strong>只可横着比</strong>（各臂同一个
+客户端），不能当"每核扩展性"读；<code>l4</code>/<code>l8</code> 的读数里<strong>包含接受者做 accept + 转手</strong>的开销。</p>
+<blockquote>
+<p><strong>★ 这批臂的标签要重读（2026-09-24）。</strong> 上面 <code>l1</code>..<code>l8</code> 量的是<strong>转手那个形状</strong>
+（<code>lN</code> = 1 条接受者 + N−1 条工作循环，每条连接都转手 + 被翻成 EMULATE）。本版 Linux
+侧 <code>set_loops(n)</code> 已改成内核分流（§4.1）⇒ <strong>转手那道税在 Linux 上不再付</strong>，这批读数
+描述的是旧形状，<strong>不能直接当新形状的基线</strong>；新形状的读数要单独重量（分流形状量不到
+内核散列的分布，判据也得跟着换，见<a href="../multiloop-design/">多循环设计</a> §6 第 4 条）。</p>
+</blockquote>
+<p><strong>同一台装置还核了这几条</strong>（都不用拍阈值）：<code>set_loops(0)</code> / <code>(65)</code> = <code>UV_EINVAL</code>，
+装过之后再调 / <code>listen()</code> 之后再调 = <code>UV_EBUSY</code> 且<strong>不改状态</strong>；逐循环条数在<strong>转手形状</strong>下
+<strong>逐格</strong>等于显式轮转（8 条连接 <code>n=4</code> ⇒ <code>loop0=0 loop1=3 loop2=3 loop3=2</code>），接受者循环上恒
+0 条 —— <strong>这两条在分流形状下都不成立</strong>（0 号自己也收、分布由内核哈希定），那边只保证
+"逐格之和 == 总数"；线程数
+<code>set_loops(4)</code> 后 7 → 10、<code>set_loops(8)</code> 后 7 → 14，而 <strong><code>listen()</code> 之后不变</strong> ⇒ §4.1
+"工作线程是在 <code>set_loops()</code> 里起的"这一句有读数。</p>
+<h3 id="44-set_loop_start_hook">4.4 在每条工作循环上跑一次：<code>set_loop_start_hook()</code><a class="headerlink" href="#44-set_loop_start_hook" title="Permanent link">&para;</a></h3>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1">// doc-snippet: fragment — 接口签名摘录（同 §4 开头那条：凑成完整 TU 要造假的类）。</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="kt">void</span><span class="w"> </span><span class="nf">set_loop_start_hook</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">function</span><span class="o">&lt;</span><span class="kt">void</span><span class="p">(</span><span class="kt">int</span><span class="p">,</span><span class="w"> </span><span class="n">uvcpp_loop</span><span class="o">*</span><span class="p">)</span><span class="o">&gt;</span><span class="w"> </span><span class="n">fn</span><span class="p">);</span>
+</span></code></pre></div>
+<p><strong>给每条工作循环装一个"就绪"钩子</strong>，参数是循环号与那条循环。用途只有一个：属主要在
+<strong>每条</strong>循环上建那些<strong>只能建在循环线程上</strong>的句柄（<code>uv_async</code>、<code>uv_timer</code>），并且要保证
+在<strong>任何连接落上来之前</strong>建好 —— 而工作线程是在 <code>set_loops()</code> 里起的，那是唯一插得进去
+的地方。</p>
+<ul>
+<li><strong>只对 1..n−1 号调</strong>。0 号是接受者（<code>get_loop()</code> 那条），由调用方自己的线程初始化，
+  没有"就绪"可言 —— 调用方本来就掌握时机。</li>
+<li><strong>时序保证</strong>：钩子跑在 worker 放行 <code>start()</code> 之前 ⇒ <strong><code>set_loops()</code> 返回时全部已经
+  跑完</strong>。所以"先 <code>set_loops()</code> 再 <code>listen()</code>"这个既有顺序本身就保证了"连接到达时钩子
+  已经跑过"，不需要另外同步。</li>
+<li><strong>必须在 <code>set_loops()</code> 之前设</strong>。装晚了不生效 —— 它会往 stderr 说一句（不静默），
+  但<strong>不会</strong>返回错误码，所以别把它当可查的失败路径。</li>
+<li><code>n == 1</code>（或不调）时它<strong>一次都不被调用</strong>，也不产生任何开销：没有工作线程可挂。</li>
+</ul>
+<h3 id="45-set_loop_exit_hook-rollback_loops">4.5 收尾那两件事：<code>set_loop_exit_hook()</code> 与 <code>rollback_loops()</code><a class="headerlink" href="#45-set_loop_exit_hook-rollback_loops" title="Permanent link">&para;</a></h3>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="c1">// doc-snippet: fragment — 接口签名摘录（同上）。</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="kt">void</span><span class="w"> </span><span class="nf">set_loop_exit_hook</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">function</span><span class="o">&lt;</span><span class="kt">void</span><span class="p">(</span><span class="kt">int</span><span class="p">,</span><span class="w"> </span><span class="n">uvcpp_loop</span><span class="o">*</span><span class="p">)</span><span class="o">&gt;</span><span class="w"> </span><span class="n">fn</span><span class="p">);</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="kt">int</span><span class="w">  </span><span class="nf">rollback_loops</span><span class="p">();</span><span class="w">                 </span><span class="c1">// 0 = 收干净了；UV_EBUSY = 已经 listen() 过</span>
+</span></code></pre></div>
+<p><code>set_loop_exit_hook()</code> 是 §4.4 那个钩子的<strong>对称面</strong>：每条工作循环的线程在自己的
+<code>uv_run</code> 返回之后调一次，参数同样是循环号与那条循环。<strong>必须有它，理由不是"对称好看"</strong> ——
+属主在 §4.4 钩子里建的那些句柄（<code>uv_async</code>、<code>uv_timer</code>）如果没人收，
+<code>uv_loop_close()</code> 会撞上 <code>UV_EBUSY</code>，而本库在那种情况下<strong>把整块循环内存记成泄漏</strong>
+（<code>src/net/uvcpp_loop_worker.cpp</code> 里那段注释记的就是这一族）。所以属主<strong>必须</strong>在这个
+钩子里把建在那条循环上的句柄关掉。</p>
+<ul>
+<li><strong>只对 1..n−1 号调</strong>；0 号那条是调用方自己的循环，收尾也归调用方。</li>
+<li><strong>顺序</strong>：先本库自己的清场（<code>close_clients_of_loop()</code>），再是你的钩子，最后才
+  <code>uv_loop_close()</code>。⇒ 钩子跑的时候<strong>循环还活着、内存还没释放</strong>，可以安全 <code>uv_close()</code>。</li>
+<li><strong>钩子里只关句柄</strong>：别停循环、别 <code>post()</code>、别阻塞（那是循环自己的线程，堵住它
+  就再也退不出来了）。</li>
+<li><strong>必须在 <code>set_loops()</code> 之前设</strong>，装晚了只打一条 stderr（同 §4.4，不静默、也没有返回码）。</li>
+<li><code>n == 1</code> 时同样一次都不调。</li>
+</ul>
+<p><code>rollback_loops()</code> 是<strong>给 <code>listen()</code> 失败那条路用的</strong>：<code>set_loops()</code> 一返回就把
+n−1 条工作线程起好了（见 §4），而接着的 <code>bind()</code> / <code>listen()</code> 还会失败 —— 失败时调它，
+把那几条循环连内存一起收掉。<strong>带门、只属于 <code>listen()</code> 之前那段窗口</strong>：<code>listen()</code> 已经
+成功过就返 <code>UV_EBUSY</code>（那时工作循环可能已经持有连接，该走 <code>stop()</code> / 析构，不能把循环
+从底下抽掉）。没有工作循环时它是空操作，所以"<code>set_loops()</code> 自己失败时已经收过一次"
+那条路再调一遍无害 —— 属主可以把失败路径写成一条。</p>
+<blockquote>
+<p><strong>属主要在 <code>set_loop_exit_hook()</code> 里收句柄，<code>rollback_loops()</code> 只负责停循环。</strong>
+这两件事分开是刻意的：本库不认识属主的句柄，硬关一遍只能靠 <code>uv_walk()</code>，那会把属主
+的包装对象一起请走（UAF）。</p>
+</blockquote>
+<hr />
+<h2 id="5">5. 读的三条路<a class="headerlink" href="#5" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>入口</th>
+<th>在哪</th>
+<th>回调</th>
+<th>给你什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>read_start(cb)</code></td>
+<td>客户端 <code>:432</code></td>
+<td><code>void(uvcpp_buf*)</code></td>
+<td>裸数据，<strong>分不出对端关闭</strong></td>
+</tr>
+<tr>
+<td><code>read_start(nullptr)</code></td>
+<td>客户端</td>
+<td>——</td>
+<td>只为打开内部接收缓存给 <code>read_wait()</code> 用</td>
+</tr>
+<tr>
+<td><code>read_start_events(cb)</code></td>
+<td>客户端 <code>:446</code></td>
+<td><code>void(uvcpp_tcp_client&amp;, const net_read_result&amp;)</code></td>
+<td><strong>带语义的事件</strong></td>
+</tr>
+<tr>
+<td><code>set_read_callback(cb)</code></td>
+<td>服务端 <code>:265</code></td>
+<td>同上</td>
+<td>一份回调覆盖所有连接</td>
+</tr>
+</tbody>
+</table>
+<p><strong><code>read_start</code> 与 <code>read_start_events</code> 互斥。</strong> 用过其中一个再用另一个，拿到
+<code>UV_EALREADY</code>。挡在前面的理由写在实现里（<code>src/net/uvcpp_tcp_client.cpp:3417-3425</code>）：
+两条路共用同一个底层 stream，同时注册的话底层 <code>read_start</code> 会把先注册的那个
+<strong>静默覆盖</strong>掉——用户以为两个回调都在收数据，实际只有一个。</p>
+<p>错误码要说清，因为三种错法给的东西不一样：</p>
+<table>
+<thead>
+<tr>
+<th>调用</th>
+<th>情况</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>read_start(cb)</code>，cb 非空</td>
+<td>已有异步读</td>
+<td>返回 <code>UV_EALREADY</code></td>
+</tr>
+<tr>
+<td><code>read_start(nullptr)</code></td>
+<td>已有异步读</td>
+<td><strong>抛 <code>std::runtime_error</code></strong></td>
+</tr>
+<tr>
+<td><code>read_wait(...)</code></td>
+<td>已有异步读</td>
+<td><strong>抛 <code>std::runtime_error</code></strong></td>
+</tr>
+<tr>
+<td><code>read_start_events(nullptr)</code></td>
+<td>任何时候</td>
+<td>返回 <code>UV_EINVAL</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>在服务端上不要自己再注册读。</strong> 设了 <code>set_read_callback</code> 之后，每个新连接由框架自动
+<code>read_start_events()</code>；你在 <code>listen</code> 的回调里再 <code>read_start()</code> 会拿到 <code>UV_EALREADY</code>
+（<code>src/net/uvcpp_tcp_server.h:570-572</code>）。反过来说，<strong>设它之前</strong>在连接回调里注册的读
+优先级更高，会被保留。</p>
+<hr />
+<h2 id="6-net_read_result">6. net_read_result 的事件契约<a class="headerlink" href="#6-net_read_result" title="Permanent link">&para;</a></h2>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="c1">// doc-snippet: fragment — 结构体定义摘录（这里省掉了默认构造函数和两个判据，正文</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="c1">// 紧接着就讲它们）。本页要的是成员语义一眼可见，不是能编的最小定义。</span>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="k">struct</span><span class="w"> </span><span class="nc">UVCPP_API</span><span class="w"> </span><span class="n">net_read_result</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">  </span><span class="n">net_read_event</span><span class="w"> </span><span class="n">event</span><span class="p">;</span>
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w">    </span><span class="n">data</span><span class="p">;</span><span class="w">   </span><span class="c1">// DATA 时有效，其余是 nullptr</span>
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">  </span><span class="kt">size_t</span><span class="w">         </span><span class="n">size</span><span class="p">;</span><span class="w">   </span><span class="c1">// DATA 时的字节数（二进制安全，可能含 NUL）</span>
+</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">  </span><span class="kt">int</span><span class="w">            </span><span class="n">error</span><span class="p">;</span><span class="w">  </span><span class="c1">// READ_ERROR 时的 libuv 错误码（负值）</span>
+</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a>
+</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">is_data</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span><span class="w">  </span><span class="c1">// event == DATA</span>
+</span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">is_end</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span><span class="w">   </span><span class="c1">// event != DATA</span>
+</span><span id="__span-6-11"><a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="p">};</span>
+</span></code></pre></div>
+<p>只有 <code>is_data()</code> 和 <code>is_end()</code> 两个判据，<strong>没有</strong> <code>is_error()</code> / <code>is_peer_closed()</code>，
+那两种要比 <code>event</code>：</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdio&gt;</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;net/uvcpp_net_read.h&gt;</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;net/uvcpp_tcp_client.h&gt;</span>
+</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>
+</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="kt">void</span><span class="w"> </span><span class="nf">doc_dispatch</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_tcp_client</span><span class="o">&amp;</span><span class="w"> </span><span class="n">client</span><span class="p">,</span>
+</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="w">                  </span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">net_read_result</span><span class="o">&amp;</span><span class="w"> </span><span class="n">r</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="w">  </span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="n">client</span><span class="p">;</span>
+</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">r</span><span class="p">.</span><span class="n">is_data</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-7-10"><a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">fwrite</span><span class="p">(</span><span class="n">r</span><span class="p">.</span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="n">size</span><span class="p">,</span><span class="w"> </span><span class="n">stdout</span><span class="p">);</span>
+</span><span id="__span-7-11"><a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a><span class="w">  </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">r</span><span class="p">.</span><span class="n">event</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">net_read_event</span><span class="o">::</span><span class="n">PEER_CLOSED</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-7-12"><a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a><span class="w">    </span><span class="c1">// 对端发了干净的 FIN —— 这是一次正常收尾，不是错误</span>
+</span><span id="__span-7-13"><a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a><span class="w">  </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-7-14"><a id="__codelineno-7-14" name="__codelineno-7-14" href="#__codelineno-7-14"></a><span class="w">    </span><span class="c1">// READ_ERROR：错在 r.error 里</span>
+</span><span id="__span-7-15"><a id="__codelineno-7-15" name="__codelineno-7-15" href="#__codelineno-7-15"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"read error: %d</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="n">error</span><span class="p">);</span>
+</span><span id="__span-7-16"><a id="__codelineno-7-16" name="__codelineno-7-16" href="#__codelineno-7-16"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-7-17"><a id="__codelineno-7-17" name="__codelineno-7-17" href="#__codelineno-7-17"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>三条必须知道的：</p>
+<ul>
+<li><strong><code>data</code> 只在本次回调期间有效</strong>（<code>src/net/uvcpp_net_read.h:64-66</code>）：缓冲区回调返回后
+  就被复用/释放。要留着就自己拷走。</li>
+<li><strong>回调跑在事件循环线程上</strong>（<code>:122</code>）。别在里面做重活，用 <code>uvcpp_work</code>。</li>
+<li><strong>枚举名故意不叫 <code>ERROR</code> / <code>EOF</code></strong>（<code>:49-51</code>）：<code>&lt;windows.h&gt;</code>（经 <code>&lt;uv.h&gt;</code>）会
+  <code>#define ERROR 0</code>，<code>EOF</code> 是 <code>&lt;cstdio&gt;</code> 的宏。所以是 <code>READ_ERROR</code> / <code>PEER_CLOSED</code>。</li>
+</ul>
+<p>收到 <code>PEER_CLOSED</code> / <code>READ_ERROR</code> 之后<strong>这个回调不会再被调用</strong>，框架随后的收尾
+（关闭回调）照常发生，所以<strong>不要在回调里做释放</strong>（<code>src/net/uvcpp_tcp_client.h:667-668</code>）。</p>
+<hr />
+<h2 id="7">7. 连接归谁管<a class="headerlink" href="#7" title="Permanent link">&para;</a></h2>
+<p><strong>默认服务端全包</strong>：每条新连接被登记、并配一个关闭管理器，连接关闭时把它从服务端
+摘除并 <code>delete</code>。这件事<strong>无条件发生</strong>——你自己 <code>set_on_close()</code> 的那个槽位纯观察，
+取消不了它（<code>src/net/uvcpp_tcp_server.h:55-58</code>）。</p>
+<p>所以：</p>
+<ul>
+<li><strong>不要在关闭回调里 <code>delete</code> 客户端</strong>，除非你已经用 <code>take_client()</code> 把所有权取走。
+  删一个仍归框架管的客户端会让框架随后二次释放（<code>src/net/uvcpp_tcp_client.h:748-750</code>）。</li>
+<li>想自己管，用 <code>take_client()</code> 取走、<code>return_client()</code> 交回。两个都<strong>必须在 loop
+  线程调用</strong>；交回之后<strong>不要再持有那个指针</strong>。</li>
+<li>关掉一条连接之后也别再留指针：框架可能在完成回调里把它删掉。</li>
+</ul>
+<p><strong>"对端断开了"这件事只有读得见。</strong> <code>nread &lt; 0</code> 那条分支是唯一能发现它的地方
+（<code>src/net/uvcpp_tcp_server.h:59-65</code>）——不读的连接，即使设了 <code>set_on_close()</code> 也
+<strong>永远不会被触发</strong>，而且这条连接不会被释放，等于每条一个静默泄漏。只想知道死活、
+不要数据的话，就用 <code>read_start_events()</code> 注册一个忽略数据的回调
+（<code>src/net/uvcpp_tcp_client.h:736-740</code>）。</p>
+<p>服务端有个 <code>set_auto_read</code>（默认 <strong>true</strong>）。关掉它只在"你要完全接管读路径、并且
+自己负责发现断开"时有意义；关掉又没设回调时，服务端会给每条连接往 stderr 打一行警告
+（<code>src/net/uvcpp_tcp_server.cpp:994-1001</code>）。</p>
+<hr />
+<h2 id="8">8. 写<a class="headerlink" href="#8" title="Permanent link">&para;</a></h2>
+<p>客户端的全部写入口（<code>net/uvcpp_tcp_client.h</code>）：</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="c1">// doc-snippet: fragment — 重载清单，不是完整翻译单元。这一节的要点就是七个重载</span>
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="c1">// 并排对比默认值的有无，包成函数体反而看不出来。</span>
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="kt">int</span><span class="w"> </span><span class="nf">write</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">len</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">function</span><span class="o">&lt;</span><span class="kt">void</span><span class="p">(</span><span class="kt">int</span><span class="p">)</span><span class="o">&gt;</span><span class="w"> </span><span class="n">cb</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">);</span>
+</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="kt">int</span><span class="w"> </span><span class="nf">write</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp_buf</span><span class="o">&amp;</span><span class="w"> </span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">function</span><span class="o">&lt;</span><span class="kt">void</span><span class="p">(</span><span class="kt">int</span><span class="p">)</span><span class="o">&gt;</span><span class="w"> </span><span class="n">cb</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">);</span>
+</span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="kt">int</span><span class="w"> </span><span class="nf">write</span><span class="p">(</span><span class="n">uvcpp_buf</span><span class="o">*</span><span class="w"> </span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">function</span><span class="o">&lt;</span><span class="kt">void</span><span class="p">(</span><span class="kt">int</span><span class="p">)</span><span class="o">&gt;</span><span class="w"> </span><span class="n">cb</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">);</span>
+</span><span id="__span-8-6"><a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="kt">int</span><span class="w"> </span><span class="nf">write</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">head</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">head_len</span><span class="p">,</span><span class="w"> </span><span class="n">uvcpp_buf</span><span class="o">*</span><span class="w"> </span><span class="n">body</span><span class="p">,</span>
+</span><span id="__span-8-7"><a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="w">          </span><span class="n">std</span><span class="o">::</span><span class="n">function</span><span class="o">&lt;</span><span class="kt">void</span><span class="p">(</span><span class="kt">int</span><span class="p">)</span><span class="o">&gt;</span><span class="w"> </span><span class="n">cb</span><span class="p">);</span><span class="w">          </span><span class="c1">// 这一条 cb 没有默认值</span>
+</span><span id="__span-8-8"><a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a>
+</span><span id="__span-8-9"><a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a><span class="kt">int</span><span class="w"> </span><span class="nf">write_wait</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">len</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">timeout_ms</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">30000</span><span class="p">);</span>
+</span><span id="__span-8-10"><a id="__codelineno-8-10" name="__codelineno-8-10" href="#__codelineno-8-10"></a><span class="kt">int</span><span class="w"> </span><span class="nf">write_wait</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp_buf</span><span class="o">&amp;</span><span class="w"> </span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">timeout_ms</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">30000</span><span class="p">);</span>
+</span><span id="__span-8-11"><a id="__codelineno-8-11" name="__codelineno-8-11" href="#__codelineno-8-11"></a><span class="kt">int</span><span class="w"> </span><span class="nf">write_wait</span><span class="p">(</span><span class="n">uvcpp_buf</span><span class="o">*</span><span class="w"> </span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">timeout_ms</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">30000</span><span class="p">);</span>
+</span></code></pre></div>
+<p><strong>缓冲区的所有权按重载分三类</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>重载</th>
+<th>所有权</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>const uvcpp_buf&amp;</code></td>
+<td><strong>自动拷贝</strong>，调用方保留，原 buf 不变（<code>:344-348</code>）</td>
+</tr>
+<tr>
+<td><code>uvcpp_buf*</code></td>
+<td><strong>零拷贝、转移负载</strong>：数据被移走，调用后那个 <code>uvcpp_buf</code> 是<strong>空的</strong>；对象本身仍归你（<code>:353-358</code>）</td>
+</tr>
+<tr>
+<td><code>write(head, head_len, body, cb)</code></td>
+<td><code>body</code> 被消费；<strong>两种情况下都不许在回调之前改写 <code>*body</code></strong>（<code>:383-397</code>）</td>
+</tr>
+</tbody>
+</table>
+<p>传 <code>uvcpp_buf*</code> 时别传临时量的地址，指针必须活到写回调触发（异步）或函数返回（同步）。</p>
+<hr />
+<h2 id="9">9. 同步与异步<a class="headerlink" href="#9" title="Permanent link">&para;</a></h2>
+<p><strong>同一个操作上同步与异步不能混用</strong>，混了就抛 <code>std::runtime_error</code>
+（<code>src/net/uvcpp_tcp_client.h:76-78</code>）。具体是：</p>
+<table>
+<thead>
+<tr>
+<th>情况</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>已经有异步写在飞，再调 <code>write_wait</code></td>
+<td>抛 <code>std::runtime_error</code></td>
+</tr>
+<tr>
+<td>已经有异步读，再调 <code>read_wait</code> / <code>read_start(nullptr)</code></td>
+<td>抛 <code>std::runtime_error</code></td>
+</tr>
+<tr>
+<td>已经有异步写在飞，再调异步 <code>write</code></td>
+<td>返回 <code>UV_EALREADY</code></td>
+</tr>
+<tr>
+<td>没连上就写</td>
+<td>返回 <code>UV_ENOTCONN</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>异步/同步其实是由 <code>cb</code> 是不是空决定的</strong>（<code>src/net/uvcpp_tcp_client.cpp:2411-2414</code>）：
+<code>cb</code> 非空 ⇒ 立即返回 0，完成时回调；<code>cb</code> 为空 ⇒ 退化成 <code>write_wait(data, len, 30000)</code>。</p>
+<p><strong>这就是为什么回调里必须传 cb。</strong> 事件循环回调里禁止同步等待，而三参数的
+<code>write(data, len)</code> 省略第三个参数就是 30 秒的同步写。想让"发完不管"，传一个空 lambda。</p>
+<hr />
+<h2 id="10-udp">10. UDP<a class="headerlink" href="#10-udp" title="Permanent link">&para;</a></h2>
+<p>UDP 没有"连接对象"：服务端 <code>recv_start</code> 交付数据报时带上来源。</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdio&gt;</span>
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstring&gt;</span>
+</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>
+</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;uv.h&gt;</span>
+</span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;net/uvcpp_udp_server.h&gt;</span>
+</span><span id="__span-9-6"><a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a>
+</span><span id="__span-9-7"><a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-9-8"><a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_udp_server</span><span class="w"> </span><span class="n">server</span><span class="p">;</span>
+</span><span id="__span-9-9"><a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a>
+</span><span id="__span-9-10"><a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a><span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="n">rc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="n">bind</span><span class="p">(</span><span class="s">"0.0.0.0"</span><span class="p">,</span><span class="w"> </span><span class="mi">9100</span><span class="p">);</span>
+</span><span id="__span-9-11"><a id="__codelineno-9-11" name="__codelineno-9-11" href="#__codelineno-9-11"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">rc</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-9-12"><a id="__codelineno-9-12" name="__codelineno-9-12" href="#__codelineno-9-12"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"bind: %d</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">rc</span><span class="p">);</span>
+</span><span id="__span-9-13"><a id="__codelineno-9-13" name="__codelineno-9-13" href="#__codelineno-9-13"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+</span><span id="__span-9-14"><a id="__codelineno-9-14" name="__codelineno-9-14" href="#__codelineno-9-14"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-9-15"><a id="__codelineno-9-15" name="__codelineno-9-15" href="#__codelineno-9-15"></a>
+</span><span id="__span-9-16"><a id="__codelineno-9-16" name="__codelineno-9-16" href="#__codelineno-9-16"></a><span class="w">  </span><span class="n">rc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="n">recv_start</span><span class="p">([](</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_buf</span><span class="o">*</span><span class="w"> </span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">ip</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">port</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-9-17"><a id="__codelineno-9-17" name="__codelineno-9-17" href="#__codelineno-9-17"></a><span class="w">    </span><span class="c1">// buf / ip / port 都只在本次回调期间有效</span>
+</span><span id="__span-9-18"><a id="__codelineno-9-18" name="__codelineno-9-18" href="#__codelineno-9-18"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">buf</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="nb">nullptr</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">buf</span><span class="o">-&gt;</span><span class="n">size</span><span class="p">()</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-9-19"><a id="__codelineno-9-19" name="__codelineno-9-19" href="#__codelineno-9-19"></a><span class="w">      </span><span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"from %s:%d, %zu bytes</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">ip</span><span class="p">,</span><span class="w"> </span><span class="n">port</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="o">-&gt;</span><span class="n">size</span><span class="p">());</span>
+</span><span id="__span-9-20"><a id="__codelineno-9-20" name="__codelineno-9-20" href="#__codelineno-9-20"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-9-21"><a id="__codelineno-9-21" name="__codelineno-9-21" href="#__codelineno-9-21"></a><span class="w">  </span><span class="p">});</span>
+</span><span id="__span-9-22"><a id="__codelineno-9-22" name="__codelineno-9-22" href="#__codelineno-9-22"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">rc</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-9-23"><a id="__codelineno-9-23" name="__codelineno-9-23" href="#__codelineno-9-23"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"recv_start: %d</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">rc</span><span class="p">);</span>
+</span><span id="__span-9-24"><a id="__codelineno-9-24" name="__codelineno-9-24" href="#__codelineno-9-24"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+</span><span id="__span-9-25"><a id="__codelineno-9-25" name="__codelineno-9-25" href="#__codelineno-9-25"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-9-26"><a id="__codelineno-9-26" name="__codelineno-9-26" href="#__codelineno-9-26"></a>
+</span><span id="__span-9-27"><a id="__codelineno-9-27" name="__codelineno-9-27" href="#__codelineno-9-27"></a><span class="w">  </span><span class="n">server</span><span class="p">.</span><span class="n">run</span><span class="p">();</span>
+</span><span id="__span-9-28"><a id="__codelineno-9-28" name="__codelineno-9-28" href="#__codelineno-9-28"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span id="__span-9-29"><a id="__codelineno-9-29" name="__codelineno-9-29" href="#__codelineno-9-29"></a><span class="p">}</span>
+</span></code></pre></div>
+<ul>
+<li><code>recv_start</code> 的回调里那个 <code>uvcpp_buf*</code> 是<strong>栈上的临时量</strong>，负载是克隆出来的，
+  底层读缓冲回调一返回就释放（<code>src/net/uvcpp_udp_server.cpp:197-221</code>）。<strong>不要留那个指针。</strong></li>
+<li><code>send(ip, port, data, len, cb = nullptr)</code> 有<strong>同一个 nullptr 陷阱</strong>：省略 <code>cb</code> 就是
+  同步发送。</li>
+<li>客户端侧另有 <code>recv_wait(out_buf, timeout_ms)</code> 和 <code>set_max_read_cache_size()</code>，
+  同步与异步同样是二选一。</li>
+<li><code>uvcpp_udp_client</code> 的 <code>send</code> / <code>send_wait</code> / <code>connect</code> 接受<strong>域名</strong>：解析走
+  <code>AF_UNSPEC</code>（A + AAAA），再按 <strong>socket 的地址族</strong>挑第一个匹配的候选 ——
+  双栈名字（<code>localhost</code> → <code>::1</code> + <code>127.0.0.1</code>）的第一个未必兼容，直接发会
+  <code>EAFNOSUPPORT</code>。未绑定的句柄取第一个（本地族由 libuv 的延迟绑定决定）。
+  异步 <code>send</code> 在事件循环上解析，<strong>不阻塞调用线程</strong>；<code>send_wait</code> 同步等解析。
+  DNS 失败返回可区分的 <code>UV_EAI_*</code>；解析成功但一个候选都不匹配 socket 的族时
+  返回 <code>UV_EAFNOSUPPORT</code>。<code>bind()</code> 只收数字地址（本地绑定不引入 DNS 依赖），
+  域名返回 <code>UV_EINVAL</code>。</li>
+</ul>
+<hr />
+<h2 id="11-tls">11. TLS 接线<a class="headerlink" href="#11-tls" title="Permanent link">&para;</a></h2>
+<p>TLS 不是这一层的功能，是<strong>挂在 <code>uvcpp_tcp_client</code> 上的过滤层</strong>——但开关在服务端这边：</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdio&gt;</span>
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>
+</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;net/uvcpp_net_read.h&gt;</span>
+</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;net/uvcpp_tcp_client.h&gt;</span>
+</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;net/uvcpp_tcp_server.h&gt;</span>
+</span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;ssl/uvcpp_ssl_context.h&gt;</span>
+</span><span id="__span-10-7"><a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a>
+</span><span id="__span-10-8"><a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-10-9"><a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_ssl_context</span><span class="w"> </span><span class="n">ssl_ctx</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">tls_mode</span><span class="o">::</span><span class="n">SERVER</span><span class="p">,</span>
+</span><span id="__span-10-10"><a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a><span class="w">                                   </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">tls_version</span><span class="o">::</span><span class="n">TLS_1_2</span><span class="p">);</span>
+</span><span id="__span-10-11"><a id="__codelineno-10-11" name="__codelineno-10-11" href="#__codelineno-10-11"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">ssl_ctx</span><span class="p">.</span><span class="n">is_ready</span><span class="p">())</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+</span><span id="__span-10-12"><a id="__codelineno-10-12" name="__codelineno-10-12" href="#__codelineno-10-12"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">ssl_ctx</span><span class="p">.</span><span class="n">generate_self_signed</span><span class="p">(</span><span class="s">"localhost"</span><span class="p">,</span><span class="w"> </span><span class="mi">2048</span><span class="p">))</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+</span><span id="__span-10-13"><a id="__codelineno-10-13" name="__codelineno-10-13" href="#__codelineno-10-13"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">ssl_ctx</span><span class="p">.</span><span class="n">check_private_key</span><span class="p">())</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+</span><span id="__span-10-14"><a id="__codelineno-10-14" name="__codelineno-10-14" href="#__codelineno-10-14"></a>
+</span><span id="__span-10-15"><a id="__codelineno-10-15" name="__codelineno-10-15" href="#__codelineno-10-15"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_tcp_server</span><span class="w"> </span><span class="n">server</span><span class="p">;</span>
+</span><span id="__span-10-16"><a id="__codelineno-10-16" name="__codelineno-10-16" href="#__codelineno-10-16"></a>
+</span><span id="__span-10-17"><a id="__codelineno-10-17" name="__codelineno-10-17" href="#__codelineno-10-17"></a><span class="w">  </span><span class="c1">// 裸指针、非拥有：ssl_ctx 必须活得比整个 server 长</span>
+</span><span id="__span-10-18"><a id="__codelineno-10-18" name="__codelineno-10-18" href="#__codelineno-10-18"></a><span class="w">  </span><span class="n">server</span><span class="p">.</span><span class="n">set_ssl_context</span><span class="p">(</span><span class="o">&amp;</span><span class="n">ssl_ctx</span><span class="p">);</span>
+</span><span id="__span-10-19"><a id="__codelineno-10-19" name="__codelineno-10-19" href="#__codelineno-10-19"></a>
+</span><span id="__span-10-20"><a id="__codelineno-10-20" name="__codelineno-10-20" href="#__codelineno-10-20"></a><span class="w">  </span><span class="n">server</span><span class="p">.</span><span class="n">set_read_callback</span><span class="p">([](</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_tcp_client</span><span class="o">&amp;</span><span class="w"> </span><span class="n">c</span><span class="p">,</span>
+</span><span id="__span-10-21"><a id="__codelineno-10-21" name="__codelineno-10-21" href="#__codelineno-10-21"></a><span class="w">                              </span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">net_read_result</span><span class="o">&amp;</span><span class="w"> </span><span class="n">r</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-10-22"><a id="__codelineno-10-22" name="__codelineno-10-22" href="#__codelineno-10-22"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">r</span><span class="p">.</span><span class="n">is_data</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-10-23"><a id="__codelineno-10-23" name="__codelineno-10-23" href="#__codelineno-10-23"></a><span class="w">      </span><span class="n">c</span><span class="p">.</span><span class="n">write</span><span class="p">(</span><span class="n">r</span><span class="p">.</span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="n">size</span><span class="p">,</span><span class="w"> </span><span class="p">[](</span><span class="kt">int</span><span class="p">)</span><span class="w"> </span><span class="p">{});</span><span class="w">   </span><span class="c1">// 收到的是明文</span>
+</span><span id="__span-10-24"><a id="__codelineno-10-24" name="__codelineno-10-24" href="#__codelineno-10-24"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-10-25"><a id="__codelineno-10-25" name="__codelineno-10-25" href="#__codelineno-10-25"></a><span class="w">  </span><span class="p">});</span>
+</span><span id="__span-10-26"><a id="__codelineno-10-26" name="__codelineno-10-26" href="#__codelineno-10-26"></a>
+</span><span id="__span-10-27"><a id="__codelineno-10-27" name="__codelineno-10-27" href="#__codelineno-10-27"></a><span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="n">rc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="n">bind</span><span class="p">(</span><span class="s">"127.0.0.1"</span><span class="p">,</span><span class="w"> </span><span class="mi">8443</span><span class="p">);</span>
+</span><span id="__span-10-28"><a id="__codelineno-10-28" name="__codelineno-10-28" href="#__codelineno-10-28"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">rc</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+</span><span id="__span-10-29"><a id="__codelineno-10-29" name="__codelineno-10-29" href="#__codelineno-10-29"></a><span class="w">  </span><span class="n">rc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="n">listen</span><span class="p">([](</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_tcp_client</span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="p">{},</span><span class="w"> </span><span class="mi">128</span><span class="p">);</span>
+</span><span id="__span-10-30"><a id="__codelineno-10-30" name="__codelineno-10-30" href="#__codelineno-10-30"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">rc</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+</span><span id="__span-10-31"><a id="__codelineno-10-31" name="__codelineno-10-31" href="#__codelineno-10-31"></a>
+</span><span id="__span-10-32"><a id="__codelineno-10-32" name="__codelineno-10-32" href="#__codelineno-10-32"></a><span class="w">  </span><span class="n">server</span><span class="p">.</span><span class="n">run</span><span class="p">();</span>
+</span><span id="__span-10-33"><a id="__codelineno-10-33" name="__codelineno-10-33" href="#__codelineno-10-33"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span id="__span-10-34"><a id="__codelineno-10-34" name="__codelineno-10-34" href="#__codelineno-10-34"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>装上之后<strong>对外说的仍然是明文</strong>：<code>write()</code> 收明文、读回调交明文，密文只在内部与
+socket 之间流动（<code>src/net/uvcpp_tcp_client.h:193-205</code>）。所以 <code>web/</code> 那层一行都不用改。</p>
+<p>三个例外：</p>
+<ul>
+<li><strong><code>uvcpp_buf*</code> 的零拷贝在 TLS 上不成立</strong>——加密要求明文过 <code>SSL_write</code>，它会拷一份，
+  所以调用之后那个 <code>uvcpp_buf</code> <strong>仍然是满的</strong>，数据仍归它（<code>src/net/uvcpp_tcp_client.h:536-539</code>）。</li>
+<li><strong>握手完成前 <code>write()</code> 必然失败</strong>，返回 <code>UV_ENOTCONN</code>。</li>
+<li><strong>握手失败的连接根本不会被交出来</strong>：<code>on_connection</code> 一次都不调，只记在
+  <code>last_error_code_</code> 里（<code>src/net/uvcpp_tcp_server.h:693-701</code>）。所以明文直连 TLS 端口时，
+  上层"没被通知过"这条连接——这是有意的。</li>
+</ul>
+<p>握手期连接不在任何上层登记表里，所以另有 <code>set_tls_handshake_timeout_ms()</code>
+（默认 10000，<code>0</code> = 不设）防"喂 ClientHello 拖死"。</p>
+<p>细节（证书怎么装、校验模式、ALPN）见 <a href="../ssl-guide/">TLS 与证书指南</a>。</p>
+<hr />
+<h2 id="12">12. 错误处理<a class="headerlink" href="#12" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong><code>int</code> 返回：0 成功，失败是 libuv 的负错误码</strong>（<code>src/net/uvcpp_tcp_server.h:168</code>）。
+  最后一个是粘性的，<code>get_last_error()</code> 拿。</li>
+<li>失败同时会置状态位（<code>TCP_SERVER_ERROR</code> / <code>TCP_CLIENT_ERROR</code>），<code>has_status()</code> 查。</li>
+<li><strong>同步/异步混用是抛异常</strong>，不是错误码——见 §9。这是本模块唯一会抛的地方。</li>
+<li><code>take_client()</code> 返回 <code>nullptr</code> 表示<strong>所有权没变</strong>（不是"出错了"）。</li>
+</ul>
+<hr />
+<h2 id="13">13. 典型坑<a class="headerlink" href="#13" title="Permanent link">&para;</a></h2>
+<p><strong><code>write(data, len)</code> 省掉第三个参数 = 同步写 30 秒。</strong> 回调里这么写就是阻塞事件循环。
+要"发完不管"就传一个空的 lambda 当第三个参数（正文里写不出那串字面量：反引号里的
+<code>[]</code> 紧跟 <code>(</code> 会被文档门禁当成一条 markdown 链接）。</p>
+<p><strong>在 <code>set_read_callback</code> 之后又在连接回调里 <code>read_start()</code></strong> ⇒ <code>UV_EALREADY</code>。</p>
+<p><strong>不读的连接发现不了对端断开</strong>，也不会被释放——一条静默的每连接泄漏。见 §7。</p>
+<p><strong>在关闭回调里 <code>delete</code> 服务端管理的客户端</strong> ⇒ 二次释放。</p>
+<p><strong><code>set_read_callback</code> 在 <code>listen()</code> 之后调不报错</strong>，只是对已有连接无效。</p>
+<p><strong><code>net_read_result::data</code> 出了回调就没了</strong>，别存那个指针。</p>
+<p><strong>服务端示例里的 <code>uvcpp_buf*</code> 回调</strong>（UDP）拿到的是栈上临时量，同样别存。</p>
+<hr />
+<h2 id="14">14. 没做的（如实列出）<a class="headerlink" href="#14" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>没有 Happy Eyeballs（RFC 8305）</strong>：多地址是按 <code>getaddrinfo</code> 顺序<strong>串行</strong>
+  尝试，不是 250 ms 的并行竞赛。一个黑洞地址会占满它那一段 connect 时间，
+  而不是被更快的地址抢先。</li>
+<li><strong>没有 <code>on_connection</code> / <code>on_data</code> 这类 setter</strong>。连接回调是 <code>listen()</code> 的第一个
+  参数，数据回调是 <code>set_read_callback()</code>（服务端）或 <code>read_start*</code>（客户端）。
+  旧文档里出现过的 <code>server.on_connection(...)</code> 在这个类上<strong>不存在</strong>。</li>
+<li><strong><code>net_read_result</code> 只有两个判据</strong>（<code>is_data</code> / <code>is_end</code>），没有 <code>is_error()</code>。</li>
+<li><strong>没有内置的背压/写队列上限</strong>。异步写在飞时再写返回 <code>UV_EALREADY</code>，怎么排队是
+  使用者的事。</li>
+<li><strong>没有连接池、没有自动重连</strong>。<code>webapp</code> 的 WS 客户端有重连，这一层没有。</li>
+<li><strong>UDP 没有多播的封装</strong>——<code>uvcpp_udp</code>（<code>handle/</code>）上有，这一层没透出来。</li>
+<li><strong>TLS 的 <code>PEER_STRICT</code> 只在客户端上多做事</strong>：它会拿 <code>connect()</code> 收到的那个名字去
+  校验对端证书的主机名，<code>PEER</code> 不会（见 <a href="../ssl-guide/">TLS 与证书指南</a>）。服务端上
+  两者仍等价 —— 服务端没有可校验的名字。</li>
+<li><strong>C 面只到 TCP，且看不到 TLS 参数</strong>：这一层的 C ABI（<code>include/capi/uvcpp_c_net.h</code>）
+  给了 <code>tcp_client</code> / <code>tcp_server</code> 的精选面，<strong>没有</strong> UDP、<strong>没有</strong> DNS，也<strong>没有</strong>
+  证书/私钥/SNI 这些设置入口（只有 <code>is_tls()</code> / <code>alpn_selected()</code> 两个查询）。
+  T 到什么程度、为什么这么切，见 <a href="../capi-guide/">C ABI 指南</a> §4。</li>
+<li><strong>多循环两端都已落地</strong>：net 层 <code>uvcpp_tcp_server::set_loops()</code>（§4）与框架层
+  <code>uvcpp_web_app::set_loops(n)</code> 都有了，后者配套 <code>loop_count()</code> /
+  <code>connection_count_at(int)</code>；注意 <code>connections()</code> 只返回<strong>本循环</strong>那一份。
+  <strong>UDP 那一侧也落地了，但形状不同</strong>（<code>1.6.6-dev</code>）：<code>uvcpp_quic_server::set_reuseport()</code>
+  用的是<strong>每端点一个 socket + <code>UV_UDP_REUSEPORT</code></strong>，由内核按 4 元组哈希分流，
+  没有转手那一套；平台给不出分流语义时回落单端点（<code>is_reuseport()</code> 如实报），
+  见<a href="../multiloop-design/">多循环设计</a> §9。<strong>客户端那一侧仍然没有多循环。</strong></li>
+</ul>
+<hr />
+<p>相关文档：<a href="../lowlevel-guide/">低层指南</a>、<a href="../ssl-guide/">TLS 与证书指南</a>、
+<a href="../webapp-guide/">webapp 应用框架开发者指南</a>、<a href="https://github.com/Antruly/libuvcpp/blob/master/README.zh.md">项目 README</a>。</p>
+<p>本页用到的头文件：<code>&lt;net/uvcpp_net_read.h&gt;</code>、<code>&lt;net/uvcpp_tcp_server.h&gt;</code>、
+<code>&lt;net/uvcpp_tcp_client.h&gt;</code>、<code>&lt;net/uvcpp_udp_server.h&gt;</code>、<code>&lt;ssl/uvcpp_ssl_context.h&gt;</code>。</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  回到页面顶部
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="页脚" >
+        
+          
+          <a href="../worker-process-design/" class="md-footer__link md-footer__link--prev" aria-label="上一页: 多进程设计">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                上一页
+              </span>
+              <div class="md-ellipsis">
+                多进程设计
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../socks5-guide/" class="md-footer__link md-footer__link--next" aria-label="下一页: SOCKS5">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                下一页
+              </span>
+              <div class="md-ellipsis">
+                SOCKS5
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.0"}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

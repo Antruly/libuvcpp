@@ -1,0 +1,3257 @@
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Modern C++11 wrappers for libuv — networking, HTTP, WebSocket, HTTP/2, HTTP/3, QUIC, databases and WebApp.">
+      
+      
+      
+        <link rel="canonical" href="https://antruly.github.io/libuvcpp/guide/expand-guide/">
+      
+      
+        <link rel="prev" href="../multiloop-design/">
+      
+      
+        <link rel="next" href="../worker-process-design/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/logo-black.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>内存池 - libuvcpp</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#_1" class="md-skip">
+          跳转至
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href=".." title="libuvcpp" class="md-header__button md-logo" aria-label="libuvcpp" data-md-component="logo">
+      
+  <img src="../assets/logo-black.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            libuvcpp
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              内存池
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="搜索" placeholder="搜索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="查找">
+        
+        <button type="reset" class="md-search__icon md-icon" title="清空当前内容" aria-label="清空当前内容" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            正在初始化搜索引擎
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Antruly/libuvcpp" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Antruly/libuvcpp
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="标签" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  首页
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../build-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  开始使用
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../lowlevel-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  核心
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../net-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  网络
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../web-http-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Web
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../http2-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  协议
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../db-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  数据
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../api/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  API 与类型
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../testing-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  测试与运维
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="libuvcpp" class="md-nav__button md-logo" aria-label="libuvcpp" data-md-component="logo">
+      
+  <img src="../assets/logo-black.svg" alt="logo">
+
+    </a>
+    libuvcpp
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Antruly/libuvcpp" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Antruly/libuvcpp
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    首页
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+          
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../examples/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    开始使用
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    开始使用
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../build-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    构建与安装
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    平台与特性
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    核心
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    核心
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../lowlevel-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    事件循环与 handle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../multiloop-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    多循环设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    内存池
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    内存池
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        目录
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. 这一层是什么
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. 打开方式与包含
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. 三个分配器的分工
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. 最小用法
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. 块大小档位
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. 块大小档位">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        总内存上限
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. 统计读数
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. 线程本地缓存
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. 生命周期与关闭
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. 名字与行为不是一回事
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="9. 名字与行为不是一回事">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reset-reset_stats" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        reset() 与 reset_stats() 是同一个函数
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#allocate_aligned-align" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        allocate_aligned() 不按 align 对齐地址
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#push-false-super" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        push() 的 false 是承重的 —— SUPER 档就靠它
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        线程缓存的"析构自动归还"有个前提
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#memory_usage_ratio" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        memory_usage_ratio() 会无符号下溢
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        这些接口是空壳，注释里都写明了
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. 典型坑
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. 没做的（如实列出）
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../worker-process-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    多进程设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    网络
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    网络
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../net-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TCP / UDP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../socks5-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SOCKS5
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ssl-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TLS / SSL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Web
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../web-http-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../web-ws-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WebSocket
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../webapp-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web 应用框架
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../webapp-support-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web 应用支撑类型
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    协议
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    协议
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http2-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http2-status/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/2 实际状态
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quic-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    QUIC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http3-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../grpc-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    gRPC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wsdl-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WSDL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../soap-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SOAP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../capi-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C ABI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    数据
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../db-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据库
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../db-driver-policy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据库驱动策略
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../orm-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ORM
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mongodb-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MongoDB
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../redis-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Redis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../json-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JSON
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../json-reflect-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JSON 反射
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../api/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API 与类型
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API 与类型
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    测试与运维
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    测试与运维
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../testing-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    测试指南
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ci-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CI 规则
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../release-process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    发布流程
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    基准
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmark-rig/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    基准靶场
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        目录
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. 这一层是什么
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. 打开方式与包含
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. 三个分配器的分工
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. 最小用法
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. 块大小档位
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. 块大小档位">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        总内存上限
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. 统计读数
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. 线程本地缓存
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. 生命周期与关闭
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. 名字与行为不是一回事
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="9. 名字与行为不是一回事">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reset-reset_stats" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        reset() 与 reset_stats() 是同一个函数
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#allocate_aligned-align" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        allocate_aligned() 不按 align 对齐地址
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#push-false-super" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        push() 的 false 是承重的 —— SUPER 档就靠它
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        线程缓存的"析构自动归还"有个前提
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#memory_usage_ratio" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        memory_usage_ratio() 会无符号下溢
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        这些接口是空壳，注释里都写明了
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. 典型坑
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. 没做的（如实列出）
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/Antruly/libuvcpp/edit/master/docs/expand-guide.md" title="编辑此页" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="_1">内存池与分配器指南<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h1>
+<p><code>src/expand/</code> 是四个<strong>互相独立</strong>的分配器，不是一个模块的四个部分：</p>
+<table>
+<thead>
+<tr>
+<th>类型</th>
+<th>头</th>
+<th>定位</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>uvcpp_memory_pool_enterprise</code></td>
+<td><code>src/expand/uvcpp_page_heap.h:163</code></td>
+<td><strong>主分配器</strong>（TCMalloc 风格，线程缓存 → 中央 span → 页）</td>
+</tr>
+<tr>
+<td><code>uvcpp_memory_pool</code></td>
+<td><code>src/expand/uvcpp_memory_pool.h:814</code></td>
+<td>另一套独立的内存池（7 档块 + MPSC 全局队列 + 线程缓存）</td>
+</tr>
+<tr>
+<td><code>uvcpp_memory_pool_span</code></td>
+<td><code>src/expand/uvcpp_memory_pool_span.h:59</code></td>
+<td>实验性 span 分配器，头注释自标 WIP</td>
+</tr>
+<tr>
+<td><code>uvcpp_page_allocator</code></td>
+<td><code>src/expand/uvcpp_page_allocator.h:27</code></td>
+<td>裸页分配（<code>mmap</code> / <code>VirtualAlloc</code>），上面几个的地基</td>
+</tr>
+</tbody>
+</table>
+<p><strong>只有第一个接进了库。</strong> 全仓 <code>uvcpp_enterprise_alloc</code> / <code>uvcpp_memory_pool_enterprise</code>
+的调用者只有 <code>src/uvcpp/uvcpp_alloc.h</code> 一处（含自身 <code>.cpp</code>），而
+<code>uvcpp_memory_pool</code> 与 <code>uvcpp_memory_pool_span</code> 在自己的文件之外<strong>零调用者</strong> ——
+它们是给使用者自己拿去的，库内没有任何东西用它们。</p>
+<ul>
+<li>打开方式：<code>-DUVCPP_BUILD_EXPAND=ON</code>（默认 <code>OFF</code>，<code>CMakeLists.txt:35</code>）</li>
+<li>包含方式：直接用时 <code>&lt;expand/uvcpp_memory_pool.h&gt;</code>；<strong>跟随全库分配策略</strong>用
+  <code>&lt;uvcpp/uvcpp_alloc.h&gt;</code>，那是唯一被库内使用的入口</li>
+<li>打开后 <code>&lt;uvcpp/uvcpp_alloc.h&gt;</code> 里所有 <code>uvcpp_alloc*</code> 都改道到
+  <code>uvcpp_enterprise_alloc</code>（<code>src/uvcpp/uvcpp_alloc.h:19-21</code>、<code>:25-87</code>）</li>
+</ul>
+<blockquote>
+<p>本指南里的签名、默认值、行为都对着当前源码核过。凡是"这一层没做"、或者
+<strong>名字与行为不是一回事</strong>的地方都明确标出来 —— 后者是这份文档里最值得看的部分。
+这一模块里"名字承诺一件事、实现做另一件事"的地方比前七个模块加起来还多。</p>
+</blockquote>
+<hr />
+<h2 id="_2">目录<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
+<ol>
+<li><a href="#1-这一层是什么">这一层是什么</a></li>
+<li><a href="#2-打开方式与包含">打开方式与包含</a></li>
+<li><a href="#3-三个分配器的分工">三个分配器的分工</a></li>
+<li><a href="#4-最小用法">最小用法</a></li>
+<li><a href="#5-块大小档位">块大小档位</a></li>
+<li><a href="#6-统计读数">统计读数</a></li>
+<li><a href="#7-线程本地缓存">线程本地缓存</a></li>
+<li><a href="#8-生命周期与关闭">生命周期与关闭</a></li>
+<li><a href="#9-名字与行为不是一回事">名字与行为不是一回事</a></li>
+<li><a href="#10-典型坑">典型坑</a></li>
+<li><a href="#11-没做的如实列出">没做的（如实列出）</a></li>
+</ol>
+<hr />
+<h2 id="1">1. 这一层是什么<a class="headerlink" href="#1" title="Permanent link">&para;</a></h2>
+<p>expand 模块对外只暴露<strong>分配</strong>这一件事，没有网络、没有回调、没有异步 —— 它是全库唯一
+一个纯粹的、同步的模块。它出现的位置在分配点：<code>uvcpp_alloc.h</code> 那几个 helper 是
+全库分配的统一门面。</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;uvcpp/uvcpp_alloc.h&gt;</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="k">struct</span><span class="w"> </span><span class="nc">doc_widget</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="n">id</span><span class="p">;</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="p">};</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="kt">void</span><span class="w"> </span><span class="nf">doc_alloc_facade</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">  </span><span class="n">doc_widget</span><span class="o">*</span><span class="w"> </span><span class="n">w</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_alloc</span><span class="o">&lt;</span><span class="n">doc_widget</span><span class="o">&gt;</span><span class="p">();</span><span class="w">   </span><span class="c1">// 已经 memset 为 0</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">  </span><span class="n">w</span><span class="o">-&gt;</span><span class="n">id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">7</span><span class="p">;</span>
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_free</span><span class="p">(</span><span class="n">w</span><span class="p">);</span>
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">  </span><span class="kt">void</span><span class="o">*</span><span class="w"> </span><span class="n">raw</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_alloc_bytes</span><span class="p">(</span><span class="mi">64</span><span class="p">);</span>
+</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_free_bytes</span><span class="p">(</span><span class="n">raw</span><span class="p">);</span>
+</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>门面一共六个名字（<code>src/uvcpp/uvcpp_alloc.h:25-87</code> 一套、<code>:89</code> 之后另一套，两套签名相同）：</p>
+<table>
+<thead>
+<tr>
+<th>名字</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>uvcpp_alloc&lt;T&gt;()</code></td>
+<td>单个对象，<strong>已清零</strong></td>
+</tr>
+<tr>
+<td><code>uvcpp_alloc_arry&lt;T&gt;(len)</code></td>
+<td>数组，<strong>已清零</strong></td>
+</tr>
+<tr>
+<td><code>uvcpp_alloc_bytes(sz)</code></td>
+<td>裸字节，<strong>已清零</strong></td>
+</tr>
+<tr>
+<td><code>uvcpp_realloc_bytes(p, old_sz, sz)</code></td>
+<td>搬迁式重分配，<strong><code>old_sz</code> 必须由调用方给准</strong></td>
+</tr>
+<tr>
+<td><code>uvcpp_free_bytes(p)</code></td>
+<td>释放（<code>nullptr</code> 安全）</td>
+</tr>
+<tr>
+<td><code>uvcpp_free&lt;T&gt;(p)</code></td>
+<td>同上，带类型的写法</td>
+</tr>
+</tbody>
+</table>
+<p><code>uvcpp_realloc_bytes</code> 的第二问不是装饰：内存池路径下<strong>旧块的真实大小无法由指针反查</strong>
+（只有调用方知道自己要过多少字节）。传大了会读越界 —— <code>src/uvcpp/uvcpp_alloc.h:56-59</code> 记着这正是
+"128KB 以上的 HTTP 响应会崩溃"的成因。传小了则静默截断已搬的数据。</p>
+<hr />
+<h2 id="2">2. 打开方式与包含<a class="headerlink" href="#2" title="Permanent link">&para;</a></h2>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build<span class="w"> </span>-DUVCPP_BUILD_EXPAND<span class="o">=</span>ON
+</span></code></pre></div>
+<p><strong>选项名和宏名不是同一个</strong>，这是这一模块第一个容易绊人的地方：</p>
+<table>
+<thead>
+<tr>
+<th>你传的</th>
+<th>代码里看到的</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-DUVCPP_BUILD_EXPAND=ON</code></td>
+<td><code>UVCPP_ENABLE_MEMORY_POOL=1</code></td>
+</tr>
+<tr>
+<td><code>-DUVCPP_BUILD_EXPAND=OFF</code>（默认）</td>
+<td><code>UVCPP_ENABLE_MEMORY_POOL=0</code></td>
+</tr>
+</tbody>
+</table>
+<p>选项到宏的映射在 <code>CMakeLists.txt:2041-2047</code> 一处完成。用预编译包时<strong>什么都不用传</strong> ——
+包里的 <code>include/uvcpp/uvcpp_config.h</code> 就是那次构建的值，自己再传一个冲突的值是硬 <code>#error</code>。</p>
+<p>关掉时 <code>src/expand/</code> 整目录被 <code>list(FILTER ... EXCLUDE REGEX "src/expand/")</code> 排除
+（<code>CMakeLists.txt:2466-2475</code>）。于是"关掉之后包含它"的表现取决于<strong>你的头是怎么来的</strong>
+—— 而能不能编过，只由"那个头在不在你的 include 路径里"决定：</p>
+<table>
+<thead>
+<tr>
+<th>你怎么构建</th>
+<th><code>#include &lt;expand/uvcpp_memory_pool.h&gt;</code> 的结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>源码树自己构建（没开开关）</td>
+<td><strong>编得过，链接失败</strong> —— 头还在 <code>src/expand/</code> 下，且四个头里<strong>没有任何一个用宏守卫自己</strong>（唯一提到这个宏的地方是 <code>src/expand/uvcpp_page_heap.h:8</code> 的一句注释），没有 <code>#error</code> 兜底；但符号一个都没编进库</td>
+</tr>
+<tr>
+<td>用<strong>官方预编译包</strong></td>
+<td><strong>什么都不用传，直接用</strong> —— 六条发布腿的十处 configure 都传 <code>-DUVCPP_BUILD_EXPAND=ON</code>（<code>release.yml</code> 里十处都有），包里那个 <code>uvcpp_config.h</code> 的 <code>UVCPP_ENABLE_MEMORY_POOL</code> 是 <strong>1</strong>，<code>include/expand/</code> 那四个头也在。上面那句"用预编译包什么都不用传"在这里是<strong>字面意思</strong></td>
+</tr>
+<tr>
+<td>自己 <code>cmake --install</code> 到一个前缀（没开开关）</td>
+<td><strong>编译期就报找不到头</strong> —— 这条路按开关装头（<code>CMakeLists.txt:3756-3759</code>），<code>include/expand/</code> 不会被装出去</td>
+</tr>
+<tr>
+<td>自己跑 <code>package_release.py</code> 打的包（没开开关）</td>
+<td>与第一行同 —— <strong>编得过、链接失败</strong>。它拷头是按 <code>MODULES</code> 逐个目录拷的（<code>tests/tools/package_release.py</code>），<strong>不看这个开关</strong>，所以 <code>include/expand/</code> 照样在包里；但包里那个宏是 0、库里也没有那些符号</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>别把第三、四行记成一回事</strong>：<code>cmake --install</code> 与 <code>package_release.py</code> 是两套独立的
+布局实现（后者刻意不走前者，理由在它文件头），"头在不在包里"这件事两边<strong>可以不一致</strong>。
+官方发布包走的是第四行那条路，而它把开关开着，所以两种不一致在这里都看不见。</p>
+</blockquote>
+<p>链接失败那一路报的是 <code>undefined reference to uvcpp::uvcpp_memory_pool::allocate(unsigned long long)</code>，
+看上去像"某个 <code>.cpp</code> 忘了加进构建"，实际是你的开关没开。对照这个模块的四个 <code>#error</code>：
+它一个都没有。</p>
+<blockquote>
+<p><code>CMakeLists.txt:32-34</code> 说生成头已经消除了宏隐患、"所以默认关这件事与那个隐患不再有关系了"。
+生成头<strong>只随预编译包发出去</strong>，所以在"拿源码树自己构建"这条路上这句话说过头了 ——
+源码树的使用者没有任何东西替他兜住"忘了开开关却包含了头"。这一处<strong>已记在案，本轮未改</strong>。</p>
+</blockquote>
+<hr />
+<h2 id="3">3. 三个分配器的分工<a class="headerlink" href="#3" title="Permanent link">&para;</a></h2>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;expand/uvcpp_page_heap.h&gt;</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="kt">void</span><span class="w"> </span><span class="nf">doc_enterprise_basic</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">  </span><span class="kt">void</span><span class="o">*</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_enterprise_alloc</span><span class="p">(</span><span class="mi">4096</span><span class="p">);</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">p</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_enterprise_free</span><span class="p">(</span><span class="n">p</span><span class="p">);</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="p">}</span>
+</span></code></pre></div>
+<p><code>uvcpp_enterprise_alloc</code> / <code>uvcpp_enterprise_free</code> 是一对自由函数
+（<code>src/expand/uvcpp_page_heap.h:337</code>、<code>src/expand/uvcpp_page_heap.h:343-343</code>），内部走 <code>uvcpp_memory_pool_enterprise::instance()</code>
+这个函数内静态单例（<code>src/expand/uvcpp_page_heap.cpp:1314-1318</code>），<strong>不需要 <code>init()</code></strong>。这是库内
+唯一在用的那套。</p>
+<p>这套池可以<strong>直接接到全局 <code>operator new</code> 上</strong>：池自己的元数据（线程缓存、span 头、
+<code>impl</code>）走的是 <code>malloc</code> 而不是全局 new，所以不存在"进池 → 要元数据 → 又回池"的递归。
+（1.2.13 之前这条会<strong>卡死</strong>而不是报错 —— 函数局部静态的初始化守卫在同一线程里重入
+不递归，症状是 CPU 0、单线程、日志空、进程还在。所以老版本上别这么接。）</p>
+<p>另一个池 <code>uvcpp_memory_pool</code> 要显式构造和 <code>init()</code>：</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;expand/uvcpp_memory_pool.h&gt;</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="kt">void</span><span class="w"> </span><span class="nf">doc_pool_basic</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">memory_pool_config</span><span class="w"> </span><span class="n">cfg</span><span class="p">;</span><span class="w">      </span><span class="c1">// 默认档位</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">  </span><span class="n">cfg</span><span class="p">.</span><span class="n">align</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">16</span><span class="p">;</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_memory_pool</span><span class="w"> </span><span class="n">pool</span><span class="p">(</span><span class="n">cfg</span><span class="p">);</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">pool</span><span class="p">.</span><span class="n">init</span><span class="p">())</span><span class="w"> </span><span class="k">return</span><span class="p">;</span><span class="w">           </span><span class="c1">// init() 先 validate()，不合法直接 false</span>
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>
+</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">  </span><span class="kt">void</span><span class="o">*</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">pool</span><span class="p">.</span><span class="n">allocate</span><span class="p">(</span><span class="mi">100</span><span class="p">);</span><span class="w">       </span><span class="c1">// 100B 落在 SMALL 档</span>
+</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">p</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="w">    </span><span class="n">pool</span><span class="p">.</span><span class="n">deallocate</span><span class="p">(</span><span class="n">p</span><span class="p">);</span><span class="w">               </span><span class="c1">// 归还进本线程的缓存，不是还给系统</span>
+</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a>
+</span><span id="__span-3-15"><a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="w">  </span><span class="n">pool</span><span class="p">.</span><span class="n">shutdown</span><span class="p">();</span>
+</span><span id="__span-3-16"><a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>实验性的第三个：</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;expand/uvcpp_memory_pool_span.h&gt;</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="kt">void</span><span class="w"> </span><span class="nf">doc_span_basic</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_memory_pool_span</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_memory_pool_span</span><span class="o">::</span><span class="n">instance</span><span class="p">();</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">  </span><span class="kt">void</span><span class="o">*</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">sp</span><span class="p">.</span><span class="n">alloc</span><span class="p">(</span><span class="mi">128</span><span class="p">);</span>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">p</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">    </span><span class="n">sp</span><span class="p">.</span><span class="n">free_mem</span><span class="p">(</span><span class="n">p</span><span class="p">);</span>
+</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">  </span><span class="n">sp</span><span class="p">.</span><span class="n">try_merge</span><span class="p">();</span><span class="w">   </span><span class="c1">// 空实现：不合并任何东西（头注释现在明说了）</span>
+</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="p">}</span>
+</span></code></pre></div>
+<p><strong><code>uvcpp_memory_pool</code> 和 <code>uvcpp_memory_pool_enterprise</code> 是两套互不相干的内存。</strong>
+它们各自向系统要内存、各自维护块表；<code>allocate</code> 和 <code>alloc</code> 落在完全不同的实现上。
+<code>uvcpp_enterprise_alloc()</code> <strong>不是</strong> <code>uvcpp_memory_pool</code> 的包装，把两边的读数放在一起
+比会得出错误结论。它们的<strong>线程缓存却是同一个</strong>（见 §7）。</p>
+<hr />
+<h2 id="4">4. 最小用法<a class="headerlink" href="#4" title="Permanent link">&para;</a></h2>
+<p>跟随全库策略（推荐）：</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;uvcpp/uvcpp_alloc.h&gt;</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="kt">void</span><span class="w"> </span><span class="nf">doc_use_facade</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">  </span><span class="c1">// 打开池时走 uvcpp_enterprise_alloc，关掉时走 std::malloc，调用点两可</span>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">  </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">buf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">char</span><span class="o">*&gt;</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_alloc_bytes</span><span class="p">(</span><span class="mi">4096</span><span class="p">));</span>
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_free_bytes</span><span class="p">(</span><span class="n">buf</span><span class="p">);</span>
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>自己管一个池，并且管到对象：</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;expand/uvcpp_memory_pool.h&gt;</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="k">struct</span><span class="w"> </span><span class="nc">doc_node</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="n">v</span><span class="p">;</span>
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">  </span><span class="k">explicit</span><span class="w"> </span><span class="n">doc_node</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">v</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="p">{}</span>
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="p">};</span>
+</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>
+</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="kt">void</span><span class="w"> </span><span class="nf">doc_pool_object</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_memory_pool</span><span class="o">&amp;</span><span class="w"> </span><span class="n">pool</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">doc_node</span><span class="p">,</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">pool_deleter</span><span class="o">&lt;</span><span class="n">doc_node</span><span class="o">&gt;</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span>
+</span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="w">      </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">make_unique_from_pool</span><span class="o">&lt;</span><span class="n">doc_node</span><span class="o">&gt;</span><span class="p">(</span><span class="n">pool</span><span class="p">,</span><span class="w"> </span><span class="mi">7</span><span class="p">);</span>
+</span><span id="__span-6-11"><a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="w">  </span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="n">n</span><span class="o">-&gt;</span><span class="n">v</span><span class="p">;</span>
+</span><span id="__span-6-12"><a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>三个工厂函数（<code>src/expand/uvcpp_memory_pool.h:1106-1144</code>）：</p>
+<table>
+<thead>
+<tr>
+<th>函数</th>
+<th>返回</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>make_from_pool&lt;T&gt;(pool, args...)</code></td>
+<td><code>T*</code></td>
+<td>裸指针，失败抛 <code>std::bad_alloc</code></td>
+</tr>
+<tr>
+<td><code>make_unique_from_pool&lt;T&gt;(pool, args...)</code></td>
+<td><code>std::unique_ptr&lt;T, pool_deleter&lt;T&gt;&gt;</code></td>
+<td>销毁时先 <code>~T()</code> 再 <code>deallocate</code></td>
+</tr>
+<tr>
+<td><code>make_shared_from_pool&lt;T&gt;(pool, args...)</code></td>
+<td><code>std::shared_ptr&lt;T&gt;</code></td>
+<td>删除器就是 <code>pool_deleter&lt;T&gt;</code>，与上一条同语义</td>
+</tr>
+</tbody>
+</table>
+<p>第一次调用某个池的分配路径时，<strong>记得先 <code>init_thread_cache()</code></strong> —— 不做的话这个线程
+归还的块不会回到池里（见 §7 与 §9）。</p>
+<hr />
+<h2 id="5">5. 块大小档位<a class="headerlink" href="#5" title="Permanent link">&para;</a></h2>
+<p>默认七档，每档一个上限（<code>src/expand/uvcpp_memory_pool.h:166-185</code>）：</p>
+<table>
+<thead>
+<tr>
+<th>档</th>
+<th>默认上限</th>
+<th>类型名</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>64 B</td>
+<td><code>MEMORY_TYPE_TINY</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td>256 B</td>
+<td><code>MEMORY_TYPE_SMALL</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td>1 KB</td>
+<td><code>MEDIUM_SMALL</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td>4 KB</td>
+<td><code>MEMORY_TYPE_MEDIUM</code></td>
+</tr>
+<tr>
+<td>5</td>
+<td>16 KB</td>
+<td><code>MEDIUM_LARGE</code></td>
+</tr>
+<tr>
+<td>6</td>
+<td>64 KB</td>
+<td><code>MEMORY_TYPE_LARGE</code></td>
+</tr>
+<tr>
+<td>7</td>
+<td>256 KB</td>
+<td><code>EXTRA_LARGE</code></td>
+</tr>
+<tr>
+<td>—</td>
+<td>以上</td>
+<td><code>MEMORY_TYPE_SUPER</code>（<strong>不缓存</strong>）</td>
+</tr>
+</tbody>
+</table>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;expand/uvcpp_memory_pool.h&gt;</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="n">uvcpp</span><span class="o">::</span><span class="n">memory_block_type</span><span class="w"> </span><span class="nf">doc_tier_of</span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">memory_pool_config</span><span class="w"> </span><span class="n">cfg</span><span class="p">;</span><span class="w">      </span><span class="c1">// 默认档位</span>
+</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">cfg</span><span class="p">.</span><span class="n">get_block_type</span><span class="p">(</span><span class="n">n</span><span class="p">);</span>
+</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="p">}</span>
+</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>
+</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="kt">size_t</span><span class="w"> </span><span class="nf">doc_capacity_of</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">memory_block_type</span><span class="w"> </span><span class="n">t</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">memory_pool_config</span><span class="w"> </span><span class="n">cfg</span><span class="p">;</span>
+</span><span id="__span-7-10"><a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">cfg</span><span class="p">.</span><span class="n">get_block_size</span><span class="p">(</span><span class="n">t</span><span class="p">);</span><span class="w">       </span><span class="c1">// SUPER 档返回 0：它不缓存</span>
+</span><span id="__span-7-11"><a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>档位边界是<strong>闭区间</strong>：<code>size &lt;= tiny_block_size</code> 才是 TINY，所以 <code>allocate(64)</code>
+落 TINY、<code>allocate(65)</code> 落 SMALL（<code>src/expand/uvcpp_memory_pool.h:230-254</code>）。</p>
+<h3 id="_3">总内存上限<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h3>
+<p><code>memory_pool_config::max_total_memory</code>（<code>src/expand/uvcpp_memory_pool.h:187-201</code>，
+默认 <code>0</code> = 无限制）限制的是<strong>池当前持有的实占字节</strong>，含每块的 <code>BLOCK_HEADER_SIZE</code>
+（32 B，<code>src/expand/uvcpp_memory_pool.h:80</code>）头部 —— 不是请求大小。从线程缓存 /
+全局池<strong>命中</strong>的复用不占额度，归还之后额度还回来，所以它挡的是池的驻留内存，
+不是分配次数。</p>
+<p>触顶时 <code>allocate()</code> 返回 <code>nullptr</code> 并计一次 <code>failed_allocations</code>，与 <code>malloc</code>
+失败同一个表现（调用方本来就要判空）；<code>allocate_aligned()</code> 走同一条路，它只是
+把 <code>size</code> 取整后转调 <code>allocate()</code>。上限为 <code>0</code> 时分配路径<strong>不碰这个计数器</strong>，
+只多一次分支判断。</p>
+<p><code>MEMORY_TYPE_SUPER</code>（&gt; 256 KB）也在这条口径里：它不进任何缓存，释放时由
+<code>push_to_global_pool()</code> 直接还给系统、并经 <code>release_bytes()</code> 把额度还回来，所以
+并发持有一个大块同样受这个上限约束。</p>
+<p>只有一处不在口径里：<strong><code>shutdown()</code> 与重新 <code>init()</code> 会把额度清零</strong>，同一个对象重新
+开局不会带着上一次的额度。</p>
+<p>用例：<code>tests/expand/memory_pool_test.cpp</code> 的 <code>test_pool_max_total_memory_enforced()</code>。</p>
+<p>每块有 <strong>32 字节固定头</strong>（<code>pool_block_header</code>，<code>BLOCK_HEADER_SIZE = 32</code>，
+<code>src/expand/uvcpp_memory_pool.h:80</code>）。小对象上这个开销要算进去 —— 分配 8 字节，实际占 96 字节
+（64 档 + 32 头）。头里塞着 <code>size</code>、<code>flags</code>（类型 + in-use）与 <code>next</code>
+（<code>src/expand/uvcpp_memory_pool.h:104-153</code>）。</p>
+<p>改档位就是改 <code>memory_pool_config</code> 的成员，构造时传进 <code>pool.init(cfg)</code>。</p>
+<hr />
+<h2 id="6">6. 统计读数<a class="headerlink" href="#6" title="Permanent link">&para;</a></h2>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;expand/uvcpp_memory_pool.h&gt;</span>
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="kt">void</span><span class="w"> </span><span class="nf">doc_pool_stats</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_memory_pool</span><span class="o">&amp;</span><span class="w"> </span><span class="n">pool</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="w">  </span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">live</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">pool</span><span class="p">.</span><span class="n">active_allocations</span><span class="p">();</span>
+</span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="w">  </span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">cached</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">pool</span><span class="p">.</span><span class="n">cached_blocks</span><span class="p">();</span>
+</span><span id="__span-8-6"><a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">leaked</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">pool</span><span class="p">.</span><span class="n">detect_leaks</span><span class="p">();</span><span class="w">            </span><span class="c1">// 就是 live &gt; 0</span>
+</span><span id="__span-8-7"><a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a>
+</span><span id="__span-8-8"><a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">memory_pool_stats</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">pool</span><span class="p">.</span><span class="n">get_stats</span><span class="p">();</span>
+</span><span id="__span-8-9"><a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a><span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">ratio</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">memory_usage_ratio</span><span class="p">();</span>
+</span><span id="__span-8-10"><a id="__codelineno-8-10" name="__codelineno-8-10" href="#__codelineno-8-10"></a><span class="w">  </span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="n">cached</span><span class="p">;</span><span class="w"> </span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="n">leaked</span><span class="p">;</span><span class="w"> </span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="n">ratio</span><span class="p">;</span>
+</span><span id="__span-8-11"><a id="__codelineno-8-11" name="__codelineno-8-11" href="#__codelineno-8-11"></a><span class="w">  </span><span class="n">pool</span><span class="p">.</span><span class="n">print_stats</span><span class="p">();</span>
+</span><span id="__span-8-12"><a id="__codelineno-8-12" name="__codelineno-8-12" href="#__codelineno-8-12"></a><span class="p">}</span>
+</span></code></pre></div>
+<p><code>memory_pool_stats</code> 一共 11 个字段（<code>src/expand/uvcpp_memory_pool.h:291-318</code>），其中
+<code>active_allocations</code>、<code>total_allocations</code>、<code>freed_bytes</code> 这些是<strong>进程级累计</strong>，
+判增量要自己前后相减。<code>detect_leaks()</code> 不是扫描器，就是
+<code>active_allocations() &gt; 0</code>（<code>src/expand/uvcpp_memory_pool.h:888-890</code>）—— 拿它当泄漏判据的前提是你先知道自己本次
+分配了几次。</p>
+<p><code>uvcpp_memory_pool_enterprise</code> 那边是另一套出参：</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;expand/uvcpp_page_heap.h&gt;</span>
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>
+</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="kt">void</span><span class="w"> </span><span class="nf">doc_enterprise_stats</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="w">  </span><span class="kt">size_t</span><span class="w"> </span><span class="n">total_allocated</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">in_use</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">free_spans</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_memory_pool_enterprise</span><span class="o">::</span><span class="n">instance</span><span class="p">().</span><span class="n">get_stats</span><span class="p">(</span>
+</span><span id="__span-9-6"><a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="w">      </span><span class="n">total_allocated</span><span class="p">,</span><span class="w"> </span><span class="n">in_use</span><span class="p">,</span><span class="w"> </span><span class="n">free_spans</span><span class="p">);</span>
+</span><span id="__span-9-7"><a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a><span class="w">  </span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="n">total_allocated</span><span class="p">;</span><span class="w"> </span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="n">in_use</span><span class="p">;</span><span class="w"> </span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="n">free_spans</span><span class="p">;</span>
+</span><span id="__span-9-8"><a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>第三个出参<strong>不叫它的名字</strong>：<code>free_spans</code> 与 <code>total_spans</code> 在建/销毁 span 时同增同减，
+两者是同一个数（<code>src/expand/uvcpp_page_heap.h:210-212</code> 自己写明了）。判"整段有没有归还"要看
+<code>total_allocated</code>。</p>
+<hr />
+<h2 id="7">7. 线程本地缓存<a class="headerlink" href="#7" title="Permanent link">&para;</a></h2>
+<p>两级缓存：<strong>线程缓存</strong>（无锁，7 条链，容量见 <code>src/expand/uvcpp_memory_pool.h:491-497</code>）→
+<strong>全局池</strong>（每个档位一个 MPSC 队列，<code>src/expand/uvcpp_memory_pool.h:1000-1006</code>）→ <strong>新建块</strong>。<code>allocate()</code> 三条路径
+依次是缓存命中、全局池、新建（<code>src/expand/uvcpp_memory_pool.h:1049-1070</code>）。</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;expand/uvcpp_memory_pool.h&gt;</span>
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>
+</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="kt">void</span><span class="w"> </span><span class="nf">doc_pool_thread_cache</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_memory_pool</span><span class="o">&amp;</span><span class="w"> </span><span class="n">pool</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="w">  </span><span class="n">pool</span><span class="p">.</span><span class="n">init_thread_cache</span><span class="p">();</span><span class="w">          </span><span class="c1">// 不调它，缓存析构时不会归还</span>
+</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="w">  </span><span class="kt">void</span><span class="o">*</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">pool</span><span class="p">.</span><span class="n">allocate</span><span class="p">(</span><span class="mi">64</span><span class="p">);</span>
+</span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="w">  </span><span class="kt">size_t</span><span class="w"> </span><span class="n">in_cache</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">pool</span><span class="p">.</span><span class="n">thread_cache_size</span><span class="p">();</span>
+</span><span id="__span-10-7"><a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="w">  </span><span class="n">pool</span><span class="p">.</span><span class="n">deallocate</span><span class="p">(</span><span class="n">p</span><span class="p">);</span>
+</span><span id="__span-10-8"><a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a><span class="w">  </span><span class="n">pool</span><span class="p">.</span><span class="n">release_thread_cache</span><span class="p">();</span><span class="w">       </span><span class="c1">// 手动把本线程缓存推回全局池</span>
+</span><span id="__span-10-9"><a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a><span class="w">  </span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="n">in_cache</span><span class="p">;</span>
+</span><span id="__span-10-10"><a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>三个公开方法都在 <code>src/expand/uvcpp_memory_pool.h:905-918</code>：<code>init_thread_cache()</code>、
+<code>release_thread_cache()</code>、<code>thread_cache_size()</code>。</p>
+<p><strong>这一节最重要的一句：线程缓存是函数内静态的</strong>
+（<code>inline static thread_local_cache &amp;get_thread_cache() { static thread_local thread_local_cache cache; return cache; }</code>，
+<code>src/expand/uvcpp_memory_pool.h:898-901</code>）—— 它是<strong>全进程一个</strong>，不是每池一个。同一个线程里
+两个池交替分配/释放，块会在同一个缓存里混起来；档位相同就<strong>看不出来</strong>，档位不同时
+<code>pop()</code> 拿到的是别的类型的块。<code>deallocate</code> 按块头里的类型（<code>src/expand/uvcpp_memory_pool.h:1081-1082</code>）走，所以
+不会崩，但"这个指针是哪个池给的"只有调用方知道。<strong>别在线程里混用两个池。</strong></p>
+<hr />
+<h2 id="8">8. 生命周期与关闭<a class="headerlink" href="#8" title="Permanent link">&para;</a></h2>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;expand/uvcpp_memory_pool.h&gt;</span>
+</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>
+</span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="kt">void</span><span class="w"> </span><span class="nf">doc_pool_lifecycle</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-11-4"><a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_memory_pool</span><span class="w"> </span><span class="n">pool</span><span class="p">;</span><span class="w">     </span><span class="c1">// 默认构造即默认配置</span>
+</span><span id="__span-11-5"><a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">pool</span><span class="p">.</span><span class="n">init</span><span class="p">())</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+</span><span id="__span-11-6"><a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a>
+</span><span id="__span-11-7"><a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="w">  </span><span class="n">pool</span><span class="p">.</span><span class="n">warmup</span><span class="p">();</span><span class="w">                     </span><span class="c1">// 预填本线程缓存</span>
+</span><span id="__span-11-8"><a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a><span class="w">  </span><span class="kt">void</span><span class="o">*</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">pool</span><span class="p">.</span><span class="n">allocate</span><span class="p">(</span><span class="mi">4096</span><span class="p">);</span>
+</span><span id="__span-11-9"><a id="__codelineno-11-9" name="__codelineno-11-9" href="#__codelineno-11-9"></a><span class="w">  </span><span class="n">pool</span><span class="p">.</span><span class="n">reset</span><span class="p">();</span><span class="w">                      </span><span class="c1">// 只清计数，不还内存</span>
+</span><span id="__span-11-10"><a id="__codelineno-11-10" name="__codelineno-11-10" href="#__codelineno-11-10"></a><span class="w">  </span><span class="n">pool</span><span class="p">.</span><span class="n">deallocate</span><span class="p">(</span><span class="n">p</span><span class="p">);</span>
+</span><span id="__span-11-11"><a id="__codelineno-11-11" name="__codelineno-11-11" href="#__codelineno-11-11"></a><span class="w">  </span><span class="n">pool</span><span class="p">.</span><span class="n">shutdown</span><span class="p">();</span>
+</span><span id="__span-11-12"><a id="__codelineno-11-12" name="__codelineno-11-12" href="#__codelineno-11-12"></a><span class="p">}</span>
+</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>方法</th>
+<th>做什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>init()</code> / <code>init(cfg)</code></td>
+<td>建 7 个全局队列、校验配置；重复调用是幂等的（<code>src/expand/uvcpp_memory_pool.cpp:622-624</code> 直接 <code>return true</code>）</td>
+</tr>
+<tr>
+<td><code>warmup()</code></td>
+<td>预填本线程缓存</td>
+</tr>
+<tr>
+<td><code>reset()</code></td>
+<td><strong>只清计数</strong>，与 <code>reset_stats()</code> 逐行相同</td>
+</tr>
+<tr>
+<td><code>shutdown()</code></td>
+<td>关队列、换出节点、调 <code>dealloc_func_</code></td>
+</tr>
+<tr>
+<td><code>is_initialized()</code></td>
+<td>读一个原子标志（<code>src/expand/uvcpp_memory_pool.h:841-843</code>）</td>
+</tr>
+</tbody>
+</table>
+<p><strong><code>reset()</code> 不还内存。</strong> 它的实现（<code>src/expand/uvcpp_memory_pool.cpp:256-273</code>）就是 15 个
+<code>.store(0)</code>，和 <code>reset_stats()</code>（<code>:275-292</code>）<strong>逐行相同</strong> —— 两个名字一个行为。
+真正归还内存的是 <code>shutdown()</code>，以及线程缓存析构那条路（需 §7 的回调设好）。</p>
+<p><strong>销毁一个池最少 7 ms。</strong> 7 个 <code>mpsc_queue</code> 每个的析构都调 <code>shutdown()</code>
+（<code>src/expand/uvcpp_memory_pool.h:349-351</code>），而 <code>shutdown()</code> 里有一句<strong>无条件</strong>的
+<code>sleep_for(1ms)</code>（<code>src/expand/uvcpp_memory_pool.h:427-427</code>）。别在热路径上反复建销池 —— 这是固定开销，不是偶发。</p>
+<hr />
+<h2 id="9">9. 名字与行为不是一回事<a class="headerlink" href="#9" title="Permanent link">&para;</a></h2>
+<p>这一节是这个模块最该读的部分。逐条都对着源码核过 —— 下面每一条都是<strong>实现真正的
+行为</strong>，头文件里也都写明了，只是都不在类型的名字上。</p>
+<h3 id="reset-reset_stats"><code>reset()</code> 与 <code>reset_stats()</code> 是同一个函数<a class="headerlink" href="#reset-reset_stats" title="Permanent link">&para;</a></h3>
+<p><code>src/expand/uvcpp_memory_pool.cpp:256-273</code> 与 <code>:275-292</code> 两段函数体<strong>逐行相同</strong>，都是把 8 个
+<code>stats_</code> 字段 + 7 个 <code>global_*_count_</code> 置 0。名字承诺 <code>reset()</code> 重置池，实际只清读数。</p>
+<h3 id="allocate_aligned-align"><code>allocate_aligned()</code> 不按 <code>align</code> 对齐地址<a class="headerlink" href="#allocate_aligned-align" title="Permanent link">&para;</a></h3>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="c1">// doc-snippet: fragment — 照着 uvcpp_memory_pool.h 抄的函数体，用来说明 align 只改了 size</span>
+</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="kr">inline</span><span class="w"> </span><span class="kt">void</span><span class="o">*</span><span class="w"> </span><span class="nf">uvcpp_memory_pool::allocate_aligned</span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">size</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">align</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">size</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+</span><span id="__span-12-4"><a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">aligned_size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">size</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">align</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="o">~</span><span class="p">(</span><span class="n">align</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+</span><span id="__span-12-5"><a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">allocate</span><span class="p">(</span><span class="n">aligned_size</span><span class="p">);</span>
+</span><span id="__span-12-6"><a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a><span class="p">}</span>
+</span></code></pre></div>
+<p><code>src/expand/uvcpp_memory_pool.h:1072-1076</code>。<code>align</code> <strong>只用来把 <code>size</code> 向上取整</strong>，返回值来自
+<code>allocate()</code>，地址是否对齐取决于块头偏移，<strong>与 <code>align</code> 无关</strong>。要真对齐得自己再
+<code>std::align</code> 一次，或者用 <code>uvcpp_page_allocator</code>（它的页天然对齐）。</p>
+<h3 id="push-false-super"><code>push()</code> 的 <code>false</code> 是承重的 —— SUPER 档就靠它<a class="headerlink" href="#push-false-super" title="Permanent link">&para;</a></h3>
+<p><code>push()</code> 的返回值只有两种含义：<code>true</code> = 本地缓存已接手，<code>false</code> = 本缓存不管这类块、
+调用方自己放全局池。判档位那几行是：</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="c1">// doc-snippet: fragment — uvcpp_memory_pool.h 里 push() 的判档摘录</span>
+</span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="n">memory_block_type</span><span class="w"> </span><span class="n">type</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">block</span><span class="o">-&gt;</span><span class="n">get_type</span><span class="p">();</span>
+</span><span id="__span-13-3"><a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="n">block</span><span class="o">-&gt;</span><span class="n">set_in_use</span><span class="p">(</span><span class="nb">false</span><span class="p">);</span>
+</span><span id="__span-13-4"><a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="n">block</span><span class="o">-&gt;</span><span class="n">next</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+</span><span id="__span-13-5"><a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>
+</span><span id="__span-13-6"><a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a><span class="kt">size_t</span><span class="w"> </span><span class="n">idx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">type</span><span class="p">);</span>
+</span><span id="__span-13-7"><a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">idx</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">7</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span><span class="w">   </span><span class="c1">// SUPER：交给 push_to_global_pool() 真正释放</span>
+</span></code></pre></div>
+<p>（<code>src/expand/uvcpp_memory_pool.h:707-712</code>）—— <code>idx &gt;= 7</code> 就是 SUPER 档（&gt;256 KiB，
+<code>MEMORY_TYPE_SUPER</code>）。它<strong>不进任何缓存</strong>，所以这里<strong>必须</strong>返回 <code>false</code>：<code>deallocate()</code>
+只在 <code>push()</code> 返回 <code>false</code> 时才走 <code>push_to_global_pool()</code>（<code>src/expand/uvcpp_memory_pool.h:1089-1092</code>），而那条路的
+<code>default:</code> 分支负责把这块 <code>uvcpp_free_bytes()</code> 掉、并经 <code>release_bytes()</code> 退额度。</p>
+<p><strong>写成 <code>true</code> 就是一个静默泄漏</strong>：调用方不再兜底，块既不还给系统、额度也不退，而
+<code>update_dealloc_stats()</code> 照常把它记成"已释放"（<code>src/expand/uvcpp_memory_pool.h:1094</code> 把
+<code>active_allocations</code> 减一、<code>freed_bytes</code> 加上这块大小、<code>total_deallocations</code> 加一，
+见 <code>src/expand/uvcpp_memory_pool.h:975-977</code>）⇒ <code>stats()</code> 与 <code>detect_leaks()</code> <strong>都显示正常</strong>。所以这条路径不能靠计数器
+守，回归用例是 <code>tests/expand/memory_pool_test.cpp</code> 的
+<code>test_pool_super_block_quota_returned()</code>。</p>
+<h3 id="_4">线程缓存的"析构自动归还"有个前提<a class="headerlink" href="#_4" title="Permanent link">&para;</a></h3>
+<p><code>thread_local_cache</code> 析构时<strong>会</strong>调 <code>release_all()</code>（<code>src/expand/uvcpp_memory_pool.h:518-519</code>），
+而它的第一句就是：</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="c1">// doc-snippet: fragment — release_all() 的首句摘录，单行</span>
+</span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">pool_ptr_</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="o">!</span><span class="n">release_func_</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+</span></code></pre></div>
+<p>（<code>src/expand/uvcpp_memory_pool.h:566-567</code>）默认构造的 <code>thread_local_cache</code> 两个成员都是
+<code>nullptr</code>（<code>src/expand/uvcpp_memory_pool.h:504-504</code>、<code>src/expand/uvcpp_memory_pool.h:508-508</code>），<strong>所以没调过 <code>init_thread_cache()</code> 就什么都不还</strong> ——
+<code>release_all()</code> 连链表头和计数都不清就直接返回了。这是个静默泄漏，不是延迟归还。
+头注释两处（<code>src/expand/uvcpp_memory_pool.h:450-453</code>、<code>src/expand/uvcpp_memory_pool.h:518-519</code>）都写明了这个前提。</p>
+<h3 id="memory_usage_ratio"><code>memory_usage_ratio()</code> 会无符号下溢<a class="headerlink" href="#memory_usage_ratio" title="Permanent link">&para;</a></h3>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="c1">// doc-snippet: fragment — memory_usage_ratio() 的函数体摘录</span>
+</span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="kt">double</span><span class="w"> </span><span class="nf">memory_usage_ratio</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-15-3"><a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">allocated_bytes</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
+</span><span id="__span-15-4"><a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="p">(</span><span class="n">allocated_bytes</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">freed_bytes</span><span class="p">)</span>
+</span><span id="__span-15-5"><a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="w">         </span><span class="o">/</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="p">(</span><span class="n">allocated_bytes</span><span class="p">);</span>
+</span><span id="__span-15-6"><a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>（<code>src/expand/uvcpp_memory_pool.h:313-317</code>）两个操作数都是 <code>uint64_t</code>。而这两个计数器<strong>口径不同</strong>：</p>
+<ul>
+<li><code>allocated_bytes</code> 只在<strong>新建块</strong>时加（<code>src/expand/uvcpp_memory_pool.cpp:361</code>、<code>:400</code> 两处）</li>
+<li><code>freed_bytes</code> 在<strong>每次</strong> <code>deallocate</code> 时加（<code>src/expand/uvcpp_memory_pool.h:974-978</code>）</li>
+</ul>
+<p>缓存命中的分配不进 <code>allocated_bytes</code>，但它的释放照样进 <code>freed_bytes</code>。自由块一多，
+<code>freed &gt; allocated</code>，<code>uint64_t</code> 减法<strong>回绕成天文数字</strong>，比值算出来是个荒谬的大数
+（或 <code>inf</code>）。这个读数是"分配了多少 / 又还了多少"的混合口径，不是使用率。</p>
+<h3 id="_5">这些接口是空壳，注释里都写明了<a class="headerlink" href="#_5" title="Permanent link">&para;</a></h3>
+<p>它们的共同点是<strong>调用不会崩、也不会做事</strong> —— 下面这些注释是准确的，可以作为依据：</p>
+<ul>
+<li><code>src/expand/uvcpp_memory_pool_span.h:3</code> 自标 <code>WIP/Experimental</code></li>
+<li><code>get_pressure_level()</code> 写明了"恒为 <code>none</code>，而这个 <code>none</code> 不表示没有压力"
+  （<code>src/expand/uvcpp_page_heap.h:227-234</code>）</li>
+<li><code>trigger_gc()</code> 写明是空操作、<code>g_span_free_list</code> 全仓没有写入点（<code>src/expand/uvcpp_page_heap.h:236-242</code>）</li>
+<li><code>set_pressure_callback()</code> 写明"存下来但永不调用"（<code>src/expand/uvcpp_page_heap.h:249-256</code>）</li>
+<li><code>enable_huge_page()</code> 写明 Windows 分支忽略这个标志（<code>src/expand/uvcpp_page_heap.h:258-266</code>）</li>
+<li><code>get_stats()</code> 的 <code>free_spans</code> 写明它与 <code>total_spans</code> 是同一个数（<code>src/expand/uvcpp_page_heap.h:210-213</code>）</li>
+</ul>
+<hr />
+<h2 id="10">10. 典型坑<a class="headerlink" href="#10" title="Permanent link">&para;</a></h2>
+<p><strong>没调 <code>init_thread_cache()</code> 就是泄漏，不是延迟归还。</strong> 见 §9。这个坑最阴的地方是
+"没调"这件事<strong>不会报错</strong> —— <code>allocate</code> / <code>deallocate</code> 一切正常，只有进程退出时那些块
+不回到池里。</p>
+<p><strong>SUPER 档释放路径上「先取 size 再 free」是承重的，写反就是 use-after-free。</strong>
+默认档位下 <code>&gt; 256 KB</code> 就走这条路（<code>extra_large_block_size</code> 默认 <code>262144</code>，
+<code>src/expand/uvcpp_memory_pool.h:185</code>）。SUPER 块不进任何缓存，释放时直接还给系统，
+而额度要到 <code>release_bytes()</code> 里退 —— 所以<strong>必须先把 <code>block-&gt;size</code> 存进局部变量，再
+<code>uvcpp_free_bytes(block)</code></strong>（<code>src/expand/uvcpp_memory_pool.cpp:513-521</code>）。池
+<code>shutdown()</code> 之后的收尾路径同理（<code>:465-477</code>）。改这三处时别顺手"化简"成
+<code>release_bytes(block-&gt;size)</code>，那是 free 之后读头部。</p>
+<p><strong>两块内存、两套释放器，混用就是堆损坏。</strong> 非 SUPER 块来自 <code>detail::aligned_alloc_wrapper()</code>，
+只能用 <code>detail::aligned_free_wrapper()</code> 还；SUPER 块来自 <code>uvcpp::uvcpp_alloc_bytes()</code>，
+只能用 <code>uvcpp_free_bytes()</code> 还。<strong>两套都不是 <code>operator new</code> / <code>operator delete</code></strong> ——
+拿 <code>::operator delete</code> 去还其中任何一个，实测是 <code>0xC0000374</code>（STATUS_HEAP_CORRUPTION）。
+要避开整个问题：把 <code>extra_large_block_size</code> 调到你的最大对象之上，代价是那一档不再缓存。</p>
+<p><strong>线程缓存是全进程共享的</strong>，所以同一个线程里混用两个池会串。见 §7。</p>
+<p><strong><code>allocate()</code> 不检查状态。</strong> <code>uvcpp_memory_pool::allocate()</code>（<code>src/expand/uvcpp_memory_pool.h:1049-1070</code>）里没有
+<code>is_initialized()</code> 这一句，也没有 <code>shutdown()</code> 之后的守卫。忘了 <code>init()</code> 不会报错，
+按默认配置照常分配；<code>shutdown()</code> 之后再分配同样不报错。<code>is_initialized()</code> 得你自己问。</p>
+<p><strong>每块 32 字节的头。</strong> 见 §5。小对象场景先算这笔账。</p>
+<p><strong>销毁一个池最少 7 ms</strong>，7 个队列各一句 <code>sleep_for(1ms)</code>。见 §8。</p>
+<p><strong><code>uvcpp_memory_pool</code> 与 <code>uvcpp_memory_pool_enterprise</code> 的读数不可比。</strong> 见 §3。</p>
+<p><strong>两个池的线程缓存是同一个。</strong> §7 说了一次，这里再说一次：它由函数内静态决定，
+不是你构造了几个池。</p>
+<hr />
+<h2 id="11">11. 没做的（如实列出）<a class="headerlink" href="#11" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>压力检测整套是保留接口。</strong> <code>get_pressure_level()</code> 恒返回 <code>none</code>，
+  <code>trigger_gc()</code> 是空函数，<code>set_pressure_callback()</code> 存下的指针永不调用。
+  三者头注释都自己标注了 <code>reserved interface</code>（<code>src/expand/uvcpp_page_heap.h:227-256</code>）——
+  <strong>别把它们当可用的旋钮</strong>。</li>
+<li><strong>大页只在 Linux 上真的试。</strong> <code>enable_huge_page(true)</code> 给 <code>mmap</code> 加 <code>MAP_HUGETLB</code>，
+  还需系统预先预留 hugetlb 页，否则 <code>mmap</code> 直接失败；Windows 分支的 <code>VirtualAlloc</code>
+  不带 <code>MEM_LARGE_PAGES</code>，这个标志被忽略。返回 <code>true</code> 只表示"标志记下了"
+  （<code>src/expand/uvcpp_page_heap.h:258-266</code>）。</li>
+<li><strong>NUMA 只有 <code>set_numa_node()</code> / <code>get_numa_node()</code> 两个存取器</strong>，没有任何分配路径
+  读它（<code>:277</code>、<code>src/expand/uvcpp_page_heap.cpp:1309-1312</code>）。</li>
+<li><strong><code>uvcpp_memory_pool_span</code> 是实验品</strong>，<code>try_merge()</code> 是空函数
+ （<code>src/expand/uvcpp_memory_pool_span.cpp:145-148</code>）。除 <code>alloc</code> / <code>free_mem</code> 之外的能力都没实现。</li>
+<li><strong><code>allocate_aligned()</code> 不做地址对齐。</strong> 见 §9。</li>
+<li><strong>没有跨池检查。</strong> 块里没有归属标记，把 A 池的指针交给 B 池的 <code>deallocate</code>
+  不会当场发现；档位不同时行为不可预期。</li>
+</ul>
+<hr />
+<p>相关文档：<a href="../lowlevel-guide/">低层指南</a>（<code>uvcpp_alloc.h</code> 所在的 <code>uvcpp/</code> 那一层）、
+<a href="../build-guide/">构建指南</a>（<code>UVCPP_BUILD_EXPAND</code> 与其余开关的全表）、
+<a href="../benchmark/">性能测试</a>（池开关对读数的影响）、
+<a href="https://github.com/Antruly/libuvcpp/blob/master/RELEASE.md">RELEASE.md</a>（默认关这件事的来龙去脉）。</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  回到页面顶部
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="页脚" >
+        
+          
+          <a href="../multiloop-design/" class="md-footer__link md-footer__link--prev" aria-label="上一页: 多循环设计">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                上一页
+              </span>
+              <div class="md-ellipsis">
+                多循环设计
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../worker-process-design/" class="md-footer__link md-footer__link--next" aria-label="下一页: 多进程设计">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                下一页
+              </span>
+              <div class="md-ellipsis">
+                多进程设计
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.0"}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

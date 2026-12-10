@@ -1,0 +1,3383 @@
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Modern C++11 wrappers for libuv — networking, HTTP, WebSocket, HTTP/2, HTTP/3, QUIC, databases and WebApp.">
+      
+      
+      
+        <link rel="canonical" href="https://antruly.github.io/libuvcpp/guide/testing-guide/">
+      
+      
+        <link rel="prev" href="../api/">
+      
+      
+        <link rel="next" href="../ci-guide/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/logo-black.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>测试指南 - libuvcpp</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#testing-guide" class="md-skip">
+          跳转至
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href=".." title="libuvcpp" class="md-header__button md-logo" aria-label="libuvcpp" data-md-component="logo">
+      
+  <img src="../assets/logo-black.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            libuvcpp
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              测试指南
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="搜索" placeholder="搜索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="查找">
+        
+        <button type="reset" class="md-search__icon md-icon" title="清空当前内容" aria-label="清空当前内容" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            正在初始化搜索引擎
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Antruly/libuvcpp" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Antruly/libuvcpp
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="标签" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  首页
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../build-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  开始使用
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../lowlevel-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  核心
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../net-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  网络
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../web-http-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Web
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../http2-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  协议
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../db-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  数据
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../api/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  API 与类型
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="./" class="md-tabs__link">
+          
+  
+  
+    
+  
+  测试与运维
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="libuvcpp" class="md-nav__button md-logo" aria-label="libuvcpp" data-md-component="logo">
+      
+  <img src="../assets/logo-black.svg" alt="logo">
+
+    </a>
+    libuvcpp
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Antruly/libuvcpp" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Antruly/libuvcpp
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    首页
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+          
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../examples/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    开始使用
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    开始使用
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../build-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    构建与安装
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    平台与特性
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    核心
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    核心
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../lowlevel-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    事件循环与 handle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../multiloop-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    多循环设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../expand-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    内存池
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../worker-process-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    多进程设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    网络
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    网络
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../net-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TCP / UDP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../socks5-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SOCKS5
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ssl-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TLS / SSL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Web
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../web-http-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../web-ws-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WebSocket
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../webapp-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web 应用框架
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../webapp-support-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web 应用支撑类型
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    协议
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    协议
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http2-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http2-status/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/2 实际状态
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quic-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    QUIC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http3-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../grpc-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    gRPC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wsdl-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WSDL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../soap-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SOAP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../capi-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C ABI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    数据
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../db-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据库
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../db-driver-policy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据库驱动策略
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../orm-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ORM
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mongodb-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MongoDB
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../redis-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Redis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../json-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JSON
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../json-reflect-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JSON 反射
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../api/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API 与类型
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API 与类型
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    测试与运维
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    测试与运维
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    测试指南
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    测试指南
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-three-layers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The three layers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#filename-is-the-filter-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Filename is the filter key
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Filename is the filter key">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-h2_-filter-and-the-prefix" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The h2_ filter and the [^/]* prefix
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tests-are-removed-not-skipped" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tests are removed, not skipped
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Tests are removed, not skipped">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#exit-codes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Exit codes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#adding-a-test" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Adding a test
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-flaky-test-and-the-one-with-its-own-timeout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The flaky test, and the one with its own timeout
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stale-binaries-the-failure-that-looks-like-a-pass" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stale binaries: the failure that looks like a pass
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#teststools-the-script-index" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        tests/tools/ — the script index
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="tests/tools/ — the script index">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#gate-exit-codes-3-is-not-a-failure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gate exit codes: 3 is not a failure
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#acceptance-gates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Acceptance gates
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#release-chain" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Release chain
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mutation-drivers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mutation drivers
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#probes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Probes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#infrastructure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Infrastructure
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mutation-testing-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mutation-testing rules
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#integration-harnessissue-75" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Integration harness（issue #75）
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Integration harness（issue #75）">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#ws-74-73" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        跨进程 WS 桥与服务化（#74 / #73）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#running-the-tests-by-hand" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running the tests by hand
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#see-also" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        See also
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ci-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CI 规则
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../release-process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    发布流程
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    基准
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmark-rig/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    基准靶场
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-three-layers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The three layers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#filename-is-the-filter-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Filename is the filter key
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Filename is the filter key">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-h2_-filter-and-the-prefix" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The h2_ filter and the [^/]* prefix
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tests-are-removed-not-skipped" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tests are removed, not skipped
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Tests are removed, not skipped">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#exit-codes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Exit codes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#adding-a-test" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Adding a test
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-flaky-test-and-the-one-with-its-own-timeout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The flaky test, and the one with its own timeout
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stale-binaries-the-failure-that-looks-like-a-pass" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stale binaries: the failure that looks like a pass
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#teststools-the-script-index" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        tests/tools/ — the script index
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="tests/tools/ — the script index">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#gate-exit-codes-3-is-not-a-failure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gate exit codes: 3 is not a failure
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#acceptance-gates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Acceptance gates
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#release-chain" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Release chain
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mutation-drivers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mutation drivers
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#probes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Probes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#infrastructure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Infrastructure
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mutation-testing-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mutation-testing rules
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#integration-harnessissue-75" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Integration harness（issue #75）
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Integration harness（issue #75）">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#ws-74-73" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        跨进程 WS 桥与服务化（#74 / #73）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#running-the-tests-by-hand" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running the tests by hand
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#see-also" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        See also
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/Antruly/libuvcpp/edit/master/docs/testing-guide.md" title="编辑此页" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="testing-guide">Testing Guide<a class="headerlink" href="#testing-guide" title="Permanent link">&para;</a></h1>
+<p>How the test suite is organised, how to add a test, what the scripts in <code>tests/tools/</code> do, and
+why several of the conventions here exist — most of them were paid for once already.</p>
+<h2 id="the-three-layers">The three layers<a class="headerlink" href="#the-three-layers" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Directory</th>
+<th>Shape</th>
+<th>Registered by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tests/unit/</code></td>
+<td>three executables, wired by hand</td>
+<td><code>tests/CMakeLists.txt</code> → <code>add_subdirectory(unit)</code></td>
+</tr>
+<tr>
+<td><code>tests/functional/</code></td>
+<td><strong>one executable per <code>.cpp</code></strong>, from a <code>file(GLOB)</code></td>
+<td>root <code>CMakeLists.txt</code>, inside <code>if(UVCPP_BUILD_FUNCTIONAL)</code></td>
+</tr>
+<tr>
+<td><code>tests/expand/</code></td>
+<td>one executable, the memory pool</td>
+<td>root <code>CMakeLists.txt</code>, inside <code>if(UVCPP_BUILD_EXPAND)</code></td>
+</tr>
+<tr>
+<td><code>tests/capi/</code></td>
+<td>one executable per <code>.c</code>, <strong>compiled as C</strong></td>
+<td><code>tests/capi/CMakeLists.txt</code>, added from the root inside <code>if(UVCPP_ENABLE_CAPI)</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>tests/CMakeLists.txt</code> is eight lines long and adds <strong>only</strong> <code>unit</code>. The other two directories
+are added from the root file, because they depend on switches the root file owns. Adding a test
+directory means editing the root <code>CMakeLists.txt</code>, not <code>tests/CMakeLists.txt</code>.</p>
+<p><code>tests/expand</code> does not have a switch of its own — it follows <code>UVCPP_BUILD_EXPAND</code>.</p>
+<p><code>tests/capi</code> is the one layer whose sources are <strong>not</strong> C++. Its five files
+(<code>capi_common_func.c</code>, <code>capi_net_func.c</code>, <code>capi_webapp_func.c</code>, <code>capi_h2_func.c</code>,
+<code>capi_quic_h3_func.c</code> — the last three drive a C-written client against a C-written server,
+in one process; on TCP for webapp and h2, on UDP for quic + h3) are compiled by a C compiler
+against <code>include/capi/</code>, and they are what turns
+"the headers are usable from C" from a claim into a measurement — a header that only <em>looks</em> like
+C (a stray <code>namespace</code>, a default argument, <code>bool</code> from <code>&lt;stdbool.h&gt;</code> missing) fails to compile
+here rather than at a C# call site. Because the layer is opt-in, the directory is registered under
+<code>UVCPP_ENABLE_CAPI</code> instead of a <code>UVCPP_BUILD_*</code> switch, and <code>tests/capi/CMakeLists.txt</code> may not
+include any C++ header. See <a href="../capi-guide/"><code>capi-guide.md</code></a>.</p>
+<h2 id="filename-is-the-filter-key">Filename is the filter key<a class="headerlink" href="#filename-is-the-filter-key" title="Permanent link">&para;</a></h2>
+<p><code>tests/functional/CMakeLists.txt</code> globs every <code>.cpp</code> in the directory and then <strong>removes</strong> the
+ones the current configuration cannot build. There is no per-file registration and no list to
+keep in sync: the file name decides.</p>
+<table>
+<thead>
+<tr>
+<th>File name matches</th>
+<th>Required switch</th>
+<th>Filter</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>web_*.cpp</code></td>
+<td><code>UVCPP_BUILD_WEB</code></td>
+<td><code>EXCLUDE REGEX "web_.*\.cpp$"</code></td>
+</tr>
+<tr>
+<td><code>web_app_*.cpp</code></td>
+<td><code>UVCPP_BUILD_WEBAPP</code></td>
+<td><code>EXCLUDE REGEX "web_app_.*\.cpp$"</code></td>
+</tr>
+<tr>
+<td><code>web_ssl_app_*.cpp</code></td>
+<td><code>UVCPP_BUILD_WEBAPP</code> + OpenSSL</td>
+<td><code>EXCLUDE REGEX "web_ssl_app_.*\.cpp$"</code></td>
+</tr>
+<tr>
+<td><code>web_ssl_*.cpp</code></td>
+<td><code>UVCPP_ENABLE_OPENSSL</code></td>
+<td><code>EXCLUDE REGEX "web_ssl_.*\.cpp$"</code></td>
+</tr>
+<tr>
+<td>any file with <code>h2_</code> in it</td>
+<td><code>UVCPP_ENABLE_NGHTTP2</code></td>
+<td><code>EXCLUDE REGEX "/[^/]*h2_[^/]*\.cpp$"</code></td>
+</tr>
+<tr>
+<td>any file with <code>quic</code> in it</td>
+<td><code>UVCPP_ENABLE_QUIC</code></td>
+<td><code>EXCLUDE REGEX "/[^/]*quic[^/]*\.cpp$"</code></td>
+</tr>
+<tr>
+<td>any file with <code>http3</code> in it</td>
+<td><code>UVCPP_ENABLE_HTTP3</code></td>
+<td><code>EXCLUDE REGEX "/[^/]*http3[^/]*\.cpp$"</code></td>
+</tr>
+</tbody>
+</table>
+<p>Each executable is named <code>test_&lt;file-stem&gt;</code>, with every character outside <code>[A-Za-z0-9_]</code>
+replaced by <code>_</code>. So <code>web_ssl_app_ws_func.cpp</code> becomes <code>test_web_ssl_app_ws_func</code>, and that is
+also the ctest test name — <strong>the file name is what you pass to <code>ctest -R</code></strong>.</p>
+<h3 id="the-h2_-filter-and-the-prefix">The <code>h2_</code> filter and the <code>[^/]*</code> prefix<a class="headerlink" href="#the-h2_-filter-and-the-prefix" title="Permanent link">&para;</a></h3>
+<p>That prefix is not cosmetic. <code>file(GLOB)</code> yields <strong>full paths</strong>, so an anchored <code>^h2_</code> never
+matches anything and the exclusion silently does nothing. The failure mode is not a build error,
+because <code>UVCPP_NGHTTP2_ENABLE</code> is always defined — as <code>0</code> in a tree without nghttp2 — and the
+file has a fallback <code>main()</code> for exactly that case (see the next section). The result was
+<code>test_h2_session_func</code> <strong>registered, passing, and asserting nothing</strong>: a green test in a tree
+with no HTTP/2 at all.</p>
+<p>When you write a filter, verify it against a real tree — <code>ctest -N</code> in a tree that should have
+the test excluded, and check the test is genuinely absent from the list.</p>
+<h2 id="tests-are-removed-not-skipped">Tests are removed, not skipped<a class="headerlink" href="#tests-are-removed-not-skipped" title="Permanent link">&para;</a></h2>
+<p><strong>A test that cannot run in this configuration must not exist in this configuration.</strong> Returning
+0 from a stub <code>main()</code> is indistinguishable from a pass in ctest output, and the exclusion filter
+is what actually removes the file.</p>
+<p>Three files still carry a fallback <code>main()</code>. The first two are examples of the trap rather than
+of the rule:</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1">// doc-snippet: fragment — quoted from the middle of a file; the #else half is the point</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="c1">// tests/functional/h2_session_func.cpp</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="cp">#else  </span><span class="c1">// UVCPP_NGHTTP2_ENABLE</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">"[h2_session] SKIP (nghttp2 disabled)</span><span class="se">\n</span><span class="s">"</span><span class="p">;</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="p">}</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="cp">#endif</span>
+</span></code></pre></div>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1">// doc-snippet: fragment — same: the counter-example *is* the excerpt</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="c1">// tests/functional/web_app_pipeline_func.cpp</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="cp">#else</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="cp">#endif</span>
+</span></code></pre></div>
+<p>The second one does not even print anything. Both are dead code as long as the CMake filter
+works, and both turn into a silent false pass the moment it stops working. Do not copy this
+pattern into a new test; if a file must not be built, exclude it in CMake.</p>
+<p>The third file is <code>tests/functional/quic_api_func.cpp</code>, and its <code>#else</code> half is the shape to
+copy instead — it prints an error and <strong>returns 2</strong>:</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1">// doc-snippet: fragment — the `#else` half only; the load-bearing part above it is a 40-line</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="c1">// rationale for *this* branch, which is not what this section is about</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="c1">// tests/functional/quic_api_func.cpp</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="cp">#else  </span><span class="c1">// UVCPP_QUIC_ENABLE</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">cerr</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">"[quic_api] UVCPP_QUIC_ENABLE=0 —— 这个测试文件不该被编译进来"</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">            </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">endl</span><span class="p">;</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="p">}</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="cp">#endif</span>
+</span></code></pre></div>
+<p>The other two QUIC test files — <code>quic_handshake_func.cpp</code> and <code>quic_stream_func.cpp</code>, both
+new in <code>1.4.1</code> — copy that same <code>#else</code> shape. All three match the <code>quic</code> filter, so a broken
+filter takes all three red together.</p>
+<p>The two HTTP/3 test files, <code>http3_request_func.cpp</code> and <code>http3_web_func.cpp</code> (also new in
+<code>1.4.1</code>), do the same. Note that the <code>quic</code> and <code>http3</code> filters do <strong>not</strong> cover each other:
+the string <code>http3</code> does not contain <code>quic</code>, so <code>-DUVCPP_ENABLE_HTTP3=ON</code> in a tree where the
+guard chain has forced QUIC back to <code>OFF</code> drops <code>quic_*</code> with one rule and <code>http3_*</code> with the
+other, and neither rule can stand in for the other. That is why there are two rows in the
+table above rather than one.</p>
+<p>That is the difference in one line: if the CMake filter stops working, the two files above go
+green while testing nothing, and this one goes <strong>red</strong>. The <code>1.4.1</code> CI job for QUIC leans on
+exactly this (<code>docs/ci-guide.md</code> §The <code>quic</code> entries) — which is also why the file must be excluded
+rather than merely skipped, since a non-zero exit is only usable if a mis-registered test can
+actually reach it.</p>
+<p>To confirm a test is genuinely running rather than absent: run it directly and look for its
+output. 111 of the 112 functional tests print a <code>[&lt;name&gt;]</code>-prefixed banner — the odd one out is
+<code>web_app_multiloop_func.cpp</code>, which prints only per-case lines. The closing line is <strong>not</strong>
+uniform either: 73 print an <code>ALL PASS</code> / <code>FAIL</code> summary, and the rest print something else (a
+<code>done success=</code> line, or only per-case <code>-&gt; PASS</code> lines). There is no single convention to grep
+for, so read the executable's actual output rather than pattern-matching it.</p>
+<p>Both counts are measurements, not estimates, and they rot — <strong>re-measure them before you quote
+them</strong>. They came from</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>grep<span class="w"> </span>-lE<span class="w"> </span><span class="s1">'"\[[a-z0-9_]+'</span><span class="w"> </span>tests/functional/*.cpp<span class="w"> </span><span class="p">|</span><span class="w"> </span>wc<span class="w"> </span>-l<span class="w">   </span><span class="c1"># banner: 111</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>grep<span class="w"> </span>-lE<span class="w"> </span><span class="s1">'ALL PASS'</span><span class="w">      </span>tests/functional/*.cpp<span class="w"> </span><span class="p">|</span><span class="w"> </span>wc<span class="w"> </span>-l<span class="w">   </span><span class="c1"># summary: 73</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>ls<span class="w"> </span>tests/functional/*.cpp<span class="w"> </span><span class="p">|</span><span class="w"> </span>wc<span class="w"> </span>-l<span class="w">                         </span><span class="c1"># total: 112</span>
+</span></code></pre></div>
+<p>The earlier form of this paragraph said "88 of the 89" and "59", and then "107 of the 108" and
+"108" — those numbers had drifted for several releases because nobody re-ran the command, and
+the last set had already drifted <strong>before</strong> HTTP/3 was added: measuring the QUIC batch's own
+final commit (<code>git show 0addc23f</code>) gives 110 files and 109 banners, i.e. the three QUIC test
+files landed without this paragraph being updated. The two HTTP/3 files moved it by two more.
+A count in prose with no command next to it is a count that will be wrong; put the command in
+with it.</p>
+<h3 id="exit-codes">Exit codes<a class="headerlink" href="#exit-codes" title="Permanent link">&para;</a></h3>
+<p>Success is <code>0</code>. Failure is non-zero, and the code is <strong>not uniform</strong>: most <code>main()</code>s <code>return 2</code>,
+but thirteen functional tests <code>return 1</code> (<code>grep -l 'return 1;' tests/functional/*.cpp | wc -l</code>,
+re-measured at <code>1.4.1</code> — the prose said "twelve" for a while, which is what a count with no
+command next to it does). Check for non-zero rather than for a specific value —
+this is exactly what the mutation drivers' verdict rule does.</p>
+<p>The <code>main()</code> of most functional tests returns on the <strong>first</strong> failing case, which is why a
+scoped run matters — a full-suite exit code tells you <em>something</em> failed, not <em>which</em> group, and
+it cannot distinguish "my target group failed" from "an earlier group failed". The mutation
+drivers below are built around this.</p>
+<h2 id="adding-a-test">Adding a test<a class="headerlink" href="#adding-a-test" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Create <code>tests/functional/&lt;name&gt;_func.cpp</code> — the name must carry the right prefix for the
+   switch it needs (see the table above).</li>
+<li>Save it as <strong>UTF-8 with BOM</strong> if it contains non-ASCII characters.</li>
+<li>Re-run CMake (<code>cmake -S . -B &lt;tree&gt;</code>); <code>CONFIGURE_DEPENDS</code> usually picks it up on the next
+   build, but a stale configure is a common cause of "my test is not in <code>ctest -N</code>".</li>
+<li>Build the <strong>default</strong> target so <code>copy_test_dlls</code> runs — see
+   <a href="../build-guide/#where-the-artifacts-go"><code>build-guide.md</code></a>.</li>
+</ol>
+<h2 id="the-flaky-test-and-the-one-with-its-own-timeout">The flaky test, and the one with its own timeout<a class="headerlink" href="#the-flaky-test-and-the-one-with-its-own-timeout" title="Permanent link">&para;</a></h2>
+<p><strong><code>test_shutdown_func</code> is excluded in CI only.</strong> It is flaky at roughly 1%, and it is excluded
+via <code>--exclude-regex "test_shutdown_func"</code> on every <code>ctest</code> invocation in the four platform
+files and <code>release.yml</code>. It is <em>not</em> excluded locally, and it is not hanging — the comment in
+the workflow files says so explicitly, because "flaky" and "hangs" get conflated and the second
+one would justify a much more invasive fix. Run it locally; if it fails, re-run it before
+believing it.</p>
+<p><strong><code>test_web_app_static_func</code> has its own <code>TIMEOUT 90</code>.</strong> It is the heaviest test in the tree
+(≈16.5 s on the Ubuntu runner, ≈21.4 s on Windows) while CI passes <code>--timeout 30</code>. A per-test
+<code>TIMEOUT</code> property <strong>overrides the command-line <code>--timeout</code></strong> — both directions were measured:
+with the property set, <code>ctest --timeout 1</code> still runs it to completion and passes; with the
+property removed, the same command reports <code>Timeout</code> immediately. So the remaining tests keep a
+tight 30-second hang detector, and this one gets a budget sized to what it actually does. The
+guard is <code>if(TARGET test_web_app_static_func)</code>, because with <code>UVCPP_BUILD_WEBAPP=OFF</code> the target
+has been filtered out and <code>set_tests_properties</code> on a missing test is a configure error.</p>
+<h2 id="stale-binaries-the-failure-that-looks-like-a-pass">Stale binaries: the failure that looks like a pass<a class="headerlink" href="#stale-binaries-the-failure-that-looks-like-a-pass" title="Permanent link">&para;</a></h2>
+<p>This is the single most expensive class of mistake in this repository. ctest runs whatever
+executable is on disk; CMake does not delete executables whose source files have been removed.</p>
+<ul>
+<li><strong>A failed build looks like a green run.</strong> If the build fails, <code>ctest</code> happily runs the
+  <em>previous</em> binaries. Grep the build output for <code>error C</code> / <code>error LNK</code> / <code>error MSB</code> on every
+  tree before trusting a test result.</li>
+<li><strong>Building one target leaves the test DLL stale.</strong> <code>--target test_foo</code> recompiles the library
+  but does not refresh the copy in the test directory, so new assertions run against the old
+  library. Compare mtimes, not file sizes.</li>
+<li><strong>A test whose source was deleted still has an executable.</strong> This is why <code>ctest_list.py</code>
+  enumerates tests from the ctest manifest rather than from the disk.</li>
+<li><strong>A header change needs a full rebuild.</strong> Adding a private member changes the object layout;
+  any executable built against the old layout dies with <code>0xC0000409</code> <em>before</em> <code>main</code> and prints
+  nothing. A zero-output crash is a signal to rebuild everything, not to debug.</li>
+</ul>
+<h2 id="teststools-the-script-index"><code>tests/tools/</code> — the script index<a class="headerlink" href="#teststools-the-script-index" title="Permanent link">&para;</a></h2>
+<p>Thirty-eight scripts (<code>ls tests/tools/*.py | wc -l</code>). Most exist because a specific claim needed
+to be <em>measured</em> rather than argued, so they are evidence-producing tools, not a coherent
+framework. Several are one-shots kept because deleting them would lose the method.</p>
+<h3 id="gate-exit-codes-3-is-not-a-failure">Gate exit codes: <code>3</code> is <strong>not</strong> a failure<a class="headerlink" href="#gate-exit-codes-3-is-not-a-failure" title="Permanent link">&para;</a></h3>
+<p>The gate scripts — <code>check_doc_versions.py</code>, <code>check_docs.py</code>, <code>verify_tree.py</code>,
+<code>check_config_contract.py</code>, <code>check_ci_layout.py</code> — share a three-valued exit code:</p>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0</code></td>
+<td>every criterion ran and passed</td>
+</tr>
+<tr>
+<td><code>1</code></td>
+<td>a criterion <strong>ran and is red</strong></td>
+</tr>
+<tr>
+<td><code>3</code></td>
+<td>a criterion's <strong>premise was missing, so that criterion never ran</strong></td>
+</tr>
+</tbody>
+</table>
+<p><code>3</code> is the one that misleads. "The README has no option table, so criterion 1 was not judged" is
+a completely different state from "criterion 1 was judged and is red" — but a bare non-zero exit
+code renders the two identically, and so does a green run to anyone skimming a log. Each gate
+therefore says which it is in its <strong>summary block</strong> (<code>（判据 1 **没判**：…）</code>, or an explicit
+"premise not satisfied" line), and the summary is what you read; the exit code alone is not the
+verdict. A red criterion also outranks an unjudged one — if one criterion ran and failed while
+another never ran, the gate exits <code>1</code>, because the red is the more actionable fact.</p>
+<p>The same concern is why each criterion carries an <strong>anti-vacuity</strong> rule. <code>check_docs.py</code> insists
+on <em>finding</em> the option table before comparing against it, and <code>check_doc_versions.py</code> requires
+<em>exactly four</em> version strings rather than "at least one". A criterion that quietly matches
+nothing is the failure mode worth spending a rule on: it looks green forever.</p>
+<h3 id="acceptance-gates">Acceptance gates<a class="headerlink" href="#acceptance-gates" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Script</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>verify_tree.py</code></td>
+<td><strong>The five gates for one build tree</strong> — see below. Use this before claiming a change is verified.</td>
+</tr>
+<tr>
+<td><code>run_pageheap_gate.py</code></td>
+<td>Full suite under PageHeap — the only gate that has ever caught a use-after-free. Optional, slow, Windows-only.</td>
+</tr>
+<tr>
+<td><code>run_static_fs_gate.py</code></td>
+<td><strong>Per-request syscall budget for the static legs</strong>, via an <code>LD_PRELOAD</code> counter (<code>fs_count_shim.c</code>) — <code>realpath</code> must be 0, <code>statx</code> exactly 1, no re-<code>open</code>, and <code>cond_signal</code> exactly 1 under <code>POOL</code> / 0 under <code>LOOP_STAT</code>. <code>ptrace</code> is unavailable here and <code>strace</code> does not belong in CI; the numbers are deterministic, so they work as a gate where rps cannot see the difference. Linux only (exit <code>3</code> elsewhere).</td>
+</tr>
+<tr>
+<td><code>ctest_list.py</code></td>
+<td>Answers "which executables should run" <strong>from the ctest manifest, not the disk</strong>.</td>
+</tr>
+<tr>
+<td><code>check_docs.py</code></td>
+<td>Documentation gate — the CMake option tables in both READMEs match the options the build actually defines (both directions), every relative link and repo path resolves, and no <code>docs/*.md</code> is orphaned. Runs on every push.</td>
+</tr>
+<tr>
+<td><code>check_doc_snippets.py</code></td>
+<td>Documentation gate — every <code>```cpp</code> block in a tracked document actually compiles against a packaged header set. Runs on every push; see <a href="https://github.com/Antruly/libuvcpp/blob/master/CONTRIBUTING.md#code-blocks-in-documentation"><code>CONTRIBUTING.md</code></a> for the block conventions.</td>
+</tr>
+<tr>
+<td><code>check_doc_lines.py</code></td>
+<td>Documentation gate — every <code>file:line</code> reference in a tracked document still points where it did, and none is written in the extension-only shorthand (<code>&lt;file&gt;.cpp:123</code>). Runs on every push; see <a href="https://github.com/Antruly/libuvcpp/blob/master/CONTRIBUTING.md#line-references-in-documentation"><code>CONTRIBUTING.md</code></a> for the citation conventions.</td>
+</tr>
+<tr>
+<td><code>check_ci_layout.py</code></td>
+<td><strong>CI-layout gate</strong> — <code>.github/workflows/</code> is exactly the four per-platform files, each one's job and feature-matrix entries match the table in <a href="../ci-guide/"><code>ci-guide.md</code></a> <strong>both ways</strong>, each <code>h2</code>/<code>quic</code>/<code>http3</code>/<code>db</code>/<code>orm</code> entry still carries its four gate strings, and both READMEs' CI badges point at files that exist. Runs on every push.</td>
+</tr>
+<tr>
+<td><code>check_orm_ci.py</code></td>
+<td><strong>ORM CI gate</strong> — reads the build tree, not the job's colour. <code>--mode enabled</code> requires <code>UVCPP_ORM_ENABLE=1</code> in the generated <code>uvcpp_config.h</code>, <code>src/orm/</code> in the source list, and both <code>test_orm_model_func</code> and <code>test_db_sqlite_func</code> registered; <code>--mode disabled</code> requires the opposite for ORM while <code>test_db_sqlite_func</code> stays; <code>--mode forced-off</code> checks the <code>DB=OFF + ORM=ON</code> rule (warning, macro <code>0</code>, no ORM target). Used by the three <code>orm</code> entries and the three <code>db</code> entries; exit <code>3</code> means "not judged", not green.</td>
+</tr>
+<tr>
+<td><code>check_capi_symbols.py</code></td>
+<td><strong>C ABI symbol lock</strong> — every function declared <code>UVCPP_C_API</code> in <code>src/capi/*.h</code> must be in <code>capi_symbols.lock</code> <em>in its own module's slice</em>, and each slice must match what the library actually exports (<code>nm -D</code> / <code>nm -gU</code> / <code>nm</code> per platform) <strong>both ways</strong>. The lock is sliced by module (<code>#@ module &lt;name&gt;</code>) because one CI leg only ever enables part of the module set — the <code>capi</code> leg has no NGHTTP2, so the h2 slice is not supposed to be exported there, and a flat lock would call that a deleted symbol. Criterion 2 therefore judges each slice against <strong>that slice's own switch</strong>, read from the tree's <code>uvcpp_config.h</code>: on → exact match; off → the slice must appear nowhere, plus an explicit “not judged” line. Criterion 1 needs no build, so a rename is caught even on a machine that never compiled the layer. <code>--update</code> rewrites the lock (and refuses to write a declared-but-not-exported symbol into an enabled slice). Runs on every push, on <strong>three</strong> Ubuntu legs — <code>capi</code> (common/net/web/webapp judged, h2/quic/http3 not judged), <code>h2</code> (five judged, which is why that leg carries <code>-DUVCPP_ENABLE_CAPI=ON</code> since batch 3a) and <code>http3</code> (six judged — quic and http3 added; webapp not judged, which is why that leg carries the switch since batch 3b).</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Why <code>check_doc_lines.py</code> exists.</strong> <code>check_docs.py</code>'s path criterion strips the <code>:NNN</code>
+suffix (<code>LINE_SUFFIX_RE</code>) <em>before</em> testing whether the file exists — the line number half was
+deliberately discarded, and nothing else looked at it. So the tree carried hundreds of
+citations that no criterion could falsify: an editor could reflow a header comment and every
+gate would stay green while the surrounding prose quietly pointed at the wrong thing. The
+gate closes that path, and the first run of it found real drift that had been shipping —
+<code>recv()</code> cited at a line that had been blank for some time, two citations to a header that
+had been reformatted, and 34 references to file names that do not exist at all (<code>client.h</code>,
+<code>req.h</code>, <code>h2_session.h</code>).</p>
+<p>Its third criterion is a <strong>lockfile</strong> (<code>tests/tools/doc_line_refs.lock</code>) holding a content
+hash of every cited range, so a citation cannot rot silently even when the author wrote no
+quotation next to it. Editing a cited line therefore requires re-reading the citation and
+re-running <code>--update</code> to re-affirm it; that is the point, not an inconvenience.</p>
+<p>A sixth criterion closes the gate's own blind spot. The extension-only shorthand (<code>&lt;file&gt;.cpp:123</code>)
+matched <strong>neither</strong> citation regex — one requires a leading alphanumeric, the other's
+lookbehind rejects a <code>:</code> after a word character — so it was never resolved, never checked
+against a line range, and never covered by a lockfile entry. It is also the shape with the
+most room to be wrong, since the reader has to infer which file <code>.cpp</code> means. All 22
+occurrences lived in <code>docs/web-http-guide.md</code>, and 17 of them had already rotted: their line
+numbers were frozen at the revision the page was written against while the cited files grew,
+and one pointed past the end of the file the paragraph's nearest full reference named. The
+criterion now reports each occurrence as red instead of resolving it, because resolving it
+means guessing — and guessing is what produced the 17.</p>
+<p><strong><code>verify_tree.py</code>'s five gates.</strong> Any one alone is insufficient; all five must pass.</p>
+<ol>
+<li>Build output contains zero <code>error C…</code> / <code>error LNK…</code> / <code>error MSB…</code> — ctest alone will run
+   stale binaries.</li>
+<li>After <code>copy_test_dlls</code>, compare the md5 of <code>uvcpp.dll</code> in each test directory.</li>
+<li>Test executables' mtime is newer than their source files — checking the DLL alone is not
+   enough.</li>
+<li>The full ctest run.</li>
+<li>A named set of tests, run N times in a row, with zero non-clean runs — for stability.</li>
+</ol>
+<p><code>--reconfigure</code> re-runs the configure step. It passes the <strong>full</strong> flag set, deliberately: a
+partial set produces a fresh workspace configured with <code>BUILD_TESTS=OFF</code>, where the build is
+clean because there is nothing to test. Note that the flags it passes must stay identical to CI's
+for that job.</p>
+<p><strong>The PageHeap gate.</strong> PageHeap turns each allocation into its own page with guard pages, so a
+read or write past the end and any use-after-free becomes an immediate access violation. The
+existing three-layer acceptance (normal build, no-pool build, unit tests) was fully green while
+this gate pulled out eight test cases with use-after-free bugs. A plain green run does <strong>not</strong>
+mean there is no use-after-free; only this gate can see them. Triage with <code>cdb</code>, reading <code>rax</code>
+and <code>rcx</code>.</p>
+<h3 id="release-chain">Release chain<a class="headerlink" href="#release-chain" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Script</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>package_release.py</code></td>
+<td>Assembles one build tree into a release zip. Deliberately bypasses <code>cmake --install</code> and reproduces the layout by hand — see <a href="../release-process/"><code>release-process.md</code></a>.</td>
+</tr>
+<tr>
+<td><code>check_doc_versions.py</code></td>
+<td>Asserts the version string in both READMEs equals the one in the source tree.</td>
+</tr>
+<tr>
+<td><code>check_config_contract.py</code></td>
+<td>Asserts the "enable macro matches the DLL" contract holds, using <strong>bare compiler invocations</strong> on a packaged header + DLL and adding not one <code>-D</code>. Its fourth criterion does the same from the <strong>C</strong> side: a pure-C consumer of the packaged <code>include/capi/</code> headers, compiled by a C compiler with zero <code>-D</code>, asserting the C ABI version matches, the handle free/stale semantics hold, and the live-handle count returns to zero.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="mutation-drivers">Mutation drivers<a class="headerlink" href="#mutation-drivers" title="Permanent link">&para;</a></h3>
+<p>Each of these takes a set of single-site mutations, applies them one at a time, rebuilds, runs
+the tests, and reports whether the mutation was caught — and by which test.</p>
+<table>
+<thead>
+<tr>
+<th>Script</th>
+<th>Covers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>stream_mutation.py</code></td>
+<td>3a — streaming request pipeline, 100-continue, work-pool limit</td>
+</tr>
+<tr>
+<td><code>limits_mutation.py</code></td>
+<td>3b — size-limit matrix, truncation, <code>PART_BODY_SKIP</code></td>
+</tr>
+<tr>
+<td><code>upload_mutation.py</code></td>
+<td>3b — upload disk sink</td>
+</tr>
+<tr>
+<td><code>upload_route_mutation.py</code></td>
+<td>3b — <code>upload_route()</code> wiring</td>
+</tr>
+<tr>
+<td><code>stream_resp_mutation.py</code></td>
+<td>3c — chunked streaming responses, <code>send_file</code> chunked reads</td>
+</tr>
+<tr>
+<td><code>step3_mutation.py</code></td>
+<td>permessage-deflate</td>
+</tr>
+<tr>
+<td><code>mutate_ws_client.py</code></td>
+<td>framework-level WebSocket client</td>
+</tr>
+<tr>
+<td><code>webapp_ws_mutation.py</code></td>
+<td>WebSocket wiring — <code>enable_wss</code>, upgrade dispatch, shutdown</td>
+</tr>
+<tr>
+<td><code>ws_ownership_mutation.py</code></td>
+<td>WebSocket session ownership</td>
+</tr>
+<tr>
+<td><code>wss_mutation.py</code></td>
+<td><code>enable_wss()</code>'s TLS half</td>
+</tr>
+<tr>
+<td><code>run_idle_mutation.py</code></td>
+<td><code>run()</code> returning when there is nothing left to wait for</td>
+</tr>
+<tr>
+<td><code>run_tcp_client_dtor_mutation.py</code></td>
+<td><code>~uvcpp_tcp_client</code> — no sleeping in the destructor</td>
+</tr>
+<tr>
+<td><code>quic_fanout_mutation.py</code></td>
+<td>QUIC fan-out — the endpoint loop in <code>listen_quic()</code>, and <code>bind_udp()</code>'s reported-vs-requested <code>SO_REUSEPORT</code> (see below; needs a QUIC tree)</td>
+</tr>
+<tr>
+<td><code>http3_mutation.py</code></td>
+<td><code>1.4.1</code> — HTTP/3's completion accounting, its once-only contract, and the QUIC FIN/RESET split it sits on</td>
+</tr>
+<tr>
+<td><code>capi_mutation.py</code></td>
+<td><code>1.4.2</code>/<code>1.4.3</code> — the C ABI layer's load-bearing rules: handle death (poison + registry), the callback-table <code>size</code> rule, the <code>extern "C"</code> exception boundary, the ABI-version self-check, the buffer-too-small contract (<code>1.4.2</code>); then the callback-scope handle guard, "a header that is not there must not read as an empty one", argument rejection <em>at the boundary</em> rather than deep inside, "closed means it must not claim to be connected", and the accepted WebSocket schemes (<code>1.4.3</code>, M8–M12); then the same rules as they look on the http2 side — the thread check on <code>flush</code>, "headers not arrived" vs status 0, the connection callback table's <code>size</code>, and the stack-handle unregister (<code>1.4.3</code> batch 3a, M13–M16); then the same again on the quic + http3 side — <strong>the endpoint</strong> callback table's <code>size</code>, the borrowed QUIC handle that only h3's <code>on_disconnect</code> unregisters once h3 has replaced the connection's callback table, h3's own <code>FrameScope</code>, and the negative stream id (<code>1.4.4</code> batch 3b, M17–M20). Each segment needs the tree that has <em>its</em> module on: M13–M16 have no target in a plain <code>build-capi</code>, M17–M20 have none outside a quic + http3 tree, and M8/M10 need a webapp one — so the table as a whole runs on <code>build-capi-all</code>. When the tree is missing, the script exits <strong>3</strong> and names the mutations left without a criterion, rather than dressing the missing executable (a <code>127</code>) up as a catch. <code>--only M8</code> runs a single mutation without rebuilding the whole table</td>
+</tr>
+</tbody>
+</table>
+<p><strong><code>http3_mutation.py</code> and <code>capi_mutation.py</code> are the two drivers here that belong to a <code>1.4.x</code>
+module</strong>, and the first of them exists because the earlier ones for those modules were not kept:
+the QUIC batch (<code>0eb4e20</code>…<code>0addc23f</code>) and the first HTTP/3 pass (<code>fe35eca</code>, <code>9da32cc</code>) each ran a
+mutation table from a throwaway script that lived outside the repo, so their results were
+quotable in a commit message and not re-runnable. This driver re-measures nine mutations over the
+two HTTP/3 tests plus <code>test_quic_api_func</code>; its own header records each one's verdict, and three
+facts from the run are worth repeating here:</p>
+<ul>
+<li><strong>The once-only contract's guard is a pair, not a site.</strong> Deleting <code>complete_response()</code>'s
+  internal <code>if (s.completed) return;</code> and deleting <code>on_stream_close</code>'s <code>!s.completed</code> each
+  survive <em>alone</em> — the other caller still covers it. Delete both at once and <code>test_http3_request_func</code>
+  goes red with five failures, the first of which is <code>那一条请求只给过一次：期望 1，实得 2</code>.
+  A mutation table that only ever broke one site at a time would have concluded, wrongly, that
+  the contract was untested.</li>
+<li><strong>A survivor is not automatically a gap, and this driver found one that is.</strong> The
+  <code>add_ack_offset</code> mutant (attribute a stream's acknowledged bytes to another stream) survives
+  the whole tree — all 79 tests green. It is not an equivalent mutant: nghttp3 really does see
+  the wrong accounting. It is a <strong>coverage gap</strong>, and the honest thing to write next to it is
+  the test that would be needed to close it (concurrent streams with a QPACK dynamic table in
+  use), not "equivalent".</li>
+<li><strong>One caught mutant is caught by hanging, not by failing.</strong> <code>take_completed()</code> not popping
+  its queue makes both HTTP/3 tests time out (<code>rc=124</code>) rather than print a <code>[FAIL]</code>. The
+  driver prints that distinction instead of flattening it to "red".</li>
+</ul>
+<p><strong><code>capi_mutation.py</code> produced the sharpest of all of these lessons, and it is not about the C
+ABI.</strong> Its first version predicted that all three handle-death mutants would be caught, because
+the C tests assert "use a freed handle → <code>UVCPP_C_E_STALE</code>, never UB". All three survived. The
+guards are two (<code>registry_remove()</code> + <code>poison_head()</code>), so mutating either alone leaves the other
+in place — but mutating <strong>both</strong> survived too, which is not redundancy. The assertion was
+measuring the allocator: glibc's tcache writes its <code>next</code> pointer at offset 0 of a freed chunk,
+which is exactly where the handle magic lives, so the "read the magic of freed memory" check
+accidentally sees a non-magic value whatever the guards do. The fix was to add an observable that
+the allocator cannot fake — <code>uvcpp_c_live_handle_count()</code>, i.e. the registry's size — plus a test
+that it returns to its baseline; only then did two of the three mutants go red. <strong>The general
+rule: an assertion whose mechanism could be satisfied by something other than the code under test
+is not evidence, and the only way to find out is to break the code on purpose.</strong> The third mutant
+still survives, and the driver now says <em>why</em> (the two guards are mutually redundant by design)
+instead of relabelling it.</p>
+<p><strong><code>capi_mutation.py</code> then produced the same lesson a second time, one layer up (<code>1.4.3</code>).</strong> The
+<code>test_capi_webapp_func</code> assertion "take a callback-scope handle out of the callback and ask it
+something — you must get <code>E_STALE</code>, and it must not be UB" looked like the strongest kind of
+check. It was not. Its first version ran <em>after</em> <code>app_join()</code>, i.e. after the server thread's
+stack had been returned to glibc: the magic read back as zero, so it passed because the memory
+was gone, not because the guard worked — and the read itself was the very UB the assertion
+claimed to rule out. Moved to before the join, the UB half goes away, but the mutant that deletes
+the unregister loop <em>still</em> passes it: the handles live on <code>route_trampoline</code>'s stack, so the
+frame is reused the moment the callback returns and the magic is overwritten by unrelated writes.
+So a magic-based check <strong>cannot</strong> distinguish "poisoned" from "clobbered by stack reuse", and
+that mutation is observable only through <code>uvcpp_c_live_handle_count()</code>. The two assertions were
+measuring the <em>contract</em> ("this handle must now report <code>E_STALE</code>") while reading as if they
+measured the <em>mechanism</em> ("the guard is what made it say so") — the <code>1.4.2</code> failure mode, wearing
+a different hat. Both kinds of assertion are worth having; the error is taking the first as
+evidence for the second.</p>
+<p><strong><code>quic_fanout_mutation.py</code> is the third round of the same lesson, and this time the mutant that
+survived did so because the <em>criterion</em> was blind — so the fix went into the tests
+(<code>1.6.6-dev</code>).</strong> Its two interesting mutants are "pin <code>listen_quic()</code>'s endpoint loop to one
+iteration" and "drop the <code>SO_REUSEPORT</code> flag unconditionally". Both survived the first run, and
+not because the tests were thin: every criterion in <code>test_http3_multiloop_func</code> and
+<code>test_quic_server_multiloop_func</code> branched on values the library reports about <em>itself</em>
+(<code>quic_fanout()</code>, <code>is_reuseport()</code>), and a broken implementation reports exactly the same shape
+as a platform that refused the flag — honest <code>false</code>, one endpoint, every connection on loop 0.
+What separates them is a <strong>library-external</strong> fact: whether this kernel can put two binds of one
+<code>(addr, port)</code> into the same REUSEPORT group at all. So <code>tests/functional/reuseport_probe.h</code> was
+added (a raw <code>uv_loop_t</code>, <code>uv_udp_bind</code> twice on the same port with the flag), the two tests each
+grew a criterion that conjoins it, and both mutants went red. The driver is explicit that this
+one is <strong>platform-conditional on purpose</strong>: these two are expected to be caught where the kernel
+can fan out, and expected to <em>survive</em> on Windows/macOS/libuv &lt; 1.50, where falling back to one
+endpoint is the correct behaviour and the two shapes are supposed to be identical. It reads the
+verdict out of the baseline run's own probe line rather than from the platform name. A fourth
+mutant (removing the "already listening, ignore this" gate in <code>set_reuseport()</code>) is expected to
+survive: it is behaviourally equivalent, since the flag is fixed at <code>bind()</code> time.</p>
+<p><strong>The verdict rule is two conditions, not one</strong>: (1) the exit code is non-zero, <strong>and</strong> (2) the
+<em>expected group</em>, run on its own, is also red. Running the full suite and observing that
+something failed is not enough — the first failing test aborts <code>main()</code>, so a later group can
+look fine while an earlier one carried the failure.</p>
+<h3 id="probes">Probes<a class="headerlink" href="#probes" title="Permanent link">&para;</a></h3>
+<p>Probes answer the question a mutation driver cannot: when a mutant survives, is that because the
+mutation is <strong>equivalent</strong> (it cannot change behaviour) or because there is a <strong>real coverage
+gap</strong>? Reading the source can produce a hypothesis, but a hypothesis is not evidence — and in
+the round that introduced these, the two mutants that <em>read</em> as obviously equivalent and the two
+that read as obviously reachable both turned out to be the opposite of the guess. So a surviving
+mutant is never written down as "equivalent" without a probe.</p>
+<table>
+<thead>
+<tr>
+<th>Script</th>
+<th>Adjudicates</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>upload_mutation_probe.py</code></td>
+<td>The four survivors U2/U3/U4/U5 from <code>upload_mutation.py</code></td>
+</tr>
+<tr>
+<td><code>v5_probe.py</code></td>
+<td><code>upload_route_mutation.py</code>'s V5 — <code>hooks.on_abort</code> replaced with a no-op</td>
+</tr>
+<tr>
+<td><code>x9_probe.py</code></td>
+<td>Which test actually discriminates the "short read is not retried" mutant</td>
+</tr>
+<tr>
+<td><code>x14_probe.py</code></td>
+<td>Whether "do not notify the stream object on disconnect" is caught</td>
+</tr>
+<tr>
+<td><code>run_loop_leak_probe.py</code></td>
+<td>Locates the 262 ownerless leaking loops by handle family</td>
+</tr>
+</tbody>
+</table>
+<h3 id="infrastructure">Infrastructure<a class="headerlink" href="#infrastructure" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Script</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>patch_trampolines.py</code></td>
+<td>Rewrites "call a <code>std::function</code> member in place" trampolines into "copy first, then call". A source-transform tool, not a test.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="mutation-testing-rules">Mutation-testing rules<a class="headerlink" href="#mutation-testing-rules" title="Permanent link">&para;</a></h2>
+<p>These are repository rules, learned the hard way:</p>
+<ul>
+<li><strong>Restore from a file backup, never from an in-memory copy.</strong> A mutation script that pipes its
+  output through <code>head</code> gets <code>SIGPIPE</code>, its <code>finally</code> never runs, and the source is left mutated.
+  Copy the file outside the repository first (<code>.good</code>) and restore from that.</li>
+<li><strong>Re-touch the file after restoring.</strong> <code>shutil.copy2</code> restores the original mtime, so MSVC
+  decides the file is unchanged and skips the rebuild — every subsequent result is off by one.
+  Call <code>utime()</code> before each compile.</li>
+<li><strong>A hanging mutant is a caught mutant.</strong> Catch <code>TimeoutExpired</code> and record it as caught;
+  letting the exception escape kills the script on the first mutant and none of the rest run.</li>
+<li><strong>A library-side mutant needs one <code>.obj</code> only.</strong> Compile the mutated <code>.cpp</code> to an <code>.obj</code> and
+  place it ahead of the <code>.lib</code> on the link line, rather than rebuilding the whole library.</li>
+<li><strong>Read source and build output as UTF-8.</strong> <code>text=True</code> decodes as GBK on a Chinese Windows
+  install and silently corrupts build-failure detection.</li>
+<li><strong>Prove the gap before filling it.</strong> "There is no test for X" is a hypothesis until a mutant
+  survives, and even then it needs a probe. Asking someone to add coverage for a gap that is
+  already covered costs their time twice.</li>
+</ul>
+<h2 id="integration-harnessissue-75">Integration harness（issue #75）<a class="headerlink" href="#integration-harnessissue-75" title="Permanent link">&para;</a></h2>
+<p><code>tests/functional/web_app_integration_harness_func.cpp</code> 是<strong>跨模块</strong>的那一层：
+同一进程里把事务、作业队列、WebSocket 房间 + 运维端点、进程监管串起来跑，并且
+每一格结束时检查自己的资源账（连接池 <code>in_use()</code>、队列 <code>pending/running</code>、房间
+表、连接表、<code>supervisor.running()</code>）。</p>
+<p>一条命令：</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>ctest<span class="w"> </span>--test-dir<span class="w"> </span>&lt;build&gt;<span class="w"> </span>-R<span class="w"> </span>test_web_app_integration_harness_func<span class="w"> </span>--output-on-failure
+</span></code></pre></div>
+<p><strong>外部依赖默认跳过</strong>，与 DB 用例共用同一组变量：</p>
+<table>
+<thead>
+<tr>
+<th>变量</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>UVCPP_DB_TEST_MYSQL_URL</code> / <code>UVCPP_DB_TEST_PGSQL_URL</code></td>
+<td>任一存在才跑 I1（真实事务）</td>
+</tr>
+<tr>
+<td><code>UVCPP_DB_TEST_URL</code></td>
+<td>本机没有 MySQL/PG 时的兜底，可以是 <code>sqlite:///tmp/x.db</code></td>
+</tr>
+<tr>
+<td><code>UVCPP_DB_TEST_REQUIRE=1</code></td>
+<td>给了 URL 的 CI 格子：<strong>不许</strong>把"缺依赖"当跳过</td>
+</tr>
+</tbody>
+</table>
+<p>I2/I3/I4 不依赖任何外部服务：没有 DB URL 时 I1 单独印一行 SKIP，其余照跑，
+<strong>不算失败</strong>。退出码：0 = 已判过的格全过；1 = 有格失败。CI 的 <code>db-servers</code>
+格子同时开 webapp 与远程后端，并用 <code>UVCPP_DB_TEST_REQUIRE=1</code> 让 I1 真的连库
+（缺 URL 即红，不许静默跳过）。</p>
+<h3 id="ws-74-73">跨进程 WS 桥与服务化（#74 / #73）<a class="headerlink" href="#ws-74-73" title="Permanent link">&para;</a></h3>
+<p>两条新用例各自钉一块"单进程内测不出来"的东西：</p>
+<table>
+<thead>
+<tr>
+<th>用例</th>
+<th>覆盖</th>
+<th>外部依赖</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>web_app_ws_bus_redis_func</code></td>
+<td><code>uvcpp_ws_bus</code>：跨节点投递、不回环、二进制安全、降级排队 <code>UV_ENOBUFS</code>、断线重连后重新订阅，外加<strong>真两进程</strong>（fork + exec 一个节点，双向投递）</td>
+<td>真 Redis；<code>UVCPP_REDIS_TEST_URL</code> 缺省时退 3（SKIP），<code>UVCPP_REDIS_TEST_REQUIRE=1</code> 时缺依赖/失败都是红</td>
+</tr>
+<tr>
+<td><code>web_app_service_func</code></td>
+<td><code>uvcpp_service_run()</code>：前台模式 SIGTERM 优雅停机、在途请求排空、单实例互斥、日志落盘与轮转、子命令错误码</td>
+<td>无；<strong>Windows 上不注册</strong>（POSIX 专属，靠 fork）</td>
+</tr>
+<tr>
+<td><code>web_app_session_redis_func</code></td>
+<td>异步会话中间件 + <code>uvcpp_redis_session_store</code>：登录写会话、<strong>另一个实例</strong>按同一 sid 读回、注销后旧 Cookie 401</td>
+<td>真 Redis；<code>UVCPP_REDIS_TEST_URL</code> 缺省退 3，REQUIRE=1 时缺依赖即红</td>
+</tr>
+<tr>
+<td><code>web_app_service_scm_func</code></td>
+<td>Windows SCM：install → start → 访问 <code>/hello</code> → 强杀服务进程等 SCM 按失败动作拉起（pid 变化）→ stop 优雅收场 → uninstall 后 <code>status</code> 打不到</td>
+<td><strong>要管理员权限</strong>；默认不编，<code>-DUVCPP_TEST_SERVICE_SCM=ON</code>（CI 只开在 MSVC <code>web</code> 格）才注册，没权限时退 3</td>
+</tr>
+</tbody>
+</table>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>ctest<span class="w"> </span>--test-dir<span class="w"> </span>&lt;build&gt;<span class="w"> </span>-R<span class="w"> </span><span class="s2">"test_web_app_ws_bus_redis_func|test_web_app_session_redis_func|test_web_app_service"</span><span class="w"> </span><span class="se">\</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">      </span>--output-on-failure
+</span></code></pre></div>
+<p><code>web_app_service_func</code> 自己 fork 子进程再发 SIGTERM —— 它验的是"信号进来之后
+进程怎么收场"，不是"信号处理函数注册成功没有"。</p>
+<h2 id="running-the-tests-by-hand">Running the tests by hand<a class="headerlink" href="#running-the-tests-by-hand" title="Permanent link">&para;</a></h2>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="c1"># everything</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>ctest<span class="w"> </span>--test-dir<span class="w"> </span>build<span class="w"> </span>-C<span class="w"> </span>Release<span class="w"> </span>--output-on-failure
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="c1"># one test, as CI runs it</span>
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>ctest<span class="w"> </span>--test-dir<span class="w"> </span>build<span class="w"> </span>-C<span class="w"> </span>Release<span class="w"> </span>-R<span class="w"> </span>test_web_stream_func<span class="w"> </span>--output-on-failure
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>
+</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="c1"># the CI exclusion, reproduced locally</span>
+</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a>ctest<span class="w"> </span>--test-dir<span class="w"> </span>build<span class="w"> </span>-C<span class="w"> </span>Release<span class="w"> </span>--timeout<span class="w"> </span><span class="m">30</span><span class="w"> </span>--exclude-regex<span class="w"> </span><span class="s2">"test_shutdown_func"</span>
+</span></code></pre></div>
+<p>A test executable can also be run directly, which is the fastest way to see whether it is really
+executing: <code>&lt;tree&gt;/tests/functional/Release/test_web_stream_func.exe</code>.</p>
+<h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
+<ul>
+<li><a href="../build-guide/"><code>build-guide.md</code></a> — switches, build trees, and why the DLL copy matters</li>
+<li><a href="../release-process/"><code>release-process.md</code></a> — where these gates sit in the release chain</li>
+<li><a href="../ci-guide/"><code>ci-guide.md</code></a> — the job matrix, and which job runs which suite</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  回到页面顶部
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="页脚" >
+        
+          
+          <a href="../api/" class="md-footer__link md-footer__link--prev" aria-label="上一页: 类型索引">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                上一页
+              </span>
+              <div class="md-ellipsis">
+                类型索引
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../ci-guide/" class="md-footer__link md-footer__link--next" aria-label="下一页: CI 规则">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                下一页
+              </span>
+              <div class="md-ellipsis">
+                CI 规则
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.0"}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

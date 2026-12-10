@@ -1,0 +1,4112 @@
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Modern C++11 wrappers for libuv — networking, HTTP, WebSocket, HTTP/2, HTTP/3, QUIC, databases and WebApp.">
+      
+      
+      
+        <link rel="canonical" href="https://antruly.github.io/libuvcpp/guide/ci-guide/">
+      
+      
+        <link rel="prev" href="../testing-guide/">
+      
+      
+        <link rel="next" href="../release-process/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/logo-black.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>CI 规则 - libuvcpp</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#ci-guidelines-rules" class="md-skip">
+          跳转至
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href=".." title="libuvcpp" class="md-header__button md-logo" aria-label="libuvcpp" data-md-component="logo">
+      
+  <img src="../assets/logo-black.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            libuvcpp
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              CI 规则
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="搜索" placeholder="搜索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="查找">
+        
+        <button type="reset" class="md-search__icon md-icon" title="清空当前内容" aria-label="清空当前内容" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            正在初始化搜索引擎
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Antruly/libuvcpp" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Antruly/libuvcpp
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="标签" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  首页
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../build-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  开始使用
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../lowlevel-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  核心
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../net-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  网络
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../web-http-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Web
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../http2-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  协议
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../db-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  数据
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../api/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  API 与类型
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../testing-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  测试与运维
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="libuvcpp" class="md-nav__button md-logo" aria-label="libuvcpp" data-md-component="logo">
+      
+  <img src="../assets/logo-black.svg" alt="logo">
+
+    </a>
+    libuvcpp
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Antruly/libuvcpp" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Antruly/libuvcpp
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    首页
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+          
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../examples/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    开始使用
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    开始使用
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../build-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    构建与安装
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    平台与特性
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    核心
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    核心
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../lowlevel-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    事件循环与 handle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../multiloop-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    多循环设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../expand-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    内存池
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../worker-process-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    多进程设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    网络
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    网络
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../net-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TCP / UDP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../socks5-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SOCKS5
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ssl-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TLS / SSL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Web
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../web-http-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../web-ws-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WebSocket
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../webapp-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web 应用框架
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../webapp-support-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web 应用支撑类型
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    协议
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    协议
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http2-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http2-status/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/2 实际状态
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quic-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    QUIC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http3-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../grpc-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    gRPC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wsdl-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WSDL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../soap-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SOAP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../capi-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C ABI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    数据
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../db-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据库
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../db-driver-policy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据库驱动策略
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../orm-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ORM
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mongodb-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MongoDB
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../redis-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Redis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../json-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JSON
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../json-reflect-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JSON 反射
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../api/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API 与类型
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API 与类型
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    测试与运维
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    测试与运维
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../testing-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    测试指南
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CI 规则
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CI 规则
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-one-platform-per-file-one-feature-per-entry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. One platform per file, one feature per entry
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. One platform per file, one feature per entry">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#gaps-combinations-that-are-not-covered" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gaps: combinations that are not covered
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-adding-a-feature-entry-or-a-platform" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Adding a Feature Entry (or a Platform)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-windows-dll-management-critical" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Windows DLL Management (CRITICAL)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Windows DLL Management (CRITICAL)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#dll-copy-step-template" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DLL copy step template
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#adding-a-new-fetchcontent-dependency" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Adding a new FetchContent dependency
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-test-exclusion-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Test Exclusion Policy
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-cmake-build-options-in-ci" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. CMake Build Options in CI
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. CMake Build Options in CI">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-quic-entries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The quic entries
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-wsdl-entries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The wsdl entries
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-yyjson-entries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The yyjson entries
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-brotli-entries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The brotli entries
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-capi-entries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The capi entries
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-db-entries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The db entries
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-orm-entries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The orm entries
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-macro-contract-config-contract-and-the-mingw64-tail" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The macro contract: config-contract (and the mingw64 tail)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-installing-system-dependencies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Installing System Dependencies
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="6. Installing System Dependencies">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#ubuntu-ci-linux-ubuntuyml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ubuntu (ci-linux-ubuntu.yml)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#macos-ci-macosyml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        macOS (ci-macos.yml)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#windows-msvc-ci-windows-msvcyml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Windows MSVC (ci-windows-msvc.yml)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#windows-mingw64-ci-mingw64yml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Windows MinGW64 (ci-mingw64.yml)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-when-adding-a-new-source-module" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. When Adding a New Source Module
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-debugging-ci-failures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Debugging CI Failures
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="8. Debugging CI Failures">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#changed-check-names-branch-protection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changed check names (branch protection)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-versioning" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Versioning
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../release-process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    发布流程
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    基准
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmark-rig/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    基准靶场
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-one-platform-per-file-one-feature-per-entry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. One platform per file, one feature per entry
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. One platform per file, one feature per entry">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#gaps-combinations-that-are-not-covered" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gaps: combinations that are not covered
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-adding-a-feature-entry-or-a-platform" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Adding a Feature Entry (or a Platform)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-windows-dll-management-critical" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Windows DLL Management (CRITICAL)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Windows DLL Management (CRITICAL)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#dll-copy-step-template" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DLL copy step template
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#adding-a-new-fetchcontent-dependency" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Adding a new FetchContent dependency
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-test-exclusion-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Test Exclusion Policy
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-cmake-build-options-in-ci" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. CMake Build Options in CI
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. CMake Build Options in CI">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-quic-entries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The quic entries
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-wsdl-entries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The wsdl entries
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-yyjson-entries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The yyjson entries
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-brotli-entries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The brotli entries
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-capi-entries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The capi entries
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-db-entries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The db entries
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-orm-entries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The orm entries
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-macro-contract-config-contract-and-the-mingw64-tail" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The macro contract: config-contract (and the mingw64 tail)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-installing-system-dependencies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Installing System Dependencies
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="6. Installing System Dependencies">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#ubuntu-ci-linux-ubuntuyml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ubuntu (ci-linux-ubuntu.yml)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#macos-ci-macosyml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        macOS (ci-macos.yml)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#windows-msvc-ci-windows-msvcyml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Windows MSVC (ci-windows-msvc.yml)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#windows-mingw64-ci-mingw64yml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Windows MinGW64 (ci-mingw64.yml)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-when-adding-a-new-source-module" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. When Adding a New Source Module
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-debugging-ci-failures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Debugging CI Failures
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="8. Debugging CI Failures">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#changed-check-names-branch-protection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changed check names (branch protection)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-versioning" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Versioning
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/Antruly/libuvcpp/edit/master/docs/ci-guide.md" title="编辑此页" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="ci-guidelines-rules">CI Guidelines &amp; Rules<a class="headerlink" href="#ci-guidelines-rules" title="Permanent link">&para;</a></h1>
+<p>This document defines the rules and best practices for maintaining CI in this project.
+<strong>All contributors must read and follow these guidelines before modifying anything under
+<code>.github/workflows/</code>.</strong></p>
+<hr />
+<h2 id="1-one-platform-per-file-one-feature-per-entry">1. One platform per file, one feature per entry<a class="headerlink" href="#1-one-platform-per-file-one-feature-per-entry" title="Permanent link">&para;</a></h2>
+<p>CI has <strong>one development gate and four platform workflows</strong>. <code>ci-dev.yml</code> runs on every
+<code>push</code> and <code>pull_request</code>: one complete Linux build with the optional modules and the
+functional suite, plus the documentation checks and <code>mkdocs build --strict</code>. It is the
+required check for ordinary development.</p>
+<p>The four <code>ci-*.yml</code> platform files below are the <strong>release and nightly matrix</strong>. They run on
+<code>v*</code> tags, by <code>workflow_dispatch</code>, and on the weekly schedule; they are deliberately not
+started for every PR. This keeps the fast feedback loop short while preserving the full
+cross-platform matrix for release. There is no aggregate platform file and no aggregate badge.
+The layout is machine-checked by <code>tests/tools/check_ci_layout.py</code>, which reads the table below
+between the two HTML comments — if you add a feature entry or a platform, that table is part of
+the change.</p>
+<!-- ci-layout:start -->
+<table>
+<thead>
+<tr>
+<th>Workflow file</th>
+<th><code>job</code></th>
+<th>Features (matrix entries)</th>
+<th>Workflow <code>name:</code></th>
+<th>Check names</th>
+<th>Runner</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>.github/workflows/ci-linux-ubuntu.yml</code></td>
+<td><code>linux</code></td>
+<td><code>basic-static</code>, <code>basic-shared</code>, <code>web</code>, <code>zlib-off</code>, <code>wsdl</code>, <code>yyjson</code>, <code>brotli</code>, <code>brotli-no-zlib</code>, <code>ssl</code>, <code>h2</code>, <code>full</code>, <code>quic</code>, <code>http3</code>, <code>capi</code>, <code>db</code>, <code>orm</code></td>
+<td><code>CI · Linux · Ubuntu</code></td>
+<td><code>CI · Linux · Ubuntu / &lt;feature&gt;</code></td>
+<td><code>ubuntu-latest</code></td>
+</tr>
+<tr>
+<td><code>.github/workflows/ci-linux-ubuntu.yml</code></td>
+<td><code>db-servers</code></td>
+<td>（无矩阵）</td>
+<td><code>CI · Linux · Ubuntu</code></td>
+<td><code>CI · Linux · Ubuntu / db-servers</code></td>
+<td><code>ubuntu-latest</code></td>
+</tr>
+<tr>
+<td><code>.github/workflows/ci-linux-ubuntu.yml</code></td>
+<td><code>config-contract</code></td>
+<td>（无矩阵）</td>
+<td><code>CI · Linux · Ubuntu</code></td>
+<td><code>CI · Linux · Ubuntu / config-contract</code></td>
+<td><code>ubuntu-latest</code></td>
+</tr>
+<tr>
+<td><code>.github/workflows/ci-windows-msvc.yml</code></td>
+<td><code>windows</code></td>
+<td><code>basic-shared</code>, <code>basic-static</code>, <code>web</code>, <code>wsdl</code>, <code>yyjson</code>, <code>brotli</code>, <code>ssl</code>, <code>h2</code>, <code>quic</code>, <code>http3</code>, <code>capi</code>, <code>db</code>, <code>orm</code></td>
+<td><code>CI · Windows · MSVC</code></td>
+<td><code>CI · Windows · MSVC / &lt;feature&gt;</code></td>
+<td><code>windows-latest</code></td>
+</tr>
+<tr>
+<td><code>.github/workflows/ci-windows-msvc.yml</code></td>
+<td><code>config-contract</code></td>
+<td>（无矩阵）</td>
+<td><code>CI · Windows · MSVC</code></td>
+<td><code>CI · Windows · MSVC / config-contract</code></td>
+<td><code>windows-2022</code></td>
+</tr>
+<tr>
+<td><code>.github/workflows/ci-mingw64.yml</code></td>
+<td><code>mingw64</code></td>
+<td>（无矩阵）</td>
+<td><code>CI · Windows · MinGW-w64</code></td>
+<td><code>CI · Windows · MinGW-w64 / mingw64</code></td>
+<td><code>windows-latest</code> (MSYS2)</td>
+</tr>
+<tr>
+<td><code>.github/workflows/ci-macos.yml</code></td>
+<td><code>macos</code></td>
+<td><code>basic-static</code>, <code>basic-shared</code>, <code>web</code>, <code>yyjson</code>, <code>brotli</code>, <code>ssl</code>, <code>h2</code>, <code>full</code>, <code>quic</code>, <code>http3</code>, <code>capi</code>, <code>db</code>, <code>orm</code></td>
+<td><code>CI · macOS</code></td>
+<td><code>CI · macOS / &lt;feature&gt;</code></td>
+<td><code>macos-latest</code></td>
+</tr>
+</tbody>
+</table>
+<!-- ci-layout:end -->
+
+<p>The <code>Features</code> cell is a comma-separated list of the file's <code>feature:</code> values, or <code>（无矩阵）</code>
+for a file whose job is not a matrix. <code>check_ci_layout.py</code> compares it <strong>both ways</strong> against
+the file, so deleting a feature entry without touching this table is red — that is what makes
+"QUIC was quietly dropped from the MSVC leg" impossible to merge.</p>
+<p><strong>This layout is now the measured one, not the intended one.</strong> The first run of a commit
+carrying all four files produced exactly the 23 checks in the table above — none missing, none
+extra, no collisions — and the run that also carries the two corrections described below is
+green on all four platforms (2026-09-29). 1.4.1 added the three <code>http3</code> entries (<code>http3</code> needs
+QUIC + web, so it could not exist before those two did), which takes the table to <strong>26</strong>
+checks; and then the three <code>capi</code> entries (the C ABI layer — Ubuntu, macOS and MSVC; see §5),
+which takes it to <strong>29</strong>. The database module added four more — a <code>db</code> entry on Ubuntu, macOS
+and MSVC, plus the single <code>db-servers</code> job (MySQL + PostgreSQL + MongoDB + Redis through
+service containers, Ubuntu only; see §5) — after which the running total in this paragraph read <strong>33</strong>. 1.6.34
+added the three <code>yyjson</code> entries (the optional second JSON backend — Ubuntu, macOS and MSVC;
+see §5), and while doing so the running total was recounted cell by cell against the table
+below: it had been <strong>36</strong>, not 33, since the <code>db</code> entries landed (<code>zlib-off</code>, the <code>db-servers</code>
+and both <code>config-contract</code> jobs are all checks, and the earlier totals had stopped counting
+some of them). With the three <code>yyjson</code> entries the table is <strong>39</strong>. 1.6.48 added the four
+<code>brotli</code> entries — <code>brotli</code> on Ubuntu, macOS and MSVC plus a fourth Ubuntu-only
+<code>brotli-no-zlib</code> (the only cell that compiles the compressor's "no zlib" branches; see §5) —
+which takes it to <strong>43</strong>. 1.12.0 adds the three <code>orm</code> entries (the single-table ORM of
+issue #88: <code>DB=ON + SQLITE=ON + ORM=ON</code> on Ubuntu, macOS and MSVC; the functional
+<code>orm_*</code> glob runs <code>test_orm_model_func</code>, <code>test_orm_sql_func</code>, <code>test_orm_sqlite_func</code>
+and <code>test_orm_tx_async_func</code>, plus <code>test_db_sqlite_func</code> to prove the DB path did not
+regress; the existing <code>db</code> entries keep <code>UVCPP_BUILD_ORM=OFF</code> and are the negative
+gate for it), which takes it to <strong>46</strong>. The single Ubuntu <code>db-servers</code> job additionally
+builds with <code>ORM=ON</code> and runs <code>test_orm_mysql_func</code> and <code>test_orm_pgsql_func</code> against its MySQL 8 and PostgreSQL 16 services; that is
+not a new matrix entry, it is the real-MySQL ORM pair inside the existing remote-backend
+job.
+machine-checked source; this paragraph is a narrative and is not — treat any number here as
+a claim to re-count rather than to trust.
+The <code>windows</code> one had never run before that commit, since there is no MSVC on the
+development machine — that leg's first execution <em>is</em> the gate (see §2 for how a new entry is
+supposed to be argued). Two things were
+only learnable by running it:
+<code>src/quic/*.cpp</code> and <code>ngtcp2</code> compile on <strong>MSVC</strong> for the first time here, and the macOS leg's
+own OpenSSL prelude was wrong in a way that had nothing to do with OpenSSL (see §5).</p>
+<p><strong>Why one file per platform.</strong> The old single file was 1369 lines with 10 jobs spanning four
+platforms and eight feature sets; the two Windows jobs sat 900 lines apart. A feature matrix
+that has grown to eight entries stops being readable when it is interleaved with three other
+platforms. Splitting is not a coverage change: every gate that existed before still exists,
+and the <code>check_ci_layout.py</code> criteria were written to keep it that way.</p>
+<p><strong>Inside a file, the skeleton is written once and the entries carry the differences.</strong> Each
+matrix entry has <code>feature</code> (also the check name), <code>flags</code> (a <strong>block sequence</strong> of <code>-D</code>
+options, expanded with <code>join(matrix.flags, ' ')</code>), and — for the entries that need them —
+<code>gate_*</code> strings and <code>openssl_root</code>. Three rules about the entries are load-bearing:</p>
+<ul>
+<li><strong>Never use a YAML boolean in an <code>if:</code>.</strong> GitHub coerces it into a numeric comparison
+  (<code>true == 'true'</code> is <code>1 == NaN</code>, i.e. <strong>false</strong>), so that leg would never run. Compare
+  strings (<code>matrix.feature == 'quic'</code>), and remember that an entry missing the key evaluates
+  to null, which compares false — exactly what is wanted.</li>
+<li><strong><code>flags</code> is a block sequence, never a flow sequence and never a folded scalar.</strong> The
+  comment explaining why <code>-DUVCPP_BUILD_EXPAND=ON</code> is present has to sit on that <code>-D</code> line;
+  a flow <code>[...]</code> has nowhere to put it, and a folded <code>&gt;</code> silently joins continuation lines
+  into one space and swallows arguments (see the note on that in <code>release.yml</code>).</li>
+<li><strong>Every matrix job sets <code>name:</code> explicitly</strong> (to <code>&lt;platform&gt; / ${{ matrix.feature }}</code> here).
+  Without it GitHub splices the whole matrix — <code>flags</code> array included — into the check name,
+  which is both unreadable and unstable, while branch protection remembers the name.</li>
+</ul>
+<p><strong>Two things that are deliberately not in these files.</strong></p>
+<ul>
+<li><strong>No <code>concurrency:</code>.</strong> It would cancel an in-flight run on the next push, and cancelling a
+  run <strong>drops a gate</strong>. The gates are the only product here.</li>
+<li><strong>No aggregate "run everything" workflow.</strong> That would put us back where we started.</li>
+</ul>
+<h3 id="gaps-combinations-that-are-not-covered">Gaps: combinations that are <em>not</em> covered<a class="headerlink" href="#gaps-combinations-that-are-not-covered" title="Permanent link">&para;</a></h3>
+<p>These are written down, not left implicit. None of them is a regression — the single-file
+layout did not cover them either.</p>
+<table>
+<thead>
+<tr>
+<th>Gap</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MinGW + QUIC</td>
+<td>Deferred to the same batch as splitting the MinGW job by feature: that job is a single job whose <code>defaults: shell: msys2 {0}</code> is job-level (it cannot be conditionalised) and whose tail is a hard-coded <code>--platform mingw-x64</code> package→consumer contract.</td>
+</tr>
+<tr>
+<td>MinGW + HTTP/3</td>
+<td>The same job, and one more prerequisite: <code>http3</code> is force-disabled unless QUIC is on, so it cannot be added before the QUIC gap above is closed.</td>
+</tr>
+<tr>
+<td>MinGW + h2</td>
+<td>Never covered. MinGW has never compiled the HTTP/2 module.</td>
+</tr>
+<tr>
+<td>MSVC + full</td>
+<td>Windows has never had a <code>full</code> leg (<code>full</code> is Ubuntu + macOS only).</td>
+</tr>
+<tr>
+<td>Windows static + web/webapp</td>
+<td>The static entry is <code>WEB=OFF</code>.</td>
+</tr>
+<tr>
+<td>macOS <code>config-contract</code></td>
+<td><code>package_release.py</code>'s <code>PLATFORMS</code> has no macOS key — see §5.</td>
+</tr>
+<tr>
+<td>MinGW + WSDL</td>
+<td>The same single MinGW job as the three gaps above. <code>release.yml</code>'s <code>mingw-x64</code> and <code>mingw-arm64</code> legs <strong>do</strong> enable WSDL, so it is covered at release time but not on push/PR — which is why it was verified locally on the MinGW x64 shape before being turned on there.</td>
+</tr>
+<tr>
+<td>macOS + WSDL</td>
+<td>No entry, and macOS never compiles <code>src/wsdl/</code>. Lower risk than the MinGW gap above: macOS is not a release platform, so there is no path on which it reaches a user unbuilt.</td>
+</tr>
+<tr>
+<td>MySQL / PostgreSQL / MongoDB / Redis on macOS, MSVC and MinGW</td>
+<td>Those runners have no database server, and <code>services:</code> is <strong>job-level</strong> — it is only available on Ubuntu. The remote backends are measured in the single Ubuntu <code>db-servers</code> job (MySQL 8.0 + PostgreSQL 16 + MongoDB 7 + Redis 7 service containers). The other three <code>db</code> entries set both SQL backends <strong>explicitly <code>OFF</code></strong> rather than leaving them on: with no server the tests exit 3 (not judged), which ctest prints as <code>***Skipped</code> — "not tested" and "tested" are different words but <strong>neither is red</strong>, so leaving them on buys nothing. <code>redis_real_func</code> uses the same 3-vs-REQUIRE contract; on the non-Ubuntu legs it simply takes the skip path.</td>
+</tr>
+<tr>
+<td><code>UVCPP_DB_SQLITE_FROM_SOURCE</code> on Linux</td>
+<td>On Linux and macOS the <code>db</code> entries use the <strong>default</strong> path (<code>find_package(SQLite3)</code> against the system/SDK library); the from-source path is exercised on MSVC and MinGW. What is platform-specific about it is TLS and extraction — <code>file(DOWNLOAD)</code> over Schannel on Windows, MSYS2's libcurl + <code>ca-certificates</code> on MinGW — and both of those are covered. The Linux release legs run it on every tag. The cost of this entry, and it is a real one: MSVC and MinGW now need the network <strong>at configure time</strong> (hash-pinned zip from sqlite.org). An offline machine can pre-place it, see §5.</td>
+</tr>
+<tr>
+<td><strong>The Linux <code>UVCPP_STATIC_RUNTIME=ON</code> shared library is built but never <em>run</em></strong></td>
+<td>The only Linux cell that passes the switch is <code>config-contract</code>, and that tree is <code>UVCPP_BUILD_TESTS=OFF</code>; <code>check_doc_snippets.py</code> compiles its snippets with <code>-c</code> and never links or runs them, so that shape is only ever <em>compiled</em> on push/PR. Measured 2026-10-14 (and it is why this row exists): with the switch on, a shared <code>libuvcpp.so</code> and a consumer linked against the system <code>libstdc++.so.6</code> each instantiate the same COMDAT templates (<code>std::once_flag</code>'s <code>__once_proxy</code>, <code>std::__future_base::_State_baseV2</code>) and ELF resolves them "executable first", so one side jumps into the other's frame — nine functional tests crash (five SEGV, four SIGABRT), and relinking a <em>single consumer</em> that way reproduces it, so it is not a test artefact. <code>release.yml</code>'s two Linux legs therefore stopped passing the flag in 1.7.0, and the verdict on the shipped Linux <code>.so</code> comes from the release dry run's <code>Test</code> step — <strong>not from any push/PR gate</strong>. MinGW keeps the flag (PE has no global symbol scope). See <code>docs/build-guide.md</code> §Runtime behaviour.</td>
+</tr>
+<tr>
+<td><strong>base build with <code>UVCPP_BUILD_NET=OFF</code></strong></td>
+<td><code>tests/functional/CMakeLists.txt</code> filters web/webapp/ssl/h2/wsdl/quic and <strong>not</strong> net, so <code>NET=OFF</code> would compile net test files against a library with <code>src/net/</code> filtered out — red by construction. Opening this cell needs that filter first. Today "base" therefore means net at its default (on) with <code>WEB=OFF</code>, i.e. the two <code>basic-*</code> entries.</td>
+</tr>
+<tr>
+<td>MinGW + ORM</td>
+<td>The single MinGW job is untouched by the <code>orm</code> entries. It keeps its one configure and its package→consumer tail; adding ORM there is deferred to the same batch as splitting that job by feature. The ORM is still <strong>compiled and run</strong> on Ubuntu (<code>g++</code>), macOS (Apple clang) and MSVC, which is what the issue asks for in this phase.</td>
+</tr>
+<tr>
+<td>ORM + ODBC</td>
+<td><strong>Real MySQL, PostgreSQL and ODBC(SQLite) ORM CRUD are covered.</strong> <code>test_orm_sql_func</code> covers SQL generation, placeholders and identifier escaping for SQLite/MySQL/PostgreSQL without a server; <code>test_orm_sqlite_func</code> and <code>test_orm_tx_async_func</code> exercise mapping/CRUD/transactions/async on a real SQLite database; <code>test_orm_mysql_func</code>, <code>test_orm_pgsql_func</code> and <code>test_orm_odbc_func</code> do the same synchronous CRUD contract against the MySQL 8 / PostgreSQL 16 services and the SQLite ODBC driver in the Ubuntu <code>db-servers</code> job; the ODBC test is also rerun against psqlODBC (a non-SQLite data source) and covers auto-increment retrieval. <code>test_orm_remote_async_func</code> exercises the callback CRUD on the first configured remote URL. The ODBC case runs against both <code>libsqlite3odbc</code> and <code>psqlodbc</code>; both paths exercise auto-increment retrieval. A missing test stays "target absent" (or, for a compiled but serverless run, <code>Skipped</code> via exit 3), never a green pass.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Two rows left this table in 1.7.0: <code>MinGW + yyjson</code> and <code>MinGW + brotli</code>.</strong> Both were
+"MinGW never compiles this" gaps, and the 1.7.0 release-package work closed them by adding
+<code>-DUVCPP_ENABLE_YYJSON=ON</code> / <code>-DUVCPP_ENABLE_BROTLI=ON -DUVCPP_BROTLI_FROM_SOURCE=ON</code> (plus
+the two remote <code>db</code> backends under <code>UVCPP_DB_RUNTIME_LOAD=ON</code>) to that single job's one
+configure — the same <code>-D</code>s <code>release.yml</code> now passes, so the MinGW push/PR job becomes the
+release config's stand-in there rather than a leg that meets <code>src/yyjson/</code> for the first time
+on tag day. The job is still a <strong>single</strong> job, so <code>MinGW + QUIC/HTTP3/h2</code> and
+<code>MinGW + WSDL</code> above are untouched. <code>check_ci_layout.py</code>'s <code>FEATURE_GATES</code> cannot see any of
+this: it walks <strong>matrix entries</strong> only and this file has no matrix — the gate strings for the
+three newly added modules are hardcoded in the job's own step (look for <code>yyjson integrated</code>,
+<code>brotli enabled</code>, <code>db: SQLite 后端开</code>).</p>
+<p>The three workflows that need a second (artifact-only, <code>UVCPP_BUILD_TESTS=OFF</code>) tree —
+<code>mingw64</code>, <code>config-contract</code> on Linux and <code>config-contract</code> on MSVC — build
+<code>build-mingw-dbg</code> / <code>build-cfg-dbg</code> and pass <code>--debug-tree</code> to <code>package_release.py</code>. That is
+what puts the Debug staging, the <code>.pdb</code>, and <code>uvcpp-debug.pc</code> under a per-push gate; the
+release chain only runs on tags, so without this the whole Debug path would first execute on
+the day of a release.</p>
+<p><strong>Rationale for the runners</strong>: Windows MSVC compilation is slow, so each Windows entry has
+exactly ONE <code>cmake --build</code> + <code>ctest</code> cycle.</p>
+<hr />
+<h2 id="2-adding-a-feature-entry-or-a-platform">2. Adding a Feature Entry (or a Platform)<a class="headerlink" href="#2-adding-a-feature-entry-or-a-platform" title="Permanent link">&para;</a></h2>
+<p>Checklist before adding a <code>feature:</code> entry:</p>
+<ol>
+<li><strong>Single <em>test</em> cycle per entry</strong> — never run two <code>cmake --build</code> + <code>ctest</code> cycles in one
+   entry. An extra <strong>artifact-only</strong> build (no tests, no ctest) is allowed when the entry's
+   deliverable needs a second configuration — see the Debug tree above — but raise
+   <code>timeout-minutes</code> to cover it.</li>
+<li><strong>Add <code>--timeout 30</code></strong> to every <code>ctest</code> invocation — prevents a single hung test from
+   blocking the whole leg. (<code>mingw64</code> uses <code>--timeout 60</code>: that tree runs the whole suite
+   under MSYS2 and the same value is what <code>release.yml</code> uses.)</li>
+<li><strong>Add <code>--exclude-regex "test_shutdown_func"</code></strong> to every <code>ctest</code> invocation. See §4 for why
+   it is the only one still excluded.</li>
+<li><strong>Copy runtime DLLs on Windows</strong> before running ctest — the MSVC file has one shared,
+   tolerant copy step; extend it if the entry adds a shared dependency. See §3.</li>
+<li><strong>Set <code>timeout-minutes</code></strong> — 90 minutes for every job here. A matrix cannot set a
+   per-entry timeout, so the worst-case Windows leg sets the job's value.</li>
+<li><strong>Use <code>shell: bash</code></strong> for all run blocks in the Linux/Windows/macOS files — except the
+   MinGW file, whose job-level <code>defaults</code> already puts every <code>run:</code> in MSYS2's bash.</li>
+<li><strong>Matrix <code>fail-fast: false</code></strong> — a single entry's failure must not cancel the others.</li>
+<li><strong>Update the §1 table</strong> and run <code>python tests/tools/check_ci_layout.py</code>.</li>
+</ol>
+<p><strong>Adding a platform</strong> means adding a fifth file — which <code>check_ci_layout.py</code> criterion 1
+rejects outright. That is intentional: a new platform is a spec change (add it to
+<code>PLATFORM_FILES</code> in the gate, to the §1 table, and to both READMEs' badges), not something
+that should slip in unnoticed.</p>
+<p><strong>Files must stay flat under <code>.github/workflows/</code>.</strong> <code>check_doc_lines.py</code>'s scan set is
+<code>.github/workflows/*.yml</code> — no <code>**</code> — so a workflow in a subdirectory would silently drop its
+line-number citations out of that gate's scan set. <code>check_ci_layout.py</code> asserts there is no
+nested workflow file for exactly this reason.</p>
+<hr />
+<h2 id="3-windows-dll-management-critical">3. Windows DLL Management (CRITICAL)<a class="headerlink" href="#3-windows-dll-management-critical" title="Permanent link">&para;</a></h2>
+<p>When building shared libraries on Windows, test executables need DLLs next to them at runtime.
+The CMakeLists.txt POST_BUILD step copies <code>uvcpp.dll</code>, but FetchContent-built dependencies
+are NOT auto-copied. The MSVC file has <strong>one</strong> copy step shared by every entry (every <code>cp</code>
+is tolerant: <code>2&gt;/dev/null || true</code>), so the table below is "what that step must find on
+disk for this entry", not "what a given job hardcodes":</p>
+<table>
+<thead>
+<tr>
+<th>Entry</th>
+<th>uvcpp.dll</th>
+<th>uv.dll</th>
+<th>llhttp.dll</th>
+<th>OpenSSL DLLs</th>
+<th>nghttp2 DLL</th>
+<th>ngtcp2 DLL</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>basic-shared</code></td>
+<td>✓</td>
+<td>✓</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>basic-static</code></td>
+<td>—</td>
+<td>✓</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>web</code></td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>ssl</code></td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>h2</code></td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>quic</code></td>
+<td>✓</td>
+<td>✓</td>
+<td>—</td>
+<td>✓</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>Two of those <code>—</code> are the kind that look like an omission and are not:</p>
+<ul>
+<li><strong><code>basic-static</code> has no <code>uvcpp.dll</code> cell value</strong> because a static-only entry never
+  produces one — nothing links against it, the test executables carry the library inside
+  themselves. That is why the old <code>windows-static</code> job copied <code>uv.dll</code> and nothing else; the
+  shared copy step in <code>ci-windows-msvc.yml</code> still <em>attempts</em> <code>uvcpp.dll</code> for every entry, and
+  this cell is not a claim about that step, it is a claim about what exists on disk.</li>
+<li><strong><code>llhttp.dll</code> is <code>—</code> on every entry with <code>UVCPP_BUILD_WEB=OFF</code></strong> (<code>basic-*</code>, <code>quic</code>) —
+  <strong>and not merely unneeded, but not built at all</strong>: llhttp is fetched from inside the
+  <code>if(UVCPP_BUILD_WEB)</code> block, and <code>CMakeLists.txt</code> says so in as many words ("llhttp — HTTP
+  解析器, WEB=ON 时必须下载"). Measured on this machine: the <code>web</code> tree has
+  <code>_deps/llhttp-build/</code>, the <code>basic-static</code> and <code>quic</code> trees have no <code>_deps/llhttp*</code> at all.
+  So a <code>cp</code> for it there is a tolerant no-op covering a file that was never compiled.</li>
+</ul>
+<p><strong>nghttp2 and ngtcp2 have no column value on purpose.</strong> Both are linked <strong>static</strong>
+(<code>nghttp2_static</code> + <code>NGHTTP2_STATICLIB</code>; <code>ngtcp2_static</code> + <code>ngtcp2_crypto_ossl_static</code>), so
+<code>uvcpp.dll</code> gains no new runtime dependency and no copy step is needed. That was the reason
+for choosing static: the alternative is one more DLL to chase through every entry, every
+packaging script, and every consumer's <code>bin/</code>. The copy step is therefore also the
+<strong>assertion</strong> that the static decision still holds — if either ever becomes shared again, the
+test executables fail to start (<code>0xC0000135</code>) and the <code>quic</code>/<code>h2</code> entries go red.</p>
+<p><strong>OpenSSL is a different story and must be copied</strong> for <code>ssl</code> / <code>h2</code> / <code>quic</code> (all three link
+it, and on the MSVC runner it is the dynamic <code>choco</code> build): without <code>libssl-3-x64.dll</code> and
+<code>libcrypto-3-x64.dll</code> next to the executables, every case in those entries exits with
+<code>0xC0000135</code>, which reads like a DLL-copy bug rather than a TLS/QUIC problem.</p>
+<h3 id="dll-copy-step-template">DLL copy step template<a class="headerlink" href="#dll-copy-step-template" title="Permanent link">&para;</a></h3>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Copy runtime DLLs (Windows)</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">shell</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">bash</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="no">feat="${{ matrix.feature }}"</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">    </span><span class="no">tree="build-$feat"</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">    </span><span class="no">for d in tests/unit tests/functional tests/expand; do</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">      </span><span class="no">mkdir -p "$tree/$d/Release"</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">      </span><span class="no">cp "$tree/Release/uvcpp.dll" "$tree/$d/Release/" 2&gt;/dev/null || true</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">      </span><span class="no">cp "$tree/_deps/libuv-build/Release/uv.dll" "$tree/$d/Release/" 2&gt;/dev/null || true</span>
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">      </span><span class="no"># Add dependency-specific DLLs as needed</span>
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">    </span><span class="no">done</span>
+</span></code></pre></div>
+<h3 id="adding-a-new-fetchcontent-dependency">Adding a new FetchContent dependency<a class="headerlink" href="#adding-a-new-fetchcontent-dependency" title="Permanent link">&para;</a></h3>
+<p>If you add a new library via FetchContent that builds as a shared DLL (because
+<code>BUILD_SHARED_LIBS=ON</code> by default), you MUST:</p>
+<ol>
+<li>Find where the DLL is output (<code>_deps/&lt;name&gt;-build/Release/&lt;name&gt;.dll</code>)</li>
+<li>Add a <code>cp</code> line to the shared Windows copy step in <code>ci-windows-msvc.yml</code></li>
+<li>Use <code>2&gt;/dev/null || true</code> — the DLL may not exist in static configs</li>
+</ol>
+<p><strong>Do NOT</strong> try to force a FetchContent dependency to build static by setting
+<code>BUILD_SHARED_LIBS=OFF</code> — some projects (e.g., llhttp) fail to create proper
+CMake targets when built that way.</p>
+<p><strong>nghttp2 is the counterexample, and it does it the other way round.</strong> Instead of
+flipping the global <code>BUILD_SHARED_LIBS</code>, it selects its own static target
+(<code>nghttp2_static</code>, aliased as <code>nghttp2</code>) inside a <code>function()</code> scope that also
+force-sets <code>ENABLE_LIB_ONLY</code> / <code>ENABLE_APP</code> / <code>ENABLE_HPACK_TOOLS</code> / <code>ENABLE_EXAMPLES</code>
+as <strong>non-cache</strong> variables — a plain <code>set(... CACHE ... FORCE)</code> would leak <code>BUILD_TESTING</code>
+into the root scope and knock out <code>tests/functional</code>'s registration. Two more traps
+specific to it:</p>
+<ul>
+<li><code>EXCLUDE_FROM_ALL</code> + the CMake <code>FetchContent_Populate</code> + <code>add_subdirectory</code> shape
+  (copied from zlib, <strong>not</strong> from llhttp's <code>MakeAvailable</code>) — the latter registers
+  install rules and would ship nghttp2's own <code>nghttp2Config.cmake</code> / <code>libnghttp2.pc</code>
+  out of <code>cmake --install</code>.</li>
+<li>nghttp2 does not give consumers <code>ssize_t</code> on MSVC. <code>src/http2/uvcpp_h2_nghttp2.h</code>
+  defines it as <code>int</code> (not <code>SSIZE_T</code>) — the library is compiled with <code>int</code>, so anything
+  else is an ABI mismatch. <code>_CRT_DECLARE_NONSTDC_NAMES</code> does not help, and
+  <code>NGHTTP2_NO_SSIZE_T</code> deletes callbacks we need.</li>
+</ul>
+<p>ngtcp2 needs the same static-selection trick, and one extra: both it and nghttp2 create an
+unconditional <code>add_custom_target(check)</code>, so turning them on <strong>together</strong> used to abort the
+configure. The root <code>CMakeLists.txt</code> copies the ngtcp2 sources into the build tree and
+removes that one line; §5 has the gate that keeps that workaround honest.</p>
+<hr />
+<h2 id="4-test-exclusion-policy">4. Test Exclusion Policy<a class="headerlink" href="#4-test-exclusion-policy" title="Permanent link">&para;</a></h2>
+<p>Tests excluded from CI (<code>--exclude-regex</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Test</th>
+<th>Reason</th>
+<th>Platforms</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>test_shutdown_func</code></td>
+<td>Flaky, not hanging: ~1% (2 failures in 210 runs, both trees). libuv shutdown race, still open.</td>
+<td>All</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Only one test is excluded today.</strong> Two others used to be listed here and were
+removed on 2026-09-17 after measuring them instead of trusting the label:</p>
+<table>
+<thead>
+<tr>
+<th>Test</th>
+<th>Was listed as</th>
+<th>Measured (80 runs each, both trees)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>test_tcp_func</code></td>
+<td>"Pre-existing hang (dual-loop thread join)"</td>
+<td>0 failures, ≤1 s per run</td>
+</tr>
+<tr>
+<td><code>test_memory_pool</code></td>
+<td>"Pre-existing hang (multi-thread pool alloc on Windows)"</td>
+<td>0 failures, ≤1 s per run</td>
+</tr>
+</tbody>
+</table>
+<p>Both had been exclusions for defects fixed long before. <code>test_memory_pool</code>'s is
+documented: it was a missing-DLL-copy bug (see <code>CMakeLists.txt:4118-4118</code>), fixed and
+left in the exclude list anyway. <code>test_tcp_func</code>'s dual-loop teardown is most
+likely the <code>~uvcpp_tcp_server</code> fix, which is what removed the two <code>sleep_for</code>
+calls that were joining the worker thread — that is an inference from the
+record, not something this measurement proves. What the measurement <em>does</em>
+show is the part that matters: the exclusion outlived the bug. When you touch
+this list, re-measure the entries; a reason written months ago is a hypothesis,
+not a finding.</p>
+<p>The four platform files were updated to match on 2026-09-17: <strong>every</strong> one of the 21 matrix
+legs that runs <code>ctest</code> passes <code>--exclude-regex "test_shutdown_func"</code> and nothing else
+(21 = 7 Linux + 6 Windows MSVC + 7 macOS + 1 MinGW, i.e. the sum of the <code>Features</code> column in
+§1, plus the MinGW job), so <code>test_tcp_func</code> and <code>test_memory_pool</code> run on every leg and must
+stay green.</p>
+<p><strong>Rule</strong>: excluded tests must have a tracking issue. Do not add to the exclude list
+without documenting the reason here and filing a GitHub issue.</p>
+<hr />
+<h2 id="5-cmake-build-options-in-ci">5. CMake Build Options in CI<a class="headerlink" href="#5-cmake-build-options-in-ci" title="Permanent link">&para;</a></h2>
+<p>Every matrix entry must explicitly set these options — never rely on defaults:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>-DCMAKE_BUILD_TYPE=Release
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>-DUVCPP_BUILD_TESTS=ON
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>-DUVCPP_BUILD_STATIC=ON|OFF
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>-DUVCPP_BUILD_SHARED=ON|OFF
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>-DUVCPP_BUILD_WEB=ON|OFF
+</span></code></pre></div>
+<p>For the web/ssl/h2/full entries, also set:
+<div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>-DUVCPP_ENABLE_ZLIB=ON|OFF
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>-DUVCPP_ENABLE_OPENSSL=ON|OFF
+</span></code></pre></div></p>
+<p>The <code>h2</code> entries add:
+<div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>-DUVCPP_ENABLE_NGHTTP2=ON
+</span></code></pre></div></p>
+<p><strong>This option is <code>OFF</code> by default, and no other entry sets it — so <code>h2</code> is the only entry
+that compiles <code>src/http2/</code> at all.</strong> Everything else builds a library without HTTP/2
+and goes green, which is correct for them and meaningless as evidence about HTTP/2.
+Two gates in that entry exist purely to keep that from turning into a vacuous green,
+and they should not be "simplified" away:</p>
+<ol>
+<li>after configure, assert <code>UVCPP_ENABLE_NGHTTP2:BOOL=ON</code> in <code>CMakeCache.txt</code> <strong>and</strong>
+   that configure printed <code>nghttp2 integrated</code> <strong>and</strong> <code>Including http2 module in build</code>.
+   The first alone is not enough: the project force-disables nghttp2 when OpenSSL is
+   off, so a cache read can be stale relative to what actually got built.</li>
+<li>before ctest, assert <code>ctest -N</code> lists <code>test_h2_session_func</code>. Without nghttp2,
+   those test files compile their <code>#else</code> branch — a <code>main()</code> that prints <code>SKIP</code> and
+   <strong>returns 0</strong> — so "not tested" and "passed" are indistinguishable in a ctest
+   summary. Note also that <code>ctest</code> reports <code>100% tests passed</code> just as happily when
+   the tests were never registered.</li>
+</ol>
+<p>The strings live in the matrix entry (<code>gate_switch</code> / <code>gate_integrated</code> / <code>gate_module</code> /
+<code>gate_test</code>) and the steps consume them as <code>matrix.gate_*</code>, because the skeleton is shared
+with the entries that have no gates. <code>check_ci_layout.py</code> asserts both halves: the four
+strings are inside the entry that needs them, and the file really references <code>matrix.gate_*</code>.</p>
+<h3 id="the-quic-entries">The <code>quic</code> entries<a class="headerlink" href="#the-quic-entries" title="Permanent link">&para;</a></h3>
+<p><code>quic</code> mirrors the <code>h2</code> gates for the same reason (<code>1.4.1</code>), and adds problems of its own.
+It runs on <strong>three legs</strong> — Ubuntu, macOS and Windows MSVC. MinGW is the gap (see §1).</p>
+<ul>
+<li><strong>Only the Ubuntu leg builds OpenSSL from source, and it has to.</strong> The module cannot be
+  configured against a TLS library without the QUIC API, and no <em>package</em> on that runner
+  provides one: Ubuntu 24.04 ships 3.0.13, which has neither <code>SSL_provide_quic_data</code> nor
+  <code>SSL_set_quic_tls_cbs</code>. So the leg builds 3.5.0 from source (the expensive step: the job's
+  <code>timeout-minutes: 90</code> covers it). Two traps in that step are worth naming, because both
+  were <strong>measured</strong> on a real 3.5 build rather than guessed: the exported
+  <code>SSL_set_quic_tls_cbs</code> carries a <strong>version suffix</strong> (<code>SSL_set_quic_tls_cbs@@OPENSSL_3.5.0</code>),
+  so an end-anchored <code>nm | grep</code> matches nothing and fails the leg for no reason; and the
+  installed <code>bin/openssl</code> has <strong>no RUNPATH</strong>, so <code>ld.so</code> picks up the runner's 3.0.13 first
+  and the binary dies with <code>version `OPENSSL_3.4.0' not found</code> — it needs <code>LD_LIBRARY_PATH</code>.</li>
+<li><strong>The macOS leg uses Homebrew's <code>openssl@3</code></strong> (≥ 3.2, so it has the API) and needs no
+  in-job build — but it <strong>must</strong> pass <code>-DOPENSSL_ROOT_DIR="$(brew --prefix openssl@3)"</code>:
+  <code>openssl@3</code> is keg-only and <code>FindOpenSSL</code> has no Homebrew hints at all. A prelude step
+  looks at that dylib, but it is <strong>diagnostic only: it emits <code>::warning</code> and never <code>exit 1</code></strong>.
+  That is a deliberate correction, not an oversight, and the first-ever macOS run bought it:
+  the prelude ran <code>nm -gU</code> and failed the leg for a reason <strong>unrelated to OpenSSL</strong>. <code>-U</code>
+  means <em>defined-only</em> to LLVM's <code>nm</code> and the opposite convention to GNU's (<code>-u</code>), and a
+  Mach-O dylib may be stripped so <code>nm</code> has no symbol table to read at all — two ways to red
+  that say nothing about the library. The rule this produced: <strong>a self-check must never be
+  easier to red than the gate it serves</strong>, because a false red costs a whole macOS rotation
+  (seven entries) and points the reader at the wrong cause. What actually decides is gate ②,
+  and it now quotes the configure log's own words into its <code>::error</code> (see the next-but-one
+  bullet), so the <em>reason</em> still survives. The probe is not vacuous even though it no longer
+  decides: <code>nm -g</code> plus a name match <strong>does</strong> find <code>_SSL_set_quic_tls_cbs</code> on the runner
+  (measured — it is what turned this leg green after the <code>-gU</code> form had reddened it), so a
+  genuinely QUIC-incapable <code>openssl@3</code> would still produce a warning naming itself.</li>
+<li><strong>The MSVC leg uses the OpenSSL from <code>.github/scripts/win-openssl-deps.sh</code></strong> (the same
+  source the <code>ssl</code>/<code>h2</code>/<code>http3</code> entries use — see §6 for why it is a script and not a bare
+  <code>choco install openssl</code>).
+  Do <strong>not</strong> add <code>-DOPENSSL_USE_STATIC_LIBS=ON</code> there: that package ships no static
+  libraries, <code>find_package</code> would fail, and <code>UVCPP_ENABLE_OPENSSL</code> would be silently
+  downgraded to OFF — red in the wrong place. Because OpenSSL is then dynamic there, the
+  shared DLL-copy step has to place <code>libssl-3-x64.dll</code> / <code>libcrypto-3-x64.dll</code> next to the
+  executables (§3).</li>
+<li><strong>What a QUIC-incapable OpenSSL looks like, on every leg</strong>: <em>not</em> a configure-time fatal.
+  The root <code>CMakeLists.txt</code>'s QUIC precheck warns and force-<code>set()</code>s <code>UVCPP_ENABLE_QUIC OFF</code>
+  first, while the cache still reads <code>ON</code>. So the load-bearing gate is
+  <code>ngtcp2 integrated</code> being <strong>absent</strong> — gate ① (the cache read) is the weak one. Because the
+  root precheck only <em>warns</em>, gate ②'s failure message carries the configure log's own
+  <code>CMake Warning</code>/<code>CMake Error</code> lines**: without them the annotation would name the symptom
+  (ngtcp2 missing) and hide the cause (the OpenSSL), and the log itself is not readable
+  without a login (artifact zips answer <strong>401</strong> anonymously). The Linux leg additionally keeps
+  a <strong>hard-failing</strong> <code>nm -D</code> prelude on its self-built OpenSSL — that one is safe to let fail
+  because it was verified green on a real 3.5 build, and it guards the leg that builds
+  OpenSSL in the first place.</li>
+<li>Its configure line is the <strong>only</strong> place in CI that turns SSL on with the web module
+  <strong>off</strong> (<code>-DUVCPP_ENABLE_OPENSSL=ON -DUVCPP_BUILD_WEB=OFF</code>). That combination used to
+  compile <code>src/ssl/</code> without ever defining <code>UVCPP_SSL_LIBS</code> and then fail at <strong>link</strong> time;
+  <code>1.4.1</code> moved the OpenSSL discovery block out of <code>if(UVCPP_BUILD_WEB)</code> to fix it, and these
+  entries are the evidence that the fix holds. All three keep web off, so this coverage did
+  not get diluted by adding legs.</li>
+<li>The test-registration gate matters more here than anywhere else: with QUIC off all three
+  QUIC test files (<code>quic_api_func.cpp</code>, <code>quic_handshake_func.cpp</code>, <code>quic_stream_func.cpp</code>)
+  compile their <code>#else</code> branch, whose <code>main()</code> prints an error and <strong>returns 2</strong> — so a test
+  that failed to register is a <strong>failure</strong>, not a silent pass. (This is also why those files
+  are excluded rather than merely skipped; see <code>docs/testing-guide.md</code>.) The gate string in the
+  matrix entry names one of the three (<code>test_quic_api_func</code>) as a sentinel; the other two ride
+  the same <code>ctest</code> invocation.</li>
+<li>On Ubuntu, a second, <strong>configure-only</strong> step turns on <code>nghttp2</code> and <code>quic</code> in one tree. That
+  is the only place either entry covers the combination: <code>h2</code> leaves QUIC off and this entry's
+  main configure leaves the web module off. It is a real failure mode, not a hypothetical — the
+  two <code>add_custom_target(check)</code> lines collide (§3). It is deliberately configure-only: what
+  breaks is a configure-time line, and building the library afterwards would prove nothing
+  extra about that collision.</li>
+<li><strong>A QUIC-incapable OpenSSL on MSVC would need the Ubuntu recipe</strong> (build it in-job) as the
+  fallback. That path has not been taken because <code>nmake</code> does not parallelise on Windows and
+  the package-manager route is tried first. If the <code>quic</code> entry on MSVC goes red with
+  <code>ngtcp2 integrated</code> missing, that is the fallback, not a redesign.</li>
+</ul>
+<p><strong>The <code>config-contract</code> packages and the prebuilt release packages are two different
+module sets, on purpose</strong> — and each is judged by its own artifact, never by a shared
+assumption. As of <strong>1.5.0</strong> <code>release.yml</code> enables QUIC/HTTP3 on all six legs (each leg
+supplies a QUIC-capable OpenSSL &gt;= 3.2; see the table at the top of that file), as of
+<strong>1.5.2</strong> it enables <code>WSDL</code> too, and as of <strong>1.7.0</strong> it enables <code>yyjson</code>, <code>brotli</code> (from
+source) and the two remote <code>db</code> backends (<code>MySQL</code>/<code>PostgreSQL</code>, via
+<code>UVCPP_DB_RUNTIME_LOAD</code>) — see §5's <code>yyjson</code> and <code>brotli</code> entries and the <code>release.yml</code>
+header. The two <code>config-contract</code> jobs enable <code>WSDL</code> and <code>yyjson</code> but <strong>not</strong> QUIC/HTTP3,
+brotli, or the remote <code>db</code> backends.
+So the containment is now one-directional: everything <code>config-contract</code> turns on, the release
+legs also turn on, and the release legs additionally carry QUIC/HTTP3 + brotli + MySQL/PG.
+That is the safe direction for the two <code>config-contract</code> jobs, whose job is the
+install→consume contract and the generated-header/diagnostic contract, not feature parity —
+and it is why the yyjson and brotli cells exist in the per-platform matrices (§5), since the
+release-only features would otherwise be compiled for the first time on tag day.
+So "does <em>this</em> package have QUIC?" is answered by the per-leg assertion step reading
+<code>&lt;tree&gt;/include/uvcpp/uvcpp_config.h</code>, <strong>never</strong> by grepping <code>CMakeCache.txt</code>: the QUIC/HTTP3
+guard chain emits <code>message(WARNING)</code> and plain-<code>set()</code>s the option OFF, so the cache keeps
+saying <code>=ON</code> while the compiler sees 0 — a cache-grepping assertion lets a package without
+the feature through, which is the one thing it exists to stop.</p>
+<h3 id="the-wsdl-entries">The <code>wsdl</code> entries<a class="headerlink" href="#the-wsdl-entries" title="Permanent link">&para;</a></h3>
+<p><code>wsdl</code> is the WSDL 1.1 document model plus the SOAP runtime. Both live in <code>src/wsdl/</code>
+(<code>uvcpp_wsdl_*.{h,cpp}</code> and <code>uvcpp_soap_*.{h,cpp}</code> — there is no separate <code>src/soap/</code>) and
+hang off the single <code>UVCPP_ENABLE_WSDL</code> switch. It runs on <strong>two legs</strong> — Ubuntu and Windows
+MSVC. MinGW and macOS are the gap (see §1).</p>
+<ul>
+<li><strong>Why the entry exists at all.</strong> <code>UVCPP_ENABLE_WSDL</code> is <strong>off by default</strong>, so every other
+  entry builds a <code>src/wsdl/</code>-less library and goes green — correct for them, and meaningless as
+  evidence about WSDL. Until <code>1.5.2</code> the only thing that ever turned it on was the two
+  <code>config-contract</code> jobs, and those are <strong>configure-only</strong>. Adding <code>-DUVCPP_ENABLE_WSDL=ON</code>
+  to <code>release.yml</code> without an entry here would have made the <strong>first compile of that
+  configuration happen at release time</strong>. This is the same argument as <code>h2</code>'s, and the repo
+  has already paid for learning it once: <code>UVCPP_ENABLE_ZLIB=OFF</code> + <code>WEB/WEBAPP=ON</code> had no
+  entry at all and shipped two classes of defect (#35).</li>
+<li><strong>It is <code>web</code> plus one switch</strong>, exactly as <code>zlib-off</code> is <code>web</code> minus one, and its dep list
+  is <strong>byte-identical to <code>web</code>'s</strong>. That is deliberate: <code>pugixml</code> is pulled by <code>FetchContent</code>
+  (<code>CMakeLists.txt:2206</code>, <code>GIT_TAG</code> pinned to <code>PUGIXML_VERSION</code>), not by a package manager, so
+  there is nothing to install — and keeping the package set identical means a red/green
+  difference between the two legs can only be attributed to the switch itself.</li>
+<li><strong>All four gates are load-bearing here.</strong> Gate ② is <code>pugixml integrated</code> (the FetchContent
+  actually resolved), gate ③ is <code>Including wsdl module in build</code> (<code>src/wsdl/</code> really entered
+  the source list), and gate ④ is <code>test_wsdl_document_func</code>. Gate ④ matters more than usual:
+  the four WSDL/SOAP test files are removed by a glob+FILTER in
+  <code>tests/functional/CMakeLists.txt</code> when the module is off, and <code>ctest</code> reports
+  <code>100% tests passed</code> just as happily when they were never registered.</li>
+<li><strong>It runs the full <code>ctest</code></strong>, so the gate is not merely "it compiled": the four files that
+  need the module — <code>wsdl_document_func</code>, <code>soap_message_func</code>, <code>web_app_wsdl_func</code>,
+  <code>web_app_soap_func</code> — really execute. The entry's gate string names one of them as a
+  sentinel; the other three ride the same <code>ctest</code> invocation.</li>
+</ul>
+<h3 id="the-yyjson-entries">The <code>yyjson</code> entries<a class="headerlink" href="#the-yyjson-entries" title="Permanent link">&para;</a></h3>
+<p><code>yyjson</code> is <code>src/yyjson/</code> — the <strong>optional JSON backend built on this library's own bundled
+copy of <a href="https://github.com/ibireme/yyjson">yyjson</a></strong>: <code>uvcpp_json_doc</code> / <code>uvcpp_json_value</code>
+parse, <code>uvcpp_json_builder</code> / <code>uvcpp_json_node</code> construct a mutable tree, and
+<code>uvcpp_json_write</code> serialises with <strong>yyjson's own writer</strong> (the accessors share their names
+with the nlohmann ones; the old bridge back into <code>uvcpp_json_writer</code> was removed in 1.7.2,
+which is also an API change to <code>uvcpp_json_write</code>). It hangs off the single
+<code>UVCPP_ENABLE_YYJSON</code> switch and runs on <strong>four</strong> legs — the three <code>yyjson</code> matrix entries
+(Ubuntu, macOS, Windows MSVC) plus the single <code>ci-mingw64.yml</code> job, whose one configure also
+passes <code>-DUVCPP_ENABLE_YYJSON=ON</code> since 1.7.0 (that cell has no matrix entry, so §1's gap
+table lost its <code>MinGW + yyjson</code> row rather than gaining a row here).</p>
+<ul>
+<li><strong>It does not replace nlohmann.</strong> <code>using uvcpp_json = nlohmann::json</code> and
+  <code>uvcpp_json_parse/dump/get_*</code> are unchanged. As of <strong>1.7.0</strong> it is also <strong>in</strong> the release
+  package: all six <code>release.yml</code> legs pass <code>-DUVCPP_ENABLE_YYJSON=ON</code>, so these three entries
+  are the same argument <code>wsdl</code>'s entries make — the release configuration's stand-in on
+  push/PR, not a substitute for it. (Before 1.7.0 <code>release.yml</code> did <strong>not</strong> pass that <code>-D</code>
+  and the package shipped <code>include/yyjson/uvcpp_json_doc.h</code> as an empty shell —
+  <code>package_release.py</code> copies module directories wholesale, so the file's presence was never
+  the gate; the macro is. That mechanism is unchanged, only the macro's value in the official
+  package is.)</li>
+<li><strong>What these entries buy that nothing else does.</strong> <code>tests/functional/yyjson_doc_func.cpp</code>
+  carries the two load-bearing assertions: a 25-row input table where every row is compared
+  <strong>first against a hand-written expectation and then against nlohmann</strong> (comparing only the
+  two libraries to each other would let a parser that says "OK" to everything pass), and five
+  corpora where <code>uvcpp_json_write</code> and nlohmann's <code>dump()</code> must be <strong>byte-identical</strong> (one
+  more corpus is deliberately <em>not</em>: it pins the single shape where the two writers really do
+  differ — the scientific-notation form of a double). Without an entry, none of that is ever
+  compiled — "not compiled" and "compiled and green" are different words but the same check
+  colour.
+  <code>tests/functional/yyjson_build_func.cpp</code> adds the construction side (nine groups: round
+  trips, key/string copy semantics, <code>add_copy</code> after the source doc dies, handle stability
+  under 10 000 appends, the allocation accounting, insertion-order keys, the byte-for-byte
+  comparison against nlohmann when keys are inserted in ascending order, the failure paths,
+  and the write side).</li>
+<li><strong>Why macOS is included even though the <code>wsdl</code> entries are not.</strong> The gap table in §1
+  justifies the missing macOS <code>wsdl</code> entry with "macOS is not a release platform, so there is
+  no path on which it reaches a user unbuilt". That argument does not apply here: even before
+  1.7.0, when the module was not in the release package at all, macOS was the one leg that
+  compiles this header with <strong>libc++</strong>, whose <code>double</code> formatting is not libstdc++'s. The
+  byte-identical write-back assertion is precisely the kind that differs across those two.</li>
+<li><strong><code>flags</code> is <code>web</code> plus one switch, and the dep list is byte-identical to <code>web</code>'s on all
+  three legs.</strong> <code>yyjson</code> is pulled by <code>FetchContent</code> (<code>CMakeLists.txt:2266</code>, <code>GIT_TAG</code> pinned
+  to <code>YYJSON_VERSION</code>) and built as an OBJECT library, not found by a package manager, so
+  there is nothing to install — and keeping the package set identical means a red/green
+  difference can only be attributed to the switch.</li>
+<li><strong>Gate ② is <code>yyjson integrated</code>.</strong> There is no "dependency missing → force the module off"
+  rule here, so the cache entry is only a cheap corroboration; what actually proves the
+  FetchContent resolved and the object library exists is that string. Gate ③
+  (<code>Including yyjson module in build</code>) proves <code>src/yyjson/</code> entered the source list, and gate
+  ④ (<code>test_yyjson_doc_func</code>) proves the test was registered — the file is removed by the
+  glob+FILTER in <code>tests/functional/CMakeLists.txt</code> when the module is off. It is a
+  <strong>sentinel for one of two</strong> yyjson test binaries (<code>test_yyjson_build_func</code> rides the same
+  <code>ctest</code>); the one string is enough because the filter that removes them is one rule.</li>
+</ul>
+<h3 id="the-brotli-entries">The <code>brotli</code> entries<a class="headerlink" href="#the-brotli-entries" title="Permanent link">&para;</a></h3>
+<p><code>brotli</code> is the second <strong>body</strong> compressor (<code>UVCPP_ENABLE_BROTLI</code>, default <code>OFF</code>) behind the
+same <code>uvcpp_http_compress</code> layer that already carried zlib — the encoder plus the
+<code>Accept-Encoding</code> negotiation that picks between <code>gzip</code>/<code>deflate</code>/<code>br</code>. It runs on <strong>four
+matrix cells</strong>: <code>brotli</code> on Ubuntu, macOS and MSVC, plus a fourth Ubuntu-only
+<code>brotli-no-zlib</code> (<code>-DUVCPP_ENABLE_ZLIB=OFF -DUVCPP_ENABLE_BROTLI=ON</code>) — and, since 1.7.0, on
+the single <code>ci-mingw64.yml</code> job as well (<code>-DUVCPP_ENABLE_BROTLI=ON
+-DUVCPP_BROTLI_FROM_SOURCE=ON</code>, a cell with no matrix entry; §1 lost its <code>MinGW + brotli</code>
+gap row over it).</p>
+<ul>
+<li><strong>The fourth cell is not redundant with <code>zlib-off</code>.</strong> The two switches are independent, so
+  the build has four states; the table had three of them (<code>web</code> = <code>(1||1)</code>, <code>zlib-off</code> =
+  <code>(0||0)</code>, and everything else) and no cell ever compiled <strong><code>(0||1)</code></strong>. That is the only
+  state in which two whole groups of code exist: the <code>#else</code> half of
+  <code>test_compress_variant_brotli()</code> — a client that names <code>gzip</code> when this build cannot produce
+  it must get the <strong>identity</strong> body, not brotli bytes wearing a gzip label — and
+  <code>test_accept_encoding_no_zlib()</code>, which pins the header's promise that negotiation only ever
+  returns encodings <em>this</em> build can emit (<code>*</code> falls through to <code>br</code>; <code>*, br;q=0</code> emits
+  nothing). Without the cell those assertions are never compiled anywhere, so deleting them
+  would be green.</li>
+<li><strong>The switch is the only difference from <code>web</code>, on every leg.</strong> <code>flags</code> is <code>web</code>'s list plus
+  <code>-DUVCPP_ENABLE_BROTLI=ON</code>; the three system legs add <code>libbrotli-dev</code> (Ubuntu) / nothing
+  (macOS — Homebrew's <code>brotli</code> is deliberately <strong>not</strong> installed so the <code>FetchContent</code> leg is
+  the one that runs) / nothing (MSVC, from-source). Keeping the rest of the list identical
+  means a red/green difference can only be attributed to the switch.</li>
+<li><strong>The two discovery paths print different strings, so neither may be a gate.</strong> System legs
+  print <code>Using system brotli via pkg-config (1.1.0)</code>; the from-source leg prints
+  <code>brotli integrated (tag=v1.1.0)</code>. The gate string is therefore <code>brotli enabled</code>, which both
+  print, and it is the analogue of <code>yyjson integrated</code> — with one difference worth naming:
+  here a <strong>missing</strong> dependency does force the module back off (<code>find_package</code>/<code>pkg-config</code>
+  fails ⇒ the option is reset with a warning), so this string is load-bearing in the same way
+  <code>Including &lt;module&gt; module in build</code> is elsewhere.</li>
+<li><strong>Gate ③ is the derived macro, and it is what makes the fourth cell a gate rather than a
+  second copy of <code>web</code>.</strong> <code>HTTP body compressor: UVCPP_HTTP_COMPRESS_ENABLE=</code> is spelled
+  <code>(zlib||brotli)</code> from the two switches, so <code>web</code> asserts <code>(1||1)</code>, <code>zlib-off</code> asserts
+  <code>(0||0)</code> and <code>brotli-no-zlib</code> asserts <code>(0||1)</code>. Those three readings together are what pins
+  the spelling: a macro that ignored one switch would satisfy one cell and contradict another.</li>
+<li><strong>Gate ④ has to be a <code>ctest</code> name, not the sub-test name.</strong> The new assertions live inside
+  <code>test_web_http_client_func</code> (<code>tests/functional/web_http_client_func.cpp</code>), and <code>ctest -N</code>
+  only ever prints that. Registering the sub-test name as <code>gate_test</code> would make the gate
+  unpassable — it is the same trap <code>h2</code> and <code>capi</code> document.</li>
+</ul>
+<h3 id="the-capi-entries">The <code>capi</code> entries<a class="headerlink" href="#the-capi-entries" title="Permanent link">&para;</a></h3>
+<p><code>capi</code> is <code>src/capi/</code> — the <strong>C ABI</strong> surface (<code>extern "C"</code>, C99 headers, for C#/P-Invoke and
+any other FFI). It is the one module that is <em>not</em> a feature you can be missing: it compiles
+<strong>into the existing <code>uvcpp</code> library</strong>, so no entry here produces an extra artifact, and the
+release package's module set is unchanged by it. It runs on <strong>three legs</strong> — Ubuntu, macOS and
+Windows MSVC. MinGW is the gap (see §1).</p>
+<p>Two of the four <code>gate_*</code> strings are the usual ones, and the same two traps apply as for <code>h2</code>
+and <code>quic</code>: the cache reads <code>ON</code> even when the guard force-<code>set()</code>s the module off, so
+<code>Including capi module in build</code> is the load-bearing string; and a missing test registration
+would otherwise be invisible.</p>
+<p>What is specific to this entry:</p>
+<ul>
+<li><strong>The counter-example step is the point.</strong> <code>UVCPP_ENABLE_CAPI</code> is force-disabled unless
+  <strong>both</strong> <code>UVCPP_BUILD_NET</code> and <code>UVCPP_BUILD_WEB</code> are on (two guards, two warnings — see the
+  root <code>CMakeLists.txt</code>). The <code>capi</code> entry's own flags satisfy both, so the guard branches
+  <strong>never execute on a normal run</strong> — deleting a guard is a green path. The Ubuntu step
+  <code>Gate — C ABI must be force-disabled without web/net</code> configures twice on purpose (once with
+  <code>WEB=OFF</code>, once with <code>NET=OFF</code>) and asserts three things each time: configure <strong>succeeds</strong>
+  (the guard must warn and <code>set(... OFF)</code>, not fail), the log contains <code>已强制关闭 capi</code>, and
+  the log does <strong>not</strong> contain <code>Including capi module in build</code>. The third one matters: without
+  it, a guard that warns and then builds anyway would pass. It runs on Ubuntu only — the guard
+  logic is platform-independent, and three copies of a configure-only step would cost more than
+  they cover.</li>
+<li><strong>The symbol lock is Ubuntu-only too</strong>, and that is deliberate rather than an oversight.
+  <code>tests/tools/check_capi_symbols.py</code> compares the library's <strong>exported</strong> <code>uvcpp_c_*</code> symbols
+  against <code>tests/tools/capi_symbols.lock</code> (via <code>nm -D</code>, the ELF dialect). Its purpose is to make
+  "someone deleted or renamed a C symbol" red in CI instead of an
+  <code>EntryPointNotFoundException</code> on an already-built C# side. The macOS (<code>nm -gU</code>) and Windows
+  (<code>dumpbin /exports</code>) dialects are <strong>not</strong> implemented, so the script exits 3 (<code>not judged</code>)
+  there; what the macOS and MSVC entries judge is "it compiles and links", which is their own
+  reason for existing (<code>UVCPP_C_API</code> resolves to <code>dllexport</code>/<code>dllimport</code> only on <code>_WIN32</code>, and
+  <code>tests/capi/</code> is compiled by a real C front end — Apple clang and <code>cl</code> respectively).</li>
+<li><strong>Why it exists separately from <code>full</code>.</strong> <code>full</code> (Ubuntu/macOS only) carries
+  <code>-DUVCPP_ENABLE_CAPI=ON</code> because "release and <code>full</code> both support the C ABI" is the
+  requirement, not a convenience — but <code>full</code>'s gate strings are about the memory pool, and its
+  ctest count does not tell you whether the pure-C tests were registered. The dedicated
+  entry is where that is asserted. Since <code>1.5.3</code> those are <strong>six</strong> tests
+  (<code>test_capi_common_func</code>, <code>test_capi_net_func</code>, <code>test_capi_webapp_func</code>, plus
+  <code>test_capi_h2_func</code> and <code>test_capi_quic_h3_func</code>, which only exist on the legs that enable
+  NGHTTP2 / HTTP3, and <code>test_capi_db_func</code>, which only exists where <code>UVCPP_ENABLE_DB</code> is on);
+  the entry's <code>gate_test</code> still names the one from the first batch, because
+  the "is it registered at all" check is a spot check and the last step of the job runs the
+  whole suite.</li>
+<li><strong>Which leg judges which slice.</strong> The C surface spans modules, so <code>1.4.4</code> also put
+  <code>-DUVCPP_ENABLE_CAPI=ON</code> on the Ubuntu <strong><code>h2</code></strong> and <strong><code>http3</code></strong> entries — one leg only ever
+  enables part of the module set (<code>capi</code> has no SSL/h2/quic, <code>http3</code> has no webapp), and the
+  symbol lock's slices are judged against each slice's own switch. <code>1.5.3</code> added the db slice,
+  which is judged on exactly <strong>one</strong> leg: the three <code>capi</code> entries all carry
+  <code>-DUVCPP_ENABLE_DB=ON -DUVCPP_ENABLE_DB_SQLITE=ON</code> (with both remote backends explicitly
+  <code>OFF</code>), and the Ubuntu one is the only leg in the whole matrix that has CAPI and DB open at
+  the same time. Three Ubuntu legs between them judge all eight slices (5 + 5 + 6, with db
+  judged only on the first and webapp only on the first two); see <code>docs/capi-guide.md</code> §3.5
+  for the table.</li>
+<li><strong>The db slice is the one slice whose judgment can silently evaporate, so the Ubuntu <code>capi</code>
+  entry gained a step for it.</strong> If <code>UVCPP_ENABLE_DB</code> is force-disabled (no backend found) the
+  symbol lock does not go red — it prints "not judged" on the db line and exits 0, and the
+  "every slice is judged by at least one leg" property is gone with nothing to show for it.
+  The step <code>Gate — the C ABI leg really has the db slice open</code> therefore requires
+  <code>db: SQLite 后端开</code> and <code>Including db module in build</code> in the configure log and
+  <code>test_capi_db_func</code> in <code>ctest -N</code>, the same three criteria the <code>db</code> entry uses. The macOS and
+  MSVC <code>capi</code> entries carry the same flags for a different reason — not the lock (it is
+  Ubuntu-only) but "the C slice compiles under Apple clang and <code>cl</code> and its test runs there".</li>
+<li><strong>No OpenSSL, no nghttp2, no zlib for the C layer itself — and, since <code>1.5.3</code>, exactly one
+  database backend.</strong> <code>capi</code>'s flags match <code>web</code>'s dependency row plus, on Ubuntu,
+  <code>libsqlite3-dev</code> (the pure-C db test needs a backend to talk to, and SQLite is the one that
+  needs no server; the two remote backends stay explicitly <code>OFF</code>, whose tests would exit 3 and
+  read as coverage without being any). MSVC takes SQLite <strong>from source</strong>
+  (<code>-DUVCPP_DB_SQLITE_FROM_SOURCE=ON</code>), which is the same network-at-configure cost the <code>db</code>
+  entry already pays and the path the release legs use; macOS finds it in the SDK and installs
+  nothing. That leg stays OpenSSL-free on purpose: it is the "does the C layer stand up
+  by itself" leg, and the C surfaces that do wrap cryptography arrive on their own legs with
+  their own flags (<code>http2</code> on the <code>h2</code> entry, <code>quic</code> + <code>http3</code> on the <code>http3</code> entry). The one
+  place this bites is a wrapper whose C++ member only exists under a feature switch — which is
+  why <code>uvcpp_c_tcp_client_is_tls()</code> answers 0 and <code>uvcpp_c_tcp_client_alpn_selected()</code> answers
+  an empty string in <strong>both</strong> builds rather than being <code>#if</code>-ed into two behaviours.</li>
+</ul>
+<p><strong>Release configurations</strong> pass <code>-DUVCPP_ENABLE_CAPI=ON</code> on all six legs (see <code>release.yml</code>),
+which is what makes the shipped <code>include/capi/</code> headers match a library that actually exports
+the symbols. <code>UVCPP_CAPI_ENABLE</code> also joined <code>check_config_contract.py</code>'s <code>MACROS</code> list, so the
+generated-header contract covers it on the Linux and MSVC <code>config-contract</code> jobs.</p>
+<h3 id="the-db-entries">The <code>db</code> entries<a class="headerlink" href="#the-db-entries" title="Permanent link">&para;</a></h3>
+<p><code>db</code> is <code>src/db/</code> — the database module (one <code>uvcpp_db_client</code> per connection, over SQLite /
+MySQL / PostgreSQL). <code>UVCPP_ENABLE_DB</code> is <strong><code>OFF</code> by default</strong>, and it is the only module that
+needs a third-party <em>client library</em> (<code>libsqlite3</code> / <code>libmysqlclient</code> / <code>libpq</code>), so every other
+entry compiles <strong>not one line</strong> of <code>src/db/</code>. That is the same shape as <code>h2</code> and <code>wsdl</code>, with one
+more layer: <code>db</code> has three backends behind it, and <strong>if none of the three is found the module
+itself is force-disabled</strong> (a plain <code>set(UVCPP_ENABLE_DB OFF)</code>, so <code>CMakeCache.txt</code> still reads
+<code>UVCPP_ENABLE_DB:BOOL=ON</code>). The second gate string is therefore about a <em>backend</em>:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gate_switch</code></td>
+<td><code>UVCPP_ENABLE_DB:BOOL=ON</code> in <code>CMakeCache.txt</code> — the switch was passed and was not force-disabled at the cache level</td>
+</tr>
+<tr>
+<td><code>gate_integrated</code></td>
+<td><code>db: SQLite 后端开</code> in the configure log — <strong>a backend actually succeeded</strong>. Without this one the entry can go green having configured a module that has nothing to talk to</td>
+</tr>
+<tr>
+<td><code>gate_module</code></td>
+<td><code>Including db module in build</code> — <code>src/db/</code> really reached the source list</td>
+</tr>
+<tr>
+<td><code>gate_test</code></td>
+<td><code>test_db_sqlite_func</code> is in <code>ctest -N</code> — without this, "the module was filtered out" and "the tests passed" look identical</td>
+</tr>
+</tbody>
+</table>
+<p>The four entries, and what each one measures:</p>
+<ul>
+<li><strong>Ubuntu <code>db</code>, macOS <code>db</code></strong> — SQLite through <code>find_package(SQLite3)</code>, both remote backends
+  explicitly <code>OFF</code>. On Ubuntu that is <code>libsqlite3-dev</code>; on macOS <strong>no package at all</strong> is needed,
+  because <code>Modules/Platform/Darwin.cmake</code> inserts <code>${CMAKE_OSX_SYSROOT}/usr</code> at the front of
+  <code>CMAKE_SYSTEM_PREFIX_PATH</code>, so the SDK's <code>sqlite3.h</code> and <code>/usr/lib/libsqlite3.tbd</code> are found
+  (Homebrew's <code>sqlite</code> is keg-only, and its own caveat is "macOS provides SQLite").</li>
+<li><strong>MSVC <code>db</code>, and the MinGW job's tail</strong> — SQLite <strong>from source</strong>
+  (<code>-DUVCPP_DB_SQLITE_FROM_SOURCE=ON</code>), which is the path the six release legs use. Windows has no
+  system sqlite3, so this is also the only way to cover the module there. It compiles one static
+  <code>sqlite3.c</code> with <code>POSITION_INDEPENDENT_CODE ON</code> (the system <code>.a</code> on Ubuntu 24.04 is not PIC, and
+  the system <code>.so</code> would add a <code>DT_NEEDED</code> that release's <code>ldd</code> assertion bans — see <code>docs/db-guide.md</code>).
+  On MinGW it also avoids <code>libsqlite3.dll.a</code>: linking that would put <code>sqlite3.dll</code> into the DLL's
+  imports and trip the self-containment assertion in that file. Configure-time network is required;
+  an offline machine can drop the hash-pinned zip into <code>${build}/_deps/uvcpp-sqlite/</code>.</li>
+<li><strong>Ubuntu <code>db-servers</code></strong> — the <em>remote</em> db backends (MySQL, PostgreSQL and, since 1.7.5,
+  MongoDB) against real servers, plus Redis 7 for <code>redis_real_func</code> (Redis is not a db
+  backend — it needs a real server, which is the same criterion). <code>services:</code> is
+  job-level, so this cannot be a matrix entry (it would drag four containers into all twelve
+  Ubuntu cells, including <code>basic-static</code>). It is the mirror image of the <code>db</code> entries: SQLite
+  explicitly <code>OFF</code>, MySQL / PostgreSQL / MongoDB <code>ON</code>, plus two <strong>reverse</strong> assertions — the
+  configure log must <em>not</em> contain <code>db: SQLite 后端开</code>, and <code>test_db_sqlite_func</code> must <em>not</em>
+  be registered. Without those, "<code>-DUVCPP_ENABLE_DB_SQLITE=OFF</code> stopped working" is a fully
+  green path on a machine that has sqlite3 anyway.</li>
+</ul>
+<p>What is specific to <code>db-servers</code>:</p>
+<ul>
+<li><strong><code>UVCPP_DB_TEST_REQUIRE=1</code> is the judgement, not <code>ctest</code>.</strong> Without a URL the remote tests
+  exit <strong>3</strong> by design, and <code>tests/functional/CMakeLists.txt</code> gives them <code>SKIP_RETURN_CODE 3</code>, so
+  ctest prints <code>***Skipped</code>. That is honest, but a job whose only interesting tests skipped is
+  <strong>not red</strong>. <code>UVCPP_DB_TEST_REQUIRE</code> turns "no URL" into exit 1 (and
+  <code>UVCPP_REDIS_TEST_REQUIRE=1</code> does the same for <code>redis_real_func</code>). Servers are up; if the
+  tests skip, the configuration is wrong, and green would be the worst possible outcome.</li>
+<li><strong>MySQL 8 keeps its default authentication plugin</strong> (<code>caching_sha2_password</code>), with no
+  <code>--default-authentication-plugin=mysql_native_password</code>. That flag is the usual reflex, and
+  the argument for it sounds solid — caching_sha2 over a <strong>non-TLS</strong> connection makes the client
+  fetch the server's RSA public key (<code>MYSQL_OPT_GET_SERVER_PUBLIC_KEY</code>), and this module's driver
+  calls plain <code>mysql_real_connect</code> — but it is <strong>not</strong> needed, and that was measured, not assumed:
+  a <code>caching_sha2_password</code> user on MySQL 8.0.46 authenticated through this driver and the shared
+  suite passed <strong>160/160</strong>, and the reason is visible in the server counters — one suite run moved
+  <code>Ssl_accepts</code> by 6 (the suite opens six connections), because the driver sets no SSL option, so
+  the client's default <code>ssl-mode=PREFERRED</code> negotiates TLS against the self-signed certificates
+  MySQL 8 generates during <code>--initialize</code>. The connection <em>is</em> TLS, which is exactly the
+  precondition caching_sha2 needs. The flag is deprecated since 8.0.34 and removed in 8.4, so
+  keeping it would only break the next person who moves that image.</li>
+<li><strong>PostgreSQL 16 authenticates with <code>scram-sha-256</code>, and the URL's password is really used.</strong>
+  The official image defaults to scram, while every local database used during development runs
+  <code>trust</code> — so the local runs of the shared suite never exercised the password path at all, and
+  "the URL contains a password" is not evidence that the library reads it. Measured by flipping
+  the local cluster to <code>scram-sha-256</code> for <code>127.0.0.1</code> (<code>ALTER ROLE uvcpp PASSWORD …</code>, one line of
+  <code>pg_hba.conf</code>, <code>pg_reload_conf()</code>): the branch's own binary,
+  <code>UVCPP_DB_TEST_REQUIRE=1 UVCPP_DB_TEST_PGSQL_URL='postgresql://uvcpp:uvcpp@127.0.0.1:55432/uvcpp_test'
+  test_db_pgsql_func</code>, gives <strong>160/160 and exit 0</strong>, while the same binary with a wrong password
+  exits <strong>1</strong> with <code>FATAL: password authentication failed for user "uvcpp"</code>. So
+  <code>uvcpp_db_url::parse</code> (<code>src/db/uvcpp_db_factory.cpp</code>) does hand <code>user:password</code> to libpq rather
+  than dropping it, and a wrong URL is red rather than a quiet skip. (The cluster was set back to
+  <code>trust</code> afterwards.)</li>
+<li><strong>The URLs live in the step's <code>env:</code></strong>, not in the test sources:
+  <code>mysql://root:uvcpp@127.0.0.1:3306/uvcpp_test</code>,
+  <code>postgresql://uvcpp:uvcpp@127.0.0.1:5432/uvcpp_test</code>,
+  <code>mongodb://127.0.0.1:27017/?serverSelectionTimeoutMS=5000</code> and
+  <code>redis://127.0.0.1:6379/0</code>, matching what the four containers are created with.</li>
+</ul>
+<p><strong>Since <code>1.5.3</code> the C surface of the module rides these same legs.</strong> <code>src/capi/uvcpp_c_db.h</code>
+is the eighth slice of the C ABI, and its test <code>test_capi_db_func</code> looks at the <em>same</em>
+<code>UVCPP_DB_TEST_*_URL</code> variables as the C++ suite — so once the two <code>env:</code> lines above are
+present, the C test goes over MySQL and PostgreSQL with no further change, and the
+<code>SKIP_RETURN_CODE 3</code> / <code>UVCPP_DB_TEST_REQUIRE=1</code> contract applies to it verbatim. From the
+other direction the three <code>capi</code> entries now carry a SQLite backend (see the <code>capi</code> entries
+above). Two things follow that are easy to get backwards:</p>
+<ul>
+<li>The <code>db-servers</code> entry needed <strong><code>-DUVCPP_BUILD_WEB=ON</code></strong> as well, because <code>CAPI ⇒ WEB</code> and
+  <code>UVCPP_BUILD_WEB</code> is <code>OFF</code> by default — <code>-DUVCPP_ENABLE_CAPI=ON</code> alone is force-disabled by
+  the guard chain and the entry would look like it has CAPI while exporting not one C symbol.
+  Its gate therefore greps the configure log for <code>Including capi module in build</code>, not the
+  cache (<code>CMakeCache.txt</code> would still read <code>ON</code> — the guard chain uses a plain <code>set()</code>).</li>
+<li>Because the C test reads the URLs from the environment and the C++ test does too, <strong>the
+  <code>db-servers</code> entry is the only place the C db wrapper is exercised against a remote
+  backend</strong>, and the three <code>capi</code> entries are the only place the symbol lock judges the db
+  slice. Neither leg can be dropped without silently losing one of those.</li>
+</ul>
+<p><strong>Release configurations</strong> pass <code>-DUVCPP_ENABLE_DB=ON -DUVCPP_DB_SQLITE_FROM_SOURCE=ON</code>
+together with <code>-DUVCPP_ENABLE_DB_MYSQL=ON -DUVCPP_ENABLE_DB_PGSQL=ON
+-DUVCPP_ENABLE_DB_ODBC=ON -DUVCPP_ENABLE_DB_MONGODB=ON -DUVCPP_DB_RUNTIME_LOAD=ON</code> at
+all twelve configure points.
+The <code>RUNTIME_LOAD</code> is load-bearing rather than tidiness: those legs run on runners that
+have <code>libpq-dev</code> installed, <code>find_package(PostgreSQL QUIET)</code> would succeed silently, and
+the shipped <code>libuvcpp.so</code> would grow a <code>libpq.so.5</code> <code>DT_NEEDED</code> that the release <code>ldd</code>
+assertion exists to ban. Packages therefore carry <strong>all five backends' code</strong>, but <strong>no
+database client library</strong>: MySQL / PostgreSQL / ODBC / MongoDB symbols are taken from
+libraries loaded at run time. That is also why 1.6.x's "SQLite only" shape is gone — see
+<a href="../db-driver-policy/"><code>db-driver-policy.md</code></a> for the full policy. MongoDB's <code>libmongoc</code> /
+<code>libbson</code> sit in the same "installed by the user, only referenced" class, and their
+headers come from <code>libmongoc-dev</code> / the MSYS2 <code>mongo-c-driver</code> package exactly like the
+other client headers. Redis is not in this class at all: it is a built-in RESP client
+with no external library, so every leg compiles it without any package.</p>
+<h3 id="the-orm-entries">The <code>orm</code> entries<a class="headerlink" href="#the-orm-entries" title="Permanent link">&para;</a></h3>
+<p>1.12.0 adds one <code>orm</code> entry on Ubuntu, macOS and MSVC. It builds the single-table ORM
+(<code>src/orm/</code>): <code>nullable&lt;T&gt;</code>, column descriptors, <code>model_traits&lt;T&gt;</code>, the declaration
+macros, the SQL builders, synchronous CRUD and the callback-style async facade. It still
+enables <code>UVCPP_ENABLE_DB=ON</code> with SQLite, because the ORM value layer reuses
+<code>uvcpp_db_value</code> and its execution layer reuses <code>uvcpp_db_client</code> / <code>uvcpp_db_pool</code> /
+<code>uvcpp_db_tx</code>; that is also what makes <code>test_db_sqlite_func</code> run in the same tree and
+prove the DB path was not regressed.</p>
+<p>The four per-entry gate strings are <code>UVCPP_BUILD_ORM:BOOL=ON</code> (the cache), the
+<strong>generated macro</strong> <code>UVCPP_ORM_ENABLE=1</code> (not the cache — the DB guard can force the plain
+variable off), <code>Including orm module in build</code> (the source list), and
+<code>test_orm_model_func</code> (registration). The <code>orm_*</code> glob also registers
+<code>test_orm_sql_func</code>, <code>test_orm_sqlite_func</code> and <code>test_orm_tx_async_func</code>, and
+<code>test_db_sqlite_func</code> does not fit the one-name <code>gate_test</code> slot;
+<code>tests/tools/check_orm_ci.py --mode enabled</code> checks the header and both
+<code>test_orm_model_func</code> and <code>test_db_sqlite_func</code> names, and the same script is reused by
+all three platforms. ctest itself runs every registered <code>orm_*</code> target.</p>
+<p>Two negative gates are deliberately <strong>not</strong> extra matrix entries:</p>
+<ul>
+<li>The three <code>db</code> entries pass <code>-DUVCPP_BUILD_ORM=OFF</code> explicitly and run
+  <code>check_orm_ci.py --mode disabled</code>: the header must read <code>0</code>, <code>test_orm_model_func</code> must
+  not be registered, and <code>test_db_sqlite_func</code> must still be registered.</li>
+<li>The Ubuntu <code>orm</code> entry configures a second tree <strong>without building it</strong>, with
+  <code>-DUVCPP_ENABLE_DB=OFF -DUVCPP_BUILD_ORM=ON</code>, and runs <code>--mode forced-off</code>: the configure
+  must succeed with the guard's warning, the header must read <code>0</code>, <code>src/orm/</code> must be
+The extension point is the name prefix: <code>orm_sql_func</code>, <code>orm_sqlite_func</code>,
+<code>orm_mysql_func</code>, <code>orm_pgsql_func</code>, <code>orm_odbc_func</code>, <code>orm_remote_async_func</code> and <code>orm_tx_async_func</code> are picked up by the functional <code>glob</code>;
+future ORM tests named <code>orm_*</code> follow the same rule. A remote-backend test must use the
+exit-3 URL contract and must not be registered when its backend is not compiled.
+<code>orm</code> entries; future ORM tests named <code>orm_*</code> follow the same rule. Do <strong>not</strong> register
+<code>orm_mysql_func</code> / <code>orm_pgsql_func</code>-shaped targets before they exist; a missing test must
+stay "target absent", not a green SKIP.</li>
+</ul>
+<h3 id="the-macro-contract-config-contract-and-the-mingw64-tail">The macro contract: <code>config-contract</code> (and the <code>mingw64</code> tail)<a class="headerlink" href="#the-macro-contract-config-contract-and-the-mingw64-tail" title="Permanent link">&para;</a></h3>
+<p>Consumer-visible <code>UVCPP_*_ENABLE</code> macros come from a <strong>generated</strong>
+<code>include/uvcpp/uvcpp_config.h</code> (<code>cmake/uvcpp_config.h.in</code> via <code>configure_file</code>), and
+every public header includes it <strong>before its first module guard</strong>. A consumer passes no
+<code>-D</code> at all; a conflicting <code>-D</code> from the consumer is a hard <code>#error</code> naming this build's
+value.</p>
+<p>Why a separate job rather than a step on <code>web</code>/<code>h2</code>: on Ubuntu those entries install
+<code>libuv1-dev</code>, and <code>package_release.py</code> requires libuv to live under the tree's <code>_deps/</code>
+— otherwise it deliberately exits 2 and produces no package. This job configures the way
+<code>release.yml</code> does (<code>UVCPP_BUILD_LIBUV_FROM_SOURCE=ON</code>) and <strong>with OpenSSL ON</strong>, because
+the member-layout shift being guarded against (<code>ssl_ctx_</code> is declared before
+<code>http_</code>/<code>registry_</code> in <code>uvcpp_web_app</code>) only bites when <code>UVCPP_OPENSSL_ENABLE=1</code>. The job
+asserts that value in the generated header <em>before</em> building: with it off, criterion 1
+silently degrades into a no-op. The same is asserted for <code>UVCPP_WSDL_ENABLE</code>, because
+<code>check_doc_snippets.py</code> treats "module really on" as the premise for the <code>wsdl/</code> snippets —
+and for <code>UVCPP_DB_ENABLE</code>, for the same reason: <code>docs/db-guide.md</code> carries five snippets that
+need <code>db/uvcpp_db.h</code>, and with the module off this gate exits <strong>3</strong>, which makes both
+<code>config-contract</code> jobs red. That is not hypothetical — it is what the 2026-10-10 run of
+<code>c130406</code> did, and the fix was to give that tree the release configuration's four database
+<code>-D</code>s (including <code>UVCPP_DB_SQLITE_FROM_SOURCE=ON</code>, so the job needs no <code>libsqlite3-dev</code>). The
+assertion reads the <strong>generated header</strong>, not the cache, because "all three backends missing"
+force-disables the module with a plain <code>set()</code> — the cache keeps saying <code>ON</code> while the compiler
+sees 0, and the resulting exit 3 looks exactly like "the package is missing a module".</p>
+<p><code>tests/tools/check_config_contract.py</code> runs four criteria:</p>
+<ol>
+<li><strong>ABI-shaped positive</strong> — compile a consumer with a <strong>raw compiler invocation</strong> (<code>-I</code>
+   only, zero <code>-D</code>), construct a <code>uvcpp_web_app</code>, assert <code>connection_count() == 0</code>,
+   against the packaged DLL. "It compiles and runs" would be vacuous: the header is
+   self-consistent either way, while a wrong macro set compiles, links, and then lands in
+   one of two places — an inline accessor reading the wrong offset and returning a
+   garbage count (<code>1073741824</code>, the original symptom), or a <strong>hard crash</strong>
+   (<code>0xC0000409</code> on MSVC, empty stdout). Asserting "the count must be a weird value"
+   would hang forever on the crashing landing; the criterion asserts <code>== 0</code>, so both
+   landings go red.</li>
+<li><strong>Negative</strong> — the same raw invocation plus one conflicting <code>-D</code> must fail to compile,
+   with the generated header's <code>#error</code> text in the output. It must stay a raw
+   invocation: through CMake <code>target_compile_definitions</code> is emitted after
+   <code>CMAKE_CXX_FLAGS</code> and both compilers take the <strong>last</strong> <code>-D</code> (MSVC only warns C4005),
+   so the <code>#error</code> never fires and the check becomes vacuous.</li>
+<li><strong>Static</strong> — the include's position relative to the first <em>real</em> module guard in every
+   public header (checking only "is it present" passes a version nested inside its own
+   <code>#if</code>, where the macro is not yet defined); no handwritten <code>uvcpp_config.h</code> under
+   <code>src/</code>; the packaged header byte-identical to the build tree's and agreeing with that
+   tree's exported <code>INTERFACE_COMPILE_DEFINITIONS</code>; and <strong>every</strong> <code>.pc</code> in the package
+   (<code>uvcpp.pc</code> <em>and</em> <code>uvcpp-debug.pc</code>) points at a library that is actually in the
+   package's own <code>lib/</code>. That last one iterates a <code>glob</code> rather than naming <code>uvcpp.pc</code>:
+   with a hardcoded name the debug <code>.pc</code> was checked zero times, and it is the one whose
+   <code>-luvcppd</code> exists nowhere else in the package — measured, not assumed: mutating it to
+   <code>-luvcppdx</code> used to leave the gate green (<code>1.1.35</code>).</li>
+<li><strong>C surface</strong> — compile a <strong>pure C</strong> translation unit (C compiler derived from <code>--cxx</code>
+   through <code>CC_OF_CXX</code>, same table as <code>check_doc_snippets.py</code>) that includes only
+   <code>&lt;capi/uvcpp_c.h&gt;</code>, with <strong>zero <code>-D</code></strong>, against the same package; run it and assert the
+   header's <code>UVCPP_C_ABI_VERSION</code> equals the library's <code>uvcpp_c_abi_version()</code>, that
+   <code>uvcpp_c_tcp_client_new()</code> → <code>_free()</code> → a <strong>second</strong> <code>_free()</code> returns <code>E_STALE</code> (not
+   0, not a crash), and that <code>uvcpp_c_live_handle_count() == 0</code> at the end. Criterion 1
+   only ever exercises the <strong>C++</strong>/webapp face and cannot touch <code>include/capi/</code>; this one
+   covers the hole that the C ABI is the layer's whole outward promise yet <strong>no gate had
+   looked at it from outside a package</strong> (<code>tests/capi/</code> compiles the <em>build tree's</em> headers,
+   so a missing or misplaced install stays green there). On a tree whose
+   <code>UVCPP_CAPI_ENABLE</code> is 0 it prints <code>[跳]</code> and returns 3, like criterion 1 with webapp off
+   — and the runner takes <code>min</code> of the two, so a run is only "not judged" when <em>neither</em>
+   criterion could run.</li>
+</ol>
+<p>It is <strong>not</strong> compared against <code>CMakeCache.txt</code>: OpenSSL/nghttp2/webapp are silently
+downgraded to OFF when their dependency is missing (the <code>set(UVCPP_ENABLE_OPENSSL OFF)</code>
+/ <code>set(UVCPP_ENABLE_NGHTTP2 OFF)</code> / <code>set(UVCPP_BUILD_WEBAPP OFF)</code> lines in the top-level
+<code>CMakeLists.txt</code> — plain <code>set()</code> calls, so the cache still reads ON). The export file holds
+the post-downgrade values, generated from the same literals as the header.</p>
+<p>Toolchains covered: <code>ubuntu</code> (gcc/ELF), <code>ci-windows-msvc.yml</code>'s <code>config-contract</code> (MSVC/PE —
+it needs <code>ilammy/msvc-dev-cmd</code> because <code>cl.exe</code> is not on the Windows runner's default
+PATH), and <code>mingw64</code> (MinGW/PE; that job gained <code>mingw-w64-x86_64-python</code> for this).
+<code>check_ci_layout.py</code> pins the <code>--platform</code> / <code>--cxx</code> pair of each of the two standalone
+<code>config-contract</code> jobs, because a wrong pair means the gate silently tests another toolchain.
+The <code>mingw64</code> tail configures with <code>-DUVCPP_ENABLE_CAPI=ON</code>, the way <code>release.yml</code>'s two
+MinGW legs do — without it criterion 4 would print <code>[跳]</code> there, and the package would keep
+shipping <code>include/capi/</code> (<code>package_release.py</code>'s <code>MODULES</code> is independent of the switch)
+next to a DLL that exports no <code>uvcpp_c_*</code> symbol at all.</p>
+<p><strong>Known gap:</strong> the chain cannot run on macOS — <code>package_release.py</code>'s <code>PLATFORMS</code> has no
+macOS key (<code>mingw-x64/arm64</code>, <code>msvc-x64/arm64</code>, <code>linux-x64/arm64</code> only). So the macro
+contract is never verified against a clang/macOS toolchain.</p>
+<hr />
+<h2 id="6-installing-system-dependencies">6. Installing System Dependencies<a class="headerlink" href="#6-installing-system-dependencies" title="Permanent link">&para;</a></h2>
+<p>Dependencies are installed <strong>per feature entry</strong>, never as a union — installing
+<code>libssl-dev</code> for the Ubuntu <code>quic</code> entry would put the system's 3.0.13 into the candidate
+set and manufacture a fresh silent-downgrade path. Each file has one install step with a
+<code>case "${{ matrix.feature }}"</code> in it, and an unknown feature name is a hard error there.</p>
+<h3 id="ubuntu-ci-linux-ubuntuyml">Ubuntu (<code>ci-linux-ubuntu.yml</code>)<a class="headerlink" href="#ubuntu-ci-linux-ubuntuyml" title="Permanent link">&para;</a></h3>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1"># basic-static | basic-shared</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>libuv1-dev<span class="w"> </span>ninja-build
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="c1"># web</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>libuv1-dev<span class="w"> </span>zlib1g-dev<span class="w"> </span>ninja-build
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="c1"># zlib-off — deliberately identical to web: the only delta is -DUVCPP_ENABLE_ZLIB=OFF,</span>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="c1"># so a red/green difference is attributable to that switch and nothing else</span>
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>libuv1-dev<span class="w"> </span>zlib1g-dev<span class="w"> </span>ninja-build
+</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="c1"># wsdl | yyjson — deliberately identical to web again: pugixml and yyjson both come from</span>
+</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="c1"># FetchContent, so there is nothing to install and the delta is exactly the switch</span>
+</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a>sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>libuv1-dev<span class="w"> </span>zlib1g-dev<span class="w"> </span>ninja-build
+</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="c1"># brotli — web's list plus libbrotli-dev; on this leg brotli comes from the system package</span>
+</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="c1"># (pkg-config) rather than FetchContent, which is the point: the two discovery paths must</span>
+</span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="c1"># both be exercised, and the from-source one is what macOS and MSVC run</span>
+</span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a>sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>libuv1-dev<span class="w"> </span>zlib1g-dev<span class="w"> </span>libbrotli-dev<span class="w"> </span>ninja-build
+</span><span id="__span-4-15"><a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="c1"># brotli-no-zlib — the same list minus zlib1g-dev: it is the (zlib OFF + brotli ON) cell,</span>
+</span><span id="__span-4-16"><a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="c1"># so it must not have zlib available to find</span>
+</span><span id="__span-4-17"><a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a>sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>libuv1-dev<span class="w"> </span>libbrotli-dev<span class="w"> </span>ninja-build
+</span><span id="__span-4-18"><a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a><span class="c1"># ssl | h2</span>
+</span><span id="__span-4-19"><a id="__codelineno-4-19" name="__codelineno-4-19" href="#__codelineno-4-19"></a>sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>libuv1-dev<span class="w"> </span>libssl-dev<span class="w"> </span>zlib1g-dev<span class="w"> </span>ninja-build
+</span><span id="__span-4-20"><a id="__codelineno-4-20" name="__codelineno-4-20" href="#__codelineno-4-20"></a><span class="c1"># full</span>
+</span><span id="__span-4-21"><a id="__codelineno-4-21" name="__codelineno-4-21" href="#__codelineno-4-21"></a>sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>libuv1-dev<span class="w"> </span>libssl-dev<span class="w"> </span>zlib1g-dev<span class="w"> </span>ninja-build
+</span><span id="__span-4-22"><a id="__codelineno-4-22" name="__codelineno-4-22" href="#__codelineno-4-22"></a><span class="c1"># quic — no libssl-dev on purpose: it builds OpenSSL 3.5 from source</span>
+</span><span id="__span-4-23"><a id="__codelineno-4-23" name="__codelineno-4-23" href="#__codelineno-4-23"></a>sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>libuv1-dev<span class="w"> </span>zlib1g-dev
+</span><span id="__span-4-24"><a id="__codelineno-4-24" name="__codelineno-4-24" href="#__codelineno-4-24"></a><span class="c1"># http3 — same as quic (HTTP/3 needs QUIC, so it needs the same 3.5)</span>
+</span><span id="__span-4-25"><a id="__codelineno-4-25" name="__codelineno-4-25" href="#__codelineno-4-25"></a>sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>libuv1-dev<span class="w"> </span>zlib1g-dev
+</span><span id="__span-4-26"><a id="__codelineno-4-26" name="__codelineno-4-26" href="#__codelineno-4-26"></a><span class="c1"># capi — same as web: the C layer itself adds no external dependency</span>
+</span><span id="__span-4-27"><a id="__codelineno-4-27" name="__codelineno-4-27" href="#__codelineno-4-27"></a>sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>libuv1-dev<span class="w"> </span>zlib1g-dev<span class="w"> </span>ninja-build
+</span><span id="__span-4-28"><a id="__codelineno-4-28" name="__codelineno-4-28" href="#__codelineno-4-28"></a><span class="c1"># db — SQLite only (the two remote backends are OFF in this entry, so their client</span>
+</span><span id="__span-4-29"><a id="__codelineno-4-29" name="__codelineno-4-29" href="#__codelineno-4-29"></a><span class="c1"># libraries are deliberately NOT installed: installing them would turn "explicitly</span>
+</span><span id="__span-4-30"><a id="__codelineno-4-30" name="__codelineno-4-30" href="#__codelineno-4-30"></a><span class="c1"># off" into "found and compiled", against two tests that have no server to reach)</span>
+</span><span id="__span-4-31"><a id="__codelineno-4-31" name="__codelineno-4-31" href="#__codelineno-4-31"></a>sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>libuv1-dev<span class="w"> </span>libsqlite3-dev<span class="w"> </span>ninja-build
+</span><span id="__span-4-32"><a id="__codelineno-4-32" name="__codelineno-4-32" href="#__codelineno-4-32"></a><span class="c1"># db-servers — the mirror image: the remote client libraries, no libsqlite3-dev</span>
+</span><span id="__span-4-33"><a id="__codelineno-4-33" name="__codelineno-4-33" href="#__codelineno-4-33"></a><span class="c1"># (libmongoc-dev Depends libbson-dev; both headers and the runtime libs come with it)</span>
+</span><span id="__span-4-34"><a id="__codelineno-4-34" name="__codelineno-4-34" href="#__codelineno-4-34"></a>sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>libuv1-dev<span class="w"> </span>libmysqlclient-dev<span class="w"> </span>libpq-dev<span class="w"> </span>libmongoc-dev<span class="w"> </span>ninja-build
+</span><span id="__span-4-35"><a id="__codelineno-4-35" name="__codelineno-4-35" href="#__codelineno-4-35"></a><span class="c1"># config-contract — the tree is a copy of the release configuration, so its SQLite comes</span>
+</span><span id="__span-4-36"><a id="__codelineno-4-36" name="__codelineno-4-36" href="#__codelineno-4-36"></a><span class="c1"># from the pinned amalgamation (UVCPP_DB_SQLITE_FROM_SOURCE) and needs no package at all</span>
+</span><span id="__span-4-37"><a id="__codelineno-4-37" name="__codelineno-4-37" href="#__codelineno-4-37"></a>sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>libssl-dev<span class="w"> </span>zlib1g-dev<span class="w"> </span>ninja-build<span class="w"> </span>pkg-config
+</span></code></pre></div>
+<p><code>db-servers</code> also declares the four <code>services:</code> (MySQL 8.0, PostgreSQL 16, MongoDB 7 and
+Redis 7, each with its <code>--health-cmd</code> wait), which is why it is a <strong>separate job</strong> —
+<code>services:</code> is job-level, and putting it on the matrix job would start four containers for
+each of the twelve Ubuntu cells.</p>
+<h3 id="macos-ci-macosyml">macOS (<code>ci-macos.yml</code>)<a class="headerlink" href="#macos-ci-macosyml" title="Permanent link">&para;</a></h3>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="c1"># basic-static | basic-shared</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>brew<span class="w"> </span>install<span class="w"> </span>libuv<span class="w"> </span>ninja
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="c1"># web</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>brew<span class="w"> </span>install<span class="w"> </span>libuv<span class="w"> </span>zlib<span class="w"> </span>ninja
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="c1"># yyjson — identical to web: yyjson comes from FetchContent, nothing to install</span>
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>brew<span class="w"> </span>install<span class="w"> </span>libuv<span class="w"> </span>zlib<span class="w"> </span>ninja
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="c1"># brotli — again identical to web, and here that is on purpose twice over: Homebrew does</span>
+</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="c1"># have a `brotli` package, and *not* installing it is what keeps this the from-source leg</span>
+</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a>brew<span class="w"> </span>install<span class="w"> </span>libuv<span class="w"> </span>zlib<span class="w"> </span>ninja
+</span><span id="__span-5-10"><a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="c1"># ssl | h2 | full</span>
+</span><span id="__span-5-11"><a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a>brew<span class="w"> </span>install<span class="w"> </span>libuv<span class="w"> </span>openssl<span class="w"> </span>zlib<span class="w"> </span>ninja
+</span><span id="__span-5-12"><a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="c1"># quic — explicit openssl@3, and -DOPENSSL_ROOT_DIR points at it</span>
+</span><span id="__span-5-13"><a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a>brew<span class="w"> </span>install<span class="w"> </span>libuv<span class="w"> </span>zlib<span class="w"> </span>ninja<span class="w"> </span>openssl@3
+</span><span id="__span-5-14"><a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="c1"># http3 — same as quic (same explicit openssl@3)</span>
+</span><span id="__span-5-15"><a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a>brew<span class="w"> </span>install<span class="w"> </span>libuv<span class="w"> </span>zlib<span class="w"> </span>ninja<span class="w"> </span>openssl@3
+</span><span id="__span-5-16"><a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="c1"># capi — same as web: the C layer itself adds no external dependency</span>
+</span><span id="__span-5-17"><a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a>brew<span class="w"> </span>install<span class="w"> </span>libuv<span class="w"> </span>zlib<span class="w"> </span>ninja
+</span><span id="__span-5-18"><a id="__codelineno-5-18" name="__codelineno-5-18" href="#__codelineno-5-18"></a><span class="c1"># db — same as basic: SQLite comes from the macOS SDK, and Homebrew's `sqlite` is</span>
+</span><span id="__span-5-19"><a id="__codelineno-5-19" name="__codelineno-5-19" href="#__codelineno-5-19"></a><span class="c1"># keg-only (installing it would only mean pinning a root)</span>
+</span><span id="__span-5-20"><a id="__codelineno-5-20" name="__codelineno-5-20" href="#__codelineno-5-20"></a>brew<span class="w"> </span>install<span class="w"> </span>libuv<span class="w"> </span>ninja
+</span></code></pre></div>
+<h3 id="windows-msvc-ci-windows-msvcyml">Windows MSVC (<code>ci-windows-msvc.yml</code>)<a class="headerlink" href="#windows-msvc-ci-windows-msvcyml" title="Permanent link">&para;</a></h3>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="c1"># basic-static | basic-shared | web | capi | wsdl | yyjson | brotli — no system deps</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="c1"># (libuv + llhttp + pugixml + yyjson + brotli all via FetchContent)</span>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="c1"># db — no system deps either: its SQLite is built *from source* (UVCPP_DB_SQLITE_FROM_SOURCE)</span>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="c1"># ssl | h2 | quic | http3</span>
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>bash<span class="w"> </span>.github/scripts/win-openssl-deps.sh
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="c1"># OpenSSL DLL path: C:/Program Files/OpenSSL/bin/ (or OpenSSL-Win64)</span>
+</span></code></pre></div>
+<p><strong>Why the MSVC entries call a script rather than <code>choco install openssl</code> directly.</strong> From
+2026-09-29 20:46 UTC onwards that command exits non-zero <strong>every time</strong> on both <code>windows-latest</code>
+and <code>windows-2022</code> (exit 148, for which no documented meaning could be found), while
+<code>git diff 0addc23f 699d27e -- .github/workflows/ci-windows-msvc.yml</code> is empty — the workflow did
+not change, the runners did. What those entries actually need is not "choco exited 0" but "this
+machine has an OpenSSL that <code>find_package(OpenSSL)</code> will find", and choco's exit code lies in
+both directions (against a 503 from the community feed it has been seen to print <em>Unable to find
+package</em> and still exit 0). So the decision moved onto the file system: the script looks in the
+same four directories the DLL-copy step uses, falls back to <code>choco install openssl --no-progress
+--yes</code> with three backoff retries, and re-checks — <code>::error</code> plus exit 1 if there is still
+nothing, naming the directories it searched and quoting choco. It is shared with
+<code>release.yml</code>'s <code>msvc-x64</code>, which has the same problem and the same requirement (see
+<code>docs/release-process.md</code>). <code>check_ci_layout.py</code>'s criterion 7 pins both directions: the call site
+must be in <code>ci-windows-msvc.yml</code>, and the bare <code>choco install openssl --no-progress</code> line must
+appear in <strong>no</strong> platform file.</p>
+<h3 id="windows-mingw64-ci-mingw64yml">Windows MinGW64 (<code>ci-mingw64.yml</code>)<a class="headerlink" href="#windows-mingw64-ci-mingw64yml" title="Permanent link">&para;</a></h3>
+<p><code>msys2/setup-msys2</code> installs <code>mingw-w64-x86_64-{gcc,cmake,ninja,openssl,python}</code>.</p>
+<p>The single job's tail also enables the database module, with SQLite built from source
+(<code>-DUVCPP_ENABLE_DB=ON -DUVCPP_DB_SQLITE_FROM_SOURCE=ON</code>, both remote backends <code>OFF</code>) — the same
+configuration <code>release.yml</code>'s <code>mingw-x64</code> / <code>mingw-arm64</code> legs use, so this leg is where "the
+database module compiles on the toolchain we ship" first gets asked. <code>mingw-w64-x86_64-sqlite3</code>
+is deliberately <strong>not</strong> installed: <code>find_library</code> would pick its <code>libsqlite3.dll.a</code> (the same
+<code>.dll.a</code>-first rule the OpenSSL comment in that file records), the DLL would import <code>sqlite3.dll</code>,
+and the self-containment assertion a step below would (correctly) fail.</p>
+<hr />
+<h2 id="7-when-adding-a-new-source-module">7. When Adding a New Source Module<a class="headerlink" href="#7-when-adding-a-new-source-module" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Add a <code>UVCPP_BUILD_&lt;MODULE&gt;</code> option in <code>CMakeLists.txt</code></li>
+<li>Add corresponding <code>UVCPP_&lt;MODULE&gt;_ENABLE</code> compile definition</li>
+<li>Filter sources with <code>list(FILTER ... REGEX "src/&lt;module&gt;/")</code> when disabled</li>
+<li>Add a <strong><code>feature:</code> entry</strong> to the platform files where the module must be covered —
+   <code>feature</code> + <code>flags</code>, plus <code>gate_*</code> if the entry can go green without the module. Then
+   update the §1 table, and update §1's "Gaps" table for the platforms you are <em>not</em> adding.</li>
+<li>If the module pulls new FetchContent deps, update the shared Windows DLL copy step</li>
+<li>Add functional tests in <code>tests/functional/</code></li>
+</ol>
+<hr />
+<h2 id="8-debugging-ci-failures">8. Debugging CI Failures<a class="headerlink" href="#8-debugging-ci-failures" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>All tests timeout at exactly <code>--timeout</code> seconds</strong>: DLL copy is missing or incomplete.
+   Check that ALL transitive DLL dependencies are copied.</li>
+<li><strong>CMake configure fails with "could not find any instance of Visual Studio"</strong>:
+   The runner's VS version changed. Remove hardcoded <code>-G "Visual Studio XX YYYY"</code> and let CMake pick.</li>
+<li><strong>Single test hangs</strong>: Check if it has an internal watchdog timer. If not, add one first,
+   then investigate the root cause.</li>
+<li><strong>A whole feature entry stopped running</strong>: check the §1 table against the file with
+   <code>python tests/tools/check_ci_layout.py</code>. A renamed entry makes every step guarded by
+   <code>if: matrix.feature == '&lt;old name&gt;'</code> disappear <strong>without an error</strong> — the leg still
+   reports success, having done nothing.</li>
+<li><strong><code>|| true</code> at end of ctest — removed 2026-09-17.</strong> It had been added to tolerate the
+   intermittent failures listed in §4, but it applies to the whole <code>ctest</code> invocation, so a <strong>real</strong>
+   test failure was swallowed exactly like a flake and the job still went green. That is what made
+   the stale exclusions in §4 survivable for months: nothing could go red to contradict them.
+   <strong>A failing test now fails the job.</strong> If you are here because CI just went red, that is the
+   intended behaviour — the failure was always there, it just was not being reported.</li>
+</ol>
+<p>The one remaining justification is <code>test_shutdown_func</code> (~1% flake), which stays excluded. If you
+   would rather it ran, replace the exclusion with <code>ctest --repeat until-pass:3</code> rather than
+   reinstating <code>|| true</code> — <code>--repeat</code> targets the known flake, <code>|| true</code> disables the gate.</p>
+<h3 id="changed-check-names-branch-protection">Changed check names (branch protection)<a class="headerlink" href="#changed-check-names-branch-protection" title="Permanent link">&para;</a></h3>
+<p>Splitting the file <strong>renamed every check</strong>. A check's name is the job's <code>name:</code> <strong>alone</strong> —
+GitHub does <em>not</em> prefix it with the workflow <code>name:</code> (verified against the last single-file
+run: it reported <code>basic (ubuntu-latest)</code>, not <code>CI / basic (ubuntu-latest)</code>). That is why every
+job in these four files spells the platform out itself: with a bare <code>name: ${{ matrix.feature }}</code>
+the four platforms would all report <code>basic-static</code> and collide in the checks list.</p>
+<p>The left column below is the <strong>complete</strong> old list, read off the last run of <code>ci.yml</code> (19
+checks, commit <code>34a7162</code>), so the mapping is exhaustive rather than illustrative:</p>
+<table>
+<thead>
+<tr>
+<th>Old check (<code>ci.yml</code>, 19)</th>
+<th>New check</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>basic (ubuntu-latest)</code></td>
+<td><code>CI · Linux · Ubuntu / basic-static</code> <strong>and</strong> <code>CI · Linux · Ubuntu / basic-shared</code></td>
+</tr>
+<tr>
+<td><code>basic (macos-latest)</code></td>
+<td><code>CI · macOS / basic-static</code> <strong>and</strong> <code>CI · macOS / basic-shared</code></td>
+</tr>
+<tr>
+<td><code>windows-basic</code></td>
+<td><code>CI · Windows · MSVC / basic-shared</code> (the entry carrying <code>EXPAND=ON</code>)</td>
+</tr>
+<tr>
+<td><code>windows-static</code></td>
+<td><code>CI · Windows · MSVC / basic-static</code></td>
+</tr>
+<tr>
+<td><code>web (ubuntu-latest)</code></td>
+<td><code>CI · Linux · Ubuntu / web</code></td>
+</tr>
+<tr>
+<td><code>web (macos-latest)</code></td>
+<td><code>CI · macOS / web</code></td>
+</tr>
+<tr>
+<td><code>web (windows-latest)</code></td>
+<td><code>CI · Windows · MSVC / web</code></td>
+</tr>
+<tr>
+<td><code>ssl (ubuntu-latest)</code></td>
+<td><code>CI · Linux · Ubuntu / ssl</code></td>
+</tr>
+<tr>
+<td><code>ssl (macos-latest)</code></td>
+<td><code>CI · macOS / ssl</code></td>
+</tr>
+<tr>
+<td><code>ssl (windows-latest)</code></td>
+<td><code>CI · Windows · MSVC / ssl</code></td>
+</tr>
+<tr>
+<td><code>h2 (ubuntu-latest)</code></td>
+<td><code>CI · Linux · Ubuntu / h2</code></td>
+</tr>
+<tr>
+<td><code>h2 (macos-latest)</code></td>
+<td><code>CI · macOS / h2</code></td>
+</tr>
+<tr>
+<td><code>h2 (windows-latest)</code></td>
+<td><code>CI · Windows · MSVC / h2</code></td>
+</tr>
+<tr>
+<td><code>full (ubuntu-latest)</code></td>
+<td><code>CI · Linux · Ubuntu / full</code></td>
+</tr>
+<tr>
+<td><code>full (macos-latest)</code></td>
+<td><code>CI · macOS / full</code></td>
+</tr>
+<tr>
+<td><code>quic</code></td>
+<td><code>CI · Linux · Ubuntu / quic</code></td>
+</tr>
+<tr>
+<td><code>mingw64</code></td>
+<td><code>CI · Windows · MinGW-w64 / mingw64</code></td>
+</tr>
+<tr>
+<td><code>config-contract (ubuntu-latest, linux-x64, g++, python3)</code></td>
+<td><code>CI · Linux · Ubuntu / config-contract</code></td>
+</tr>
+<tr>
+<td><code>config-contract (windows-2022, msvc-x64, cl, python)</code></td>
+<td><code>CI · Windows · MSVC / config-contract</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>New-only checks</strong> (no old counterpart, so nothing to re-point <em>away</em> from):
+<code>CI · Windows · MSVC / quic</code> and <code>CI · macOS / quic</code> are the legs this batch adds; <code>basic-shared</code> /
+<code>basic-static</code> are the old single <code>basic</code> leg split in two (it becomes <em>two</em> required entries
+where there was one).</p>
+<p>If branch protection requires status checks <strong>by name</strong>, they must be re-pointed on GitHub
+before the first pull request against the new layout, or every PR parks at
+"Expected — waiting for status to be reported". There is nothing in the repository that can
+do this step for you: it is a repository setting, not a file.</p>
+<p>The four badges are 404 until the new files are on the default branch.</p>
+<hr />
+<h2 id="9-versioning">9. Versioning<a class="headerlink" href="#9-versioning" title="Permanent link">&para;</a></h2>
+<ul>
+<li>CI always builds from the <code>master</code> branch.</li>
+<li>Version is read from <code>src/uvcpp/uvcpp_version.h</code> at configure time.</li>
+<li>Release versions have <code>UVCPP_VERSION_IS_RELEASE=1</code>; development versions have <code>0</code> with <code>-dev</code> suffix.</li>
+</ul>
+<hr />
+<p><em>Last updated: 2026-09-29. This document should be updated whenever CI rules change.</em></p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  回到页面顶部
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="页脚" >
+        
+          
+          <a href="../testing-guide/" class="md-footer__link md-footer__link--prev" aria-label="上一页: 测试指南">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                上一页
+              </span>
+              <div class="md-ellipsis">
+                测试指南
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../release-process/" class="md-footer__link md-footer__link--next" aria-label="下一页: 发布流程">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                下一页
+              </span>
+              <div class="md-ellipsis">
+                发布流程
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.0"}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

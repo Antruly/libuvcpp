@@ -1,0 +1,3355 @@
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Modern C++11 wrappers for libuv — networking, HTTP, WebSocket, HTTP/2, HTTP/3, QUIC, databases and WebApp.">
+      
+      
+      
+        <link rel="canonical" href="https://antruly.github.io/libuvcpp/guide/http3-guide/">
+      
+      
+        <link rel="prev" href="../quic-guide/">
+      
+      
+        <link rel="next" href="../grpc-guide/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/logo-black.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>HTTP/3 - libuvcpp</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#http3" class="md-skip">
+          跳转至
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href=".." title="libuvcpp" class="md-header__button md-logo" aria-label="libuvcpp" data-md-component="logo">
+      
+  <img src="../assets/logo-black.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            libuvcpp
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              HTTP/3
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="搜索" placeholder="搜索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="查找">
+        
+        <button type="reset" class="md-search__icon md-icon" title="清空当前内容" aria-label="清空当前内容" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            正在初始化搜索引擎
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Antruly/libuvcpp" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Antruly/libuvcpp
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="标签" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  首页
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../build-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  开始使用
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../lowlevel-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  核心
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../net-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  网络
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../web-http-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Web
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../http2-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  协议
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../db-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  数据
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../api/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  API 与类型
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../testing-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  测试与运维
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="libuvcpp" class="md-nav__button md-logo" aria-label="libuvcpp" data-md-component="logo">
+      
+  <img src="../assets/logo-black.svg" alt="logo">
+
+    </a>
+    libuvcpp
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Antruly/libuvcpp" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Antruly/libuvcpp
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    首页
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+          
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../examples/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    开始使用
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    开始使用
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../build-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    构建与安装
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    平台与特性
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    核心
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    核心
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../lowlevel-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    事件循环与 handle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../multiloop-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    多循环设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../expand-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    内存池
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../worker-process-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    多进程设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    网络
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    网络
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../net-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TCP / UDP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../socks5-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SOCKS5
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ssl-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TLS / SSL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Web
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../web-http-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../web-ws-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WebSocket
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../webapp-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web 应用框架
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../webapp-support-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web 应用支撑类型
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    协议
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    协议
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http2-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http2-status/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/2 实际状态
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quic-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    QUIC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/3
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#141" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.4.1 起它是一条真能端到端跑一次请求的传输
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        目录
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. 这一层是什么
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-quic" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. 它要 QUIC 多给的三样东西
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. 公开 API 形状
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. 公开 API 形状">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#31-h3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.1 客户端（直接用 h3 这一层）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#32-h3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.2 服务端（直接用 h3 这一层）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#33-web" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.3 经 web 层（大多数人用这一档）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-141" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. 1.4.1 交付了什么
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-cmake-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. CMake 接线与那条 check 撞名的坑
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-web-h1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. 接进 web 层之后 h1 的判据是什么
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. 典型坑
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. 没做的（如实列出）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-h3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. 推迟应答：h3 上补上的那一半
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../grpc-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    gRPC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wsdl-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WSDL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../soap-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SOAP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../capi-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C ABI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    数据
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../db-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据库
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../db-driver-policy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据库驱动策略
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../orm-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ORM
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mongodb-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MongoDB
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../redis-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Redis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../json-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JSON
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../json-reflect-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JSON 反射
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../api/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API 与类型
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API 与类型
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    测试与运维
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    测试与运维
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../testing-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    测试指南
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ci-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CI 规则
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../release-process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    发布流程
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    基准
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmark-rig/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    基准靶场
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#141" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.4.1 起它是一条真能端到端跑一次请求的传输
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        目录
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. 这一层是什么
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-quic" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. 它要 QUIC 多给的三样东西
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. 公开 API 形状
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. 公开 API 形状">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#31-h3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.1 客户端（直接用 h3 这一层）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#32-h3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.2 服务端（直接用 h3 这一层）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#33-web" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.3 经 web 层（大多数人用这一档）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-141" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. 1.4.1 交付了什么
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-cmake-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. CMake 接线与那条 check 撞名的坑
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-web-h1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. 接进 web 层之后 h1 的判据是什么
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. 典型坑
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. 没做的（如实列出）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-h3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. 推迟应答：h3 上补上的那一半
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/Antruly/libuvcpp/edit/master/docs/http3-guide.md" title="编辑此页" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="http3">HTTP/3 指南<a class="headerlink" href="#http3" title="Permanent link">&para;</a></h1>
+<p><code>src/http3/</code> 是 <strong>web 层</strong>的一条传输 —— HTTP/3（RFC 9114），解析用
+<a href="https://github.com/ngtcp2/nghttp3">nghttp3</a>，字节跑在 <code>src/quic/</code> 那条链路协议
+（QUIC，RFC 9000）上。它和 <code>src/http2/</code> 对 HTTP/2 的位置逐字相同：协议栈归上游，
+本库只做事件循环、缓冲、生命周期，以及<strong>接进 web 层</strong>那一段接线。它自己<strong>不是</strong>
+一条链路协议 —— 加密、流控、丢包恢复全在 QUIC 那一层，本层不认识那些东西。</p>
+<p>它也是 1.4.1 之前 <code>docs/quic-guide.md</code> 收尾那句"下一步只剩 HTTP/3"指的那一步。</p>
+<blockquote>
+<h2 id="141">1.4.1 起它是一条真能端到端跑一次请求的传输<a class="headerlink" href="#141" title="Permanent link">&para;</a></h2>
+<p>两个功能用例在一条循环上真起一个服务端与一个客户端，真握手、真发请求、真收
+响应：<code>http3_request_func.cpp</code>（95 条断言，h3 这一层）与 <code>http3_web_func.cpp</code>
+（112 条断言，走 <code>uvcpp_http_client</code> / <code>uvcpp_http_server</code> 的公开面）。
+这些不是"设计好了"，是量出来的。<strong>同一个 <code>uvcpp_http_server</code> 对象</strong>在同一条
+循环上既答 h3 也答 h1，这正是下面 <a href="#6-接进-web-层之后-h1-的判据是什么">§6</a>
+那条硬约束的护栏。</p>
+<p><strong>没做的</strong>是 Server Push、h3 上的流式路由（<code>post_stream</code> / <code>set_stream_claim</code>）
+与 WebTransport 的会话协商扩展（<code>WT_MAX_SESSIONS</code> / 子协议协商）—— 逐条列在
+下面 <a href="#8-没做的如实列出">§8</a>，别在别处另维护一份。</p>
+</blockquote>
+<ul>
+<li>打开方式：<code>-DUVCPP_ENABLE_HTTP3=ON</code>。<strong>默认 OFF</strong>（<code>CMakeLists.txt:173-173</code>），
+  而且下面两种情况会被<strong>强制</strong>置 OFF 并打 warning，而不是留一个"能配置、链不上、
+  跑不起来"的组合：</li>
+<li>没开 QUIC（<code>CMakeLists.txt:1135-1135</code>）—— HTTP/3 是 QUIC 之上的一条应用协议，
+     没有 QUIC 它没有字节可以跑在上面；</li>
+<li>没开 web 层（<code>CMakeLists.txt:1142-1142</code>）—— 这条传输的公开面就在
+     <code>uvcpp_http_client</code> / <code>uvcpp_http_server</code> 上，web 关掉时它没有使用者。</li>
+<li>包含方式：<code>&lt;http3/uvcpp_h3_common.h&gt;</code>、<code>&lt;http3/uvcpp_h3_connection.h&gt;</code>。
+  私有的 <code>&lt;http3/uvcpp_h3_nghttp3.h&gt;</code> 与 <code>&lt;http3/uvcpp_h3_session.h&gt;</code> <strong>都不安装</strong>
+  （<code>CMakeLists.txt:3911-3911</code>）—— 理由见 <a href="#7-典型坑">§7</a> 第一条。</li>
+<li>两个公开头整段套在 <code>#if UVCPP_HTTP3_ENABLE</code> 里，web 层那边新加的
+  <code>listen_quic()</code> / <code>set_http3_enabled()</code> 也是，所以<strong>不开关就一个名字都看不到</strong>。
+  这与 <code>quic/</code>、<code>web/</code>、<code>ssl/</code>、<code>http2/</code>、<code>wsdl/</code> 同档。</li>
+<li>开关与依赖：nghttp3 走 FetchContent（<code>NGHTTP3_VERSION</code>，<code>CMakeLists.txt:371-371</code>），
+  静态链入 <code>nghttp3_static</code>（<code>CMakeLists.txt:3467-3467</code>）—— 详见
+  <a href="#5-cmake-接线与那条-check-撞名的坑">§5</a>。</li>
+</ul>
+<blockquote>
+<p>本指南里的签名、默认值、行为都对着当前源码核过。凡是"这一版没做"的地方都明确
+标出来 —— 那些地方比 API 更容易踩。</p>
+</blockquote>
+<hr />
+<h2 id="_1">目录<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h2>
+<ol>
+<li><a href="#1-这一层是什么">这一层是什么</a></li>
+<li><a href="#2-它要-quic-多给的三样东西">它要 QUIC 多给的三样东西</a></li>
+<li><a href="#3-公开-api-形状">公开 API 形状</a></li>
+<li><a href="#4-141-交付了什么">1.4.1 交付了什么</a></li>
+<li><a href="#5-cmake-接线与那条-check-撞名的坑">CMake 接线与那条 check 撞名的坑</a></li>
+<li><a href="#6-接进-web-层之后-h1-的判据是什么">接进 web 层之后 h1 的判据是什么</a></li>
+<li><a href="#7-典型坑">典型坑</a></li>
+<li><a href="#8-没做的如实列出">没做的（如实列出）</a></li>
+<li><a href="#9-推迟应答h3-上补上的那一半">推迟应答：h3 上补上的那一半</a></li>
+</ol>
+<hr />
+<h2 id="1">1. 这一层是什么<a class="headerlink" href="#1" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>类 / 结构</th>
+<th>头</th>
+<th>角色</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>uvcpp_h3_connection</code></td>
+<td><code>src/http3/uvcpp_h3_connection.h:145</code></td>
+<td>一条 h3 连接的<strong>驱动层</strong>：持有那条 <code>uvcpp_quic_connection*</code>，管三条关键单向流、写序列化、完成队列</td>
+</tr>
+<tr>
+<td><code>h3_request</code> / <code>h3_response</code></td>
+<td><code>src/http3/uvcpp_h3_connection.h:76</code>、<code>:113</code></td>
+<td>一次请求 / 一次响应（伪头拆成具名成员）</td>
+</tr>
+<tr>
+<td><code>h3_header</code> / <code>h3_header_kind</code></td>
+<td><code>src/http3/uvcpp_h3_common.h:167</code>、<code>:136</code></td>
+<td>一个头字段；伪头用具名枚举，不写 <code>":method"</code> 字面量</td>
+</tr>
+<tr>
+<td><code>h3_header_budget</code></td>
+<td><code>src/http3/uvcpp_h3_common.h:210</code></td>
+<td>头块尺寸预算累加器（<strong>本层唯一的防线</strong>，见 <a href="#7-典型坑">§7</a>）</td>
+</tr>
+<tr>
+<td><code>h3_stream_close_info</code></td>
+<td><code>src/http3/uvcpp_h3_common.h:188</code></td>
+<td>一条流的收场，<strong>两个方向分开报</strong></td>
+</tr>
+<tr>
+<td><code>uvcpp_h3_session</code></td>
+<td><code>src/http3/uvcpp_h3_session.h:108</code></td>
+<td><strong>私有</strong>：纯字节/事件引擎，不碰 socket、不碰 libuv、不碰 QUIC 类型</td>
+</tr>
+</tbody>
+</table>
+<p><strong>会话层与连接层的分工照抄 <code>src/http2/</code>。</strong> 会话只管协议（收字节 / 吐字节），
+连接管字节从哪来、往哪去。跳到连接层是<strong>客户端与 web 层</strong>的入口：<code>send_request()</code>
+/ <code>take_completed()</code> / <code>send_response()</code>；会话层的 <code>drain()</code> / <code>recv_stream_data()</code>
+是它内部的事，使用者看不到。</p>
+<p><strong>与 h2 那一层的三处实质差别</strong>（都是 QUIC 带来的，不是风格差异，逐条写在
+<code>src/http3/uvcpp_h3_connection.h:1-22</code>）：</p>
+<ol>
+<li><strong>没有 socket。</strong> 底下是一条 QUIC 连接（可能跨好几条路径），不是一条 TCP 连接。
+   <code>uvcpp_h3_connection</code> <strong>不拥有</strong>它 —— 它属于 <code>uvcpp_quic_client</code> /
+   <code>uvcpp_quic_server</code>，持有者必须在 QUIC 连接被端点释放之前销毁本对象
+   （<code>on_disconnect</code> 就是那个时机）。</li>
+<li><strong>有"关键单向流"。</strong> h3 的控制流与两条 QPACK 流是<strong>握手完就要开出来</strong>的，
+   而 QUIC 的流额度可能还没到（<code>NGTCP2_ERR_STREAM_ID_BLOCKED</code>）。所以有 <code>ready()</code>
+   这一位、以及一条"额度来了再补开"的路。</li>
+<li><strong>流的收场要自己合成。</strong> QUIC 的公开面没有"某条流关了"这个事件（它按方向报：
+   读侧归 <code>on_read</code>、写侧归 <code>on_write</code>），而 nghttp3 <strong>不会</strong>自己摘掉一条流 ——
+   <code>nghttp3_conn_close_stream()</code> 必须由应用在两个方向都收场的那一刻调。</li>
+</ol>
+<hr />
+<h2 id="2-quic">2. 它要 QUIC 多给的三样东西<a class="headerlink" href="#2-quic" title="Permanent link">&para;</a></h2>
+<p>nghttp3 的几个回调直接对应 QUIC 的几个事件，而 1.4.1 的 QUIC 公开面里它们要么
+折在一起、要么干脆没接。本批把三样都接了出来（QUIC 那一侧的完整说明见
+<code>docs/quic-guide.md</code>）—— 它们不是"顺手加的 API"，每一个都有一个写不出 h3 的调用方：</p>
+<p><strong>(a) FIN 与 RESET 必须能分开。</strong> <code>nghttp3_conn_read_stream2()</code> 的 <code>fin</code> 参数必须
+是真的。给 <code>net_read_result</code> 加了一格（<code>src/net/uvcpp_net_read.h:100</code>）：</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1">// doc-snippet: fragment — 结构体里一格加注释的摘录，不是完整翻译单元（没有 include，也不该有）</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="kt">bool</span><span class="w">           </span><span class="n">fin</span><span class="p">;</span><span class="w">   </span><span class="c1">// 本次事件是不是对端**干净地**结束了它在这个方向上的发送</span>
+</span></code></pre></div>
+<p>与 <code>event</code> 合起来才构成完整语义：<code>DATA &amp;&amp; fin</code> 是"这块数据后面跟着 FIN"；
+<code>PEER_CLOSED &amp;&amp; fin</code> 是对端发了 FIN 的正常收尾，<code>PEER_CLOSED &amp;&amp; !fin</code> 是对端发了
+<strong>应用错误码 0 的 RESET_STREAM</strong>（同样是"读侧到此为止"，但不是干净收尾）。
+TCP 那四处构造点置 <code>true</code>（TCP 的 <code>PEER_CLOSED</code> 本来就是对端 FIN），所以这个字段
+对 TCP 也是真话。<strong>这就是 §8 里那条"FIN 与 RESET 不再折成一件事"的由来。</strong></p>
+<p><strong>(b) 流额度事件。</strong> <code>on_streams_available</code>（<code>src/quic/uvcpp_quic_connection.h:127-127</code>）
+报"现在可以多开几条本地流"。三条关键单向流在握手刚完成时可能要开，而那一刻对端的
+<code>initial_max_streams_uni</code> 未必已经到了 —— 拿不到额度就只能等这条事件，<strong>不能轮询</strong>。
+配额用 <code>streams_left(bool bidi)</code>（<code>src/quic/uvcpp_quic_connection.h:360-360</code>）问，它是<strong>累计</strong>上限，不是增量。</p>
+<p><strong>(c) STOP_SENDING。</strong> <code>on_stop_sending</code>（<code>:131</code>）报"对端请你别再发了"。它与
+<code>on_read</code> 的收尾是<strong>两件事</strong>：那个报"对端不发了"，这个报"对端不要我发了"。
+配套的是 <code>shutdown_stream_read()</code>（<code>:279</code>）—— 反向的那一句"我不收你发的东西了"
+（nghttp3 的 <code>stop_sending</code> 回调要的就是它）。h3 的连接层同时用这两样，见 <a href="#4-141-交付了什么">§4</a>。</p>
+<blockquote>
+<p><strong><code>shutdown_stream()</code> 的错误码不再写死 0</strong>（<code>:258</code> 的签名多了一个默认参数）。
+h3 取消一条流时必须把真实的应用错误码发出去，写死 0 会让对端把"取消"看成
+"正常结束"。</p>
+</blockquote>
+<hr />
+<h2 id="3-api">3. 公开 API 形状<a class="headerlink" href="#3-api" title="Permanent link">&para;</a></h2>
+<h3 id="31-h3">3.1 客户端（直接用 h3 这一层）<a class="headerlink" href="#31-h3" title="Permanent link">&para;</a></h3>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;http3/uvcpp_h3_connection.h&gt;</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;quic/uvcpp_quic_client.h&gt;</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;ssl/uvcpp_ssl_context.h&gt;</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdio&gt;</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="k">using</span><span class="w"> </span><span class="k">namespace</span><span class="w"> </span><span class="nn">uvcpp</span><span class="p">;</span>
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="c1">// `quic` 是一条**已经握手完**的 QUIC 连接（ALPN 协商出 "h3"）。h3 这一层</span>
+</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="c1">// 不管握手 —— 那是 QUIC 那条腿的事。</span>
+</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="kt">int</span><span class="w"> </span><span class="nf">one_h3_get</span><span class="p">(</span><span class="n">uvcpp_quic_connection</span><span class="o">*</span><span class="w"> </span><span class="n">quic</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">  </span><span class="n">uvcpp_h3_connection</span><span class="w"> </span><span class="n">h3</span><span class="p">(</span><span class="n">quic</span><span class="p">,</span><span class="w"> </span><span class="cm">/*server_side=*/</span><span class="nb">false</span><span class="p">);</span>
+</span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a>
+</span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w">  </span><span class="n">uvcpp_h3_connection</span><span class="o">::</span><span class="n">callbacks</span><span class="w"> </span><span class="n">cbs</span><span class="p">;</span>
+</span><span id="__span-1-16"><a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="w">  </span><span class="n">cbs</span><span class="p">.</span><span class="n">on_disconnect</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[](</span><span class="n">uvcpp_h3_connection</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-1-17"><a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="w">    </span><span class="c1">// 底层 QUIC 连接结束了。**回调返回后不要再碰那个 h3 对象** —— 持有者</span>
+</span><span id="__span-1-18"><a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="w">    </span><span class="c1">// 应当在这里销毁它（web 层就是在这个回调里 delete 的）。</span>
+</span><span id="__span-1-19"><a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="w">  </span><span class="p">};</span>
+</span><span id="__span-1-20"><a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a><span class="w">  </span><span class="n">cbs</span><span class="p">.</span><span class="n">on_error</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[](</span><span class="n">uvcpp_h3_connection</span><span class="o">&amp;</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">code</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-1-21"><a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a><span class="w">    </span><span class="c1">// 连接级致命错误：本层已经自己把 QUIC 连接关掉了，这里通常只记日志。</span>
+</span><span id="__span-1-22"><a id="__codelineno-1-22" name="__codelineno-1-22" href="#__codelineno-1-22"></a><span class="w">  </span><span class="p">};</span>
+</span><span id="__span-1-23"><a id="__codelineno-1-23" name="__codelineno-1-23" href="#__codelineno-1-23"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">h3</span><span class="p">.</span><span class="n">start</span><span class="p">(</span><span class="n">cbs</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+</span><span id="__span-1-24"><a id="__codelineno-1-24" name="__codelineno-1-24" href="#__codelineno-1-24"></a>
+</span><span id="__span-1-25"><a id="__codelineno-1-25" name="__codelineno-1-25" href="#__codelineno-1-25"></a><span class="w">  </span><span class="c1">// 三条关键单向流要等 on_alpn 才开得出来 —— 所以 start() 之后 ready()</span>
+</span><span id="__span-1-26"><a id="__codelineno-1-26" name="__codelineno-1-26" href="#__codelineno-1-26"></a><span class="w">  </span><span class="c1">// 还是假，这是正常的，不是失败。真正要发请求的代码应当等 on_alpn（或</span>
+</span><span id="__span-1-27"><a id="__codelineno-1-27" name="__codelineno-1-27" href="#__codelineno-1-27"></a><span class="w">  </span><span class="c1">// 在那之前每隔一轮问一次 ready()）；这里为把片段写成一趟直线，就当成</span>
+</span><span id="__span-1-28"><a id="__codelineno-1-28" name="__codelineno-1-28" href="#__codelineno-1-28"></a><span class="w">  </span><span class="c1">// "已经就绪"。</span>
+</span><span id="__span-1-29"><a id="__codelineno-1-29" name="__codelineno-1-29" href="#__codelineno-1-29"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">h3</span><span class="p">.</span><span class="n">ready</span><span class="p">())</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span>
+</span><span id="__span-1-30"><a id="__codelineno-1-30" name="__codelineno-1-30" href="#__codelineno-1-30"></a>
+</span><span id="__span-1-31"><a id="__codelineno-1-31" name="__codelineno-1-31" href="#__codelineno-1-31"></a><span class="w">  </span><span class="n">h3_request</span><span class="w"> </span><span class="n">req</span><span class="p">;</span>
+</span><span id="__span-1-32"><a id="__codelineno-1-32" name="__codelineno-1-32" href="#__codelineno-1-32"></a><span class="w">  </span><span class="n">req</span><span class="p">.</span><span class="n">method</span><span class="w">    </span><span class="o">=</span><span class="w"> </span><span class="s">"GET"</span><span class="p">;</span>
+</span><span id="__span-1-33"><a id="__codelineno-1-33" name="__codelineno-1-33" href="#__codelineno-1-33"></a><span class="w">  </span><span class="n">req</span><span class="p">.</span><span class="n">path</span><span class="w">      </span><span class="o">=</span><span class="w"> </span><span class="s">"/"</span><span class="p">;</span>
+</span><span id="__span-1-34"><a id="__codelineno-1-34" name="__codelineno-1-34" href="#__codelineno-1-34"></a><span class="w">  </span><span class="n">req</span><span class="p">.</span><span class="n">authority</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"127.0.0.1"</span><span class="p">;</span>
+</span><span id="__span-1-35"><a id="__codelineno-1-35" name="__codelineno-1-35" href="#__codelineno-1-35"></a><span class="w">  </span><span class="c1">// 普通头走 headers；**伪头不要自己往这里塞** —— 用上面那四个具名成员。</span>
+</span><span id="__span-1-36"><a id="__codelineno-1-36" name="__codelineno-1-36" href="#__codelineno-1-36"></a><span class="w">  </span><span class="c1">// 逐格赋值而不是 `h3_header{"accept", "*/*", …}`：那三个字段里有一格带默认</span>
+</span><span id="__span-1-37"><a id="__codelineno-1-37" name="__codelineno-1-37" href="#__codelineno-1-37"></a><span class="w">  </span><span class="c1">// 成员初值，**C++11 下这就不是聚合体**、花括号初始化编不过（本库的编译标准</span>
+</span><span id="__span-1-38"><a id="__codelineno-1-38" name="__codelineno-1-38" href="#__codelineno-1-38"></a><span class="w">  </span><span class="c1">// 是 C++11，见 §7 最后一条）。</span>
+</span><span id="__span-1-39"><a id="__codelineno-1-39" name="__codelineno-1-39" href="#__codelineno-1-39"></a><span class="w">  </span><span class="n">h3_header</span><span class="w"> </span><span class="n">accept</span><span class="p">;</span>
+</span><span id="__span-1-40"><a id="__codelineno-1-40" name="__codelineno-1-40" href="#__codelineno-1-40"></a><span class="w">  </span><span class="n">accept</span><span class="p">.</span><span class="n">name</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="s">"accept"</span><span class="p">;</span>
+</span><span id="__span-1-41"><a id="__codelineno-1-41" name="__codelineno-1-41" href="#__codelineno-1-41"></a><span class="w">  </span><span class="n">accept</span><span class="p">.</span><span class="n">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"*/*"</span><span class="p">;</span>
+</span><span id="__span-1-42"><a id="__codelineno-1-42" name="__codelineno-1-42" href="#__codelineno-1-42"></a><span class="w">  </span><span class="n">req</span><span class="p">.</span><span class="n">headers</span><span class="p">.</span><span class="n">push_back</span><span class="p">(</span><span class="n">accept</span><span class="p">);</span>
+</span><span id="__span-1-43"><a id="__codelineno-1-43" name="__codelineno-1-43" href="#__codelineno-1-43"></a>
+</span><span id="__span-1-44"><a id="__codelineno-1-44" name="__codelineno-1-44" href="#__codelineno-1-44"></a><span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">int64_t</span><span class="w"> </span><span class="n">sid</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">h3</span><span class="p">.</span><span class="n">send_request</span><span class="p">(</span><span class="n">req</span><span class="p">);</span>
+</span><span id="__span-1-45"><a id="__codelineno-1-45" name="__codelineno-1-45" href="#__codelineno-1-45"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">sid</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">3</span><span class="p">;</span><span class="w">       </span><span class="c1">// UV_EAGAIN = 关键流还没开出来</span>
+</span><span id="__span-1-46"><a id="__codelineno-1-46" name="__codelineno-1-46" href="#__codelineno-1-46"></a>
+</span><span id="__span-1-47"><a id="__codelineno-1-47" name="__codelineno-1-47" href="#__codelineno-1-47"></a><span class="w">  </span><span class="n">h3_response</span><span class="w"> </span><span class="n">resp</span><span class="p">;</span>
+</span><span id="__span-1-48"><a id="__codelineno-1-48" name="__codelineno-1-48" href="#__codelineno-1-48"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">h3</span><span class="p">.</span><span class="n">take_completed</span><span class="p">(</span><span class="n">resp</span><span class="p">))</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">4</span><span class="p">;</span><span class="w">   </span><span class="c1">// 还没回来</span>
+</span><span id="__span-1-49"><a id="__codelineno-1-49" name="__codelineno-1-49" href="#__codelineno-1-49"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">resp</span><span class="p">.</span><span class="n">error</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">5</span><span class="p">;</span><span class="w">            </span><span class="c1">// 失败的请求也会**恰好**出现一次</span>
+</span><span id="__span-1-50"><a id="__codelineno-1-50" name="__codelineno-1-50" href="#__codelineno-1-50"></a><span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"%lld %d %zu B</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="kt">long</span><span class="w"> </span><span class="kt">long</span><span class="p">)</span><span class="n">sid</span><span class="p">,</span><span class="w"> </span><span class="n">resp</span><span class="p">.</span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="n">resp</span><span class="p">.</span><span class="n">body</span><span class="p">.</span><span class="n">size</span><span class="p">());</span>
+</span><span id="__span-1-51"><a id="__codelineno-1-51" name="__codelineno-1-51" href="#__codelineno-1-51"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span id="__span-1-52"><a id="__codelineno-1-52" name="__codelineno-1-52" href="#__codelineno-1-52"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>四条签名与语义上的讲究：</p>
+<ul>
+<li><strong>发出去时 <code>stream_id</code> 不用填。</strong> <code>send_request()</code> 自己开流，并把它写回结果里；
+  <code>h3_request::stream_id</code> 在<strong>收到</strong>一侧才有意义。</li>
+<li><strong><code>take_completed()</code> 每次至多给一条</strong>（<code>src/http3/uvcpp_h3_connection.h:287</code>）。
+  这是刻意的：队列里可能同时到齐几条，回调里一次性抽干会让调用方在处理第一条时
+  看不见第二条的到达，于是"这次回调要不要再排一次"永远答不准。</li>
+<li><strong>一条请求恰好在那里出现一次。</strong> 正常收全一次（<code>error == 0</code>），中途被 reset /
+  连接断掉也是一次（<code>error != 0</code>）。不会两次，也不会零次 —— 少了"零次"这一半，
+  "取不到就是还没回来"和"取不到就是永远回不来了"这两件事就分不开了。</li>
+<li><strong><code>req.body</code> 会被拷一份。</strong> 签名收 <code>const h3_request&amp;</code> 是为了让"传一个临时对象"
+  这种常见写法能编译；nghttp3 要求那些字节活到对端确认，所以内部会把所有权接过去。
+  一次请求一次拷贝，这是本批愿意付的代价。</li>
+<li><strong>伪头不许自己塞进 <code>headers</code>。</strong> <code>h3_request</code> 把 <code>:method</code> / <code>:scheme</code> /
+  <code>:path</code> / <code>:authority</code> 拆成了具名成员，<code>headers</code> 里带 <code>:</code> 开头的项会被<strong>原样</strong>
+  发出去，而 h3 要求伪头必须自成一段。</li>
+</ul>
+<h3 id="32-h3">3.2 服务端（直接用 h3 这一层）<a class="headerlink" href="#32-h3" title="Permanent link">&para;</a></h3>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;http3/uvcpp_h3_connection.h&gt;</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="k">using</span><span class="w"> </span><span class="k">namespace</span><span class="w"> </span><span class="nn">uvcpp</span><span class="p">;</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="c1">// `quic` 是 `uvcpp_quic_server::listen()` 回调里刚建出来的那条连接。</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="kt">void</span><span class="w"> </span><span class="nf">serve_one_h3_conn</span><span class="p">(</span><span class="n">uvcpp_quic_connection</span><span class="o">*</span><span class="w"> </span><span class="n">quic</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">  </span><span class="n">uvcpp_h3_connection</span><span class="o">*</span><span class="w"> </span><span class="n">h3</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">uvcpp_h3_connection</span><span class="p">(</span><span class="n">quic</span><span class="p">,</span><span class="w"> </span><span class="cm">/*server_side=*/</span><span class="nb">true</span><span class="p">);</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>
+</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">  </span><span class="n">uvcpp_h3_connection</span><span class="o">::</span><span class="n">callbacks</span><span class="w"> </span><span class="n">cbs</span><span class="p">;</span>
+</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">  </span><span class="n">cbs</span><span class="p">.</span><span class="n">on_request</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[](</span><span class="n">uvcpp_h3_connection</span><span class="o">&amp;</span><span class="w"> </span><span class="n">c</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">h3_request</span><span class="o">&amp;</span><span class="w"> </span><span class="n">req</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">    </span><span class="c1">// 拿到它的时候 **req.body 一定是全的** —— 触发点是这条流的读方向收场，</span>
+</span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="w">    </span><span class="c1">// 不是"头块收全"。</span>
+</span><span id="__span-2-15"><a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w">    </span><span class="n">h3_response</span><span class="w"> </span><span class="n">resp</span><span class="p">;</span>
+</span><span id="__span-2-16"><a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="w">    </span><span class="n">resp</span><span class="p">.</span><span class="n">stream_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">req</span><span class="p">.</span><span class="n">stream_id</span><span class="p">;</span>
+</span><span id="__span-2-17"><a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="w">    </span><span class="n">resp</span><span class="p">.</span><span class="n">status</span><span class="w">    </span><span class="o">=</span><span class="w"> </span><span class="mi">200</span><span class="p">;</span>
+</span><span id="__span-2-18"><a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="w">    </span><span class="n">h3_header</span><span class="w"> </span><span class="n">ctype</span><span class="p">;</span><span class="w">                 </span><span class="c1">// 逐格赋值，理由同 §3.1</span>
+</span><span id="__span-2-19"><a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="w">    </span><span class="n">ctype</span><span class="p">.</span><span class="n">name</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="s">"content-type"</span><span class="p">;</span>
+</span><span id="__span-2-20"><a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a><span class="w">    </span><span class="n">ctype</span><span class="p">.</span><span class="n">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"text/plain"</span><span class="p">;</span>
+</span><span id="__span-2-21"><a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a><span class="w">    </span><span class="n">resp</span><span class="p">.</span><span class="n">headers</span><span class="p">.</span><span class="n">push_back</span><span class="p">(</span><span class="n">ctype</span><span class="p">);</span>
+</span><span id="__span-2-22"><a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a><span class="w">    </span><span class="n">resp</span><span class="p">.</span><span class="n">body</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"hello-h3"</span><span class="p">;</span>
+</span><span id="__span-2-23"><a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a><span class="w">    </span><span class="n">c</span><span class="p">.</span><span class="n">send_response</span><span class="p">(</span><span class="n">resp</span><span class="p">);</span><span class="w">              </span><span class="c1">// omit_body=true 是 HEAD / 204 / 304</span>
+</span><span id="__span-2-24"><a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a><span class="w">  </span><span class="p">};</span>
+</span><span id="__span-2-25"><a id="__codelineno-2-25" name="__codelineno-2-25" href="#__codelineno-2-25"></a><span class="w">  </span><span class="n">cbs</span><span class="p">.</span><span class="n">on_stream_close</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[](</span><span class="n">uvcpp_h3_connection</span><span class="o">&amp;</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">h3_stream_close_info</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-26"><a id="__codelineno-2-26" name="__codelineno-2-26" href="#__codelineno-2-26"></a><span class="w">    </span><span class="c1">// 两个方向都收场了。rx_error / tx_error 分开报 —— 折成一个"流关了"，</span>
+</span><span id="__span-2-27"><a id="__codelineno-2-27" name="__codelineno-2-27" href="#__codelineno-2-27"></a><span class="w">    </span><span class="c1">// 调用方就分不出"请求体收全了"和"对端把请求取消了"。</span>
+</span><span id="__span-2-28"><a id="__codelineno-2-28" name="__codelineno-2-28" href="#__codelineno-2-28"></a><span class="w">  </span><span class="p">};</span>
+</span><span id="__span-2-29"><a id="__codelineno-2-29" name="__codelineno-2-29" href="#__codelineno-2-29"></a><span class="w">  </span><span class="n">cbs</span><span class="p">.</span><span class="n">on_disconnect</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="n">h3</span><span class="p">](</span><span class="n">uvcpp_h3_connection</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">delete</span><span class="w"> </span><span class="n">h3</span><span class="p">;</span><span class="w"> </span><span class="p">};</span>
+</span><span id="__span-2-30"><a id="__codelineno-2-30" name="__codelineno-2-30" href="#__codelineno-2-30"></a><span class="w">  </span><span class="n">h3</span><span class="o">-&gt;</span><span class="n">start</span><span class="p">(</span><span class="n">cbs</span><span class="p">);</span>
+</span><span id="__span-2-31"><a id="__codelineno-2-31" name="__codelineno-2-31" href="#__codelineno-2-31"></a><span class="p">}</span>
+</span></code></pre></div>
+<ul>
+<li><strong><code>on_request</code> 只在读方向收场时报</strong>，所以拿到的体是完整的，不需要再等一次。</li>
+<li><strong><code>on_disconnect</code> 恰好一次</strong>，而且它返回之后不许再碰那个对象 —— 持有者在这里
+  销毁它。web 层的 <code>remove_h3_ctx()</code> 就是这一条。</li>
+<li><strong><code>send_response()</code> 是"受理"不是"发出去了"</strong>，与本库其它写接口同一条约定；
+  失败码里 <code>UV_EMSGSIZE</code> 表示头块超了我们自己的上限（见
+  <code>H3_MAX_SEND_HEADER_BLOCK</code>）。</li>
+</ul>
+<h3 id="33-web">3.3 经 web 层（大多数人用这一档）<a class="headerlink" href="#33-web" title="Permanent link">&para;</a></h3>
+<p>h3 接进 web 层之后，<code>uvcpp_http_client</code> / <code>uvcpp_http_server</code> 的<strong>用法不变</strong>：
+路由表、兜底处理函数、<code>uvcpp_http_request</code> / <code>uvcpp_http_response</code>、压缩那一套
+全都是同一份，处理函数不需要知道请求走的是哪条传输。</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1">// 最后那一行**不是**用 h3 的必需 —— h3 的两个开关（`set_http3_enabled()` /</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="c1">// `listen_quic()`）就长在上面两个 web 头里。它是明说"这一条片段要 h3 模块在"：</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="c1">// 示例门禁正是靠 include 认模块的（原因见 §5）。</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;http3/uvcpp_h3_connection.h&gt;</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;ssl/uvcpp_ssl_context.h&gt;</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;web/uvcpp_http_client.h&gt;</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;web/uvcpp_http_server.h&gt;</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="k">using</span><span class="w"> </span><span class="k">namespace</span><span class="w"> </span><span class="nn">uvcpp</span><span class="p">;</span>
+</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>
+</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="c1">// 服务端：多一条 UDP 口。**顺序**：装凭证 → listen_quic → run。</span>
+</span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="kt">int</span><span class="w"> </span><span class="nf">start_h3_over_http_server</span><span class="p">(</span><span class="n">uvcpp_ssl_context</span><span class="o">&amp;</span><span class="w"> </span><span class="n">quic_tls</span><span class="p">,</span>
+</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="w">                              </span><span class="n">uvcpp_http_server</span><span class="o">&amp;</span><span class="w"> </span><span class="n">server</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="w">  </span><span class="n">server</span><span class="p">.</span><span class="n">set_quic_ssl_context</span><span class="p">(</span><span class="o">&amp;</span><span class="n">quic_tls</span><span class="p">);</span><span class="w">   </span><span class="c1">// 必早于 listen_quic</span>
+</span><span id="__span-3-15"><a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="w">  </span><span class="n">server</span><span class="p">.</span><span class="n">get</span><span class="p">(</span><span class="s">"/"</span><span class="p">,</span><span class="w"> </span><span class="p">[](</span><span class="n">uvcpp_http_request</span><span class="o">&amp;</span><span class="p">,</span><span class="w"> </span><span class="n">uvcpp_http_response</span><span class="o">&amp;</span><span class="w"> </span><span class="n">resp</span><span class="p">,</span>
+</span><span id="__span-3-16"><a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="w">                     </span><span class="n">uvcpp_tcp_client</span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-17"><a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="w">    </span><span class="n">resp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">uvcpp_http_response</span><span class="o">::</span><span class="n">ok</span><span class="p">(</span><span class="s">"hello-h3"</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="p">);</span>
+</span><span id="__span-3-18"><a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a><span class="w">  </span><span class="p">});</span>
+</span><span id="__span-3-19"><a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">server</span><span class="p">.</span><span class="n">listen_quic</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="s">"127.0.0.1"</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w">  </span><span class="c1">// 0 = 让内核挑端口</span>
+</span><span id="__span-3-20"><a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a><span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">udp_port</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="n">quic_listen_port</span><span class="p">();</span><span class="w">         </span><span class="c1">// listen_quic 之后才真</span>
+</span><span id="__span-3-21"><a id="__codelineno-3-21" name="__codelineno-3-21" href="#__codelineno-3-21"></a><span class="w">  </span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="n">udp_port</span><span class="p">;</span>
+</span><span id="__span-3-22"><a id="__codelineno-3-22" name="__codelineno-3-22" href="#__codelineno-3-22"></a><span class="w">  </span><span class="c1">// server.run() / server.stop() 对两种传输一次管全 —— 不需要为 h3 另调一次。</span>
+</span><span id="__span-3-23"><a id="__codelineno-3-23" name="__codelineno-3-23" href="#__codelineno-3-23"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span id="__span-3-24"><a id="__codelineno-3-24" name="__codelineno-3-24" href="#__codelineno-3-24"></a><span class="p">}</span>
+</span><span id="__span-3-25"><a id="__codelineno-3-25" name="__codelineno-3-25" href="#__codelineno-3-25"></a>
+</span><span id="__span-3-26"><a id="__codelineno-3-26" name="__codelineno-3-26" href="#__codelineno-3-26"></a><span class="c1">// 客户端：h3 是**另一条传输**，要显式打开。</span>
+</span><span id="__span-3-27"><a id="__codelineno-3-27" name="__codelineno-3-27" href="#__codelineno-3-27"></a><span class="kt">void</span><span class="w"> </span><span class="nf">connect_over_http3</span><span class="p">(</span><span class="n">uvcpp_http_client</span><span class="o">&amp;</span><span class="w"> </span><span class="n">cli</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">udp_port</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-28"><a id="__codelineno-3-28" name="__codelineno-3-28" href="#__codelineno-3-28"></a><span class="w">  </span><span class="n">cli</span><span class="p">.</span><span class="n">set_http3_enabled</span><span class="p">(</span><span class="nb">true</span><span class="p">);</span><span class="w">          </span><span class="c1">// 默认 false</span>
+</span><span id="__span-3-29"><a id="__codelineno-3-29" name="__codelineno-3-29" href="#__codelineno-3-29"></a><span class="w">  </span><span class="n">cli</span><span class="p">.</span><span class="n">connect</span><span class="p">(</span><span class="s">"127.0.0.1"</span><span class="p">,</span><span class="w"> </span><span class="n">udp_port</span><span class="p">,</span><span class="w"> </span><span class="p">[](</span><span class="kt">int</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-30"><a id="__codelineno-3-30" name="__codelineno-3-30" href="#__codelineno-3-30"></a><span class="w">    </span><span class="c1">// 这里的 0 是 **QUIC 握手完成**。h3 那三条关键单向流要等它之后的</span>
+</span><span id="__span-3-31"><a id="__codelineno-3-31" name="__codelineno-3-31" href="#__codelineno-3-31"></a><span class="w">    </span><span class="c1">// on_alpn，所以这一刻还发不出请求。</span>
+</span><span id="__span-3-32"><a id="__codelineno-3-32" name="__codelineno-3-32" href="#__codelineno-3-32"></a><span class="w">  </span><span class="p">});</span>
+</span><span id="__span-3-33"><a id="__codelineno-3-33" name="__codelineno-3-33" href="#__codelineno-3-33"></a><span class="p">}</span>
+</span></code></pre></div>
+<ul>
+<li><code>uvcpp_http_server::listen_quic()</code> 在 <code>src/web/uvcpp_http_server.h:277-277</code>，
+  客户端那一侧是 <code>set_http3_enabled()</code>（<code>src/web/uvcpp_http_client.h:515-515</code>）。
+  <strong>整个 h3 公开面都套在 <code>#if UVCPP_HTTP3_ENABLE</code> 里</strong> —— 没编进来时它不存在，
+  这是<strong>编译期</strong>的"没有"，不是运行时返回错误。</li>
+<li><strong><code>"h3"</code> 绝不进 TCP 的 ALPN 列表。</strong> h3 只跑在 QUIC（UDP）上；在 TCP 的
+  ClientHello 里报 <code>h3</code> 会让对端把 h3 的二进制流喂给 llhttp，症状是"连上了、
+  写得出去、响应永远不来、哪里都不报错"。所以 <code>uvcpp_http_client</code> 原来那份 ALPN
+  列表<strong>一个字没动</strong>，h3 走 <code>uvcpp_quic_client</code> 自己的 ALPN。</li>
+<li><strong>两种传输共用一条循环</strong>（扇出之后是"共用那 n 条"）。<code>uvcpp_http_server::set_loops(n)</code>
+  在 <code>listen_quic()</code> <strong>之前</strong>调时，0 号端点建在 acceptor 那条循环上、1..n−1 号各建在一条
+  工作循环上；<strong>没调、或 <code>set_loops(1)</code></strong> 时 <code>run()</code> 在有 QUIC 端点时直接跑那条循环，
+  与改动前逐字相同。<code>stop()</code> 两条腿都停。<strong>只开 h3 也必须调 <code>stop()</code></strong>
+  —— 纯 h3 的服务端上 TCP 那条腿一次都没 <code>listen()</code>，<code>uvcpp_tcp_server::stop()</code>
+  会同步早返回，少了"停 QUIC 循环"那一句，<code>run()</code> 永远不回来。这条有专门一条
+  用例钉着（<code>http3_web_func.cpp</code> 的 <code>test_h3_only_stop_returns_from_run()</code>）。</li>
+<li><strong>h3 上暂不支持流式路由（收方向）。</strong> <code>post_stream</code> 注册的流式处理函数与
+  <code>set_stream_claim</code> 装的认领钩子在 TCP 那条路上才生效；一条 h3 请求撞上它们会被
+  <strong>显式拒绝</strong>（500 + stderr 一行），而不是被静默路由错。
+  <strong>这两条各有断言</strong>（<code>test_unsupported_paths_refuse_explicitly()</code>）——
+  静默错路由是这一层最容易犯、也最难查的错。
+  <strong>响应方向的流式与尾随头从 1.9.0 起是支持的</strong>（普通处理函数里
+  <code>begin_chunked → write_chunk → end</code>、以及 <code>set_trailers()</code>）：出口走
+  <code>req.reply</code>（h3 没有 <code>uvcpp_tcp_client</code>），组帧由 QUIC 流承担 —— 线上是裸
+  字节，没有 h1 的 hex 帧；尾随头是 DATA 之后的第二个 HEADERS 块
+  （RFC 9114 §4.1）。判据：<code>web_app_http3_stream_func.cpp</code> /
+  <code>web_app_http3_trailers_func.cpp</code>。</li>
+<li><strong>推迟应答（<code>resp.deferred</code>）在 h3 上是支持的</strong>（<code>1.6.8-dev</code> 起，见
+  <a href="#9-推迟应答h3-上补上的那一半">§9</a>）。处理函数拿到的仍然是
+  <code>client == nullptr</code>（一条 QUIC 连接下面没有 TCP 客户端这回事），但"稍后回话"
+  的凭据在 <code>req.reply</code> 上 —— 三条传输同一个形状。</li>
+</ul>
+<hr />
+<h2 id="4-141">4. 1.4.1 交付了什么<a class="headerlink" href="#4-141" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>东西</th>
+<th>状态</th>
+<th>判据在哪</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CMake 接线（开关、两守卫、FetchContent、<code>check</code> 撞名补丁、PIC 断言）</td>
+<td><strong>真实现</strong></td>
+<td><code>check_ci_layout.py</code> 的 <code>FEATURE_GATES["http3"]</code></td>
+</tr>
+<tr>
+<td>依赖接入（<code>nghttp3_static</code>，静态链入）</td>
+<td><strong>真实现</strong></td>
+<td><code>http3_request_func.cpp</code> 的版本串断言（真调 <code>nghttp3_version()</code>）</td>
+</tr>
+<tr>
+<td>配置契约宏 <code>UVCPP_HTTP3_ENABLE</code>（生成头 + <code>_uvcpp_literal01</code> + PUBLIC 编译定义三处一致）</td>
+<td><strong>真实现</strong></td>
+<td><code>check_config_contract.py</code></td>
+</tr>
+<tr>
+<td><strong>端到端 GET</strong>（开流 → 头块 → 响应 → <code>take_completed()</code> 恰好一次）</td>
+<td><strong>真实现</strong></td>
+<td><code>http3_request_func.cpp</code></td>
+</tr>
+<tr>
+<td><strong>三条关键单向流</strong>（控制流 + QPACK 编码/解码流，含"额度没到时补开"）</td>
+<td><strong>真实现</strong></td>
+<td><code>http3_request_func.cpp</code>（三条流号非 -1）</td>
+</tr>
+<tr>
+<td><strong>头部预算</strong>（<code>namelen + valuelen + 32</code>，越界当场断开而不是解完再看）</td>
+<td><strong>真实现</strong></td>
+<td><code>http3_request_func.cpp</code></td>
+</tr>
+<tr>
+<td><strong>两条显式拒绝</strong>（认领钩子、流式路由）</td>
+<td><strong>真实现</strong></td>
+<td><code>http3_web_func.cpp</code> 的 <code>test_unsupported_paths_refuse_explicitly()</code></td>
+</tr>
+<tr>
+<td><strong>推迟应答</strong>（<code>resp.deferred</code> + <code>req.reply</code> + <code>send_reply()</code>）</td>
+<td><strong>真实现</strong>（<code>1.6.8-dev</code>）</td>
+<td><code>http3_web_func.cpp</code> 的 <code>test_unsupported_paths_refuse_explicitly()</code> 与 <code>test_static_files_over_h3()</code></td>
+</tr>
+<tr>
+<td><strong>接进 web 层</strong>（<code>listen_quic</code> / <code>set_http3_enabled</code>，同一个 server 同时答 h3 与 h1）</td>
+<td><strong>真实现</strong></td>
+<td><code>http3_web_func.cpp</code></td>
+</tr>
+<tr>
+<td><strong>h3-only 的 <code>stop()</code> 让 <code>run()</code> 回来</strong></td>
+<td><strong>真实现</strong></td>
+<td><code>http3_web_func.cpp</code> 的 <code>test_h3_only_stop_returns_from_run()</code>（带看门狗）</td>
+</tr>
+<tr>
+<td>压缩（<code>accept-encoding</code> 按<strong>每条流</strong>取，h1/h3 共用同一份实现）</td>
+<td><strong>真实现</strong></td>
+<td><code>http3_web_func.cpp</code>（h3 与 h1 两条腿各验一次往返）</td>
+</tr>
+<tr>
+<td>HEAD（报 GET 会有的 <code>content-length</code>、不发体、之后同一条连接还能用）</td>
+<td><strong>真实现</strong></td>
+<td><code>http3_web_func.cpp</code></td>
+</tr>
+<tr>
+<td><strong>STOP_SENDING / 流额度事件 / FIN 与 RESET 分开</strong></td>
+<td><strong>真实现</strong>（在 QUIC 那一层）</td>
+<td><code>quic_api_func.cpp</code>（详见 <code>docs/quic-guide.md</code>）</td>
+</tr>
+<tr>
+<td>POST 请求体</td>
+<td><strong>真实现</strong>（在内存里攒满整个体，上限 64 MiB）</td>
+<td><code>http3_request_func.cpp</code></td>
+</tr>
+<tr>
+<td>trailers、GOAWAY</td>
+<td><strong>真实现</strong></td>
+<td><code>http3_trailers_func.cpp</code> / <code>http3_goaway_func.cpp</code></td>
+</tr>
+<tr>
+<td>extended CONNECT、WebSocket over h3</td>
+<td><strong>真实现</strong>（<code>1.8.3-dev</code> 起）</td>
+<td><code>http3_ext_connect_func.cpp</code> / <code>http3_ws_func.cpp</code></td>
+</tr>
+<tr>
+<td><strong>HTTP/3 Datagram（RFC 9297）</strong></td>
+<td><strong>真实现</strong>（<code>1.8.10</code> 起）</td>
+<td><code>http3_datagram_func.cpp</code></td>
+</tr>
+<tr>
+<td><strong>WebTransport over h3</strong></td>
+<td><strong>真实现</strong>（<code>1.8.10</code> 起，draft-13 语义）</td>
+<td><code>http3_webtransport_func.cpp</code></td>
+</tr>
+<tr>
+<td><strong>webapp 的 h3 尾随头</strong>（<code>set_trailers()</code>，DATA 后的第二个 HEADERS）</td>
+<td><strong>真实现</strong>（<code>1.9.0</code> 起）</td>
+<td><code>web_app_http3_trailers_func.cpp</code></td>
+</tr>
+<tr>
+<td><strong>webapp 的 h3 流式响应</strong>（<code>begin_chunked</code> / <code>write_chunk</code> / <code>end</code>）</td>
+<td><strong>真实现</strong>（<code>1.9.0</code> 起）</td>
+<td><code>web_app_http3_stream_func.cpp</code></td>
+</tr>
+<tr>
+<td>Server Push</td>
+<td><strong>没有</strong></td>
+<td><a href="#8-没做的如实列出">§8</a></td>
+</tr>
+<tr>
+<td>h3 上的流式路由（<code>post_stream</code> / <code>set_stream_claim</code>）</td>
+<td><strong>没有</strong>（显式拒绝，不静默错路由）</td>
+<td><a href="#8-没做的如实列出">§8</a></td>
+</tr>
+</tbody>
+</table>
+<p><strong>"判据在哪"这一列不是装饰。</strong> 上面每一格都指得到一条会因为它坏掉而变红的断言；
+指不到的地方<strong>不写</strong>，而是列在下面。这一版<strong>没有</strong>判据的有三处，写出来免得被当成
+已经量过：</p>
+<ul>
+<li><strong>重新入纪律（"nghttp3 的写函数不能在它的回调里调"）功能用例抓不到。</strong> 它只会在
+  sanitizer 或 nghttp3 自己的断言上现形。本层的处置是 <code>in_callback_</code> 深度计数 +
+  <code>want_write_</code> 标志（与 <code>uvcpp_h2_session</code> 同形），算"照模板评审覆盖"，不算量过。</li>
+<li><strong>丢包重传仍然没有被量过。</strong> 那是 QUIC 那一层的事，照 <code>docs/quic-guide.md</code> §4 里
+  那条如实记录办。</li>
+<li><strong><code>add_ack_offset</code> 记错流，三个用例都看不出来。</strong> 这条不是猜的：
+  <code>tests/tools/http3_mutation.py</code> 的 M1 把 <code>on_write</code> 里那句 <code>add_ack_offset</code> 的
+  归属流换成 <code>pending_</code> 的第一条流（单计数器近似），跑出来 <code>failures=0</code>，整棵树
+  79/79 也全绿。它<strong>不是等价变异</strong> —— nghttp3 那边看到的记账确实错了 —— 而是
+  一条<strong>覆盖缺口</strong>：要有"多条流并发 + 用到 QPACK 动态表"的用例才可能观测到它，
+  现在没有这样一条。同一张变异表里另外八条的实测结果（哪几条红、红几条、以及
+  <code>take_completed()</code> 不 pop 那次是<strong>挂死/中止</strong>而不是 FAIL）都写在那份脚本的头部。</li>
+</ul>
+<p>一句话：<strong>这一层现在是一条能握手、能开流、能收发请求与响应、能干净收场的 h3
+传输</strong>，而且它接在 web 层上 —— <code>uvcpp_http_client</code> / <code>uvcpp_http_server</code> 多了一条
+<code>h3</code> 腿，其余用法不变。</p>
+<hr />
+<h2 id="5-cmake-check">5. CMake 接线与那条 <code>check</code> 撞名的坑<a class="headerlink" href="#5-cmake-check" title="Permanent link">&para;</a></h2>
+<ol>
+<li><code>option(UVCPP_ENABLE_HTTP3 ...)</code> 挨着 QUIC 那个（<code>CMakeLists.txt:173-173</code>），
+   <strong>默认 OFF</strong>；两条守卫（<code>CMakeLists.txt:1135-1135</code>、<code>CMakeLists.txt:1142-1142</code>）用普通变量 <code>set(... OFF)</code> 降级并出声 ——
+   照 QUIC 那套。<strong>别只 grep <code>CMakeCache.txt</code></strong>：降级不是 cache 写，所以 cache 里
+   仍然是 <code>UVCPP_ENABLE_HTTP3:BOOL=ON</code>，一个"被降级了"的配置和一个"真开了"的配置
+   在 cache 那一层长得一模一样。配置成功的标志是这行 STATUS：</li>
+</ol>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>nghttp3 integrated (tag=v1.18.0, static)          # CMakeLists.txt:1809-1809
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>Including http3 module in build (nghttp3 v1.18.0) # CMakeLists.txt:2604-2604
+</span></code></pre></div>
+<ol>
+<li>
+<p><strong>依赖用 <code>FetchContent_Declare</code> + <code>Populate</code> + <code>add_subdirectory(... EXCLUDE_FROM_ALL)</code>，
+   不用 <code>FetchContent_MakeAvailable</code></strong> —— 后者会把 nghttp3 自己的安装规则带进
+   <code>cmake --install</code>，于是我们的包里会多出一份上游头。<code>CMAKE_POSITION_INDEPENDENT_CODE</code>
+   在 function 作用域里设，照 ngtcp2 那段。</p>
+</li>
+<li>
+<p><strong><code>check</code> 目标撞名，这是第三个来源。</strong> nghttp2（<code>nghttp2/CMakeLists.txt:195</code>）、
+   ngtcp2（<code>ngtcp2/CMakeLists.txt:181</code>）与 nghttp3（<code>nghttp3/CMakeLists.txt:71</code>）
+   都无条件建一个名叫 <code>check</code> 的 custom target，后加进来的那个直接 configure 失败。
+   处置与 ngtcp2 那段逐字相同：把源码<strong>复制</strong>进构建目录，在副本上摘掉那一行；
+   <code>string(FIND)</code> 落空就 <code>FATAL_ERROR</code>（<strong>别把这条断言删掉了事</strong> —— 上游改了写法时
+   你要看到的是"补丁没打上"，不是"配置莫名其妙的撞名错"）。
+   推论也一样：<code>-DFETCHCONTENT_SOURCE_DIR_NGHTTP3=&lt;本地检出&gt;</code> 之后改了那份检出，
+   要删掉 <code>build*/_deps/uvcpp-nghttp3-src/</code> 再 configure。</p>
+</li>
+</ol>
+<p><strong>同一个副本上还有一组控制流校验补丁（<code>1.13.2-dev</code> 起）</strong>，因为 nghttp3 1.18
+   （1.19.0 与 master 至今也未改）在五处与 RFC 9114 不一致：同一个 SETTINGS 标识
+   出现两次被静默接受；控制流上的 <code>CANCEL_PUSH</code> 回 <code>H3_FRAME_UNEXPECTED</code> 而不是
+   <code>H3_ID_ERROR</code>；<code>MAX_PUSH_ID</code> 下降回 <code>H3_FRAME_ERROR</code> 而不是 <code>H3_ID_ERROR</code>；
+   <code>MAX_PUSH_ID</code> 的 varint 之后多余字节被忽略；控制流帧长没有上限（声明 1 GiB 的帧
+   照单全收）。补丁只改构建目录副本，<code>NGHTTP3_VERSION</code> 仍指向上游 tag，nghttp3 的
+   公开头与 ABI 不变；每处替换都有定位断言，上游改行时配置期报错而不是静默空转。
+   <code>web_app_h3_http_func</code> 对五类各有一条真 QUIC 回归（期望关闭码
+   0x0109/0x0108/0x0108/0x0106/0x0107），h3spec 0.1.15 全量 86 例 0 失败、1 pending。</p>
+<ol>
+<li>
+<p><strong>后置断言两条</strong>：<code>if(NOT TARGET nghttp3_static)</code> FATAL
+   （<code>CMakeLists.txt:1871-1871</code>；<strong>裸目标名，没有 ALIAS</strong>，别去猜
+   <code>nghttp3::nghttp3_static</code>），以及把 <code>POSITION_INDEPENDENT_CODE</code> 读回来断言
+   （<code>CMakeLists.txt:1600-1600</code>）—— 后者是"Linux 上 <code>libuvcpp.so</code> 链接失败"这件事的成因。</p>
+</li>
+<li>
+<p><strong>三处编译定义同步</strong>：<code>cmake/uvcpp_config.h.in</code> 的 <code>UVCPP_HTTP3_ENABLE</code> 段、
+   目录级 <code>add_compile_definitions</code>、PUBLIC <code>target_compile_definitions</code>，
+   外加 <code>_uvcpp_literal01(UVCPP_HTTP3_ENABLE UVCPP_ENABLE_HTTP3)</code>（<code>CMakeLists.txt:2984-2984</code>）。
+   四处不一致会以 <code>#error</code> 或静默的 ABI 错配收场，<code>check_config_contract.py</code> 盯着
+   其中一个方向。</p>
+</li>
+<li>
+<p><strong>链接是 PRIVATE</strong>（<code>CMakeLists.txt:3467-3467</code> 的 <code>$&lt;BUILD_INTERFACE:nghttp3_static&gt;</code>）：
+   nghttp3 的头路径不传播给使用者，所以<strong>功能测试不能</strong> <code>#include
+   &lt;nghttp3/nghttp3.h&gt;</code>；想知道版本就用 <code>uvcpp_h3_connection::nghttp3_version()</code>
+   （<code>src/http3/uvcpp_h3_connection.h:490-490</code>），它经公开头调用、链接期解析。</p>
+</li>
+<li>
+<p><strong>本机可复现</strong>：nghttp3 也可以用
+   <code>-DFETCHCONTENT_SOURCE_DIR_NGHTTP3=&lt;一份已下好的 nghttp3 源码&gt;</code> 指过去绕开下载
+   （v1.18.0 的源码树在 <code>https://github.com/ngtcp2/nghttp3.git</code> —— 组织是
+   <code>ngtcp2</code>，不是 <code>nghttp2</code>）。</p>
+</li>
+<li>
+<p><strong>本文那三条片段要"h3 模块在"才算数，而 CI 手里那份判据包里它是关的。</strong>
+   <code>tests/tools/check_doc_snippets.py</code> 靠片段 <strong>include 了谁</strong> 登记"这条片段要哪个
+   模块"，所以 §3.3 那条明明只用 web 层 API 的片段也列了
+   <code>&lt;http3/uvcpp_h3_connection.h&gt;</code> —— 不列的话它会<strong>被编</strong>，而它调的
+   <code>set_http3_enabled()</code> / <code>listen_quic()</code> 整段在 <code>#if UVCPP_HTTP3_ENABLE</code> 里
+   （<code>src/web/uvcpp_http_client.h:515-515</code>、<code>uvcpp_http_server.h:227</code>），于是报的是"未声明的
+   成员"：那是<strong>假红</strong>（文档没腐烂，是那个包没编 h3）。
+   登记之后，<code>config-contract</code> job 手里那个包会把这三条判成 <code>[跳·默认关]</code> 而不是
+   <code>[跳]</code>，<strong>退出码不会抬到 3</strong>。两个宏（<code>UVCPP_QUIC_ENABLE</code>、<code>UVCPP_HTTP3_ENABLE</code>）
+   在脚本的 <code>DEFAULT_OFF</code> 表里，判据与代价都写在那张表旁边。</p>
+</li>
+</ol>
+<blockquote>
+<p>⚠️ <strong><code>1.5.0</code> 起这句话要说准</strong>：<code>config-contract</code> 那份包<strong>不是</strong>发布包的逐字副本，
+两份的开关集合本来就不同 —— 它开 <code>WSDL</code>、不开 QUIC/HTTP3，而 <code>1.5.0</code> 起的发布包
+反过来（开 QUIC/HTTP3；<code>WSDL</code> 自 <code>1.5.2</code> 起<strong>两份都开</strong>）。所以"发布包里 h3 是关的"
+<strong>不再成立</strong>；成立的是"<strong>跑这个门禁的那份包里 h3 是关的</strong>"（<code>check_doc_snippets.py</code>
+只在两个 <code>config-contract</code> job 里跑，没有哪条腿拿带 h3 的包跑过它）。代价因此比
+原来更直白：<strong>这三条在 CI 里仍然一条都不会被编</strong>，要判它们就得本地来一次 ——
+本地验过一次（2026-09-30，<code>3/3</code> 绿）：</p>
+</blockquote>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>cmake --install &lt;HTTP3=ON 的构建树&gt; --prefix /tmp/h3-inst
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>python3 tests/tools/check_doc_snippets.py --pkg /tmp/h3-inst \
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>    --docs docs/http3-guide.md
+</span></code></pre></div>
+<p>顺带：CI 那个包（h3 关着、webapp/wsdl 全开）上跑<strong>全量</strong>的实测是
+   <code>全过（97 条片段都编过）</code>、退出 0、其中 7 条是 <code>[跳·默认关]</code>（本文 3 条 +
+   <code>docs/quic-guide.md</code> 4 条）—— 这就是"加了 <code>DEFAULT_OFF</code> 之后那条
+   <code>exit "$rc"</code> 不再永久红"的物证。</p>
+<hr />
+<h2 id="6-web-h1">6. 接进 web 层之后 h1 的判据是什么<a class="headerlink" href="#6-web-h1" title="Permanent link">&para;</a></h2>
+<p>用户这一轮的硬约束是：<strong>"接进 web 层之后，不能影响原先 HTTP/1.1 的性能。"</strong>
+结论<strong>从结构上论证</strong>，另附两条在本机可核对的<strong>物证</strong>。不写成"我们很小心"。</p>
+<p><strong>（a）默认关，而且关掉时 h1 那条路的编译命令一字不改。</strong> <code>UVCPP_ENABLE_HTTP3</code>
+默认 <code>OFF</code>；关掉时 <code>src/http3/</code> 根本不参与编译，web 层里新加的那几段全在
+<code>#if UVCPP_HTTP3_ENABLE</code> 里，<code>uvcpp_http_client.cpp</code> / <code>uvcpp_http_server.cpp</code> /
+<code>uvcpp_tcp_client.cpp</code> 三者的编译命令行与接线之前<strong>逐字节相同</strong>（下面 (d) 物证 1）。
+<strong>但"逐字节相同"只到编译命令这一层，别往下顺口说成"二进制没变"</strong>：有<strong>一处</strong>
+改动是与开关无关的 —— <code>apply_compression(conn_ctx&amp;, resp)</code> 拆成了"转一层 +
+<code>apply_compression_for(...)</code>"（h3 要按<strong>每条流</strong>取 <code>accept-encoding</code>）。差的
+就是那一处，尺寸见下面物证 2。</p>
+<p><strong>（b）h1 的那些函数一个字不改。</strong> h3 只跑在 QUIC（UDP）上，h1 跑在 TCP 上，
+两条 socket 完全不相交 —— "接进去"不等于"往 h1 的路上加东西"。具体到函数：
+<code>on_tcp_connection</code>（TCP accept → 连接上下文）、<code>on_connection_data</code>（llhttp
+解析路）、<code>on_request_complete</code>（路由分派）、<code>conn_ctx</code>、<code>find_handler</code> 路由表、
+h1 写泵、TCP 的 ALPN 列表与分支 —— <strong>全部不改</strong>。唯一的例外就是 (a) 里那处
+<code>apply_compression</code> 转调（h1 与 h3 共用同一份实现，拆出一层是为了让"按哪条流的
+头决定压不压"这件事有地方放）；它是拆函数，不是改逻辑 —— 体没变、总量没变。</p>
+<p><strong>（c）往共享结构里加了什么：服务端零。</strong> h3 用<strong>另一张表</strong>
+（<code>std::map&lt;uvcpp_quic_connection*, quic_ctx&gt; quic_ctxs_</code>，
+<code>src/web/uvcpp_http_server.h:1777-1777</code>），只在 QUIC 回调里碰；<code>conn_ctx</code> <strong>不加任何
+字段</strong> —— 那个结构体在 h1 的<strong>每请求</strong>热路上，往里加一个字都是每个 h1 请求都要付
+的。客户端加了六个成员（三个 <code>bool</code>、一个 <code>int64</code>、两个指针，<code>src/web/uvcpp_http_client.h:726-732</code>）
+—— 那是每<strong>连接</strong>一个的对象，不是每请求一个；<code>send()</code> 热路上多的是一个可预测为假
+的分支。不新增每连接或每请求的 <code>std::function</code>，不新增锁、不新增分配、不新增虚调用。</p>
+<p><strong>（d）两条本机可核对的物证</strong>（1.4.1 量的，命令与结论都记在提交信息里）：</p>
+<ol>
+<li><strong>编译命令 diff。</strong> 同一行 configure（<code>-DUVCPP_ENABLE_HTTP3=OFF</code>，
+   <code>-DCMAKE_EXPORT_COMPILE_COMMANDS=ON</code>）分别配父提交与工作树，<code>src/web/uvcpp_http_server.cpp</code>、
+   <code>src/web/uvcpp_http_client.cpp</code>、<code>src/net/uvcpp_tcp_client.cpp</code> 三条条目
+   <strong>逐字节相同</strong>（3/3）。</li>
+<li><strong>符号尺寸。</strong> <code>nm --print-size --size-sort -C libuvcpp.so</code> 全表对比：符号总数
+   4928 → 4929，<strong>尺寸不同的只有 4 条</strong>，而且全是同一次有意的拆分 ——
+   <code>uvcpp_http_server::apply_compression(conn_ctx&amp;, resp)</code> 从 2218 字节变成 16 字节
+   （转一层），新增的 <code>apply_compression_for(std::string, resp)</code> 是 2218 字节，
+   <strong>体没变、总量没变</strong>（h3 要按<strong>每条流</strong>取 <code>accept-encoding</code>，所以加了这一层）。
+   h1 热路上的三个函数尺寸<strong>逐字节相同</strong>：<code>on_tcp_connection</code> 0x752、
+   <code>on_connection_data</code> 0x2b1、<code>on_request_complete</code> 0x947 —— 它们的 <code>.cold</code> 克隆
+   也一样。这一条能抓住"有人往 <code>conn_ctx</code> 里加字段"。</li>
+</ol>
+<hr />
+<h2 id="7">7. 典型坑<a class="headerlink" href="#7" title="Permanent link">&para;</a></h2>
+<ol>
+<li>
+<p><strong>别指望从公开 h3 头里看到 nghttp3。</strong> <code>&lt;nghttp3/nghttp3.h&gt;</code> 只出现在私有的
+   <code>src/http3/uvcpp_h3_nghttp3.h</code> 里，而它和持有 nghttp3 句柄的
+   <code>src/http3/uvcpp_h3_session.h</code> <strong>两个都不安装</strong>（<code>CMakeLists.txt:3911-3911</code>）、打包
+   也排除。理由与 quic 那一对逐字相同：一是使用者不该被逼着去配 nghttp3 的搜索
+   路径才能 include 一个本库的头；二是 <code>uvcpp_h3_session.h</code> 的字段布局直接跟着
+   nghttp3 的版本走 —— 一旦漏进公开面，那个版本就变成了本库的 ABI。这处排除与
+   <code>tests/tools/package_release.py</code> 的 <code>PRIVATE_HEADERS</code> 是<strong>一对</strong>，必须一起改。</p>
+</li>
+<li>
+<p><strong>头块预算必须自己算，nghttp3 不替你做。</strong> 它的文档写着
+   "nghttp3 library does not enforce this limit. Applications are responsible
+   for imposing their own limits" —— <code>max_field_section_size</code> 在会话里只被存下来，
+   接收路径从头到尾没有对它做过一次累加比较。它唯一的尺寸保护是单个名字/值的
+   上限，管不了"很多个小字段"这种 QPACK bomb。所以累加在 <code>h3_header_budget</code>
+   （<code>src/http3/uvcpp_h3_common.h:210</code>）里自己算，而且<strong>必须在上限处断开</strong>，
+   不是解完再看。</p>
+</li>
+<li>
+<p><strong>只有 FIN、没有数据的块要 <code>add_write_offset(sid, 0)</code>。</strong>
+   <code>nghttp3_conn_writev_stream()</code> 可能吐出一个零字节、只带 FIN 的块，
+   <code>add_write_offset()</code> 无论如何都要调 —— 少了那一句，这个 FIN 永远发不出去。
+   本层的 <code>flush()</code> 就是这么写的（<code>src/http3/uvcpp_h3_session.h:338-338</code> 那条注释）。</p>
+</li>
+<li>
+<p><strong>别在 nghttp3 的回调里调它的写函数。</strong> 与 nghttp2 同一条硬规矩：那会在它
+   自己的栈上重入。本层的处置是"回调里只置 <code>want_write_</code>，<code>recv_stream_data()</code>
+   返回之后由驱动兑现"。同理，<code>nghttp3_conn_close_stream()</code> <strong>不能在它自己的回调
+   栈里调</strong> —— 本层把要关的流排进队列，退栈之后再兑现。</p>
+</li>
+<li>
+<p><strong><code>vecs</code> 与 rcbuf 的指针只在本次调用期间有效。</strong> <code>drain()</code> 吐出的段指向
+   nghttp3 的内部缓冲，必须在同一轮里交给 QUIC；<code>recv_header</code> 拿到的
+   <code>nghttp3_rcbuf*</code> 也只在那个回调期间有效，本层当场拷成 <code>std::string</code>。</p>
+</li>
+<li>
+<p><strong><code>on_disconnect</code> 之后不要再碰那个 h3 对象。</strong> 它恰好跑一次，返回后持有者就
+   该销毁它。web 层的 <code>remove_h3_ctx()</code> 是幂等的（先摘表、再删对象），就是为了
+   兜住"连接没了"和"服务端停机"两条路都往它走。</p>
+</li>
+<li>
+<p><strong><code>UVCPP_HTTP3_ENABLE</code> 别自己定义。</strong> 包的 <code>uvcpp/uvcpp_config.h</code> 里带的是本次
+   构建实际用的值，自己定义一个不一致的是<strong>硬 <code>#error</code></strong>，而不是静默的 ABI 错配。</p>
+</li>
+<li>
+<p><strong>一个头字段的名字里带冒号就是伪头。</strong> <code>h3_header::name</code> 对伪头是 <code>":method"</code>
+   这个字符串（不拆两栏，因为"伪头必须在普通头之前"这个顺序只有一条列表能表达）；
+   写回去时<strong>不要</strong>自己往 <code>headers</code> 里塞它 —— 用 <code>h3_request</code> 的具名成员。</p>
+</li>
+<li>
+<p><strong><code>h3_header</code> / <code>h3_response</code> 这类小件不能花括号初始化，这是 C++11 的硬规矩。</strong>
+   它们有一格带默认成员初值（<code>kind = h3_header_kind::REGULAR</code>），而"C++11 里带
+   默认成员初值的类<strong>不算聚合体</strong>"—— 这条限制到 C++14 才放开。本库的编译标准是
+   C++11（<code>CMakeLists.txt:373-373</code> 的 <code>set(CMAKE_CXX_STANDARD 11)</code>），所以
+   <code>h3_header{"accept", "*/*", …}</code> 在消费者那里编不过，报的是
+   <code>no matching function for call to 'h3_header::h3_header(&lt;brace-enclosed
+   initializer list&gt;)'</code>。<strong>逐格赋值</strong>不会踩到它，本库自己的代码也是这么写的
+   （<code>src/http3/uvcpp_h3_connection.cpp:27</code> 的 <code>make_pseudo</code>）。
+   <strong>这一条是示例门禁量出来的，不是抄来的</strong>：本文 §3.1 / §3.2 最初就是花括号版本，
+   跑一次 <code>check_doc_snippets.py</code>（它固定用 <code>-std=c++11</code>）报两条红，位置指向这里。</p>
+</li>
+</ol>
+<hr />
+<h2 id="8">8. 没做的（如实列出）<a class="headerlink" href="#8" title="Permanent link">&para;</a></h2>
+<p>按仓库惯例，这一节必须老实写。以下都是<strong>这一版真的没有</strong>，不是"文档没写"：</p>
+<ul>
+<li><strong>trailers 已支持（<code>1.8.2</code> 起，#53）。</strong> 会话层把同一流上的第二个头块单独交付
+  （<code>callbacks::on_begin_trailers</code> / <code>on_trailer</code> / <code>on_end_trailers</code>），连接层
+  落到 <code>h3_request::trailers</code> / <code>h3_response::trailers</code>：</li>
+<li>发送：填好 <code>trailers</code> 再 <code>send_request()</code> / <code>send_response()</code>，本层会在 body
+    之后提交（调用顺序在 <code>flush()</code> 之前，因此不会错过 nghttp3 的窗口）；</li>
+<li>接收：<code>on_request</code> 的 <code>req.trailers</code>、<code>take_completed()</code> 的 <code>resp.trailers</code>；</li>
+<li><strong>请求 trailers 要求有 body</strong>：nghttp3 对无 body 的请求直接标 END_STREAM，
+    之后提交 trailers 是 <code>INVALID_STATE</code>，本层如实返回 <code>UV_EINVAL</code>；</li>
+<li>web 层：客户端把响应 trailers 交付到 <code>uvcpp_http_response::trailers</code>，服务端
+    处理函数读 <code>uvcpp_http_request::trailers</code>、填 <code>uvcpp_http_response::trailers</code>。</li>
+<li><strong>GOAWAY 已支持（<code>1.8.2</code> 起，#53）。</strong> <code>uvcpp_h3_connection::shutdown_notice()</code>
+  发第一封（只是通知，在途流照常）、<code>shutdown()</code> 发最终那封，<code>is_drained()</code>
+  判收场（全部流结束）。收到对端的 GOAWAY 走 <code>callbacks::on_goaway</code>，并用
+  <code>peer_goaway_received()</code> / <code>peer_goaway_last_stream_id()</code> 回查；
+  <code>uvcpp_http_client</code> 同名转发，并据此把 <code>id</code> 以上的在途请求标成
+  <code>retryable</code>（与 h2 的 <code>REFUSED_STREAM</code> 同一个结论）。服务端在 h3 上也可以
+  主动平滑退场。</li>
+<li><strong>没有 Server Push。</strong> RFC 9114 里它本来就只剩一格 <code>SETTINGS_ENABLE_PUSH</code>，
+  本层既不宣告也不处理 <code>PUSH_PROMISE</code>。</li>
+<li><strong>extended CONNECT 的协议层已支持（<code>1.8.3-dev</code> 起，#53）</strong>：会话打开
+  <code>enable_connect_protocol</code>，<code>h3_request::protocol</code> 走 <code>:protocol</code>，客户端
+  <code>send_request()</code> 会把 <code>:method</code> 钉成 <code>CONNECT</code>；web 层在
+  <code>uvcpp_http_request::protocol</code> 读到它。</li>
+<li><strong>WebSocket over h3 已支持（<code>1.8.3-dev</code> 起，#53）</strong>：
+  <code>uvcpp_h3_ws_connection::accept()</code>（服务端，在 <code>on_connect_request</code> 里）/
+  <code>connect()</code>（客户端）在这条 CONNECT 流上跑 RFC 6455 帧（文本/二进制/
+  PING/PONG/Close/分片，<strong>无掩码</strong>，符合 RFC 8441 §5）。<strong>没有
+  permessage-deflate</strong>（扩展协商留到后续）。<code>app.websocket()</code> 仍走 h1 的
+  <code>Upgrade</code>；<strong>webapp 那条腿用 <code>app.websocket_connect()</code></strong>（1.8.6 起，#58）：
+  它按路径分派 extended CONNECT，h2 与 h3 共用一张表，处理器拿到的是传输无关的
+  <code>uvcpp_web_ws_session&amp;</code>。没注册的模式回 <code>501</code>。</li>
+<li><strong>HTTP/3 Datagram 已支持（<code>1.8.10</code> 起）</strong>：<code>set_h3_datagram_enabled(true)</code>
+  （必须在 <code>start()</code> 之前）宣告 <code>SETTINGS_H3_DATAGRAM</code>；
+  <code>callbacks::on_datagram(conn, stream_id, data, len)</code> 与
+  <code>send_datagram(stream_id, data, len)</code> 在 <strong>extended CONNECT</strong> 流上收发——帧格式
+  是 QUIC DATAGRAM（RFC 9221）载荷里的 <code>Quarter Stream ID</code> 变长整数 + 应用数据
+  （RFC 9297 §2.1）。<code>max_datagram_size()</code> 是对端可收的<strong>总帧</strong>上限（quarter id
+  占的字节也算）。普通请求要走 <code>Datagram-Flow-Id</code> capsule，本层不做；这类流上
+  <code>send_datagram()</code> 返回 <code>UV_EINVAL</code>。<code>dropped_datagrams()</code> 报被丢弃的入站条数。</li>
+<li><strong>WebTransport over h3 已支持（<code>1.8.10</code> 起）</strong>：<code>uvcpp_h3_wt_session</code>
+  （<code>http3/uvcpp_h3_wt_session.h</code>）—— <code>accept()</code>（服务端，在 <code>on_connect_request</code>
+  里 <code>req.protocol == "webtransport"</code>）/ <code>connect()</code>（客户端），双向流
+  <code>open_bidi_stream()</code>、单向流 <code>open_uni_stream()</code>、<code>send_datagram()</code>、
+  <code>WT_CLOSE_SESSION</code> / <code>WT_DRAIN_SESSION</code> capsule。流类型码与 <code>:protocol</code> 按
+  <strong>draft-ietf-webtrans-http3-13</strong>（<code>webtransport</code> / <code>0x41</code> / <code>0x54</code>）。
+  <strong>没有</strong>子协议协商（<code>WT_PROTOCOL</code>）、<code>WT_MAX_SESSIONS</code>、重定向与浏览器互操作
+  验证。</li>
+<li><strong>QPACK 编码端动态表可配（<code>1.13.2-dev</code> 起）</strong>：<code>uvcpp_h3_connection::set_qpack_encoder_table_policy()</code>
+  和 <code>uvcpp_http_server::set_h3_qpack_encoder_table_policy()</code> 接受
+  <code>h3_qpack_encoder_table_policy::disabled</code>（默认，容量 0，只用静态表/字面量）、
+  <code>automatic</code>（保留 <code>nghttp3_settings_default()</code> 的 4096）或
+  <code>fixed</code>（显式容量；0 等同 disabled）。默认 <code>disabled</code> 是官方 H3 通过验证的形态：
+  动态表条目在 h2load 的时长收尾处可能尚未被解码，造成极少数流被记为 failed；
+  关掉编码端动态表换来的是每响应几个字节的头开销，不是重写。<strong>必须在连接
+  <code>start()</code> 前设置</strong>（服务器级 setter 只影响此后新建的连接）；需要按请求或按
+  客户端切换时，用 <code>uvcpp_h3_connection</code> 的 setter。该设置只影响本端响应头编码，
+  不改变对端 <code>SETTINGS_QPACK_MAX_TABLE_CAPACITY</code> 的接收上限。</li>
+<li><strong>QPACK 的部分可观测已支持（<code>1.8.3-dev</code> 起，#53）</strong>：对端的 SETTINGS 走
+  <code>callbacks::on_remote_settings</code> / <code>remote_settings()</code>（<code>qpack_max_dtable_capacity</code>、
+  <code>qpack_blocked_streams</code>、<code>enable_connect_protocol</code>、<code>h3_datagram</code>）；
+  <code>deferred_consume</code> 的解除事件走 <code>on_deferred_consume</code>，并累计在
+  <code>blocked_stream_events()</code> / <code>blocked_stream_bytes()</code>。<strong>当前动态表大小与当前
+  阻塞流数仍然拿不到</strong> —— nghttp3 1.18 的公开头没有这两个访问器。</li>
+<li><strong>h3 上没有流式路由。</strong> <code>post_stream</code> 的流式处理函数与 <code>set_stream_claim</code> 的
+  认领钩子在 TCP 那条路上才生效；h3 上撞上它们是<strong>显式拒绝</strong>（500 + 一行 stderr），
+  不是静默错路由。（<code>resp.deferred</code> <strong>曾经</strong>在这一串里，<code>1.6.8-dev</code> 起支持了 ——
+  见 <a href="#9-推迟应答h3-上补上的那一半">§9</a>。）</li>
+<li><strong>h3 上 <code>client</code> 是 <code>nullptr</code>。</strong> 处理函数拿不到 <code>uvcpp_tcp_client*</code> —— 一条
+  QUIC 连接下面没有 TCP 客户端这回事。要"稍后回话"就用 <code>req.reply</code>。</li>
+<li>~~<strong>没有多循环支持。</strong>~~ <strong>已撤销（<code>1.6.6-dev</code>）</strong>：<code>uvcpp_http_server::set_loops(n)</code>
+  会把 1..n−1 号 QUIC 端点各建到一条工作循环上（端点那一层的开关是
+  <code>uvcpp_quic_server::set_reuseport()</code>），<code>quic_fanout()</code> 报扇出到底成没成。<strong>回落是常态
+  而不是异常</strong> —— 平台给不出 <code>SO_REUSEPORT</code> 的分流语义时（Windows / macOS /
+  libuv &lt; 1.50）就只有 0 号一个端点，功能与单循环逐字相同。判据一律按
+  <code>quic_fanout()</code> 分叉，别按平台名分叉。本机量到的 A/B 在
+  <a href="../benchmark-rig/"><code>docs/benchmark-rig.md</code></a>「扇出 A/B」那一节。</li>
+<li><strong>请求体/响应体只在内存里攒</strong>（上限 <code>H3_DEFAULT_MAX_BODY_BYTES</code>，64 MiB），
+  没有边收边交给使用者的那一档。</li>
+<li><strong>MinGW 的 CI 腿没有开 HTTP/3</strong>（quic 在那边也没开）。macOS 与 Windows MSVC
+  各有一格 <code>http3</code>，只有 MSYS2 那条腿没有 —— 它是单个 job，按功能拆它和加 h3 格
+  是同一件事，<code>docs/ci-guide.md</code> §1 的"未覆盖的格"里有理由。</li>
+<li><strong>预编译包（<code>1.5.0</code> 起）里这个头是活的</strong>（<code>UVCPP_HTTP3_ENABLE 1</code>）：六条腿的发布档
+  与调试档都开了 HTTP/3（连带 QUIC）。<strong>在 1.5.0 之前这条不成立</strong>：那时候的发布包不带
+  HTTP/3，这个头是惰性的（与 <code>quic</code> / <code>http2</code> 头在非该模块的包里的行为一致）。<strong>从源码
+  构建的人不受影响</strong>：<code>UVCPP_ENABLE_HTTP3</code> 默认仍是 <code>OFF</code>，它与 QUIC + web 两个前提也
+  照旧要自己满足。</li>
+<li><strong>C 面（1.4.4 起）接在一条"借来的" QUIC 连接上</strong>：<code>include/capi/uvcpp_c_http3.h</code>
+  是 h3 驱动层一个句柄（<code>uvcpp_c_h3_connection</code>）+ 请求 / 响应构造器 + 回调期的请求
+  视图。它<strong>照抄</strong>了本页那条 h3 与 QUIC 的分工（h3 换掉连接上的回调表），于是 C 面
+  也继承了它的边界：装了 h3 之后，那个借来的 QUIC 连接句柄的收尾只能由 h3 的
+  <code>on_disconnect</code> 做 —— 这一条是本层最容易被漏掉的承重结构，被 <code>capi_mutation.py</code>
+  的 M18 钉着。trailers / push / 逐帧回调仍不给，见 <a href="../capi-guide/">C ABI 指南</a> §4。</li>
+<li><strong>没有 h3 的优先/依赖（<code>priority</code>）语义</strong>，也没有连接级统计。</li>
+</ul>
+<hr />
+<h2 id="9-h3">9. 推迟应答：h3 上补上的那一半<a class="headerlink" href="#9-h3" title="Permanent link">&para;</a></h2>
+<p><code>1.6.8-dev</code> 之前，h3 的派发对 <code>resp.deferred</code> 是<strong>显式拒绝</strong>的：写一行 stderr、
+回 500。理由写得很实在 —— 「推迟应答要求处理函数手里有"稍后把响应送出去"的入口，
+而 h3 这条腿上处理函数拿到的是 <code>uvcpp_tcp_client*</code> 的 nullptr，<code>send_h3_response()</code>
+要的是一个 QUIC 连接句柄」。<strong>拒绝不是缺陷</strong>（静默才是），但它把一整类处理函数挡在
+了第三条腿之外：<code>uvcpp_static_server</code> 就是靠"稍后答"活着的，于是 <code>static-h3</code>
+这一档根本订阅不了。</p>
+<p>补上的东西是 <code>uvcpp_http_reply</code> —— 一枚<strong>值语义的句柄</strong>，三条传输上同一个形状：</p>
+<table>
+<thead>
+<tr>
+<th>传输</th>
+<th>凭据背后</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>HTTP/1.1</td>
+<td>那条 TCP 连接（流号恒为 0）</td>
+</tr>
+<tr>
+<td>HTTP/2</td>
+<td>那条连接 <strong>+ 它的一条流</strong></td>
+</tr>
+<tr>
+<td>HTTP/3</td>
+<td>那条 QUIC 连接 <strong>+ 它的一条流</strong></td>
+</tr>
+</tbody>
+</table>
+<p>处理函数从 <code>req.reply</code> 拿它（框架在三条腿的派发那一步都填好），兑现入口是
+<code>uvcpp_http_server::send_reply()</code>。写之前先问 <code>reply_alive()</code>（见
+<a href="../web-http-guide/">web HTTP 指南</a> §6 那段 —— 凭据不保证"还能回话"，地址会被复用）。</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;net/uvcpp_tcp_client.h&gt;</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;req/uvcpp_work.h&gt;</span>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;web/uvcpp_http_request.h&gt;</span>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;web/uvcpp_http_response.h&gt;</span>
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;web/uvcpp_http_server.h&gt;</span>
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>
+</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="kt">void</span><span class="w"> </span><span class="nf">doc_h3_deferred</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_http_server</span><span class="o">&amp;</span><span class="w"> </span><span class="n">server</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="w">  </span><span class="n">server</span><span class="p">.</span><span class="n">get</span><span class="p">(</span><span class="s">"/slow"</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="o">&amp;</span><span class="n">server</span><span class="p">](</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_http_request</span><span class="o">&amp;</span><span class="w"> </span><span class="n">req</span><span class="p">,</span>
+</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">                                </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_http_response</span><span class="o">&amp;</span><span class="w"> </span><span class="n">resp</span><span class="p">,</span>
+</span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="w">                                </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_tcp_client</span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-6-11"><a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_http_reply</span><span class="w"> </span><span class="n">reply</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">req</span><span class="p">.</span><span class="n">reply</span><span class="p">;</span><span class="w">  </span><span class="c1">// 按值留，别留引用</span>
+</span><span id="__span-6-12"><a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="w">    </span><span class="n">resp</span><span class="p">.</span><span class="n">deferred</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span><span class="w">                            </span><span class="c1">// 声明"这次不由框架发"</span>
+</span><span id="__span-6-13"><a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="w">    </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_work</span><span class="o">*</span><span class="w"> </span><span class="n">w</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_work</span><span class="p">();</span>
+</span><span id="__span-6-14"><a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a><span class="w">    </span><span class="n">w</span><span class="o">-&gt;</span><span class="n">queue_work</span><span class="p">(</span><span class="n">reply</span><span class="p">.</span><span class="n">loop</span><span class="p">(),</span><span class="w"> </span><span class="p">[](</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_work</span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="p">{},</span>
+</span><span id="__span-6-15"><a id="__codelineno-6-15" name="__codelineno-6-15" href="#__codelineno-6-15"></a><span class="w">                  </span><span class="p">[</span><span class="o">&amp;</span><span class="n">server</span><span class="p">,</span><span class="w"> </span><span class="n">reply</span><span class="p">](</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_work</span><span class="o">*</span><span class="w"> </span><span class="n">self</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-6-16"><a id="__codelineno-6-16" name="__codelineno-6-16" href="#__codelineno-6-16"></a><span class="w">                    </span><span class="k">delete</span><span class="w"> </span><span class="n">self</span><span class="p">;</span>
+</span><span id="__span-6-17"><a id="__codelineno-6-17" name="__codelineno-6-17" href="#__codelineno-6-17"></a><span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">server</span><span class="p">.</span><span class="n">reply_alive</span><span class="p">(</span><span class="n">reply</span><span class="p">))</span><span class="w"> </span><span class="k">return</span><span class="p">;</span><span class="w">  </span><span class="c1">// 换人了：丢掉</span>
+</span><span id="__span-6-18"><a id="__codelineno-6-18" name="__codelineno-6-18" href="#__codelineno-6-18"></a><span class="w">                    </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_http_response</span><span class="w"> </span><span class="n">late</span><span class="w"> </span><span class="o">=</span>
+</span><span id="__span-6-19"><a id="__codelineno-6-19" name="__codelineno-6-19" href="#__codelineno-6-19"></a><span class="w">                        </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_http_response</span><span class="o">::</span><span class="n">ok</span><span class="p">(</span><span class="s">"done"</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">);</span>
+</span><span id="__span-6-20"><a id="__codelineno-6-20" name="__codelineno-6-20" href="#__codelineno-6-20"></a><span class="w">                    </span><span class="n">server</span><span class="p">.</span><span class="n">send_reply</span><span class="p">(</span><span class="n">reply</span><span class="p">,</span><span class="w"> </span><span class="n">late</span><span class="p">);</span>
+</span><span id="__span-6-21"><a id="__codelineno-6-21" name="__codelineno-6-21" href="#__codelineno-6-21"></a><span class="w">                  </span><span class="p">});</span>
+</span><span id="__span-6-22"><a id="__codelineno-6-22" name="__codelineno-6-22" href="#__codelineno-6-22"></a><span class="w">  </span><span class="p">});</span>
+</span><span id="__span-6-23"><a id="__codelineno-6-23" name="__codelineno-6-23" href="#__codelineno-6-23"></a><span class="p">}</span>
+</span></code></pre></div>
+<p><strong>按流的那两样跟着凭据走。</strong> <code>accept-encoding</code> 与"是不是 HEAD"在 h3 上是<strong>按流</strong>
+取的（一条连接上并发跑着多条流），而推迟那条路上"回来发送"与"派发"之间隔了一次
+异步 —— 请求对象早没了。所以它们随流登记在 <code>quic_ctx::h3_streams</code> 里，由
+<code>send_h3_response()</code> 自己回来查，生命周期跟着流走（<code>on_stream_close</code> 里删）。</p>
+<p>判据在 <code>http3_web_func.cpp</code> 的两条用例上：<code>test_unsupported_paths_refuse_explicitly()</code>
+的 C 段（推迟<strong>兑现</strong>成 200，且<strong>只收到一份</strong>响应 —— 框架不能在推迟之后又抢着发一份）
+与 <code>test_static_files_over_h3()</code>（<code>uvcpp_static_server</code> 挂上第三条腿，四条出口各打一次：
+读盘、缓存命中、404、HEAD）。</p>
+<p><strong>下一步</strong>是把 h3 上的<strong>流式</strong>路由补上（<code>post_stream</code> / <code>set_stream_claim</code>）——
+它要的不是"稍后把响应送出去"（那件事现在有了），而是"边收边交给使用者"，
+即把 h3 的 <code>on_data</code> 接出来。以及 <strong>GOAWAY 的平滑退场</strong>。0-RTT、连接迁移那些仍然
+不在路线图上 —— 它们要等有真实需求时才谈。</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  回到页面顶部
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="页脚" >
+        
+          
+          <a href="../quic-guide/" class="md-footer__link md-footer__link--prev" aria-label="上一页: QUIC">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                上一页
+              </span>
+              <div class="md-ellipsis">
+                QUIC
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../grpc-guide/" class="md-footer__link md-footer__link--next" aria-label="下一页: gRPC">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                下一页
+              </span>
+              <div class="md-ellipsis">
+                gRPC
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.0"}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

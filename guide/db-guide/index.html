@@ -1,0 +1,4678 @@
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Modern C++11 wrappers for libuv — networking, HTTP, WebSocket, HTTP/2, HTTP/3, QUIC, databases and WebApp.">
+      
+      
+      
+        <link rel="canonical" href="https://antruly.github.io/libuvcpp/guide/db-guide/">
+      
+      
+        <link rel="prev" href="../capi-guide/">
+      
+      
+        <link rel="next" href="../db-driver-policy/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/logo-black.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>数据库 - libuvcpp</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#_1" class="md-skip">
+          跳转至
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href=".." title="libuvcpp" class="md-header__button md-logo" aria-label="libuvcpp" data-md-component="logo">
+      
+  <img src="../assets/logo-black.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            libuvcpp
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              数据库
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="搜索" placeholder="搜索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="查找">
+        
+        <button type="reset" class="md-search__icon md-icon" title="清空当前内容" aria-label="清空当前内容" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            正在初始化搜索引擎
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Antruly/libuvcpp" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Antruly/libuvcpp
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="标签" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  首页
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../build-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  开始使用
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../lowlevel-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  核心
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../net-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  网络
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../web-http-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Web
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../http2-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  协议
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="./" class="md-tabs__link">
+          
+  
+  
+    
+  
+  数据
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../api/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  API 与类型
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../testing-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  测试与运维
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="libuvcpp" class="md-nav__button md-logo" aria-label="libuvcpp" data-md-component="logo">
+      
+  <img src="../assets/logo-black.svg" alt="logo">
+
+    </a>
+    libuvcpp
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Antruly/libuvcpp" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Antruly/libuvcpp
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    首页
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+          
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../examples/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    开始使用
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    开始使用
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../build-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    构建与安装
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    平台与特性
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    核心
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    核心
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../lowlevel-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    事件循环与 handle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../multiloop-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    多循环设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../expand-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    内存池
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../worker-process-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    多进程设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    网络
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    网络
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../net-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TCP / UDP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../socks5-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SOCKS5
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ssl-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TLS / SSL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Web
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../web-http-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../web-ws-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WebSocket
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../webapp-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web 应用框架
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../webapp-support-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web 应用支撑类型
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    协议
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    协议
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http2-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http2-status/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/2 实际状态
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quic-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    QUIC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http3-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../grpc-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    gRPC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wsdl-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WSDL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../soap-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SOAP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../capi-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C ABI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    数据
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据库
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据库
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        一句话说清它是什么
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        目录
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. 怎么开
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. 怎么开">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#mongodb" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MongoDB 是同一个模块里的另一个类
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#uvcpp_db_runtime_load" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        客户端库运行时加载：UVCPP_DB_RUNTIME_LOAD
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#odbc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ODBC：驱动管理器与具体驱动是两件事
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sqlite-uvcpp_db_sqlite_from_source" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        预编译包里的 SQLite 是从源码编的：UVCPP_DB_SQLITE_FROM_SOURCE
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        客户端库装在非标准位置
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        静态库上的已知缺口
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. 连接串
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. 连接串">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#bad_url-no_driver" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        BAD_URL 与 NO_DRIVER 是两件事
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. 公开面
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. 公开面">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        同步底座 + 异步门面
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#31" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.1 连接池
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#32-query_raw" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.2 原始结果模式（query_raw）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#33-c-includecapiuvcpp_c_dbh153" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.3 C 接口（include/capi/uvcpp_c_db.h，1.5.3 起）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. 返回码
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. 参数绑定与转义
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. 三个后端：钉住的一致，与如实列出的三处不同
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="6. 三个后端：钉住的一致，与如实列出的三处不同">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#testsfunctionaldb_suiteh" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        钉住的一致（共用套件 tests/functional/db_suite.h，三家各跑一遍）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        三处真不一样（如实列出）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#odbc_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ODBC 换了一列（差别在驱动里，不在后端里）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        后端各自怎么读结果（想看清"为什么某条断言长这样"时看这里）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. 事务，以及"事务里不重试"
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="7. 事务，以及&#34;事务里不重试&#34;">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#71-pooltransaction" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7.1 异步事务（pool.transaction()）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#72-acquire-begin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7.2 同步事务（acquire() + begin()）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-decimal" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. 类型与精度：DECIMAL 的钱会丢
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. 跨后端共用套件抓到过的四处
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. 本地怎么跑
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. 没做的（如实列出）
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../db-driver-policy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据库驱动策略
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../orm-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ORM
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mongodb-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MongoDB
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../redis-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Redis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../json-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JSON
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../json-reflect-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JSON 反射
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../api/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API 与类型
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API 与类型
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    测试与运维
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    测试与运维
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../testing-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    测试指南
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ci-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CI 规则
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../release-process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    发布流程
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    基准
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmark-rig/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    基准靶场
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        一句话说清它是什么
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        目录
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. 怎么开
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. 怎么开">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#mongodb" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MongoDB 是同一个模块里的另一个类
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#uvcpp_db_runtime_load" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        客户端库运行时加载：UVCPP_DB_RUNTIME_LOAD
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#odbc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ODBC：驱动管理器与具体驱动是两件事
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sqlite-uvcpp_db_sqlite_from_source" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        预编译包里的 SQLite 是从源码编的：UVCPP_DB_SQLITE_FROM_SOURCE
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        客户端库装在非标准位置
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        静态库上的已知缺口
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. 连接串
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. 连接串">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#bad_url-no_driver" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        BAD_URL 与 NO_DRIVER 是两件事
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. 公开面
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. 公开面">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        同步底座 + 异步门面
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#31" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.1 连接池
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#32-query_raw" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.2 原始结果模式（query_raw）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#33-c-includecapiuvcpp_c_dbh153" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.3 C 接口（include/capi/uvcpp_c_db.h，1.5.3 起）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. 返回码
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. 参数绑定与转义
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. 三个后端：钉住的一致，与如实列出的三处不同
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="6. 三个后端：钉住的一致，与如实列出的三处不同">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#testsfunctionaldb_suiteh" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        钉住的一致（共用套件 tests/functional/db_suite.h，三家各跑一遍）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        三处真不一样（如实列出）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#odbc_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ODBC 换了一列（差别在驱动里，不在后端里）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        后端各自怎么读结果（想看清"为什么某条断言长这样"时看这里）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. 事务，以及"事务里不重试"
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="7. 事务，以及&#34;事务里不重试&#34;">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#71-pooltransaction" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7.1 异步事务（pool.transaction()）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#72-acquire-begin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7.2 同步事务（acquire() + begin()）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-decimal" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. 类型与精度：DECIMAL 的钱会丢
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. 跨后端共用套件抓到过的四处
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. 本地怎么跑
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. 没做的（如实列出）
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/Antruly/libuvcpp/edit/master/docs/db-guide.md" title="编辑此页" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="_1">数据库模块指南<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h1>
+<p><code>src/db/</code> 是<strong>库外的一层薄封装</strong>：一个连接 = 一个 <code>uvcpp_db_client</code>，底下挂
+SQLite / MySQL / PostgreSQL / ODBC 四个后端，SQL 由调用方写，结果按<strong>表</strong>取
+（列名 → 值）。前三个各对着<strong>一种</strong>数据库，第四个对着的是一个<strong>接口</strong> —— 连什么库由
+连接串里的驱动名决定（见 <a href="#1-怎么开">§1</a> 的「ODBC：驱动管理器与<strong>具体驱动</strong>」）。
+它不参与事件循环，本身也不是 ORM —— 没有模型、没有迁移、没有关系映射。
+（建在它上面、替你把 <code>uv_queue_work</code> 那段样板写掉的 <code>uvcpp_db_async</code> 与
+<code>uvcpp_db_pool</code> 才碰循环，见 <a href="#3-公开面">§3</a>；<strong>底座本身</strong>不认识 <code>uvcpp_loop</code>。）
+1.12.0 起另有一个独立的单表 ORM 层建在它之上 —— 需要模型声明、参数化单表 SQL
+与 CRUD 时看 <a href="../orm-guide/"><code>orm-guide.md</code></a>，它复用本模块的连接、池和事务。</p>
+<blockquote>
+<h2 id="_2">一句话说清它是什么<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
+<p><strong>同步的底座</strong>（异步门面与连接池建在它上面）、<strong>一个 client 一个连接</strong>、
+<strong>不自动重连</strong>、<strong>返回码不抛异常</strong>，
+把 SQLite / MySQL / PostgreSQL 三个后端在"同一条 SQL 该得到同一个结果"这件事上
+钉到一套契约里（第四个后端 ODBC 也进了这套套件，但它的方言按数据源分派 ——
+<a href="#6-三个后端钉住的一致与如实列出的三处不同">§6</a> 写了它偏在哪、
+<a href="#11-没做的如实列出">§11</a> 写了哪一族还没跑过），并把各家<strong>真不一样</strong>的地方如实
+写在这里，而不是假装它们一样。</p>
+<p>它默认<strong>关</strong>（<code>UVCPP_ENABLE_DB=OFF</code>）：它是全仓唯一一个必需第三方客户端库的
+模块。发布配置<strong>显式打开</strong>它，所以预编译包里带着这个模块 —— <code>1.7.0</code> 那个包里
+SQLite / MySQL / PostgreSQL <strong>三个都在</strong>（SQLite 从源码编，MySQL/PG 编进来但库走
+运行时加载，见 §1 与 §3）。ODBC 是第四个后端，<code>1.7.2-dev</code> 起六条发布腿也<strong>显式
+打开</strong>它，而 <code>v1.7.4</code> 是<strong>第一个带着它发布的包</strong>（RELEASE.md 的「换包之前」一节记着
+<code>UVCPP_DB_ODBC_ENABLE</code> 由 0 变 1）；它和 MySQL/PG
+走同一条运行时加载（链上的是<strong>驱动管理器</strong>，也是"客户端库"那一类），所以带着它
+的包在没装驱动管理器的机器上照样起得来，只是真去连时拿到 <code>NO_DRIVER</code>。</p>
+</blockquote>
+<p>驱动<strong>随不随包</strong>（哪些后端在仓里、哪些客户端库<strong>不在</strong>产物里、缺库时是什么现象）
+是另一页的事：<a href="../db-driver-policy/"><code>db-driver-policy.md</code></a>。本文只讲怎么用。</p>
+<h2 id="_3">目录<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h2>
+<ul>
+<li><a href="#1-怎么开">1. 怎么开</a></li>
+<li><a href="#2-连接串">2. 连接串</a></li>
+<li><a href="#3-公开面">3. 公开面</a></li>
+<li><a href="#4-返回码">4. 返回码</a></li>
+<li><a href="#5-参数绑定与转义">5. 参数绑定与转义</a></li>
+<li><a href="#6-三个后端钉住的一致与如实列出的三处不同">6. 三个后端：钉住的一致，与如实列出的三处不同</a></li>
+<li><a href="#7-事务以及事务里不重试">7. 事务，以及"事务里不重试"</a></li>
+<li><a href="#8-类型与精度decimal-的钱会丢">8. 类型与精度：<code>DECIMAL</code> 的钱会丢</a></li>
+<li><a href="#9-跨后端共用套件抓到过的四处">9. 跨后端共用套件抓到过的四处</a></li>
+<li><a href="#10-本地怎么跑">10. 本地怎么跑</a></li>
+<li><a href="#11-没做的如实列出">11. 没做的（如实列出）</a></li>
+</ul>
+<hr />
+<h2 id="1">1. 怎么开<a class="headerlink" href="#1" title="Permanent link">&para;</a></h2>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build-db<span class="w"> </span>-DUVCPP_ENABLE_DB<span class="o">=</span>ON
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>cmake<span class="w"> </span>--build<span class="w"> </span>build-db<span class="w"> </span>-j
+</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>开关</th>
+<th>默认</th>
+<th>语义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>UVCPP_ENABLE_DB</code></td>
+<td><code>OFF</code></td>
+<td>主开关。关掉时 <code>src/db/</code> 整个不进构建，公开头的内容整段落在 <code>#if UVCPP_DB_ENABLE</code> 外面</td>
+</tr>
+<tr>
+<td><code>UVCPP_ENABLE_DB_SQLITE</code></td>
+<td><code>ON</code></td>
+<td>编 SQLite 后端（要 <code>sqlite3.h</code> + libsqlite3）</td>
+</tr>
+<tr>
+<td><code>UVCPP_DB_SQLITE_FROM_SOURCE</code></td>
+<td><code>OFF</code></td>
+<td>上面那个 SQLite 后端改用<strong>钉死哈希的源码 amalgamation</strong>自己编，不走 <code>find_package</code>。<strong>六条发布腿都是这个</strong>（见下一节）</td>
+</tr>
+<tr>
+<td><code>UVCPP_ENABLE_DB_MYSQL</code></td>
+<td><code>ON</code></td>
+<td>编 MySQL 后端（要 <code>mysql.h</code> + libmysqlclient）</td>
+</tr>
+<tr>
+<td><code>UVCPP_ENABLE_DB_PGSQL</code></td>
+<td><code>ON</code></td>
+<td>编 PostgreSQL 后端（要 <code>libpq-fe.h</code> + libpq）</td>
+</tr>
+<tr>
+<td><code>UVCPP_ENABLE_DB_ODBC</code></td>
+<td><code>ON</code></td>
+<td>编 ODBC 后端（要 <code>sql.h</code> + 驱动管理器）。<strong>连什么库不在这里定</strong> —— 那是连接串里 <code>Driver=</code> 的事（见下面「ODBC：驱动管理器与<strong>具体驱动</strong>」）</td>
+</tr>
+<tr>
+<td><code>UVCPP_ENABLE_DB_MONGODB</code></td>
+<td><code>ON</code></td>
+<td>编 MongoDB 后端（要 <code>mongoc/mongoc.h</code> + <code>bson/bson.h</code>，只要头）。它<strong>不是</strong> <code>uvcpp_db_client</code> 的后端，是同一个模块里的另一个类，详见下面「MongoDB 是同一个模块里的<strong>另一个类</strong>」</td>
+</tr>
+<tr>
+<td><code>UVCPP_DB_RUNTIME_LOAD</code></td>
+<td><code>OFF</code></td>
+<td>MySQL/PG/ODBC/MongoDB 的<strong>客户端库</strong>改成运行时加载（<code>dlopen</code>/<code>LoadLibrary</code>），只是<strong>不在链接行上出现</strong> —— 头还是要（见下面「运行时加载」一节）。ODBC 那一份加载的是<strong>驱动管理器</strong>，具体驱动仍由它自己加载</td>
+</tr>
+</tbody>
+</table>
+<p>SQL 那四个子开关的语义是<strong>"找得到就编、找不到就降级并出声"</strong>，不是"我要不要用它"：
+想明确裁掉哪一个才写 <code>=OFF</code>（那时连"找不到"的警告都不会有）。MongoDB 那一个守同一条
+规矩，但它不属于 <code>uvcpp_db_client</code> 的后端清单。</p>
+<p>降级链是<strong>两级</strong>，两级都是 <code>message(WARNING)</code> + 普通变量 <code>set(... OFF)</code>：</p>
+<ol>
+<li>某一个后端找不到 → 关掉<strong>那一个</strong>，其余照编；</li>
+<li>五个后端（SQL 四个 + MongoDB）都关掉了 → 关掉<strong>整个模块</strong> —— 那样的库能编出一个
+   <code>uvcpp_db_client</code>，但它谁也打不开，属于"能配置、跑不起来"。</li>
+</ol>
+<p>所以 <code>CMakeCache.txt</code> 里 <code>UVCPP_ENABLE_DB_MYSQL:BOOL=ON</code> <strong>不代表</strong>它编进去了
+—— 缓存不是判据。判据是配置期的这几行，CI 与用例都 grep 它们：</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>-- db: SQLite 后端开（3.45.1）
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>-- db: MySQL 后端开（/usr/lib/x86_64-linux-gnu/libmysqlclient.so）
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>-- db: PostgreSQL 后端开（libpq 16.15）
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>-- db: ODBC 后端开（驱动管理器 /usr/lib/x86_64-linux-gnu/libodbc.so）
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>-- Including db module in build (database integration)
+</span></code></pre></div>
+<p>ODBC 那一行报的是<strong>驱动管理器</strong>（Windows 上是 <code>-- db: ODBC 后端开（Windows 系统
+odbc32）</code>）—— 它<strong>不是</strong>"这台机器连得上某个数据源"：那件事只有 <code>open()</code> 才知道，
+见下面「ODBC：驱动管理器与<strong>具体驱动</strong>」。找不到 <code>sql.h</code>、或只找到头没找到
+<code>libodbc</code> 时，这一行换成一条 warning 并<strong>只关掉 ODBC 这一个后端</strong>，其余照编。</p>
+<p>开了 <code>UVCPP_DB_RUNTIME_LOAD</code> 时这两行会换个说法（后半截是<strong>头</strong>的出处，
+不再是库的出处）：</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>-- db: MySQL 后端开（运行时加载，不链 libmysqlclient；头来自 /usr/include/mysql）
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>-- db: PostgreSQL 后端开（运行时加载，不链 libpq；头来自 /usr/include/postgresql）
+</span></code></pre></div>
+<p>运行期问一句更直接：</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdio&gt;</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;db/uvcpp_db.h&gt;</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">  </span><span class="c1">// "sqlite,mysql,postgres,odbc" —— 只列**真的编进来**的那几个</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_drivers</span><span class="p">().</span><span class="n">c_str</span><span class="p">());</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>自己编的包少哪个后端时（<strong>官方预编译包 1.7.0 里三个都在</strong>，不会有这一行缺项；
+<code>1.7.2-dev</code> 起六条发布腿<strong>显式</strong>开 ODBC，所以它也会出现在这一行里），
+<strong>这一行是第一个该看的地方</strong>。</p>
+<blockquote>
+<p><strong>注意这一行说的是"编进来没有"，不是"这台机器上能不能用"。</strong>
+开了 <code>UVCPP_DB_RUNTIME_LOAD</code> 之后这两件事分了家：MySQL 打印在清单里，
+只代表<strong>这个库带了这个后端</strong>；客户端库在不在是<strong>运行时</strong>才知道的
+（下一节）。要问"现在真能用吗"，看 <code>open()</code> 的返回码。</p>
+</blockquote>
+<h3 id="mongodb">MongoDB 是同一个模块里的<strong>另一个类</strong><a class="headerlink" href="#mongodb" title="Permanent link">&para;</a></h3>
+<p><code>UVCPP_ENABLE_DB_MONGODB</code>（默认 <code>ON</code>）编的是 <code>&lt;db/uvcpp_mongo.h&gt;</code> 里的
+<code>uvcpp_mongo_client</code>。它<strong>不在 <code>uvcpp_db_client</code> 的后端清单里</strong>：
+<code>uvcpp_db_drivers()</code> 不会打印 <code>mongodb</code>，SQL 那一套结果表、绑定、事务也与它无关 ——
+它的公开面是 JSON 进、JSON 出（<code>insert_one</code> / <code>find</code> / <code>update_one</code> / <code>delete_one</code> /
+<code>command</code> / <code>ping</code>，同步与异步各一份）。</p>
+<p>它守同一条"找不到头就只关掉自己并出声"的规矩，但客户端库<strong>一律运行时加载</strong>：
+链接行上没有 <code>libmongoc</code> / <code>libbson</code>，发布包里也没有它们。缺库时 <code>open()</code> 回
+<code>NO_DRIVER</code>，进程与别的后端一切照常。完整说明见
+<a href="../mongodb-guide/"><code>mongodb-guide.md</code></a>。</p>
+<h3 id="uvcpp_db_runtime_load">客户端库运行时加载：<code>UVCPP_DB_RUNTIME_LOAD</code><a class="headerlink" href="#uvcpp_db_runtime_load" title="Permanent link">&para;</a></h3>
+<p><strong>为什么要有它。</strong> 直接链客户端库时，<code>libpq.so.5</code> / <code>libmysqlclient.so.21</code> /
+<code>libodbc.so.2</code> 会变成产物的一条 <code>DT_NEEDED</code>，而 <strong><code>DT_NEEDED</code> 是加载期解析的</strong>：
+装了 libuvcpp 的机器上只要缺这一条，<strong>进程根本起不来</strong> —— 一行 db 代码都没跑，
+甚至这个程序压根不碰数据库。Windows 同理（PE 的导入表），<strong>只有 <code>odbc32.dll</code> 是
+例外</strong>：它属于操作系统，链接它不算代价 —— 所以这一档对 ODBC 的意义集中在
+Linux / macOS 的产物上（那上面 ODBC 的"客户端库"是普通包 unixODBC）。</p>
+<p>本机实测（同一个 <code>hello</code>，只 <code>printf</code>，一行 db 代码不跑）：</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>$ ldd libuvcpp.so | grep 'not found'
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>        libmysqlclient.so.21 =&gt; not found
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>        libpq.so.5 =&gt; not found
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>$ ./hello
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>./hello: error while loading shared libraries: libmysqlclient.so.21:
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>         cannot open shared object file: No such file or directory     # rc=127
+</span></code></pre></div>
+<p>开了这个开关之后，改由<strong>运行时</strong>去找：</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build-db<span class="w"> </span>-DUVCPP_ENABLE_DB<span class="o">=</span>ON<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">      </span>-DUVCPP_ENABLE_DB_MYSQL<span class="o">=</span>ON<span class="w"> </span>-DUVCPP_ENABLE_DB_PGSQL<span class="o">=</span>ON<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">      </span>-DUVCPP_ENABLE_DB_ODBC<span class="o">=</span>ON<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">      </span>-DUVCPP_DB_RUNTIME_LOAD<span class="o">=</span>ON
+</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>直接链（默认，<code>OFF</code>）</th>
+<th>运行时加载（<code>ON</code>）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>链接期要</td>
+<td><code>mysql.h</code>/<code>libpq-fe.h</code>/<code>sql.h</code> <strong>+</strong> 客户端库</td>
+<td>只要头（<code>libmysqlclient-dev</code> / <code>libpq-dev</code> / <code>unixodbc-dev</code>）</td>
+</tr>
+<tr>
+<td>产物的 <code>DT_NEEDED</code></td>
+<td>多三条</td>
+<td><strong>一条都不多</strong></td>
+</tr>
+<tr>
+<td>机器上没装那些库</td>
+<td><strong>进程起不来</strong></td>
+<td>进程照常跑；HTTP、SQLite 一切照常</td>
+</tr>
+<tr>
+<td>真去连 MySQL/PG/ODBC</td>
+<td>能连</td>
+<td>返回 <code>NO_DRIVER</code> + <code>last_error()</code> 里写明<strong>试过哪几个库名</strong></td>
+</tr>
+<tr>
+<td>找库的办法</td>
+<td>链接器（<code>/etc/ld.so.cache</code>、<code>RPATH</code>）</td>
+<td>固定的候选名列表，或 <code>UVCPP_DB_MYSQL_LIBRARY</code> / <code>UVCPP_DB_PGSQL_LIBRARY</code> / <code>UVCPP_DB_ODBC_LIBRARY</code></td>
+</tr>
+</tbody>
+</table>
+<p>（最后那一行那三个环境变量是<strong>可以拿来造条件</strong>的：它一设，候选名一个都不再试
+—— 所以<strong>指到一个不存在的路径</strong>就等于"这台机器没装这个客户端库"，这是确定性地
+复现这一档的<strong>唯一</strong>办法，也是 <code>test_db_odbc_nodrv_func</code> 用的办法，见 §10。
+它是<strong>排他</strong>的：想指到别处就得把<strong>完整路径</strong>给对。）</p>
+<p>候选名（按顺序试，全试完才报错）：</p>
+<table>
+<thead>
+<tr>
+<th>平台</th>
+<th>MySQL</th>
+<th>libpq</th>
+<th>ODBC（驱动管理器）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux</td>
+<td><code>libmysqlclient.so.21</code>、<code>libmysqlclient.so.24</code>、<code>libmariadb.so.3</code>、<code>libmysqlclient.so</code></td>
+<td><code>libpq.so.5</code>、<code>libpq.so</code></td>
+<td><code>libodbc.so.2</code>、<code>libodbc.so</code></td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>libmysql.dll</code>、<code>libmariadb.dll</code>、<code>mysqlclient.dll</code></td>
+<td><code>libpq.dll</code></td>
+<td><code>odbc32.dll</code>（系统件，一定在）</td>
+</tr>
+<tr>
+<td>macOS</td>
+<td><code>libmysqlclient.21.dylib</code>、<code>libmariadb.3.dylib</code>、<code>libmysqlclient.dylib</code></td>
+<td><code>libpq.5.dylib</code>、<code>libpq.dylib</code></td>
+<td><code>libodbc.2.dylib</code>、<code>libodbc.dylib</code></td>
+</tr>
+</tbody>
+</table>
+<p>两个环境变量是<strong>显式指定</strong>，设了它就<strong>只试这一个</strong>（不再走候选名列表）——
+装在非标准前缀下的人用它，而它同时是<strong>"没装库"那条路的确定性旋钮</strong>：
+指向一个不存在的路径，就能在装好了库的机器上复现"没装"的样子。</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nv">UVCPP_DB_PGSQL_LIBRARY</span><span class="o">=</span>/nonexistent/libpq.so.5<span class="w"> </span>./myapp
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="c1"># last_error(): 加载 PostgreSQL 客户端库失败，试过这些名字都没打开：</span>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="c1">#   UVCPP_DB_PGSQL_LIBRARY=/nonexistent/libpq.so.5（...: cannot open shared object file: ...）。</span>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="c1">#   装一份 libpq（...），或者把环境变量 UVCPP_DB_PGSQL_LIBRARY 指到 libpq 的完整路径。</span>
+</span></code></pre></div>
+<p>拿到的句柄<strong>永不释放</strong>：没有哪个时刻能保证"再也不会有人用它"（活连接、活语句
+都可能还在），卸掉比留着危险。</p>
+<p><strong>它只改"符号从哪来"，不改后端在不在</strong>：<code>UVCPP_DB_MYSQL_ENABLE</code> /
+<code>UVCPP_DB_PGSQL_ENABLE</code> / <code>UVCPP_DB_ODBC_ENABLE</code> 那三个宏照旧是"头找得到就是 1"，
+<code>uvcpp_db_drivers()</code> 的输出也不变。换句话说 <code>NO_DRIVER</code> 现在有<strong>两条</strong>来路
+（后端没编进来 / 编进来了但这台机器没库），<code>last_error()</code> 会说清是哪一条 ——
+详见 <code>uvcpp_db_status.h</code> 里 <code>NO_DRIVER</code> 那一段的文档注释。</p>
+<p><strong>共享库上这一档还多一条链接选项 <code>--no-undefined</code></strong>（ELF）：调用点全改成经
+<code>api()</code> 那张 <code>dlsym</code> 函数指针表走，而<strong>共享库默认允许未定义符号</strong> ——
+漏绑/漏改一处，<code>ld</code> 不吭声，产物却带着一个没人提供的 <code>mysql_query</code>（或
+<code>SQLExecDirectW</code>），于是<strong>每个使用者</strong>在加载这个 <code>.so</code> 时就炸。<code>--no-undefined</code>
+把这条不变式交还给链接器：漏一处就是链接期红。加 ODBC 那一份时这条兜底直接生效
+过 —— <code>nm -u …/uvcpp_db_odbc.cpp.o</code> 里剩下 <strong>0 个</strong> <code>SQL*</code> 未定义符号。</p>
+<h3 id="odbc">ODBC：驱动管理器与<strong>具体驱动</strong>是两件事<a class="headerlink" href="#odbc" title="Permanent link">&para;</a></h3>
+<p>前三个后端各自钉死一种客户端库（libsqlite3 / libmysqlclient / libpq），ODBC 对着
+的是一个<strong>接口</strong>：编进来的是 ODBC <strong>驱动管理器</strong>（Linux 的 <code>libodbc</code>、Windows 的
+系统 <code>odbc32</code>），<strong>连到哪张库</strong>由连接串里的 <code>Driver=</code>（或 <code>DSN=</code>）决定。那个<strong>具体
+驱动</strong>（比如 SQL Server 的 <code>ODBC Driver 18 for SQL Server</code>，官方 <code>msodbcsql18</code>）
+<strong>既不归构建管、也不归这个库管</strong>：装没装、装的是哪一版，只有 <code>open()</code> 那一刻才
+知道。接 SQL Server 走的就是这条路 —— 微软没给它一个可链接的 C 客户端库，它给的
+就是 ODBC 驱动，所以在 C 层没有第二个选择；而这个后端本身是<strong>按通用写的</strong>：能连
+SQL Server，也能连任何装得出 ODBC 驱动的数据源（Oracle、DB2、达梦……），全文件
+没有一处"是 SQL Server 就怎么着"。</p>
+<p>由此有三条与前三个后端不同的、值得先知道的：</p>
+<ul>
+<li><strong>开关说的是"这份产物有没有这个后端"，不是"能不能连上"。</strong> 配置期只要 <code>sql.h</code>
+  与驱动管理器两样。缺 <code>sql.h</code> 时打一条 warning（Debian/Ubuntu 上装 <code>unixodbc-dev</code>，
+  RHEL 系 <code>unixODBC-devel</code>）并只关掉 ODBC 这一个后端。<strong>只装运行时 <code>unixodbc</code> 的
+  机器上也会走到这条</strong>：那个包给的是 <code>libodbc.so.2</code>，而 <code>.so</code> 这个<strong>开发符号链接</strong>
+  是 <code>unixodbc-dev</code> 才有的 —— 所以要的是 <code>unixodbc-dev</code>，不是 <code>unixodbc</code>。</li>
+<li><strong>连接失败时报的是驱动管理器给的原文</strong>（驱动名写错时就是它那句"找不到数据源、
+  也没有默认驱动"），本模块不把它改写成自己的话：这句话是判"我的连接串写错了"
+  还是"这台机器没装驱动"唯一有用的信息。它<strong>不走 <code>NO_DRIVER</code> 那条路</strong> ——
+  <code>NO_DRIVER</code> 的含义是"这个后端没编进这份包"（见 <a href="#2-连接串">§2</a>）。</li>
+<li><strong>它也走 <code>UVCPP_DB_RUNTIME_LOAD</code>：链上的是驱动管理器，那也是"客户端库"。</strong>
+  起先这里写的是"ODBC 不走这条路，因为驱动管理器本来就该在、而且很小" —— 那句话
+  <strong>只在 Windows 上成立</strong>（<code>odbc32.dll</code> 属于操作系统，和 <code>ws2_32</code> 同类，链接它没有
+  代价）；Linux / macOS 上驱动管理器是一个普通包（unixODBC），链上它就是在产物里
+  加一条 <code>DT_NEEDED libodbc.so.2</code>，正是上面「运行时加载」那一节要消灭的形状：</li>
+</ul>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>两棵树只差 `-DUVCPP_DB_RUNTIME_LOAD` 这一个开关（其余逐条相同）：
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>$ readelf -d /tmp/uvcpp-off/libuvcpp.so | grep NEEDED  # 关（默认）
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>  NEEDED               libuv.so.1
+</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>  NEEDED               libsqlite3.so.0
+</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>  NEEDED               libodbc.so.2
+</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>  NEEDED               libstdc++.so.6
+</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a>
+</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a>$ readelf -d /tmp/uvcpp-rt/libuvcpp.so | grep NEEDED   # -DUVCPP_DB_RUNTIME_LOAD=ON
+</span><span id="__span-7-10"><a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a>  NEEDED               libuv.so.1
+</span><span id="__span-7-11"><a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a>  NEEDED               libsqlite3.so.0
+</span><span id="__span-7-12"><a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a>  NEEDED               libstdc++.so.6
+</span></code></pre></div>
+<p>于是它和 MySQL/PG 同一条规矩：<strong>开</strong> ⇒ 产物里不出现这个库，"这台机器没装
+  unixODBC"推迟到<strong>真去连</strong>那一次（拿到的是 <code>NO_DRIVER</code> 加一句写清了试过哪些库名
+  的话）；<strong>关</strong>（默认）⇒ 老实链上。两件事别混：<strong>驱动管理器</strong>是这一层的依赖，
+  它下面的<strong>具体驱动</strong>由它自己 <code>dlopen</code>，那是 <code>open()</code> 那一刻的事（上面第一条）。</p>
+<p>候选名是各平台的惯例名（Linux <code>libodbc.so.2</code> / <code>libodbc.so</code>、macOS
+  <code>libodbc.2.dylib</code> / <code>libodbc.dylib</code>、Windows <code>odbc32.dll</code>），要指到别处用
+  <code>UVCPP_DB_ODBC_LIBRARY</code>。<strong>iODBC 有意不在候选名里</strong>：它是另一个驱动管理器实现，
+  符号名一样但行为没在本仓量过 —— 想用它就显式指路，别让"打开成功"盖住"换了一个
+  没量过的实现"。</p>
+<h4 id="sqlite-odbc">为什么不学 SQLite 那份，把 ODBC <strong>静态链进去</strong><a class="headerlink" href="#sqlite-odbc" title="Permanent link">&para;</a></h4>
+<p>这个问题一定会被再问一遍（"SQLite 能全静态编进去，ODBC 为什么不行、为什么还要装
+东西"），所以答案写在这里，而不是留给下一个人再想一次：</p>
+<ul>
+<li><strong>静态链消灭的是"管理器这层可替换"，换不来"不用装东西"。</strong> ODBC 后端的契约是
+  "编进来的是一层<strong>接口</strong>，连哪张库由 <code>Driver=</code>/<code>DSN=</code> 在 <code>open()</code> 那一刻决定"。
+  驱动管理器存在的意义就是按那个名字去 <code>dlopen</code> <strong>具体驱动</strong>（<code>msodbcsql18</code> 之类）。
+  把管理器静态链上，那份 <code>dlopen</code> 一样要发生、那个具体驱动一样得装 —— 也就是说
+  <code>1.7.2</code> 的静态链版本到了现场，<strong>该装的还是装，只是少了一层的可替换性</strong>。</li>
+<li><strong>Windows 上它连"合规"都过不去。</strong> <code>odbc32.dll</code> 是操作系统组件，不可再分发
+  （同一类里还有 <code>ws2_32.dll</code>）。把它静态链进自己的产物，既没有上游给的静态库，
+  也不是允许的做法 —— 而目标平台正是 Windows。</li>
+<li><strong>Linux/macOS 上它有害。</strong> 驱动管理器在那是普通包（unixODBC），静态链进去多一条
+  <code>DT_NEEDED</code>，正是上面「客户端库运行时加载」那一节要消灭的形状。</li>
+<li><strong>它也不解决这份文档开头那个问题。</strong> 真正会缺的是<strong>具体驱动</strong>（比如
+  <code>ODBC Driver 18 for SQL Server</code>），那是个几 MB 的安装包，跟本库怎么编没关系。</li>
+</ul>
+<p>所以这一档的答案是：<strong>静态链不适用，也不需要</strong>。产物里编进的是那 1600 多行后端代码
+（本来就在 <code>libuvcpp.so</code>/<code>.dll</code> 里），缺的只是"管理器这一层的一次 <code>dlopen</code>"；要
+ODBC 的机器上装一份驱动管理器 + 具体驱动就能用，没装的机器上<strong>其余三个后端一切
+照常</strong>，只有真去连 <code>odbc://</code> 时拿到 <code>NO_DRIVER</code> 与一句写清了试过哪些库名的话
+（这一条有独立用例钉着：<code>tests/functional/db_odbc_nodrv_func.cpp</code>，见 §10）。</p>
+<p>连接串里的默认驱动名（<code>ODBC Driver 18 for SQL Server</code>）<strong>只是默认</strong>：<code>?Driver=</code> 或
+<code>?DSN=</code> 一写就换掉（见 <a href="#2-连接串">§2</a>）。</p>
+<h3 id="sqlite-uvcpp_db_sqlite_from_source">预编译包里的 SQLite 是<strong>从源码编的</strong>：<code>UVCPP_DB_SQLITE_FROM_SOURCE</code><a class="headerlink" href="#sqlite-uvcpp_db_sqlite_from_source" title="Permanent link">&para;</a></h3>
+<p>六条发布腿各传这几个 <code>-D</code>（<strong>1.7.0 起</strong>前五行、<strong><code>1.7.2</code> 起</strong>第六行；在那之前后两行是 <code>=OFF</code>）：</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>-DUVCPP_ENABLE_DB=ON -DUVCPP_DB_SQLITE_FROM_SOURCE=ON \
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>-DUVCPP_ENABLE_DB_MYSQL=ON -DUVCPP_ENABLE_DB_PGSQL=ON \
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>-DUVCPP_DB_RUNTIME_LOAD=ON -DUVCPP_ENABLE_DB_ODBC=ON \
+</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>-DUVCPP_DB_ODBC_INCLUDE_DIR=&lt;那份 sql.h 在哪&gt;
+</span></code></pre></div>
+<p>也就是说 —— <strong><code>1.7.0</code> 那个预编译包里的 db 模块三个后端都在</strong>（<code>uvcpp_db_drivers()</code>
+会打印 <code>sqlite,mysql,postgres</code> —— 是<strong>驱动的稳定短名</strong>，<code>pgsql</code> 只是 <code>scheme</code> 的
+别名之一，见下面的别名表），但 MySQL/PG 的<strong>客户端库</strong>是运行时才打开的，链接行上
+不出现（见下面「客户端库运行时加载」那一节）。</p>
+<p><strong>ODBC 是第四个，<code>1.7.2-dev</code> 起六条腿都显式开、且每一条都显式给出头在哪</strong>
+（<strong><code>1.7.1</code> 这个号没发过，所以还没有哪个已发布的包带过它</strong>）。这件事<strong>必须显式</strong>，
+不能靠默认值：<code>UVCPP_ENABLE_DB_ODBC</code> 默认就是 <code>ON</code>，而它找不到 <code>sql.h</code> 时的后果是
+<strong>静默降级</strong> —— <code>message(WARNING)</code> + 普通变量 <code>set(... OFF)</code>，<code>CMakeCache.txt</code> 里
+照样写着 <code>ON</code>、生成头里却是 0、包里少一个后端，<strong>一条断言都不会红</strong>。所以发布腿上是
+两件事一起写：</p>
+<table>
+<thead>
+<tr>
+<th>腿</th>
+<th><code>sql.h</code> 从哪来</th>
+<th>为什么是它</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mingw-x64</code> / <code>mingw-arm64</code></td>
+<td>MSYS2 包 <code>mingw-w64-{x86_64,clang-aarch64}-unixodbc</code>，头在 <code>$MINGW_PREFIX/include/unixodbc/</code></td>
+<td>这是唯一一套<strong>给 mingw 编的</strong> ODBC 头；Windows SDK 那份是给 MSVC 的（<code>__declspec</code>/SAL/<code>#pragma</code>），混进 mingw 是拿一个没人试过的组合去赌。运行期反正加载系统 <code>odbc32.dll</code>，两种头在这个后端里等价</td>
+</tr>
+<tr>
+<td><code>msvc-x64</code> / <code>msvc-arm64</code></td>
+<td>Windows SDK 的 <code>&lt;SDK&gt;/Include/&lt;ver&gt;/um</code>，由 <code>.github/scripts/win-odbc-headers.sh</code> <strong>按版本号取最大</strong>的那一份</td>
+<td>SDK 自带、随工具链走，不用网络也不用解包。取"版本号最大"而不是字典序：字典序会把 <code>10.0.17763.0</code> 排在最前，于是 <code>um</code> 来自一份老 SDK 而 <code>&lt;windows.h&gt;</code> 来自新的，报出来是 <code>oaidl.h</code>/<code>propidlbase.h</code>/<code>sqltypes.h</code> 里成百条 <code>C4430</code>/<code>C2144</code>，看着像 SDK 坏了</td>
+</tr>
+<tr>
+<td><code>linux-x64</code> / <code>linux-arm64</code></td>
+<td><code>apt-get download unixodbc-dev</code> + <code>dpkg -x</code>（<strong>不 install</strong>，与 <code>libmysqlclient-dev</code>/<code>libpq-dev</code> 同一个机制）</td>
+<td>与那两份头同一条规矩：只要头。腿里 <code>-DUVCPP_DB_RUNTIME_LOAD=ON</code>，配置期连 <code>find_library(odbc)</code> 都不跑，所以 ODBC 不会往产物里多添一条 <code>DT_NEEDED libodbc.so.2</code></td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>Linux 那份头有个<strong>只有把包摊到一个目录里才会遇到</strong>的坑：Debian 把
+<code>usr/include</code> 与 <code>usr/include/&lt;multiarch&gt;/</code> 分成两层，而 <code>sqltypes.h</code> 里有一句
+<code>#include "unixodbc.h"</code>（<code>unixodbc.h</code> 在<strong>第二层</strong>）。真机上两层都在编译器的默认
+搜索路径里，所以装了 <code>unixodbc-dev</code> 的人一辈子看不到这个分层；发布腿只把
+<code>usr/include</code> 这一层交给 <code>-D</code>，于是它掉了 —— 症状是编译 <code>sqltypes.h</code> 时那句
+<code>#include</code> 报 <code>fatal error: unixodbc.h: 没有那个文件或目录</code>。腿里把那一层
+<strong>软链</strong>到公共头旁边补上（见 <code>release.yml</code> 里 <code>ln -sfn … unixodbc.h</code> 那两行）。</p>
+</blockquote>
+<p>六条腿的产物断言里也因此多了一枚 <code>UVCPP_DB_ODBC_ENABLE</code> —— 它读的是<strong>生成头</strong>
+（<code>&lt;tree&gt;/include/uvcpp/uvcpp_config.h</code>），不是 <code>CMakeCache.txt</code>：上面那条"cache 里
+照旧 ON"的降级形状只有读生成头才拦得住。两条 Linux 腿还各多两条负向判据
+（<code>ldd</code> 的名单里加 <code>odbc</code>、<code>nm -D -u</code> 的计数加 <code>SQL[A-Z]</code>），两条 mingw 腿的导入表
+白名单<strong>一个字都没动</strong> —— 里面没有 <code>odbc32.dll</code>，这正是想要的：真链进去了它就会红。</p>
+<p>SQLite 那一半必须从源码编，不是漏配，
+是两条实测理由把另两条路都堵死了：</p>
+<table>
+<thead>
+<tr>
+<th>想链系统的那份</th>
+<th>实测结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>libsqlite3.so</code></td>
+<td>产物多一条 <code>DT_NEEDED</code>。发布腿有一条 <code>ldd</code> 断言在拦这个形状（原本的名单里还没有 <code>sqlite3</code> —— 已经补上，否则它会一条条放行）</td>
+</tr>
+<tr>
+<td><code>libsqlite3.a</code></td>
+<td>Ubuntu 24.04 上那份<strong>不是 PIC</strong>：<code>gcc -shared -fPIC … /usr/lib/x86_64-linux-gnu/libsqlite3.a</code> 当场报 <code>relocation R_X86_64_PC32 against symbol 'sqlite3CtypeMap' can not be used when making a shared object; recompile with -fPIC</code></td>
+</tr>
+</tbody>
+</table>
+<p>MySQL / PostgreSQL 在 1.6.x 的包里是<strong>显式关</strong>的，不是"找不到"：runner 上装着
+<code>libpq-dev</code> 时 <code>find_package</code> 会<strong>静默</strong>成功，发布包就悄悄多一条 <code>libpq.so.5</code> 的
+<code>DT_NEEDED</code>。1.7.0 起放着 D 那条路不用了 —— 后端编进去、库运行时取 —— 因为
+<code>DT_NEEDED</code> 是加载期解析的：链上就等于"没装客户端库的机器连<strong>加载</strong>这份包都做不到"。</p>
+<p>打开这个开关之后，配置期会做这几件事（都可以在本机复现）：</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>-- db: 下载 SQLite amalgamation 3540000（sqlite.org，钉死哈希）
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>-- db: SQLite 后端开（3.54.0，源码 amalgamation，静态）
+</span></code></pre></div>
+<ol>
+<li>从 <code>https://www.sqlite.org/2026/sqlite-amalgamation-3540000.zip</code> 下那份
+   <strong>amalgamation</strong>（一个 <code>sqlite3.c</code> + 一个 <code>sqlite3.h</code>，没有别的依赖），
+   <code>EXPECTED_HASH SHA3_256=7b670a62fdfbd672b75fef004cb703c8a3e87d3a5cc7d675b4a08337004a2d93</code>
+   ——这个值就是 sqlite.org 下载页上印在那一行旁边的那个，逐字对上。
+   <code>TLS_VERIFY ON</code>。zip 落在 <code>&lt;build&gt;/_deps/uvcpp-sqlite/</code>，下次配置<strong>再核一遍哈希</strong>
+   （那个文件就躺在构建目录里、谁都能改；只核一次等于把"上次下对了"当成"这次也对"）。</li>
+<li>解出 <code>sqlite-amalgamation-3540000/sqlite3.c</code>，编成静态目标 <code>uvcpp_sqlite3</code>，
+   <strong>显式 <code>POSITION_INDEPENDENT_CODE ON</code></strong> —— 不靠全局那个
+   <code>CMAKE_POSITION_INDEPENDENT_CODE</code>：这一份一定会进共享库，而使用者那棵树未必传了
+   全局开关，那时症状是链接期一句 <code>recompile with -fPIC</code>，离原因很远。</li>
+<li>版本号从解出来的 <code>sqlite3.h</code> 里读（<code>SQLITE_VERSION</code>），不在 CMake 里再抄一遍。
+   所以上面那行 STATUS 里的 <code>3.54.0</code> 是<strong>编进去的那个版本</strong>，不是想象的。</li>
+</ol>
+<p><strong>这条路不调用 <code>find_package</code>。</strong> 与 <code>UVCPP_BUILD_LIBUV_FROM_SOURCE</code> 同一条纪律：
+不猜机器上有什么。"优先源码、找不到再看系统"是不够的——runner 上装着
+<code>libsqlite3-dev</code> 时它会静默链上系统那份，而那种产物在开发机上照样跑得动。</p>
+<p>离线机器：把 <code>sqlite-amalgamation-3540000.zip</code> 自己放到
+<code>&lt;build&gt;/_deps/uvcpp-sqlite/</code> 下（哈希要对得上），或者直接
+<code>-DUVCPP_DB_SQLITE_FROM_SOURCE=OFF</code> 回到系统那份（本地开发用完全够）。</p>
+<p><strong>这条路只影响 SQLite 后端怎么来，不动公开面</strong>：<code>uvcpp_db_client</code> 的方法、
+返回码、连接串格式一个字不变。</p>
+<h3 id="_4">客户端库装在非标准位置<a class="headerlink" href="#_4" title="Permanent link">&para;</a></h3>
+<p><strong>默认（直接链）</strong>：不用新开关，走 CMake 的常规搜索路径：</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>cmake<span class="w"> </span>-DUVCPP_ENABLE_DB<span class="o">=</span>ON<span class="w"> </span>-DCMAKE_PREFIX_PATH<span class="o">=</span>/opt/mysql<span class="w"> </span>..
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="c1"># 或者直接点名（find_path/find_library 会尊重预先设好的同名 cache 变量）</span>
+</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>cmake<span class="w"> </span>-DUVCPP_ENABLE_DB<span class="o">=</span>ON<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="w">      </span>-DUVCPP_DB_MYSQL_INCLUDE_DIR<span class="o">=</span>/opt/mysql/include<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="w">      </span>-DUVCPP_DB_MYSQL_LIBRARY<span class="o">=</span>/opt/mysql/lib/libmysqlclient.so<span class="w"> </span>..
+</span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="c1"># PostgreSQL 走 CMake 自带的 FindPostgreSQL</span>
+</span><span id="__span-10-7"><a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a>cmake<span class="w"> </span>-DUVCPP_ENABLE_DB<span class="o">=</span>ON<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-10-8"><a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a><span class="w">      </span>-DPostgreSQL_INCLUDE_DIR<span class="o">=</span>/opt/pgsql/include<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-10-9"><a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a><span class="w">      </span>-DPostgreSQL_LIBRARY<span class="o">=</span>/opt/pgsql/lib/libpq.so<span class="w"> </span>..
+</span><span id="__span-10-10"><a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a><span class="c1"># ODBC 是本模块自己的两个 find_*</span>
+</span><span id="__span-10-11"><a id="__codelineno-10-11" name="__codelineno-10-11" href="#__codelineno-10-11"></a>cmake<span class="w"> </span>-DUVCPP_ENABLE_DB<span class="o">=</span>ON<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-10-12"><a id="__codelineno-10-12" name="__codelineno-10-12" href="#__codelineno-10-12"></a><span class="w">      </span>-DUVCPP_DB_ODBC_INCLUDE_DIR<span class="o">=</span>/opt/unixodbc/include<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-10-13"><a id="__codelineno-10-13" name="__codelineno-10-13" href="#__codelineno-10-13"></a><span class="w">      </span>-DUVCPP_DB_ODBC_LIBRARY<span class="o">=</span>/opt/unixodbc/lib/libodbc.so<span class="w"> </span>..
+</span></code></pre></div>
+<p><strong>开了 <code>UVCPP_DB_RUNTIME_LOAD</code></strong>：位置的找法分成两截 ——</p>
+<ul>
+<li><strong>头</strong>（编译期）仍旧走上面那套，但 PG 那边<strong>不再用 <code>find_package(PostgreSQL)</code></strong>
+  （它一个判据同时含头与库，而"库在不在"这条路上与我们无关；它还会去读
+  <code>PostgreSQL_LIBRARY</code> 那个 cache 变量）。改成一个 <code>find_path</code>，所以给的是
+  <code>-DUVCPP_DB_PGSQL_INCLUDE_DIR=/opt/pgsql/include</code>（MySQL 那个同名变量照旧）。</li>
+<li><strong>库</strong>（运行期）与构建<strong>完全无关</strong>，构建期给什么都没用。装库的人在<strong>跑的时候</strong>
+  用环境变量指路，而且设了就<strong>只试这一个</strong>：</li>
+</ul>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="nv">UVCPP_DB_MYSQL_LIBRARY</span><span class="o">=</span>/opt/mysql/lib/libmysqlclient.so.21<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="nv">UVCPP_DB_PGSQL_LIBRARY</span><span class="o">=</span>/opt/pgsql/lib/libpq.so.5<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="w">  </span>./myapp
+</span></code></pre></div>
+<p>注意这<strong>不是</strong> CMake cache 变量 —— 与构建期那两个同名变量是<strong>同名不同物</strong>，
+  别指望 <code>cmake -DUVCPP_DB_PGSQL_LIBRARY=…</code> 会影响运行时（那时链接行上根本没有它）。</p>
+<h3 id="_5">静态库上的已知缺口<a class="headerlink" href="#_5" title="Permanent link">&para;</a></h3>
+<p>四个后端用到的库（<code>sqlite3</code> / <code>pq</code> / <code>mysqlclient</code> / ODBC 的驱动管理器 <code>odbc</code>）
+挂在 <code>$&lt;BUILD_INTERFACE:&gt;</code> + <code>PRIVATE</code> 下：<strong>共享库</strong>上 <code>DT_NEEDED</code> 会跟着走，
+使用方什么都不用做；<strong>静态库</strong>（<code>uvcpp_a</code> / <code>uvcpp_a_s</code>）上那一条不传给消费者，
+使用方要自己链：</p>
+<div class="language-cmake highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="nb">target_link_libraries</span><span class="p">(</span><span class="s">myapp</span><span class="w"> </span><span class="s">PRIVATE</span><span class="w"> </span><span class="s">uvcpp_a</span><span class="w"> </span><span class="s">sqlite3</span><span class="w"> </span><span class="s">pq</span><span class="w"> </span><span class="s">mysqlclient</span><span class="w"> </span><span class="s">odbc</span><span class="p">)</span>
+</span></code></pre></div>
+<p>这是<strong>故意</strong>的取舍，与 zlib / nghttp2 那几处同形：把绝对路径写进导出集会过得了
+<code>install(EXPORT)</code> 却搬到别的机器才断，比缺一条 <code>target_link_libraries</code> 更难查
+（后者是链接期一句 <code>undefined reference to sqlite3_open_v2</code>，指向明确）。</p>
+<p><strong>开了 <code>UVCPP_DB_RUNTIME_LOAD</code> 时这一节不适用</strong>：MySQL/PG 的客户端库根本不在
+<code>UVCPP_DB_LINK_LIBS</code> 里（那正是那个开关干的事），所以静态库的使用方也<strong>不用</strong>
+再补 <code>pq</code>/<code>mysqlclient</code> —— 只剩 SQLite 那一条要不要补，取决于它是系统那份还是
+<code>UVCPP_DB_SQLITE_FROM_SOURCE</code> 编进来的静态目标。<strong>ODBC 那一条不受这个开关影响</strong>：
+驱动管理器照旧在链接行上，所以静态库的使用方照旧要补（Windows 上是 <code>odbc32</code>）。</p>
+<hr />
+<h2 id="2">2. 连接串<a class="headerlink" href="#2" title="Permanent link">&para;</a></h2>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>sqlite:///abs/path/app.db        sqlite://rel/path.db       sqlite::memory:
+</span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>mysql://user:pass@host:3306/dbname
+</span><span id="__span-13-3"><a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>postgres://user:pass@host:5432/dbname
+</span><span id="__span-13-4"><a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>odbc://user:pass@host:1433/dbname?Driver={ODBC Driver 18 for SQL Server}
+</span><span id="__span-13-5"><a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>odbc:?DSN=MyDsn
+</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>规则</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>scheme 别名</td>
+<td><code>postgres</code> / <code>postgresql</code> / <code>pgsql</code> / <code>pg</code> → <code>postgres</code>；<code>mariadb</code> → <code>mysql</code>。<strong>别名归一化之后</strong>才去做"认不认得"的判断</td>
+</tr>
+<tr>
+<td>缺省端口</td>
+<td>MySQL 3306、PostgreSQL 5432。<strong>ODBC 没有缺省端口</strong>：不写就不是 <code>tcp:host,port</code> 而是 <code>Server=tcp:host</code></td>
+</tr>
+<tr>
+<td>密码</td>
+<td>可省（<code>mysql://root@host/db</code>）。URL 里带特殊字符要自己转义，本模块不做 URL 解码</td>
+</tr>
+<tr>
+<td>SQLite 的路径</td>
+<td><code>sqlite://</code> 后面<strong>原样</strong>当一个路径用（不解析 user/host/port）。父目录不存在时驱动会<strong>建</strong>出来</td>
+</tr>
+<tr>
+<td>ODBC 的 host / 库名</td>
+<td><code>host:port</code> → <code>Server=tcp:host,port</code>，<code>/dbname</code> → <code>Database=</code>，<code>user:pass@</code> → <code>Uid=</code> / <code>Pwd=</code></td>
+</tr>
+<tr>
+<td>ODBC 的 <code>?</code> 之后</td>
+<td><strong>原样</strong>追加到 ODBC 连接串末尾（本模块不解析它，<code>;</code> 分隔），所以那里能写任何驱动认得的键</td>
+</tr>
+<tr>
+<td>没带 scheme</td>
+<td><code>BAD_URL</code>。报错原文里会带上传进来的整串</td>
+</tr>
+</tbody>
+</table>
+<p>ODBC 那两行的<strong>默认值只补缺</strong>：连接串里已经写了 <code>Driver=</code> / <code>DSN=</code> / <code>FILEDSN=</code>
+就<strong>一个都不补</strong>（<code>?DSN=MyDsn</code> 那行就是完全不碰主机与库名的用法）；没写时补的是
+<code>Driver={ODBC Driver 18 for SQL Server}</code> 加一条 <code>Encrypt=no</code>（18 版默认强制加密，
+而内网库多半没配证书 —— 不显式关掉的话，使用者会先撞上一个"证书不受信任"的握手
+错误，然后去怀疑连接串写错了）。同样，没给账号时补 <code>Trusted_Connection=yes</code>
+（Windows 集成认证：同域部署下更该用的方式，而且没有口令进连接串，也就不会进日志），
+<code>?Uid=</code> / <code>?User=</code> 里写了一个就不补。</p>
+<p><code>Server=tcp:host,port</code> 这个<strong>带逗号的写法是 SQL Server 的</strong>。别的驱动的连接串文法
+各认各的，认不出 <code>,port</code> 的那个会忽略它或报错 —— 这是"通用驱动"在连接串这一层的
+固有代价，写在这里而不是藏起来：换数据源时 <code>?</code> 之后通常也要跟着换。</p>
+<h3 id="bad_url-no_driver"><code>BAD_URL</code> 与 <code>NO_DRIVER</code> 是两件事<a class="headerlink" href="#bad_url-no_driver" title="Permanent link">&para;</a></h3>
+<p>这是本模块唯一一处"两个返回码看着像、含义差很远"的分界，值得单说：</p>
+<ul>
+<li><code>BAD_URL</code> —— 这个 <strong>scheme 根本不存在</strong>（<code>oracle://…</code>、少写 scheme）。是调用方写错了。</li>
+<li><code>NO_DRIVER</code> —— 这个后端<strong>存在、但这份包没编进来</strong>（<code>mysql://…</code> 而包里只有
+  SQLite）。换一份包就好，SQL 一个字不用改。</li>
+</ul>
+<p>判据是「这个 scheme 是不是本模块支持过的后端」（<code>uvcpp_db_driver_known()</code>），
+<strong>不是</strong>「这份构建里有没有」。用后者的话两种情况都是假，分不开 —— 而"打不开连接"
+这个笼统说法，恰恰是最没用的一句错误信息。用例里两条都有断言。</p>
+<p>ODBC 上还有<strong>第三种</strong>"打不开"，它在返回码上不算前两种：后端编进来了、驱动管理器
+也在，缺的是<strong>那个数据源的驱动</strong>（或者驱动名写错了）。这一种要到 <code>open()</code> 才知道，
+返回的是驱动管理器给的原话，<code>last_error()</code> 里就是它 —— 别去 <code>NO_DRIVER</code> 那边找
+（那条只会在"这份包没编 ODBC 后端"时出现）。</p>
+<hr />
+<h2 id="3">3. 公开面<a class="headerlink" href="#3" title="Permanent link">&para;</a></h2>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdio&gt;</span>
+</span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>
+</span><span id="__span-14-3"><a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;db/uvcpp_db.h&gt;</span>
+</span><span id="__span-14-4"><a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>
+</span><span id="__span-14-5"><a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-14-6"><a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_client</span><span class="w"> </span><span class="n">db</span><span class="p">;</span>
+</span><span id="__span-14-7"><a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_status</span><span class="w"> </span><span class="n">st</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">db</span><span class="p">.</span><span class="n">open</span><span class="p">(</span><span class="s">"sqlite:///tmp/app.db"</span><span class="p">);</span>
+</span><span id="__span-14-8"><a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_ok</span><span class="p">(</span><span class="n">st</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-14-9"><a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">db</span><span class="p">.</span><span class="n">last_error</span><span class="p">().</span><span class="n">c_str</span><span class="p">());</span>
+</span><span id="__span-14-10"><a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+</span><span id="__span-14-11"><a id="__codelineno-14-11" name="__codelineno-14-11" href="#__codelineno-14-11"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-14-12"><a id="__codelineno-14-12" name="__codelineno-14-12" href="#__codelineno-14-12"></a>
+</span><span id="__span-14-13"><a id="__codelineno-14-13" name="__codelineno-14-13" href="#__codelineno-14-13"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_table</span><span class="w"> </span><span class="n">t</span><span class="p">;</span>
+</span><span id="__span-14-14"><a id="__codelineno-14-14" name="__codelineno-14-14" href="#__codelineno-14-14"></a><span class="w">  </span><span class="n">db</span><span class="p">.</span><span class="n">query</span><span class="p">(</span><span class="s">"SELECT id, name FROM users WHERE age &gt; ?"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="mi">18</span><span class="p">},</span><span class="w"> </span><span class="o">&amp;</span><span class="n">t</span><span class="p">);</span>
+</span><span id="__span-14-15"><a id="__codelineno-14-15" name="__codelineno-14-15" href="#__codelineno-14-15"></a><span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_row</span><span class="o">&amp;</span><span class="w"> </span><span class="n">row</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">t</span><span class="p">.</span><span class="n">rows</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-14-16"><a id="__codelineno-14-16" name="__codelineno-14-16" href="#__codelineno-14-16"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">row</span><span class="p">[</span><span class="s">"name"</span><span class="p">].</span><span class="n">to_text</span><span class="p">().</span><span class="n">c_str</span><span class="p">());</span>
+</span><span id="__span-14-17"><a id="__codelineno-14-17" name="__codelineno-14-17" href="#__codelineno-14-17"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-14-18"><a id="__codelineno-14-18" name="__codelineno-14-18" href="#__codelineno-14-18"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span id="__span-14-19"><a id="__codelineno-14-19" name="__codelineno-14-19" href="#__codelineno-14-19"></a><span class="p">}</span>
+</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>组</th>
+<th>成员</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>连接</td>
+<td><code>open</code> / <code>close</code> / <code>is_open</code> / <code>reconnect</code> / <code>ping</code> / <code>url</code> / <code>driver_name</code> / <code>last_error</code></td>
+</tr>
+<tr>
+<td>读</td>
+<td><code>query(sql, &amp;t)</code>、<code>query(sql, params, &amp;t)</code></td>
+</tr>
+<tr>
+<td>写</td>
+<td><code>execute(sql, [affected])</code>、<code>execute(sql, params, [affected])</code>、<code>insert(sql, params, &amp;new_id)</code></td>
+</tr>
+<tr>
+<td>自增</td>
+<td><code>last_insert_id()</code> / <code>last_insert_id(&amp;v)</code></td>
+</tr>
+<tr>
+<td>事务</td>
+<td><code>begin</code> / <code>commit</code> / <code>rollback</code></td>
+</tr>
+<tr>
+<td>元信息</td>
+<td><code>table_names(&amp;v)</code> / <code>table_schema(table, &amp;t)</code></td>
+</tr>
+<tr>
+<td>转义</td>
+<td><code>escape(text)</code> / <code>escape_identifier(ident)</code></td>
+</tr>
+<tr>
+<td>配置</td>
+<td><code>set_timeout_ms</code> / <code>timeout_ms</code> / <code>set_log</code></td>
+</tr>
+<tr>
+<td>自由函数</td>
+<td><code>uvcpp_db_open(url, &amp;status, &amp;error)</code>、<code>uvcpp_db_drivers()</code></td>
+</tr>
+</tbody>
+</table>
+<p>四条容易踩的：</p>
+<ul>
+<li><strong><code>last_error()</code> 不会因为一次成功就清空</strong> —— 失败现场比成功更值得留着。
+  所以判"这次行不行"看返回码，别去看 <code>last_error()</code> 空不空。</li>
+<li><strong><code>uvcpp_db_open()</code> 的 <code>error</code> 出口是必需的</strong>，不是可选装饰：失败时那个
+  client 当场就被销毁了，<code>last_error()</code> 跟着没 —— 只给返回码的话，"认证失败"
+  与"库不存在"在调用方眼里是同一个 <code>OPEN_FAILED</code>。</li>
+<li><strong><code>row["name"]</code> 保证不崩</strong>：找不到列时给一个静态的 NULL 值。
+  行/列越界同样返回 NULL 值，不抛也不越界读。</li>
+<li><strong><code>set_log()</code> 的钩子是在「锁里面」被调的，别在里面阻塞。</strong> 它在<strong>发起这次
+  查询的那条线程</strong>上被调（异步门面下就是池线程；真异步那条路上就是循环线程），
+  而调用时 client 的互斥量还在
+  手上 —— 日志是 <code>query()</code> 体内记的，锁罩着整个函数体。在钩子里等一件事 = 替整个
+  client 攥着锁：同一个 client 上别的线程的查询会<strong>全部</strong>停住。异步门面下这足以
+  凑出死锁（同一个 client 上投两条活，其中一条的钩子里等另一条 —— 另一条正卡在
+  锁上等它）。要记日志就往缓冲区里塞，别在钩子里做慢事。</li>
+</ul>
+<h3 id="_6">同步底座 + 异步门面<a class="headerlink" href="#_6" title="Permanent link">&para;</a></h3>
+<p>三个客户端库的<strong>公开面</strong>都是阻塞 API。把它们塞进事件循环有两条路：丢线程池
+（<code>uv_queue_work</code>）或者自己实现协议。<code>uvcpp_db_client</code> 是<strong>第一条路的底座</strong>，而
+<code>uvcpp_db_async</code>（<code>#include &lt;db/uvcpp_db_async.h&gt;</code>）就是建在它上面、替你把那段
+样板写掉的那一层。</p>
+<p><strong>第二条路 1.7.2 起也有了，但只在 PostgreSQL 这条腿上</strong>：<code>uvcpp_db_client</code> 的
+<code>query_async()</code> 用 libpq 自己的非阻塞协议（<code>PQsendQueryParams</code> + <code>PQflush</code>，然后
+<code>uv_poll</code> 盯 <code>PQsocket()</code>，<code>PQconsumeInput</code> / <code>PQisBusy</code> / <code>PQgetResult</code> 收结果）——
+<strong>不占线程</strong>，I/O 由调用方那条循环驱动。它不是另一套公开类型，而是连接池异步接口
+下面的一条实现（见 <a href="#31-连接池">§3.1</a>的两个跑法）；<code>uvcpp_db_client::query()</code> 那套
+阻塞方法照旧，事务、ODBC、MySQL、SQLite 全走它。</p>
+<p><code>uvcpp_db_client</code> 内部有一把递归锁：同一个 client 可以被多个线程调，但<strong>同一时刻
+只有一个在真的用连接</strong>。要并发就开多个 client（或者 <a href="#31-连接池">§3.1 的连接池</a>）。</p>
+<h4 id="_7">为什么它是"底座"而不是"就该同步"<a class="headerlink" href="#_7" title="Permanent link">&para;</a></h4>
+<p>同步底座本身不是缺陷，缺陷是<strong>在事件循环线程上直接调它</strong>。量具
+（<code>bench/bench_db.cpp</code> 第 9 节）把代价量出来了 —— 一条 1 ms 的定时器挂在循环上，
+同期跑 10 条 50 ms 的慢查询，记相邻两次到点的最大间隔：</p>
+<table>
+<thead>
+<tr>
+<th>这批查询怎么跑</th>
+<th>循环被卡多久（max gap）</th>
+<th>同批工作总耗时</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>直接在循环线程上同步跑</td>
+<td><strong>504 ms</strong>（MySQL）</td>
+<td>504 ms</td>
+</tr>
+<tr>
+<td>手写 <code>uvcpp_work</code> 派到线程池</td>
+<td><strong>2.1 ms</strong></td>
+<td>506 ms</td>
+</tr>
+<tr>
+<td><code>uvcpp_db_async</code> 派到线程池</td>
+<td><strong>2.0 ms</strong></td>
+<td>505 ms</td>
+</tr>
+</tbody>
+</table>
+<p>三行里最要紧的是<strong>后两行的总耗时和第一行一样</strong>：异步买的是"循环不被卡住"，
+<strong>不是</strong>"查询变快"。同一个 client、同一条连接、同一把锁，总时间当然一样。</p>
+<h4 id="uvcpp_db_async"><code>uvcpp_db_async</code>：两种形状<a class="headerlink" href="#uvcpp_db_async" title="Permanent link">&para;</a></h4>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdio&gt;</span>
+</span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>
+</span><span id="__span-15-3"><a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;db/uvcpp_db.h&gt;</span>
+</span><span id="__span-15-4"><a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;db/uvcpp_db_async.h&gt;</span>
+</span><span id="__span-15-5"><a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;handle/uvcpp_loop.h&gt;</span>
+</span><span id="__span-15-6"><a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a>
+</span><span id="__span-15-7"><a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a><span class="c1">// ① 回调式：cb 在 loop 的线程上被调（loop 由调用方自己 run）</span>
+</span><span id="__span-15-8"><a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a><span class="kt">void</span><span class="w"> </span><span class="nf">submit_on_loop</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_client</span><span class="o">*</span><span class="w"> </span><span class="n">db</span><span class="p">,</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_loop</span><span class="o">*</span><span class="w"> </span><span class="n">loop</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-15-9"><a id="__codelineno-15-9" name="__codelineno-15-9" href="#__codelineno-15-9"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_async</span><span class="w"> </span><span class="n">a</span><span class="p">(</span><span class="n">db</span><span class="p">);</span><span class="w">        </span><span class="c1">// 绑连接，不持有</span>
+</span><span id="__span-15-10"><a id="__codelineno-15-10" name="__codelineno-15-10" href="#__codelineno-15-10"></a><span class="w">  </span><span class="n">a</span><span class="p">.</span><span class="n">query</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span><span class="w"> </span><span class="s">"SELECT id, name FROM users WHERE city = ?"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="s">"杭州"</span><span class="p">},</span>
+</span><span id="__span-15-11"><a id="__codelineno-15-11" name="__codelineno-15-11" href="#__codelineno-15-11"></a><span class="w">          </span><span class="p">[](</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_status</span><span class="w"> </span><span class="n">st</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_table</span><span class="o">&amp;</span><span class="w"> </span><span class="n">t</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-15-12"><a id="__codelineno-15-12" name="__codelineno-15-12" href="#__codelineno-15-12"></a><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_ok</span><span class="p">(</span><span class="n">st</span><span class="p">))</span><span class="w"> </span><span class="k">return</span><span class="p">;</span><span class="w">   </span><span class="c1">// 失败时 t 是空表</span>
+</span><span id="__span-15-13"><a id="__codelineno-15-13" name="__codelineno-15-13" href="#__codelineno-15-13"></a><span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_row</span><span class="o">&amp;</span><span class="w"> </span><span class="n">row</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">t</span><span class="p">.</span><span class="n">rows</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-15-14"><a id="__codelineno-15-14" name="__codelineno-15-14" href="#__codelineno-15-14"></a><span class="w">              </span><span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">row</span><span class="p">[</span><span class="s">"name"</span><span class="p">].</span><span class="n">to_text</span><span class="p">().</span><span class="n">c_str</span><span class="p">());</span>
+</span><span id="__span-15-15"><a id="__codelineno-15-15" name="__codelineno-15-15" href="#__codelineno-15-15"></a><span class="w">            </span><span class="p">}</span>
+</span><span id="__span-15-16"><a id="__codelineno-15-16" name="__codelineno-15-16" href="#__codelineno-15-16"></a><span class="w">          </span><span class="p">});</span>
+</span><span id="__span-15-17"><a id="__codelineno-15-17" name="__codelineno-15-17" href="#__codelineno-15-17"></a><span class="w">  </span><span class="n">a</span><span class="p">.</span><span class="n">execute</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span><span class="w"> </span><span class="s">"UPDATE users SET age = ? WHERE id = ?"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="mi">30</span><span class="p">,</span><span class="w"> </span><span class="mi">7</span><span class="p">},</span>
+</span><span id="__span-15-18"><a id="__codelineno-15-18" name="__codelineno-15-18" href="#__codelineno-15-18"></a><span class="w">            </span><span class="p">[](</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_status</span><span class="p">,</span><span class="w"> </span><span class="kt">int64_t</span><span class="p">)</span><span class="w"> </span><span class="p">{});</span>
+</span><span id="__span-15-19"><a id="__codelineno-15-19" name="__codelineno-15-19" href="#__codelineno-15-19"></a><span class="p">}</span>
+</span><span id="__span-15-20"><a id="__codelineno-15-20" name="__codelineno-15-20" href="#__codelineno-15-20"></a>
+</span><span id="__span-15-21"><a id="__codelineno-15-21" name="__codelineno-15-21" href="#__codelineno-15-21"></a><span class="c1">// ② future 糖：给不在循环上的调用方（门面懒起一条私有循环线程）</span>
+</span><span id="__span-15-22"><a id="__codelineno-15-22" name="__codelineno-15-22" href="#__codelineno-15-22"></a><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_result</span><span class="w"> </span><span class="nf">fetch_from_worker</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_client</span><span class="o">*</span><span class="w"> </span><span class="n">db</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-15-23"><a id="__codelineno-15-23" name="__codelineno-15-23" href="#__codelineno-15-23"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_async</span><span class="w"> </span><span class="n">a</span><span class="p">(</span><span class="n">db</span><span class="p">);</span>
+</span><span id="__span-15-24"><a id="__codelineno-15-24" name="__codelineno-15-24" href="#__codelineno-15-24"></a><span class="w">  </span><span class="k">auto</span><span class="w"> </span><span class="n">f</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">query</span><span class="p">(</span><span class="s">"SELECT COUNT(*) FROM users"</span><span class="p">);</span>
+</span><span id="__span-15-25"><a id="__codelineno-15-25" name="__codelineno-15-25" href="#__codelineno-15-25"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">f</span><span class="p">.</span><span class="n">get</span><span class="p">();</span><span class="w">                     </span><span class="c1">// 阻塞**调用方这条线程**</span>
+</span><span id="__span-15-26"><a id="__codelineno-15-26" name="__codelineno-15-26" href="#__codelineno-15-26"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>契约有四条，都是承重的：</p>
+<ul>
+<li><strong>完成回调一定在 <code>loop</code> 的线程上被调，且只调一次。</strong> 这不是本库拼的，是
+  <code>uv_queue_work</code> 的 after-work 由 libuv 从 <code>uv__work_done</code> 里在循环线程上发出的
+  结果 —— 所以这里<strong>没有</strong> <code>uv_async</code> 邮箱。</li>
+<li><strong>投递失败（loop 传空、同一个 work 复用）</strong>：<code>query()</code>/<code>execute()</code> <strong>返回负值</strong>，
+  <strong>回调不会被调</strong>。别等回调，看返回值。</li>
+<li><strong>在回调里 <code>delete</code> 门面是合法的。</strong> 门面析构第一件事就断掉存活凭证，之后跑完的
+  活不再调用户闭包，也不会二次回调。</li>
+<li><strong>future 的 <code>get()</code> 会阻塞调用方自己那条线程</strong> —— 在事件循环线程上用它就是把
+  刚躲开的阻塞又请回来。不在循环上的线程（工作线程、C# 的线程池）才用它。</li>
+</ul>
+<h4 id="uv_fs_-dns">它用的是<strong>全库唯一</strong>那条线程池，和 <code>uv_fs_*</code> / DNS 共用<a class="headerlink" href="#uv_fs_-dns" title="Permanent link">&para;</a></h4>
+<p><code>uv_queue_work</code> 丢进的是 libuv 的默认线程池，<strong>默认只有 4 条线程</strong>
+（<code>UV_THREADPOOL_SIZE</code> 可改，1..1024，<strong>第一次投递时</strong>读进缓存）。同一条池子还被
+<code>uv_fs_*</code>、<code>uv_getaddrinfo</code>、<code>uv_getnameinfo</code>、<code>uv_random</code> 用着 —— 所以
+<strong>一条 30 秒的慢查询会把文件读写和 DNS 一起堵住</strong>。要变就在任何投递之前调
+<code>uvcpp_set_threadpool_size()</code>。这是这套模型的已知代价，不是门面漏做了什么。</p>
+<p>门面<strong>不做背压</strong>（不限制在途条数）。一条连接本来就是串行的，在途多条只会排队等那把
+递归锁，不会更快；真正的并发看下一节的连接池。</p>
+<p><strong>别把异步和同步混着用来"省时间"</strong>：在循环线程上调一次同步 <code>db.query()</code>，会去等
+worker 手里的锁 —— 不会死锁，但会把循环卡住，正好抵消掉异步的全部意义。</p>
+<h3 id="31">3.1 连接池<a class="headerlink" href="#31" title="Permanent link">&para;</a></h3>
+<p><code>uvcpp_db_pool</code>（<code>#include &lt;db/uvcpp_db_pool.h&gt;</code>）是一组 <code>uvcpp_db_client</code>，按需借出、
+用完归还。它买的是<strong>连接复用</strong>（不再每次付 <code>open</code> 的 1.9~2.4 ms）与<strong>多条连接</strong>
+（上一段那把递归锁不再互相等）—— 正好补上异步门面补不了的那一半：异步买的是"循环
+不被卡住"，池子买的是"并发"。<strong>单线程串行跑的场景它一分钱都省不下来</strong>，还会多一层
+借还，那就别用，一个 <code>uvcpp_db_client</code> 加门面就够。</p>
+<p>量具 <code>bench/bench_db.cpp</code> 第 10 节，4 条线程 × 500 次点查：</p>
+<table>
+<thead>
+<tr>
+<th>连接怎么来</th>
+<th>MySQL</th>
+<th>PostgreSQL</th>
+<th>SQLite</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>4 条线程共享 1 个 client</td>
+<td>211.5 ms</td>
+<td>101.3 ms</td>
+<td>16.4 ms</td>
+</tr>
+<tr>
+<td>4 条线程各开 1 个 client</td>
+<td>64.1 ms</td>
+<td>29.6 ms</td>
+<td>7.1 ms</td>
+</tr>
+<tr>
+<td>4 条线程走池子（<code>max=4</code>）</td>
+<td><strong>61.9 ms</strong></td>
+<td><strong>32.8 ms</strong></td>
+<td><strong>6.0 ms</strong></td>
+</tr>
+<tr>
+<td>池子 / 各开一条</td>
+<td>0.97×</td>
+<td>1.11×</td>
+<td>0.85×</td>
+</tr>
+</tbody>
+</table>
+<p>判据就是最后一行的<strong>同量级</strong>（1× 附近）：池子买的正是"各开一条"那份并行度，多出来的
+只有一次借还（一把锁 + 一次出队）。同时打印的 <code>created_total()</code> 是<strong>复用的见证</strong> ——
+它停在 <code>max</code>（4）上而不是 2000，说明连接是借来借去，不是每次新开。</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdio&gt;</span>
+</span><span id="__span-16-2"><a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>
+</span><span id="__span-16-3"><a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;db/uvcpp_db.h&gt;</span>
+</span><span id="__span-16-4"><a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;db/uvcpp_db_pool.h&gt;</span>
+</span><span id="__span-16-5"><a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a>
+</span><span id="__span-16-6"><a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a><span class="c1">// 建池：min 条**当场**开好 —— 连不上在这里就报出来，不留到第一次查询</span>
+</span><span id="__span-16-7"><a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a><span class="kt">int</span><span class="w"> </span><span class="nf">open_pool</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_pool</span><span class="o">*</span><span class="w"> </span><span class="n">pool</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-16-8"><a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_ok</span><span class="p">(</span><span class="n">pool</span><span class="o">-&gt;</span><span class="n">init</span><span class="p">(</span><span class="s">"sqlite:///tmp/app.db"</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="p">)))</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-16-9"><a id="__codelineno-16-9" name="__codelineno-16-9" href="#__codelineno-16-9"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">pool</span><span class="o">-&gt;</span><span class="n">last_error</span><span class="p">().</span><span class="n">c_str</span><span class="p">());</span>
+</span><span id="__span-16-10"><a id="__codelineno-16-10" name="__codelineno-16-10" href="#__codelineno-16-10"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+</span><span id="__span-16-11"><a id="__codelineno-16-11" name="__codelineno-16-11" href="#__codelineno-16-11"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-16-12"><a id="__codelineno-16-12" name="__codelineno-16-12" href="#__codelineno-16-12"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span id="__span-16-13"><a id="__codelineno-16-13" name="__codelineno-16-13" href="#__codelineno-16-13"></a><span class="p">}</span>
+</span><span id="__span-16-14"><a id="__codelineno-16-14" name="__codelineno-16-14" href="#__codelineno-16-14"></a>
+</span><span id="__span-16-15"><a id="__codelineno-16-15" name="__codelineno-16-15" href="#__codelineno-16-15"></a><span class="c1">// ① 代借代还：单条语句用这个 —— 一次调用借一条、用完立刻还</span>
+</span><span id="__span-16-16"><a id="__codelineno-16-16" name="__codelineno-16-16" href="#__codelineno-16-16"></a><span class="kt">void</span><span class="w"> </span><span class="nf">count_users</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_pool</span><span class="o">*</span><span class="w"> </span><span class="n">pool</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-16-17"><a id="__codelineno-16-17" name="__codelineno-16-17" href="#__codelineno-16-17"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_table</span><span class="w"> </span><span class="n">t</span><span class="p">;</span>
+</span><span id="__span-16-18"><a id="__codelineno-16-18" name="__codelineno-16-18" href="#__codelineno-16-18"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_ok</span><span class="p">(</span><span class="n">pool</span><span class="o">-&gt;</span><span class="n">query</span><span class="p">(</span><span class="s">"SELECT COUNT(*) AS n FROM users"</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">t</span><span class="p">)))</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-16-19"><a id="__codelineno-16-19" name="__codelineno-16-19" href="#__codelineno-16-19"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">pool</span><span class="o">-&gt;</span><span class="n">last_error</span><span class="p">().</span><span class="n">c_str</span><span class="p">());</span>
+</span><span id="__span-16-20"><a id="__codelineno-16-20" name="__codelineno-16-20" href="#__codelineno-16-20"></a><span class="w">    </span><span class="k">return</span><span class="p">;</span>
+</span><span id="__span-16-21"><a id="__codelineno-16-21" name="__codelineno-16-21" href="#__codelineno-16-21"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-16-22"><a id="__codelineno-16-22" name="__codelineno-16-22" href="#__codelineno-16-22"></a><span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_row</span><span class="o">&amp;</span><span class="w"> </span><span class="n">row</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">t</span><span class="p">.</span><span class="n">rows</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-16-23"><a id="__codelineno-16-23" name="__codelineno-16-23" href="#__codelineno-16-23"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">row</span><span class="p">[</span><span class="s">"n"</span><span class="p">].</span><span class="n">to_text</span><span class="p">().</span><span class="n">c_str</span><span class="p">());</span>
+</span><span id="__span-16-24"><a id="__codelineno-16-24" name="__codelineno-16-24" href="#__codelineno-16-24"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-16-25"><a id="__codelineno-16-25" name="__codelineno-16-25" href="#__codelineno-16-25"></a><span class="p">}</span>
+</span><span id="__span-16-26"><a id="__codelineno-16-26" name="__codelineno-16-26" href="#__codelineno-16-26"></a>
+</span><span id="__span-16-27"><a id="__codelineno-16-27" name="__codelineno-16-27" href="#__codelineno-16-27"></a><span class="c1">// ② 借还：借到还之间这条连接**归你独占** —— 事务只能这么写</span>
+</span><span id="__span-16-28"><a id="__codelineno-16-28" name="__codelineno-16-28" href="#__codelineno-16-28"></a><span class="kt">void</span><span class="w"> </span><span class="nf">transfer</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_pool</span><span class="o">*</span><span class="w"> </span><span class="n">pool</span><span class="p">,</span><span class="w"> </span><span class="kt">int64_t</span><span class="w"> </span><span class="n">from</span><span class="p">,</span><span class="w"> </span><span class="kt">int64_t</span><span class="w"> </span><span class="n">to</span><span class="p">,</span><span class="w"> </span><span class="kt">int64_t</span><span class="w"> </span><span class="n">amount</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-16-29"><a id="__codelineno-16-29" name="__codelineno-16-29" href="#__codelineno-16-29"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_client</span><span class="o">*</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">pool</span><span class="o">-&gt;</span><span class="n">acquire</span><span class="p">();</span><span class="w">  </span><span class="c1">// 会阻塞（默认 5 s）</span>
+</span><span id="__span-16-30"><a id="__codelineno-16-30" name="__codelineno-16-30" href="#__codelineno-16-30"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">c</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span><span class="w">                     </span><span class="c1">// 借不到：原因在 pool-&gt;last_error() 里</span>
+</span><span id="__span-16-31"><a id="__codelineno-16-31" name="__codelineno-16-31" href="#__codelineno-16-31"></a><span class="w">  </span><span class="n">c</span><span class="o">-&gt;</span><span class="n">begin</span><span class="p">();</span>
+</span><span id="__span-16-32"><a id="__codelineno-16-32" name="__codelineno-16-32" href="#__codelineno-16-32"></a><span class="w">  </span><span class="n">c</span><span class="o">-&gt;</span><span class="n">execute</span><span class="p">(</span><span class="s">"UPDATE accounts SET balance = balance - ? WHERE id = ?"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="n">amount</span><span class="p">,</span><span class="w"> </span><span class="n">from</span><span class="p">});</span>
+</span><span id="__span-16-33"><a id="__codelineno-16-33" name="__codelineno-16-33" href="#__codelineno-16-33"></a><span class="w">  </span><span class="n">c</span><span class="o">-&gt;</span><span class="n">execute</span><span class="p">(</span><span class="s">"UPDATE accounts SET balance = balance + ? WHERE id = ?"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="n">amount</span><span class="p">,</span><span class="w"> </span><span class="n">to</span><span class="p">});</span>
+</span><span id="__span-16-34"><a id="__codelineno-16-34" name="__codelineno-16-34" href="#__codelineno-16-34"></a><span class="w">  </span><span class="n">c</span><span class="o">-&gt;</span><span class="n">commit</span><span class="p">();</span>
+</span><span id="__span-16-35"><a id="__codelineno-16-35" name="__codelineno-16-35" href="#__codelineno-16-35"></a><span class="w">  </span><span class="n">pool</span><span class="o">-&gt;</span><span class="n">release</span><span class="p">(</span><span class="n">c</span><span class="p">);</span><span class="w">                             </span><span class="c1">// 一定要还</span>
+</span><span id="__span-16-36"><a id="__codelineno-16-36" name="__codelineno-16-36" href="#__codelineno-16-36"></a><span class="p">}</span>
+</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>组</th>
+<th>成员</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>起停</td>
+<td><code>init(url, min=1, max=8)</code> / <code>close()</code></td>
+</tr>
+<tr>
+<td>借还</td>
+<td><code>acquire()</code> / <code>acquire(timeout_ms)</code> / <code>release(c)</code> / <code>discard(c)</code></td>
+</tr>
+<tr>
+<td>代借代还</td>
+<td><code>query(...)</code> / <code>execute(...)</code> / <code>insert(...)</code> / <code>ping()</code></td>
+</tr>
+<tr>
+<td>异步</td>
+<td><code>query(loop, ...)</code> / <code>execute(loop, ...)</code> / <code>insert(loop, ...)</code>（回调形状与门面<strong>完全一致</strong>）/ <code>transaction(loop, body, cb, opts)</code>（见 §7.1）</td>
+</tr>
+<tr>
+<td>调参</td>
+<td><code>set_acquire_timeout_ms</code>(5000) / <code>set_idle_timeout_ms</code>(60000) / <code>set_check_on_acquire</code>(false) / <code>set_timeout_ms</code></td>
+</tr>
+<tr>
+<td>观测</td>
+<td><code>size</code> / <code>in_use</code> / <code>idle</code> / <code>max_size</code> / <code>min_size</code> / <code>created_total</code> / <code>reused_total</code> / <code>last_error</code> / <code>close_idle</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>异步池查询每次调用自己借还一条连接</strong>，所以单条语句走它最省事；而事务要独占一条
+连接直到 <code>commit</code>，那套借还形状在上面不成立 —— 事务走 <code>transaction()</code>
+（<a href="#71-异步事务pooltransaction">§7.1</a>），或者在不在循环上的线程里用
+<code>acquire()</code>/<code>release()</code> 那条同步路。</p>
+<h4 id="_8">异步池查询的两个跑法<a class="headerlink" href="#_8" title="Permanent link">&para;</a></h4>
+<p>回调和线程<strong>完全一样</strong>（<code>query(loop, ...)</code> 的 <code>cb</code> 在 <code>loop</code> 的线程上被调一次），
+区别只在等待发生在哪儿：</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>真异步（默认）</th>
+<th>线程池</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>谁来等</td>
+<td>连接自己的套接字挂在你的循环上（<code>uv_poll</code>），<strong>不占线程</strong></td>
+<td><code>uv_queue_work</code>，每条在途查询占一条 libuv 池线程</td>
+</tr>
+<tr>
+<td>谁能用</td>
+<td>后端得自带异步协议 —— 现在只有 PostgreSQL</td>
+<td>所有后端</td>
+</tr>
+<tr>
+<td>线程池要开多大</td>
+<td>不用开</td>
+<td>至少等于在途条数（<code>UV_THREADPOOL_SIZE</code>）</td>
+</tr>
+<tr>
+<td>每请求 CPU</td>
+<td>低（<code>docs/benchmark.md</code> §4.24：中位 −35%）</td>
+<td>高（每请求两次跨线程交接）</td>
+</tr>
+<tr>
+<td>连接增长（<code>open</code>）在哪跑</td>
+<td><strong>循环线程上</strong>，会卡住循环约 2 ms</td>
+<td>池线程上，不卡循环</td>
+</tr>
+<tr>
+<td><code>insert</code></td>
+<td>仍走线程池</td>
+<td>同左</td>
+</tr>
+</tbody>
+</table>
+<p><code>set_native_async(false)</code> 把池子按回线程池那条路（后端不支持时这个开关没有意义）。
+<code>insert</code> 不在这条路上：它要"执行 + 取 <code>lastval()</code>"两次往返，而这条路一次只交一张
+结果表。</p>
+<p><strong>收尾有一个硬约束</strong>：真异步这条路的查询 I/O 由那条循环驱动，所以<strong>别带着在飞的
+查询 <code>loop.stop()</code></strong>（或在回调都还没到时就析构循环）。那几条查询永远不会落地，
+池子析构会一直等 <code>work_in_flight</code> 归零 —— 症状是进程退不出去。线程池那条路没有
+这个问题。连线都对上了再停循环，判据是"投出去的每条回调都已经到过"。</p>
+<p><strong>谁让循环活着</strong>：真异步那一路在循环上留一个 <code>uv_async</code> 唤醒句柄，它是
+<strong>unreferenced</strong> 的（libuv 自己的线程池唤醒句柄也这么处理）—— 排队中的那一段
+不保活，与 <code>uv_queue_work</code> 同一个口径；查询一旦发出去，它自带的 <code>uv_poll_t</code> 才
+保活，直到落地。所以 <code>loop.run(UV_RUN_DEFAULT)</code> 仍然能正常返回。</p>
+<p>四条承重语义：</p>
+<ul>
+<li><strong><code>min</code> 条立刻开</strong>，失败当场报 <code>OPEN_FAILED</code>（<code>open</code> 一次 1.9~2.4 ms，留到第一次
+  查询再开是把延迟藏起来，不是消掉）。<code>min</code> 默认 1。</li>
+<li><strong>增长发生在 <code>acquire()</code> 的调用线程上</strong>（<code>total &lt; max</code> 就新开一条）。同步路径下
+  就是调用方自己；异步线程池路径下是池线程 —— 不卡循环；<strong>异步真异步路径下是循环
+  线程</strong>（<code>open</code> 约 2 ms，会卡住那一条循环，只发生在增长那一刻，稳态不付）。</li>
+<li><strong>坏连接不回池子</strong>：借出去的那条一旦返回 <code>NOT_CONNECTED</code>，池子把它 <code>discard</code> 掉
+  （代借代还那组自己就是这么做的）。<strong>不自动重试</strong> —— 写操作重试就是重复写，与
+  <a href="#7-事务以及事务里不重试">§7</a>同一条原则。默认也不在借出时 <code>ping</code>（<code>ping</code> 一次约
+  20 µs，每次借出都付会吃掉池子省下的一部分），要开用 <code>set_check_on_acquire(true)</code>。</li>
+<li><strong>池子不回收自己</strong>：不起后台线程、不挂定时器。缩容只在 <code>acquire()</code> / <code>release()</code>
+  顺手做（按 <code>idle_timeout_ms</code>），或者你显式 <code>close_idle()</code>；两者都<strong>不会缩到 <code>min</code>
+  以下</strong>。一个池子挂着 <code>min</code> 条空闲连接是设计，不是漏回收。</li>
+</ul>
+<p>三条禁令，都是这套接口形状的直接后果（详见 <code>src/db/uvcpp_db_pool.h</code> 的类注释）：</p>
+<ol>
+<li><strong><code>acquire()</code> 是阻塞的，绝不能在事件循环线程上调。</strong> 要在循环上取连接就用异步
+   接口（借还在池子自己的路径里做，不占调用方线程；真异步那条路上它就在循环线程上
+   完成，只是不阻塞）。</li>
+<li><strong>代借代还的同步方法（<code>pool.query</code> 等）同样是阻塞的</strong>，它们是给工作线程用的。</li>
+<li><strong>别在借出期间去投异步池查询。</strong> 异步池查询自己要借一条连接：<code>max=1</code> 时那唯一一条
+   在你手里，那条活就排在队列里发不出去（真异步那条路上它不占线程，只是排着），
+   而你手上那次 <code>acquire()</code> 会一直等到借出超时。它<strong>会</strong>醒（超时是硬的，默认 5 s），
+   但你会拿到 <code>NO_CONNECTION</code> 而不是结果。这条同时也是"libuv 默认池只有 4 条线程、
+   <code>uv_fs_*</code> / DNS 共用"那条代价的另一面：4 条池线程都去等连接，文件 IO 就一起饿着。
+   用例 <code>tests/functional/db_sqlite_pool_func.cpp</code> 钉的就是这个 —— 借走唯一一条、投
+   异步池查询、断言它在超时后拿到 <code>NO_CONNECTION</code> 而<strong>不是挂住</strong>。</li>
+</ol>
+<h3 id="32-query_raw">3.2 原始结果模式（<code>query_raw</code>）<a class="headerlink" href="#32-query_raw" title="Permanent link">&para;</a></h3>
+<p><code>uvcpp_db_table</code> 是业务默认：列名、<code>uvcpp_db_value</code>、<code>to_text()</code>，方便但每格至少
+一次 <code>std::string</code> 构造。固定 schema 的高频查询可以显式走原始结果：</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="c1">// doc-snippet: fragment — 查询形状摘录；`db` 与 `consume` 来自宿主程序</span>
+</span><span id="__span-17-2"><a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;db/uvcpp_db.h&gt;</span>
+</span><span id="__span-17-3"><a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;db/uvcpp_db_raw.h&gt;</span>
+</span><span id="__span-17-4"><a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a>
+</span><span id="__span-17-5"><a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_raw_result</span><span class="w"> </span><span class="n">raw</span><span class="p">;</span>
+</span><span id="__span-17-6"><a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">err</span><span class="p">;</span>
+</span><span id="__span-17-7"><a id="__codelineno-17-7" name="__codelineno-17-7" href="#__codelineno-17-7"></a><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_status</span><span class="w"> </span><span class="n">st</span><span class="w"> </span><span class="o">=</span>
+</span><span id="__span-17-8"><a id="__codelineno-17-8" name="__codelineno-17-8" href="#__codelineno-17-8"></a><span class="w">    </span><span class="n">db</span><span class="p">.</span><span class="n">query_raw</span><span class="p">(</span><span class="s">"SELECT id, name, payload FROM events WHERE id &gt; ?"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="mi">100</span><span class="p">},</span>
+</span><span id="__span-17-9"><a id="__codelineno-17-9" name="__codelineno-17-9" href="#__codelineno-17-9"></a><span class="w">                 </span><span class="o">&amp;</span><span class="n">raw</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">err</span><span class="p">);</span>
+</span><span id="__span-17-10"><a id="__codelineno-17-10" name="__codelineno-17-10" href="#__codelineno-17-10"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_ok</span><span class="p">(</span><span class="n">st</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-17-11"><a id="__codelineno-17-11" name="__codelineno-17-11" href="#__codelineno-17-11"></a><span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">raw</span><span class="p">.</span><span class="n">row_count</span><span class="p">();</span><span class="w"> </span><span class="o">++</span><span class="n">r</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-17-12"><a id="__codelineno-17-12" name="__codelineno-17-12" href="#__codelineno-17-12"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_raw_value</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">raw</span><span class="p">.</span><span class="n">value</span><span class="p">(</span><span class="n">r</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+</span><span id="__span-17-13"><a id="__codelineno-17-13" name="__codelineno-17-13" href="#__codelineno-17-13"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_raw_value</span><span class="w"> </span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">raw</span><span class="p">.</span><span class="n">value</span><span class="p">(</span><span class="n">r</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+</span><span id="__span-17-14"><a id="__codelineno-17-14" name="__codelineno-17-14" href="#__codelineno-17-14"></a><span class="w">    </span><span class="c1">// id.bytes / name.bytes 是视图；长度看 size，不要用 strlen。</span>
+</span><span id="__span-17-15"><a id="__codelineno-17-15" name="__codelineno-17-15" href="#__codelineno-17-15"></a><span class="w">    </span><span class="n">consume</span><span class="p">(</span><span class="n">id</span><span class="p">.</span><span class="n">bytes</span><span class="p">.</span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="n">id</span><span class="p">.</span><span class="n">bytes</span><span class="p">.</span><span class="n">size</span><span class="p">);</span>
+</span><span id="__span-17-16"><a id="__codelineno-17-16" name="__codelineno-17-16" href="#__codelineno-17-16"></a><span class="w">    </span><span class="n">consume</span><span class="p">(</span><span class="n">name</span><span class="p">.</span><span class="n">bytes</span><span class="p">.</span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">.</span><span class="n">bytes</span><span class="p">.</span><span class="n">size</span><span class="p">);</span>
+</span><span id="__span-17-17"><a id="__codelineno-17-17" name="__codelineno-17-17" href="#__codelineno-17-17"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-17-18"><a id="__codelineno-17-18" name="__codelineno-17-18" href="#__codelineno-17-18"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>同一组方法也在 <code>uvcpp_db_pool</code>、<code>uvcpp_db_async</code> 上；PostgreSQL 还有原生异步
+<code>uvcpp_db_client::query_raw_async</code>。返回值/回调契约和 <code>query()</code> / <code>query_async()</code>
+相同：投递失败返回负值且不回调，成功恰好回调一次、在循环线程上。</p>
+<p><strong>所有权</strong>：<code>uvcpp_db_raw_result</code> 自己持有结果（PG 持有 <code>PGresult</code>，MySQL/SQLite
+持有一次拼好的连续缓冲）。连接还回池子、甚至关闭之后，结果副本仍然有效。拷贝它
+只增加一次引用计数。<code>value()</code> 返回的 <code>bytes</code> 只在最后一个结果副本析构前有效。</p>
+<p><strong>零拷贝边界</strong>：PostgreSQL 是真正的 <code>PQgetvalue</code> 视图；MySQL/SQLite 因为
+<code>MYSQL_ROW</code> / <code>sqlite3_stmt</code> 的指针不能越过下一次取行，驱动会在 worker 线程上
+一次性拷进结果缓冲。三种后端对调用方是同一套视图 API。</p>
+<p><strong>类型</strong>：<code>value().type</code> 是归一化的 <code>uvcpp_db_type</code>，<code>native_type</code> 是后端自己的
+类型号（PG OID / MySQL <code>MYSQL_FIELD.type</code> / SQLite <code>SQLITE_*</code>）。文本和 BLOB 都带
+长度，BLOB 可以含 NUL。MySQL 的 TEXT/BLOB 仍按字符集区分。</p>
+<p><strong>JSON</strong>：<code>uvcpp_json_builder</code> 的 <code>add_string_view()</code> 不构造 <code>std::string</code> 并转义；
+<code>add_raw_json()</code> 只接受数据库已经校验过的 JSON/JSONB，不能用于用户输入。</p>
+<p>原始模式不改变表模式：同一个连接可以前一条走 <code>query()</code>、后一条走 <code>query_raw()</code>。</p>
+<h3 id="33-c-includecapiuvcpp_c_dbh153">3.3 C 接口（<code>include/capi/uvcpp_c_db.h</code>，1.5.3 起）<a class="headerlink" href="#33-c-includecapiuvcpp_c_dbh153" title="Permanent link">&para;</a></h3>
+<p>C# / Rust / Python 的 <code>ctypes</code> 用数据库模块<strong>不必</strong>先写一层 C++。这一片是上面几组的
+C 面，一格一格对着：</p>
+<table>
+<thead>
+<tr>
+<th>C 面</th>
+<th>C++ 那侧</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>uvcpp_c_db_client_*</code></td>
+<td><code>uvcpp_db_client</code> 的同名方法</td>
+</tr>
+<tr>
+<td><code>uvcpp_c_db_params_*</code></td>
+<td><code>uvcpp_db_params</code>（八个 <code>add_*</code> 逐个对上它的重载）</td>
+</tr>
+<tr>
+<td><code>uvcpp_c_db_table_*</code></td>
+<td><code>uvcpp_db_table</code> 的读侧 + <code>to_json()</code> / <code>to_csv()</code></td>
+</tr>
+<tr>
+<td><code>uvcpp_c_db_value_*</code></td>
+<td><code>uvcpp_db_value</code> 的读侧（写侧走参数）</td>
+</tr>
+<tr>
+<td><code>uvcpp_c_db_pool_*</code></td>
+<td><code>uvcpp_db_pool</code>（借还 + 代借代还 + 观测）</td>
+</tr>
+<tr>
+<td><code>uvcpp_c_db_async_*</code></td>
+<td><code>uvcpp_db_async</code>，以及池子那一组异步</td>
+</tr>
+</tbody>
+</table>
+<p>三个开关与这一片的关系，一句话：<strong><code>UVCPP_ENABLE_DB</code> 是它的开关</strong>（关了就没有
+<code>uvcpp_c_db.h</code>，一个函数都不导出）；<strong>后端那一级开关与它无关</strong> —— 关掉 MySQL 只是让
+<code>uvcpp_c_db_drivers()</code> 不再报出那个名字、让 <code>mysql://…</code> 报 <code>NO_DRIVER</code>，符号面一个
+不多一个不少。C 面的完整清单与所有权规则在
+<a href="../capi-guide/#4-提供什么明确不提供什么"><code>docs/capi-guide.md</code> §4</a> 那张表里。</p>
+<p>C 这一侧有四条与 C++ 不同、<strong>必须</strong>知道的：</p>
+<ol>
+<li><strong>一个 <code>int</code> 上住着两套编码。</strong> <code>&gt;= 0</code> 是 <code>uvcpp_c_db_status</code>（与
+   <a href="#4-返回码">§4</a>那张表<strong>数值逐条对齐</strong>，0 = OK）；<code>&lt; 0</code> 是 C 层错误
+   （<code>UVCPP_C_E_STALE</code> 句柄失效 / <code>_E_INVALID_ARG</code> / <code>_E_EXCEPTION</code>）或者 libuv 码
+   原样穿过。两段不会撞：db 状态码全在 <code>0..11</code>。</li>
+<li><strong>结果集是调用方拥有的句柄。</strong> <code>_query</code> / <code>_table_schema</code> 交出来的、以及异步回调
+   收到的那个 <code>uvcpp_c_db_table*</code>，用完都要 <code>uvcpp_c_db_table_free()</code>；而
+   <code>_cell()</code> 给出的 <code>uvcpp_c_db_value*</code> 是<strong>借来的视图</strong>（属于那张表，没有 <code>free</code>）。
+   池子借出的 <code>uvcpp_c_db_client*</code> 同理归池子 —— 对它调 <code>_client_free()</code> 是 <code>E_STATE</code>。</li>
+<li><strong>C 的异步没有循环参数。</strong> C++ 的 <code>uvcpp_db_async::query()</code> 收一枚 <code>uvcpp_loop*</code>，
+   而 C 面没有合法的东西可填（公开头里造不出 <code>uvcpp_loop*</code>；把调用方自己的
+   <code>uv_loop_t*</code> 借进来会让 <code>~uvcpp_loop()</code> 去 <code>uv_loop_close()</code> 并释放别人的内存）。
+   所以 <code>uvcpp_c_db_async_*</code> 的完成回调一律在<strong>门面自带的那条懒起的循环线程</strong>上被调；
+   要回到自己的循环，就在回调里投一次 <code>uvcpp_c_net.h</code> 的 <code>*_post()</code>。</li>
+<li><strong>不提供 <code>set_log()</code>。</strong> C++ 那侧收 <code>std::function</code>，跨 FFI 每行日志都要另立一份
+   字符串生命周期约定；诊断走 <code>_client_last_error()</code> 与 <code>uvcpp_c_db_status_name()</code>。</li>
+</ol>
+<p>真跑的判据是 <code>tests/capi/capi_db_func.c</code>（纯 C 编译）：把<strong>后端从环境变量</strong>里拿
+（<code>UVCPP_DB_TEST_PGSQL_URL</code> / <code>UVCPP_DB_TEST_MYSQL_URL</code>），有哪个就连哪个，逐后端把
+建表 / 插入 / 查询 / 事务 / 池 / 异步各跑一遍；一个后端都没有时退 3（<strong>未判定</strong>，
+<code>tests/functional/</code> 那几条 db 用例是同一个约定）。本机 <code>build-capi-all</code> 上 296 条断言，
+三个后端都给连接串时 792 条。</p>
+<hr />
+<h2 id="4">4. 返回码<a class="headerlink" href="#4" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>返回码</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>OK</code></td>
+<td>成功</td>
+</tr>
+<tr>
+<td><code>BAD_URL</code></td>
+<td>连接串解析不了</td>
+</tr>
+<tr>
+<td><code>NO_DRIVER</code></td>
+<td>这个后端的驱动没编进这份库</td>
+</tr>
+<tr>
+<td><code>OPEN_FAILED</code></td>
+<td>主机/端口不可达、认证失败、库不存在、超时</td>
+</tr>
+<tr>
+<td><code>NOT_CONNECTED</code></td>
+<td>没开就调，或执行途中连接掉了</td>
+</tr>
+<tr>
+<td><code>NO_CONNECTION</code></td>
+<td><strong>连接池借不出</strong>：已到 <code>max</code> 且全在外借，等到借出超时也没等到</td>
+</tr>
+<tr>
+<td><code>PREPARE_FAILED</code></td>
+<td>语句准备失败：<strong>SQL 语法错、表/列不存在</strong></td>
+</tr>
+<tr>
+<td><code>EXEC_FAILED</code></td>
+<td>语句执行失败：约束冲突、类型不匹配、死锁重试用尽、权限不足</td>
+</tr>
+<tr>
+<td><code>BIND_FAILED</code></td>
+<td>参数与占位符对不上（<strong>个数</strong>、或名字找不到）</td>
+</tr>
+<tr>
+<td><code>UNSUPPORTED</code></td>
+<td>这个后端不支持该操作（SQLite 没有存储过程、没有 <code>lastval()</code>）</td>
+</tr>
+<tr>
+<td><code>MISUSE</code></td>
+<td>用法错误：空 SQL、空结果集指针</td>
+</tr>
+<tr>
+<td><code>OUT_OF_MEMORY</code></td>
+<td>内存不足</td>
+</tr>
+</tbody>
+</table>
+<p>返回码只区分<strong>哪一类失败</strong>，不枚举各家数据库自己的错误号 —— 那属于驱动的私有
+词汇表。要 SQLSTATE / errno 时看 <code>last_error()</code> 里的原文（它里面就有）。</p>
+<p><strong><code>PREPARE_FAILED</code> 与 <code>EXEC_FAILED</code> 的分界线是「服务端有没有接受这条语句」</strong>，
+不是「哪一步失败」：语法错、表/列不存在属于前者；唯一键冲突、除零、死锁属于后者。
+这条线在三家上<strong>都成立</strong>，包括<strong>裸通道</strong>（MySQL 的文本协议、PostgreSQL 的
+<code>PQexec</code>）—— 那两条路是服务端一步做完"解析 + 执行"，两种错从同一个出口回来，
+驱动按错误号/<code>SQLSTATE</code> 分开（判据见 <a href="#9-跨后端共用套件抓到过的四处">§9</a>）。
+为什么值得分：调用方的下一步动作不同 —— <code>PREPARE_FAILED</code> 改 SQL，<code>EXEC_FAILED</code>
+可能是重试（死锁、锁等待）或改数据。</p>
+<p><strong><code>NO_CONNECTION</code> 与 <code>NOT_CONNECTED</code> 必须分开</strong>：后者说的是"这条连接没打开"，拿它顶
+前者就是撒谎 —— 池子里每条连接都是好的，只是<strong>没有空闲的</strong>。两者的处置办法也完全
+不同：前者该重连，后者该扩容（或把借出的还回来）。这个码只有 <code>uvcpp_db_pool</code> 会产生
+（见 <a href="#31-连接池">§3.1</a>）。</p>
+<hr />
+<h2 id="5">5. 参数绑定与转义<a class="headerlink" href="#5" title="Permanent link">&para;</a></h2>
+<p><strong>值一律走参数，SQL 文本里永远不拼接外部输入。</strong> 但<strong>占位符是方言的一部分</strong> ——
+本模块把 SQL <strong>原样</strong>交给驱动，<strong>不换算</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>后端</th>
+<th>占位符</th>
+<th>第 n 个参数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SQLite</td>
+<td><code>?</code></td>
+<td>按出现次序</td>
+</tr>
+<tr>
+<td>MySQL</td>
+<td><code>?</code></td>
+<td>按出现次序</td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td><code>$1</code>…<code>$n</code></td>
+<td><code>$1</code> = 参数表第 0 个</td>
+</tr>
+</tbody>
+</table>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-18-1"><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;db/uvcpp_db.h&gt;</span>
+</span><span id="__span-18-2"><a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>
+</span><span id="__span-18-3"><a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_status</span><span class="w"> </span><span class="nf">find_by_id</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_client</span><span class="o">&amp;</span><span class="w"> </span><span class="n">db</span><span class="p">,</span>
+</span><span id="__span-18-4"><a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a><span class="w">                                  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_table</span><span class="o">&amp;</span><span class="w"> </span><span class="n">t</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-18-5"><a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a><span class="w">  </span><span class="c1">// SQLite / MySQL：</span>
+</span><span id="__span-18-6"><a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">db</span><span class="p">.</span><span class="n">query</span><span class="p">(</span><span class="s">"SELECT * FROM users WHERE id = ? AND name = ?"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="s">"abc"</span><span class="p">},</span><span class="w"> </span><span class="o">&amp;</span><span class="n">t</span><span class="p">);</span>
+</span><span id="__span-18-7"><a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a><span class="w">  </span><span class="c1">// PostgreSQL 上同一条要写成 "... WHERE id = $1 AND name = $2"</span>
+</span><span id="__span-18-8"><a id="__codelineno-18-8" name="__codelineno-18-8" href="#__codelineno-18-8"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>在 PostgreSQL 与 MySQL 上，拿错写法不会静默走偏 —— 它在<strong>准备阶段</strong>就报出来
+（本机对着真服务端量过，六种组合一个不漏）：</p>
+<table>
+<thead>
+<tr>
+<th>连接</th>
+<th>写法</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PostgreSQL</td>
+<td><code>?</code></td>
+<td><code>PREPARE_FAILED</code> —— <code>syntax error at end of input</code></td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td><code>$1</code></td>
+<td>ok</td>
+</tr>
+<tr>
+<td>MySQL</td>
+<td><code>?</code></td>
+<td>ok</td>
+</tr>
+<tr>
+<td>MySQL</td>
+<td><code>$1</code></td>
+<td><code>PREPARE_FAILED</code> —— <code>Unknown column '$1' in 'where clause'</code></td>
+</tr>
+<tr>
+<td>SQLite</td>
+<td><code>?</code></td>
+<td>ok</td>
+</tr>
+<tr>
+<td>SQLite</td>
+<td><code>$1</code></td>
+<td><strong>ok</strong> —— 这里有个坑，见下</td>
+</tr>
+</tbody>
+</table>
+<p><strong>SQLite 把 <code>$1</code> 当命名参数收下</strong>（能跑通），所以<strong>只测 SQLite 永远发现不了写法
+错</strong>：同一段 SQL 在 PG 上必红。跨后端的代码请走共用套件的 <code>dialect::ph(n)</code>，别
+自己写死 —— 那是方言必须暴露的差异，也是
+<a href="https://github.com/Antruly/libuvcpp/blob/master/tests/functional/db_suite.h"><code>tests/functional/db_suite.h</code></a> 里的
+<code>dialect::ph()</code> 与 <code>test_placeholder_dialect()</code> 钉住的。</p>
+<p><strong>为什么驱动不做换算</strong>：PostgreSQL 里 <code>?</code> 本身就是合法的<strong>操作符</strong>（jsonb / hstore
+的"键存在"），<code>?</code> 也能出现在字符串字面量和带引号的标识符里 —— 盲扫一遍会把
+<strong>合法</strong>的 SQL 悄悄改成语义不同的另一句。反方向同样不通：SQLite 收下 <code>$1</code>（当命名
+参数，语义与位置参数不同），所以没有哪个统一形式能安全地翻译成两家。宁可让写错
+的人<strong>当场</strong>拿到 <code>PREPARE_FAILED</code>，也不替他猜。</p>
+<ul>
+<li><code>uvcpp_db_params</code> 从 <code>{1, "a", 2.5}</code> 这种初始化列表构造，元素类型由
+  <code>uvcpp_db_value</code> 的构造函数定；<code>add()</code> / <code>add_null()</code> 是追加式写法。</li>
+<li>个数对不上 → <code>BIND_FAILED</code>（<strong>三家一致</strong>，且都<strong>不会</strong>执行语句）。</li>
+<li>字符串默认是 <code>TEXT</code>，要按字节存（图片、加密后的 payload）用
+  <code>uvcpp_db_value::blob(p, n)</code> —— 它按数据长度走，含 <code>0x00</code> 也不会被截断。</li>
+</ul>
+<p><strong>转义只在拼标识符时才需要</strong>，而且它是"加引号"，不是"消毒"：</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
+</span><span id="__span-19-2"><a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>
+</span><span id="__span-19-3"><a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;db/uvcpp_db.h&gt;</span>
+</span><span id="__span-19-4"><a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a>
+</span><span id="__span-19-5"><a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="nf">quote_table</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_client</span><span class="o">&amp;</span><span class="w"> </span><span class="n">db</span><span class="p">,</span>
+</span><span id="__span-19-6"><a id="__codelineno-19-6" name="__codelineno-19-6" href="#__codelineno-19-6"></a><span class="w">                        </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">user_supplied</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-19-7"><a id="__codelineno-19-7" name="__codelineno-19-7" href="#__codelineno-19-7"></a><span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">tbl</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">db</span><span class="p">.</span><span class="n">escape_identifier</span><span class="p">(</span><span class="n">user_supplied</span><span class="p">);</span>
+</span><span id="__span-19-8"><a id="__codelineno-19-8" name="__codelineno-19-8" href="#__codelineno-19-8"></a><span class="w">  </span><span class="c1">// 表名来自外部输入时，仍然要对着白名单查一遍再用</span>
+</span><span id="__span-19-9"><a id="__codelineno-19-9" name="__codelineno-19-9" href="#__codelineno-19-9"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">tbl</span><span class="p">;</span>
+</span><span id="__span-19-10"><a id="__codelineno-19-10" name="__codelineno-19-10" href="#__codelineno-19-10"></a><span class="p">}</span>
+</span></code></pre></div>
+<p><code>escape()</code> 转义的是<strong>字面量内容</strong>（不含两侧引号），MySQL 用反斜杠、SQLite/PG
+用双写单引号 —— 期望值各家不同，所以用例判的是<strong>往返相等</strong>：
+把一段装着引号、反斜杠、分号与 <code>--</code> 的文本存进去，再原样读回来。</p>
+<blockquote>
+<p>顺带一条与安全有关的实事：MySQL 连接开着 <code>CLIENT_MULTI_STATEMENTS</code>，
+一次 <code>execute()</code> 里可以放多条以分号隔开的语句。那是便利也是风险 ——
+拼接 SQL 就等于把第二条语句的权力交给数据。<strong>能参数化就参数化。</strong>
+另外，含 <code>?</code> 的语句走的是预处理通道，而预处理协议<strong>不接受</strong>多语句：
+想用多语句就别用占位符。</p>
+</blockquote>
+<hr />
+<h2 id="6">6. 三个后端：钉住的一致，与如实列出的三处不同<a class="headerlink" href="#6" title="Permanent link">&para;</a></h2>
+<blockquote>
+<p><strong>这一节的标题说的是 SQLite / MySQL / PostgreSQL 三家</strong>，ODBC 单独放在紧接着的
+「ODBC 换了一列」里。ODBC <strong>已经进了同一个共用套件</strong>
+（<code>tests/functional/db_odbc_func.cpp</code>；方言按 <code>Driver=</code> 认出来的驱动族挑，读数见
+下面表格的最后一行），而<strong>本仓</strong>跑过的那条路是 ODBC 到 SQLite。SQL Server 那一族
+本仓量不到（<a href="#11-没做的如实列出">§11</a> 说了为什么，以及<strong>下游一个私有项目的 CI
+已经把它跑到了哪一步</strong>）。读到"三个后端"、"三家"时，ODBC 不在里面。</p>
+</blockquote>
+<h3 id="testsfunctionaldb_suiteh">钉住的一致（共用套件 <code>tests/functional/db_suite.h</code>，三家各跑一遍）<a class="headerlink" href="#testsfunctionaldb_suiteh" title="Permanent link">&para;</a></h3>
+<p>本机实测的读数（数字各不相同是<strong>设计如此</strong>，见下面"三处真不一样"）：</p>
+<table>
+<thead>
+<tr>
+<th>后端</th>
+<th>通过</th>
+<th>不适用</th>
+<th>不适用的那几行</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SQLite</td>
+<td>196</td>
+<td>1</td>
+<td><code>原生时间类型标签</code>（它没有原生时间类型）</td>
+</tr>
+<tr>
+<td>ODBC（到 SQLite）</td>
+<td>181</td>
+<td>3</td>
+<td><code>原生时间类型标签</code>、<code>last_insert_id</code>、<code>外键约束</code></td>
+</tr>
+<tr>
+<td>MySQL</td>
+<td>159</td>
+<td>1</td>
+<td>——（沿用旧读数）</td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td>159</td>
+<td>1</td>
+<td>同上</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>ODBC 那一行的 181/3 是<strong>关掉 MySQL 与 PG</strong> 时量的。把另外两个后端一起打开会是
+<strong>180/4</strong>：多的那条不适用是 <code>没编进来的后端 -&gt; NO_DRIVER</code> —— 它只有在"这份构建
+真的缺了某个后端"时才是个能跑的断言，四个后端都在的树上它按设计记 N/A。
+两个读数都是对的，差别在构建配置，不在后端。（<code>1.7.2</code> 的发布包是四个都在的那一
+种，所以现场看到的是 180/4。）</p>
+</blockquote>
+<p>ODBC 那一行之外还有<strong>另一组 ODBC 专属用例</strong>（日志里单独一段，<code>-- ODBC 专属 --</code>，
+57 通过 / 0 失败）：共用套件判"三家一致"的那些契约，ODBC 专属那一组判它自己的坑。</p>
+<p>口径写清楚：读数是<strong>这台机器、这份构建</strong>（SQLite 与 ODBC 编进来，MySQL /
+PostgreSQL 没编）跑出来的；SQLite 那一行在 ODBC 关掉重编重跑时同样是 196 / 1，
+所以它不随"编不编 ODBC"变。MySQL / PostgreSQL 两行<strong>是上一轮的读数</strong>，本机没有
+可跑的 MySQL/PG 服务端，这一轮只重测了 SQLite 与 ODBC。SQLite 那一行同样和更早的
+文档对不上（旧数字是 157 / 2，本树上复现不出来）—— 复现不出来的旧读数不留着当
+"约等于"，直接换成现测数字。</p>
+<p>"不适用"是<strong>独立的一格计数器</strong>，与"通过"分开打印 —— 跳过永远不会在日志里
+伪装成通过。</p>
+<p>套件钉住的是：</p>
+<ul>
+<li>同一条 DDL/DML/SELECT 在三个后端上得到<strong>同一份结果</strong>：列名、列序、行数、
+  值的文本形态逐字节相等；</li>
+<li>空串<strong>不是</strong> NULL，NULL <strong>不是</strong>空串（DDL 里带 <code>NOT NULL DEFAULT ''</code>，
+  把空串折成 NULL 的实现会撞在非空约束上，失败得响亮）；</li>
+<li>长值（32 KB 文本、含 <code>0x00</code>/<code>0xFF</code> 的 BLOB）往返逐字节相等；</li>
+<li>参数个数对不上 → <code>BIND_FAILED</code>；语法错/表不存在 → <code>PREPARE_FAILED</code>；</li>
+<li>事务：<code>begin</code> 之后 <code>rollback</code>，写进去的行<strong>不在</strong>；<code>commit</code> 之后在；</li>
+<li>外键约束真的生效（SQLite 在 <code>open()</code> 里执行了 <code>PRAGMA foreign_keys = ON</code>
+  —— 它<strong>默认是关的</strong>，不显式打开的话外键是画上去的）；</li>
+<li><code>table_names()</code> / <code>table_schema()</code> 能报出刚建的表与列。</li>
+</ul>
+<p>共用套件的形状是「一个 <code>dialect</code> 虚基类 + 一个 <code>harness</code>」：不同后端只能<strong>提供
+方言</strong>（占位符写法、自增主键的列声明、定点的列声明），<strong>不能</strong>分叉断言。
+任何 <code>if (backend == ...)</code> 都被视为"差异还没收敛"，不接受。</p>
+<h3 id="_9">三处<strong>真</strong>不一样（如实列出）<a class="headerlink" href="#_9" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>SQLite</th>
+<th>MySQL</th>
+<th>PostgreSQL</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>布尔</td>
+<td>没有布尔类型，<code>INTEGER</code> 的 0/1</td>
+<td><code>TINYINT(1)</code>，读回来是<strong>整数</strong></td>
+<td>有真 <code>BOOL</code>，读回来是 <code>BOOL</code></td>
+</tr>
+<tr>
+<td>日期时间</td>
+<td>没有原生类型，存<strong>文本</strong></td>
+<td>原生 <code>DATETIME</code>/<code>DATE</code>/<code>TIME</code></td>
+<td>原生 <code>timestamp</code>/<code>date</code>/<code>time</code></td>
+</tr>
+<tr>
+<td>定点（钱）</td>
+<td>没有，只能 <code>TEXT</code> 存字符串</td>
+<td>原生 <code>DECIMAL</code>，读成 <code>double</code></td>
+<td>原生 <code>NUMERIC</code>，读成 <code>double</code></td>
+</tr>
+</tbody>
+</table>
+<p>所以套件里判<strong>值</strong>（<code>to_bool()</code>、<code>to_text()</code>）而不是判<strong>类型标签</strong> ——
+判类型标签的断言在 MySQL/SQLite 上必然红，而那红的不是被测代码。</p>
+<p>日期时间一律以<strong>文本</strong>形态保存（<code>"YYYY-MM-DD"</code>、<code>"HH:MM:SS"</code>、
+<code>"YYYY-MM-DD HH:MM:SS"</code>）：这是三家都能无损往返、且人眼直接可读的表示。
+SQLite 本来就没有日期类型，PostgreSQL 的文本格式恰好就是这个形状。</p>
+<h3 id="odbc_1">ODBC 换了一列（差别在<strong>驱动</strong>里，不在后端里）<a class="headerlink" href="#odbc_1" title="Permanent link">&para;</a></h3>
+<p>前三家的差别在<strong>库里</strong>；ODBC 的差别在<strong>驱动</strong>里。同一个 <code>odbc</code> 后端，<code>Driver=</code> 指的
+是 SQLite 的 ODBC 驱动还是 SQL Server 的，占位符写法、自增主键声明、定点列声明就跟着
+变 —— 这也是它必须有两个 <code>dialect</code> 实现（<code>odbc_sqlite_dialect</code> / <code>odbc_mssql_dialect</code>）
+的原因：断开的是"后端"与"方言"的绑定。共用套件里"不能分叉断言"这条规矩对它同样成立，
+多出来的自由度<strong>只</strong>体现在方言上。</p>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>ODBC 到 SQLite（sqliteodbc，跑过）</th>
+<th>ODBC 到 SQL Server（<strong>本仓没量</strong>）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>$1</code> 占位符</td>
+<td><strong>不接受</strong>（<code>parameter marker count incorrect</code>）</td>
+<td>——</td>
+</tr>
+<tr>
+<td>语法错 / 表不存在</td>
+<td>报 <code>EXEC_FAILED</code>：<code>SQLPrepare</code> 只<strong>登记</strong>，不解析 SQL</td>
+<td>——</td>
+</tr>
+<tr>
+<td>自增主键</td>
+<td><code>INTEGER PRIMARY KEY AUTOINCREMENT</code></td>
+<td>——</td>
+</tr>
+<tr>
+<td>定点（钱）</td>
+<td>没有，<code>TEXT</code> 存字符串</td>
+<td>——</td>
+</tr>
+<tr>
+<td>外键</td>
+<td>连接里不开 <code>PRAGMA foreign_keys</code> → <strong>不</strong>强制</td>
+<td>——</td>
+</tr>
+<tr>
+<td><code>last_insert_id()</code></td>
+<td>没有这条路 → 不适用</td>
+<td>——</td>
+</tr>
+</tbody>
+</table>
+<p>右列的破折号<strong>不是"待填"</strong>，是"<strong>本仓</strong>量不到" —— 跑这一列要一台真 SQL Server，而
+本仓的 CI 里没有、也不该有（见 §11）。这些列声明写在 <code>odbc_mssql_dialect</code> 里，等着
+一台真库来对。</p>
+<p>第二行那条是 <code>dialect::prepares_eagerly()</code> 这个钩子存在的理由：<code>SQLPrepare</code> 是当下
+解析 SQL、还是只把语句登记下来等 <code>SQLExecute</code> 才报错，是驱动的自由。套件不假定它，
+只按声明的能力判返回码 —— 说"预处理阶段失败"的地方在这类驱动上报的是 <code>EXEC_FAILED</code>，
+而那同样是真的失败，只是<strong>晚一步</strong>。</p>
+<h3 id="_10">后端各自怎么读结果（想看清"为什么某条断言长这样"时看这里）<a class="headerlink" href="#_10" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>SQLite</strong>：<code>sqlite3_column_*</code> 按<strong>运行期</strong>类型取，与列的声明类型无关
+  （SQLite 是动态类型，声明只是"亲和性"）。整型超出 <code>INT64_MAX</code> 时驱动<strong>拒绝
+  绑定</strong>（<code>BIND_FAILED</code>），不截断成负数存进去 —— 用例里有这条见证。</li>
+<li><strong>MySQL</strong>：两条通道。非空参数走预处理协议（二进制），空参数走文本协议
+  （<code>mysql_query</code>）—— 后者不只是"少一次 prepare"：旧服务端的预处理协议<strong>拒绝</strong>
+  DDL。结果读回来时，<strong><code>TEXT</code> 与 <code>BLOB</code> 是同一个类型标签</strong>，分它们的是字符集
+  （见 <a href="#9-跨后端共用套件抓到过的四处">§9</a>）。</li>
+<li><strong>PostgreSQL</strong>：<code>libpq</code> 全部以<strong>文本</strong>形态收发，参数也按文本传
+  （<code>PQexecParams</code> 的 <code>paramFormats</code> 全 0），类型让服务端从上下文推断。
+  <code>BYTEA</code> 走文本形态时必须<strong>十六进制编码</strong>成 <code>\x...</code>（<code>open()</code> 里设了
+  <code>bytea_output = 'hex'</code>），读回来再解码 —— 两头都不做的话，<code>blob("a\0b")</code>
+  会以原始文本发出去，服务端报 <code>invalid input syntax for type bytea</code>，
+  而读回来的是一个 10 字符长的假 blob，<strong>不报任何错</strong>。</li>
+</ul>
+<hr />
+<h2 id="7">7. 事务，以及"事务里不重试"<a class="headerlink" href="#7" title="Permanent link">&para;</a></h2>
+<h3 id="71-pooltransaction">7.1 异步事务（<code>pool.transaction()</code>）<a class="headerlink" href="#71-pooltransaction" title="Permanent link">&para;</a></h3>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="c1">// doc-snippet: fragment — body / 回调的形状摘录，不是完整翻译单元</span>
+</span><span id="__span-20-2"><a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_tx_options</span><span class="w"> </span><span class="n">opts</span><span class="p">;</span><span class="w">   </span><span class="c1">// C++11：带默认成员的聚合不能花括号初始化</span>
+</span><span id="__span-20-3"><a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a><span class="n">opts</span><span class="p">.</span><span class="n">timeout_ms</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5000</span><span class="p">;</span><span class="w">            </span><span class="c1">// 整个事务的总预算；0 = 不限</span>
+</span><span id="__span-20-4"><a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a>
+</span><span id="__span-20-5"><a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a><span class="n">pool</span><span class="p">.</span><span class="n">transaction</span><span class="p">(</span>
+</span><span id="__span-20-6"><a id="__codelineno-20-6" name="__codelineno-20-6" href="#__codelineno-20-6"></a><span class="w">    </span><span class="o">&amp;</span><span class="n">loop</span><span class="p">,</span>
+</span><span id="__span-20-7"><a id="__codelineno-20-7" name="__codelineno-20-7" href="#__codelineno-20-7"></a><span class="w">    </span><span class="p">[](</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_tx</span><span class="o">&amp;</span><span class="w"> </span><span class="n">tx</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-20-8"><a id="__codelineno-20-8" name="__codelineno-20-8" href="#__codelineno-20-8"></a><span class="w">      </span><span class="n">tx</span><span class="p">.</span><span class="n">execute</span><span class="p">(</span><span class="s">"UPDATE account SET balance = balance - ? WHERE id = ?"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="mi">100</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">});</span>
+</span><span id="__span-20-9"><a id="__codelineno-20-9" name="__codelineno-20-9" href="#__codelineno-20-9"></a><span class="w">      </span><span class="n">tx</span><span class="p">.</span><span class="n">execute</span><span class="p">(</span><span class="s">"UPDATE account SET balance = balance + ? WHERE id = ?"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="mi">100</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">});</span>
+</span><span id="__span-20-10"><a id="__codelineno-20-10" name="__codelineno-20-10" href="#__codelineno-20-10"></a><span class="w">    </span><span class="p">},</span>
+</span><span id="__span-20-11"><a id="__codelineno-20-11" name="__codelineno-20-11" href="#__codelineno-20-11"></a><span class="w">    </span><span class="p">[](</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_status</span><span class="w"> </span><span class="n">st</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">err</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-20-12"><a id="__codelineno-20-12" name="__codelineno-20-12" href="#__codelineno-20-12"></a><span class="w">      </span><span class="c1">// 循环线程上恰好一次；投递失败时不会来（看返回值）</span>
+</span><span id="__span-20-13"><a id="__codelineno-20-13" name="__codelineno-20-13" href="#__codelineno-20-13"></a><span class="w">    </span><span class="p">},</span>
+</span><span id="__span-20-14"><a id="__codelineno-20-14" name="__codelineno-20-14" href="#__codelineno-20-14"></a><span class="w">    </span><span class="n">opts</span><span class="p">);</span>
+</span></code></pre></div>
+<ul>
+<li><strong>事务体跑在 worker 线程上</strong>（阻塞驱动，整个事务占一条线程池线程）；借到的
+  连接从头用到尾，<code>tx.client()</code> 自始至终是同一个指针。</li>
+<li><strong>自动收尾</strong>：体正常返回 → <code>commit</code>；有语句失败 / 体抛异常 / 超时 → <code>rollback</code>。
+  也可以自己调 <code>tx.commit()</code> / <code>tx.rollback()</code>。</li>
+<li><strong>一定归还连接</strong>：借不出、<code>begin</code> 失败、体抛异常、提交失败这几条路都归还
+  （连接坏掉时 <code>discard</code>，与其余接口同一条规矩）。</li>
+<li><strong>超时</strong>：<code>timeout_ms</code> 在<strong>每条语句之前</strong>和<strong>提交之前</strong>检查；到点后不再执行，
+  回滚并归还。单条语句自身的上限仍由 <code>set_timeout_ms()</code> 管。</li>
+<li><strong>不重试</strong>：失败就是失败，重投新事务由调用方决定。</li>
+<li><strong>观测</strong>：<code>pool.tx_stats()</code> —— total / committed / rolled_back / failed /
+  timed_out / acquire_timeouts / total_us / max_us。</li>
+</ul>
+<h3 id="72-acquire-begin">7.2 同步事务（<code>acquire()</code> + <code>begin()</code>）<a class="headerlink" href="#72-acquire-begin" title="Permanent link">&para;</a></h3>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-21-1"><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;db/uvcpp_db.h&gt;</span>
+</span><span id="__span-21-2"><a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a>
+</span><span id="__span-21-3"><a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_status</span><span class="w"> </span><span class="nf">transfer</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_client</span><span class="o">&amp;</span><span class="w"> </span><span class="n">db</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-21-4"><a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_status</span><span class="w"> </span><span class="n">st</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">db</span><span class="p">.</span><span class="n">begin</span><span class="p">();</span>
+</span><span id="__span-21-5"><a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_ok</span><span class="p">(</span><span class="n">st</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-21-6"><a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a><span class="w">    </span><span class="n">st</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">db</span><span class="p">.</span><span class="n">execute</span><span class="p">(</span><span class="s">"UPDATE accounts SET balance = balance - ? WHERE id = ?"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="mi">100</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">});</span>
+</span><span id="__span-21-7"><a id="__codelineno-21-7" name="__codelineno-21-7" href="#__codelineno-21-7"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-21-8"><a id="__codelineno-21-8" name="__codelineno-21-8" href="#__codelineno-21-8"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_ok</span><span class="p">(</span><span class="n">st</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-21-9"><a id="__codelineno-21-9" name="__codelineno-21-9" href="#__codelineno-21-9"></a><span class="w">    </span><span class="n">st</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">db</span><span class="p">.</span><span class="n">execute</span><span class="p">(</span><span class="s">"UPDATE accounts SET balance = balance + ? WHERE id = 2"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="mi">100</span><span class="p">});</span>
+</span><span id="__span-21-10"><a id="__codelineno-21-10" name="__codelineno-21-10" href="#__codelineno-21-10"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-21-11"><a id="__codelineno-21-11" name="__codelineno-21-11" href="#__codelineno-21-11"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_ok</span><span class="p">(</span><span class="n">st</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-21-12"><a id="__codelineno-21-12" name="__codelineno-21-12" href="#__codelineno-21-12"></a><span class="w">    </span><span class="n">db</span><span class="p">.</span><span class="n">rollback</span><span class="p">();</span><span class="w">     </span><span class="c1">// 出错就回滚</span>
+</span><span id="__span-21-13"><a id="__codelineno-21-13" name="__codelineno-21-13" href="#__codelineno-21-13"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">st</span><span class="p">;</span>
+</span><span id="__span-21-14"><a id="__codelineno-21-14" name="__codelineno-21-14" href="#__codelineno-21-14"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-21-15"><a id="__codelineno-21-15" name="__codelineno-21-15" href="#__codelineno-21-15"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">db</span><span class="p">.</span><span class="n">commit</span><span class="p">();</span>
+</span><span id="__span-21-16"><a id="__codelineno-21-16" name="__codelineno-21-16" href="#__codelineno-21-16"></a><span class="p">}</span>
+</span></code></pre></div>
+<ul>
+<li>三家都是同一个形状，<strong>不嵌套</strong>：重复 <code>begin()</code> 由后端报错（不在这里拦，
+  因为 MySQL 会静默提交前一个 —— 拦了反而给出一种它做不到的保证）。</li>
+<li><code>reconnect()</code> 在事务里调 = <strong>放弃那个事务</strong>。</li>
+<li><strong>MySQL 的死锁/锁等待超时在事务里不重试。</strong> InnoDB 报 <code>ER_LOCK_DEADLOCK</code>
+  （1213）时会<strong>回滚整个事务</strong> —— 那时重放这一条语句只会写进一个"已经不在事务
+  里"的连接，调用方以为还在交易中，实际每条语句都在自动提交。所以那种情况下
+  驱动把错误交回调用方，由它决定要不要<strong>重做整笔交易</strong>。事务外（单条语句）才
+  重试，退避 50/100/200 ms，共 3 次。这条规矩写在驱动里，也有注释说明为什么。</li>
+</ul>
+<hr />
+<h2 id="8-decimal">8. 类型与精度：<code>DECIMAL</code> 的钱会丢<a class="headerlink" href="#8-decimal" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>本模块</th>
+<th>MySQL</th>
+<th>SQLite</th>
+<th>PostgreSQL</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>NIL</code></td>
+<td>NULL</td>
+<td>NULL</td>
+<td>NULL</td>
+</tr>
+<tr>
+<td><code>INT64</code> / <code>UINT64</code></td>
+<td>BIGINT 及以下整型</td>
+<td>INTEGER</td>
+<td>int2/int4/int8</td>
+</tr>
+<tr>
+<td><code>DOUBLE</code></td>
+<td>FLOAT / DOUBLE / <strong>DECIMAL</strong></td>
+<td>REAL</td>
+<td>float4 / float8 / <strong>numeric</strong></td>
+</tr>
+<tr>
+<td><code>BOOL</code></td>
+<td>TINYINT(1) / BOOL</td>
+<td>INTEGER(0/1)</td>
+<td>bool</td>
+</tr>
+<tr>
+<td><code>TEXT</code></td>
+<td>CHAR / VARCHAR / TEXT</td>
+<td>TEXT</td>
+<td>text / varchar / char</td>
+</tr>
+<tr>
+<td><code>BLOB</code></td>
+<td>BLOB</td>
+<td>BLOB</td>
+<td>bytea</td>
+</tr>
+<tr>
+<td><code>DATE</code> / <code>TIME</code> / <code>DATETIME</code></td>
+<td>DATE / TIME / DATETIME</td>
+<td>—（文本）</td>
+<td>date / time / timestamp</td>
+</tr>
+</tbody>
+</table>
+<p><strong><code>DECIMAL</code> / <code>NUMERIC</code> 读进来是 <code>double</code></strong> —— 金额在那一步就丢精度了
+（<code>0.1 + 0.2</code> 那件事）。本模块没有定点类型，所以：</p>
+<blockquote>
+<p><strong>要精确的钱就用 <code>TEXT</code> 存字符串</strong>（或存最小货币单位的整数）。
+三个后端都支持这条路，而且 SQLite 上它本来就是唯一的路。</p>
+</blockquote>
+<p>这条不是"设计缺陷说明"，是<strong>取值建议</strong>：反过来做（把 <code>DECIMAL</code> 读成 double
+再算账）在测试里也不会红，只会在对账时差一分钱。</p>
+<hr />
+<h2 id="9">9. 跨后端共用套件抓到过的四处<a class="headerlink" href="#9" title="Permanent link">&para;</a></h2>
+<p>这一节是"共用套件为什么值这个钱"的账本。四条都是<strong>共用套件在真服务端上抓出来
+的</strong>，不是设计时想到的；抓出来之前，每一条都是"看着没事"。</p>
+<ol>
+<li><strong><code>TEXT</code> 列读回来是个 blob。</strong> MySQL 里 <code>TEXT</code> 与 <code>BLOB</code> 在协议上是<strong>同一个
+   类型标签</strong>（服务端两个都报 <code>MYSQL_TYPE_BLOB</code> = 252），唯一的区别是
+   <code>charsetnr</code>：<code>TEXT</code> 报列自己的排序规则（utf8mb4 上是 255），<code>BLOB</code> 报 63。
+   驱动早先按类型标签一刀切，于是 <code>s_val TEXT</code> 读出来是 blob、<code>to_json()</code> 打出
+   <code>[blob 5 bytes]</code>，而<strong>不报任何错</strong>。本机实测：</li>
+</ol>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-22-1"><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>s_val TEXT          -&gt; type=252 charsetnr=255
+</span><span id="__span-22-2"><a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a>b_val BLOB          -&gt; type=252 charsetnr=63
+</span><span id="__span-22-3"><a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a>v_val VARBINARY(32) -&gt; type=253 charsetnr=63
+</span></code></pre></div>
+<p>顺带一条反面教训：判据也<strong>不能</strong>写成"<code>charsetnr == 63</code> 就是字节" ——
+   <code>DECIMAL</code> / <code>INT</code> 这些<strong>数值</strong>列的 <code>charsetnr</code> 同样是 63，那样一刀切的话
+   金额列会以 blob 抛出来，而 <code>to_double()</code> 得到 0。两层判据缺一不可。</p>
+<ol>
+<li>
+<p><strong>多给参数被静默忽略。</strong> <code>mysql_stmt_bind_param</code> 按服务端报的
+   <code>param_count</code> 读绑定数组，多给的元素<strong>直接不看</strong> —— <code>WHERE id = ?</code> 配两个
+   参数照常执行、照常返回 <code>OK</code>。套件里那条"多给参数 → <code>BIND_FAILED</code>"当初拿到
+   的是 <code>ok</code>，于是补上 <code>mysql_stmt_param_count</code> 的显式校验。</p>
+</li>
+<li>
+<p><strong>少给参数被当成语法错。</strong> <code>WHERE id = ?</code> 配 0 个参数时，驱动会走"空参数 =
+   裸通道"那条路，服务端把 <code>?</code> 当语法错报回来（1064）—— 于是"参数个数不对"
+   表现成"SQL 写错了"。现在的判据是：<strong>SQL 里出现 <code>?</code> 就走预处理通道</strong>，
+   让 <code>param_count</code> 做权威判断（字面量里的 <code>?</code> 也走那条路，代价只是这一次用
+   二进制协议，结果一样）。</p>
+</li>
+<li>
+<p><strong><code>PREPARE_FAILED</code> 在裸通道上丢过。</strong> 上面两条修完之后还剩一条：语法错与
+   表不存在在 MySQL/PG 的裸通道上都报 <code>EXEC_FAILED</code>，而 SQLite 报
+   <code>PREPARE_FAILED</code>。裸通道是服务端一步做完"解析 + 执行"，两种错从同一个出口
+   回来，所以驱动得按错误号分开：MySQL 看 <code>ER_PARSE_ERROR</code>(1064) /
+   <code>ER_NO_SUCH_TABLE</code>(1146) / <code>ER_BAD_FIELD_ERROR</code>(1054) 等，PostgreSQL 看
+   <code>SQLSTATE</code> 的 <strong>42 类</strong>（<code>syntax_error_or_access_rule_violation</code>）——
+   两个例外是 <code>42P02</code>（<code>$1</code> 没给参数）与 <code>08P01</code>（Bind 参数个数对不上），
+   它们归 <code>BIND_FAILED</code>，不是 <code>PREPARE_FAILED</code>。</p>
+</li>
+</ol>
+<p>还有一条不是"抓到的"、但值得记：<strong>PostgreSQL 的 <code>BYTEA</code> 两头都要编解码</strong>
+（见 <a href="#6-三个后端钉住的一致与如实列出的三处不同">§6</a>），早先是"写进去报错、
+读回来不报错但内容错"——后者更坏。</p>
+<p>再一条<strong>反向</strong>的教训，关于"套件绿了"能推出什么：<strong>SQLite 收下 <code>$1</code></strong>（当命名
+参数），所以一段把 <code>?</code> 写死、又在 SQLite 上跑绿了的 SQL，拿到 PostgreSQL 上是
+<code>PREPARE_FAILED</code>。共用套件本身用 <code>dialect::ph()</code> 取占位符，<strong>永远不会</strong>写出错
+的那种写法 —— 也就是说这一条不是"套件抓到的"，是<strong>套件覆盖不到</strong>的：想过这一关
+得专门写一条"拿错写法必须失败"的用例（<code>db_suite.h</code> 的 <code>test_placeholder_dialect</code>，
+三家各跑一遍）。文档里那句"驱动会自己换算"活了很久没被发现，正是这个盲区。</p>
+<hr />
+<h2 id="10">10. 本地怎么跑<a class="headerlink" href="#10" title="Permanent link">&para;</a></h2>
+<p>四条用例在 <code>tests/functional/</code>：<code>db_sqlite_func.cpp</code>（<strong>不需要服务端</strong>，永远真
+跑）、<code>db_mysql_func.cpp</code>、<code>db_pgsql_func.cpp</code>、<code>db_odbc_func.cpp</code>。共用套件在
+<code>db_suite.h</code>。</p>
+<p><strong>ODBC 那一条要一个真的数据源</strong>（服务器、或一个本地文件库的驱动），所以它排在第
+四：给不出 URL 时退 3（未判定），而不是拿一份默认方言硬跑。它的<strong>方言按 <code>Driver=</code>
+挑</strong> —— ODBC 的方言属于数据源、不属于这个后端，认不出就退 3：</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-23-1"><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a>cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build-db3<span class="w"> </span>-DUVCPP_BUILD_TESTS<span class="o">=</span>ON<span class="w"> </span>-DUVCPP_ENABLE_DB<span class="o">=</span>ON
+</span><span id="__span-23-2"><a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a>cmake<span class="w"> </span>--build<span class="w"> </span>build-db3<span class="w"> </span>-j<span class="s2">"</span><span class="k">$(</span>nproc<span class="k">)</span><span class="s2">"</span>
+</span><span id="__span-23-3"><a id="__codelineno-23-3" name="__codelineno-23-3" href="#__codelineno-23-3"></a>
+</span><span id="__span-23-4"><a id="__codelineno-23-4" name="__codelineno-23-4" href="#__codelineno-23-4"></a><span class="c1"># SQLite：什么都不用给</span>
+</span><span id="__span-23-5"><a id="__codelineno-23-5" name="__codelineno-23-5" href="#__codelineno-23-5"></a>./build-db3/tests/functional/test_db_sqlite_func
+</span><span id="__span-23-6"><a id="__codelineno-23-6" name="__codelineno-23-6" href="#__codelineno-23-6"></a>
+</span><span id="__span-23-7"><a id="__codelineno-23-7" name="__codelineno-23-7" href="#__codelineno-23-7"></a><span class="c1"># MySQL / PostgreSQL：给一个**一次性**的库的连接串</span>
+</span><span id="__span-23-8"><a id="__codelineno-23-8" name="__codelineno-23-8" href="#__codelineno-23-8"></a><span class="nb">export</span><span class="w"> </span><span class="nv">UVCPP_DB_TEST_MYSQL_URL</span><span class="o">=</span><span class="s1">'mysql://root@127.0.0.1:3306/uvcpp_test'</span>
+</span><span id="__span-23-9"><a id="__codelineno-23-9" name="__codelineno-23-9" href="#__codelineno-23-9"></a><span class="nb">export</span><span class="w"> </span><span class="nv">UVCPP_DB_TEST_PGSQL_URL</span><span class="o">=</span><span class="s1">'postgresql://uvcpp@127.0.0.1:5432/uvcpp_test'</span>
+</span><span id="__span-23-10"><a id="__codelineno-23-10" name="__codelineno-23-10" href="#__codelineno-23-10"></a>./build-db3/tests/functional/test_db_mysql_func
+</span><span id="__span-23-11"><a id="__codelineno-23-11" name="__codelineno-23-11" href="#__codelineno-23-11"></a>./build-db3/tests/functional/test_db_pgsql_func
+</span><span id="__span-23-12"><a id="__codelineno-23-12" name="__codelineno-23-12" href="#__codelineno-23-12"></a>
+</span><span id="__span-23-13"><a id="__codelineno-23-13" name="__codelineno-23-13" href="#__codelineno-23-13"></a><span class="c1"># ODBC：SQL Server（本后端存在的理由）</span>
+</span><span id="__span-23-14"><a id="__codelineno-23-14" name="__codelineno-23-14" href="#__codelineno-23-14"></a><span class="nb">export</span><span class="w"> </span><span class="nv">UVCPP_DB_TEST_ODBC_URL</span><span class="o">=</span><span class="s1">'odbc://sa:pw@127.0.0.1:1433/uvcpp_test?Driver={ODBC Driver 18 for SQL Server}'</span>
+</span><span id="__span-23-15"><a id="__codelineno-23-15" name="__codelineno-23-15" href="#__codelineno-23-15"></a>./build-db3/tests/functional/test_db_odbc_func
+</span><span id="__span-23-16"><a id="__codelineno-23-16" name="__codelineno-23-16" href="#__codelineno-23-16"></a>
+</span><span id="__span-23-17"><a id="__codelineno-23-17" name="__codelineno-23-17" href="#__codelineno-23-17"></a><span class="c1"># ODBC：也可以走 sqliteodbc —— 不用服务端，一条命令就能把这条用例跑起来</span>
+</span><span id="__span-23-18"><a id="__codelineno-23-18" name="__codelineno-23-18" href="#__codelineno-23-18"></a><span class="c1"># （Ubuntu：apt-get install unixodbc libsqliteodbc，驱动落在</span>
+</span><span id="__span-23-19"><a id="__codelineno-23-19" name="__codelineno-23-19" href="#__codelineno-23-19"></a><span class="c1">#  /usr/lib/x86_64-linux-gnu/odbc/libsqlite3odbc.so）</span>
+</span><span id="__span-23-20"><a id="__codelineno-23-20" name="__codelineno-23-20" href="#__codelineno-23-20"></a><span class="nb">export</span><span class="w"> </span><span class="nv">UVCPP_DB_TEST_ODBC_URL</span><span class="o">=</span><span class="s1">'odbc:?Driver=/usr/lib/x86_64-linux-gnu/odbc/libsqlite3odbc.so;Database=/tmp/uvcpp_odbc.db'</span>
+</span><span id="__span-23-21"><a id="__codelineno-23-21" name="__codelineno-23-21" href="#__codelineno-23-21"></a>./build-db3/tests/functional/test_db_odbc_func
+</span></code></pre></div>
+<p><strong>套件里有 <code>DROP TABLE</code> / <code>CREATE TABLE</code>，URL 必须指向一个一次性的库。</strong>
+用例自己的表名都是 <code>uvcpp_db_*</code> 前缀，但别拿生产库试。</p>
+<table>
+<thead>
+<tr>
+<th>环境变量</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>UVCPP_DB_TEST_MYSQL_URL</code></td>
+<td>MySQL 用例的连接串。没有它 → 退出码 <strong>3</strong>（未判定）</td>
+</tr>
+<tr>
+<td><code>UVCPP_DB_TEST_PGSQL_URL</code></td>
+<td>PostgreSQL 用例的连接串，同上</td>
+</tr>
+<tr>
+<td><code>UVCPP_DB_TEST_ODBC_URL</code></td>
+<td>ODBC 用例的连接串，同上（认不出 <code>Driver=</code> 是哪一族也退 3）</td>
+</tr>
+<tr>
+<td><code>UVCPP_DB_TEST_REQUIRE</code></td>
+<td>设了它，缺 URL 就是<strong>失败</strong>（退出码 1），不是跳过</td>
+</tr>
+<tr>
+<td><code>UVCPP_DB_ODBC_LIBRARY</code></td>
+<td>指到驱动管理器的完整路径。<strong>指到一个不存在的路径</strong>就等于"这台机器没装驱动管理器"—— <code>test_db_odbc_nodrv_func</code> 就是这么跑的（ctest 的 <code>ENVIRONMENT</code> 属性替它设好，见 §1 那张候选名表）</td>
+</tr>
+</tbody>
+</table>
+<p><strong><code>test_db_odbc_nodrv_func</code> 是另一条，与上面三条形状不同</strong>：它不要数据源，要的是
+"<strong>这台机器上没有驱动管理器</strong>"，验的是"没装 unixODBC 时 <code>open("odbc://…")</code> 回
+<code>NO_DRIVER</code> + 一句人话、而同一进程里 SQLite 照常可用"。所以它<strong>不需要任何环境变量
+就跟着 <code>ctest</code> 跑</strong>（前提由 <code>tests/functional/CMakeLists.txt</code> 里的 <code>ENVIRONMENT</code>
+设好），前提不成立时是<strong>红</strong>、不是跳过 —— 它不该有"这台机器没配好"这种借口。
+手动跑：</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-24-1"><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="nv">UVCPP_DB_ODBC_LIBRARY</span><span class="o">=</span>/nonexistent/libodbc.so.2<span class="w"> </span>./build-db3/tests/functional/test_db_odbc_nodrv_func
+</span></code></pre></div>
+<p>它必须是<strong>独立可执行文件</strong>（不能并进 <code>test_db_odbc_func</code>）：ODBC 的符号加载走
+magic static，<strong>同一个进程里成功加载过一次之后，再设这个环境变量也不再生效</strong>。</p>
+<p><strong>ODBC 这一条不在 CI 里</strong>：那几台 runner 上没有任何 ODBC 数据源，装了驱动管理器也
+只够跑"驱动名不存在时报 <code>OPEN_FAILED</code>"（那是它自己的一条断言），跑不了共用套件。
+所以它的读数只能在本地产出 —— 见 <a href="#11-没做的如实列出">§11</a> 里哪些还真没有。</p>
+<p>退出码 3 是照本仓 gate 脚本的规矩来的：<strong>「未判定」不是「通过」</strong>。ctest 那边用
+<code>SKIP_RETURN_CODE 3</code> 把它报成 <code>***Skipped</code> —— 与 <code>Passed</code> 在日志里是两个词。
+CI 上服务容器都起了还缺 URL，说明是配置写错了，所以 CI 里额外设
+<code>UVCPP_DB_TEST_REQUIRE=1</code>，那时跳过就变成红。</p>
+<p>不设 <code>UVCPP_DB_TEST_REQUIRE</code> 时，本地没起 MySQL 也能得到一句诚实的
+<code>***Skipped</code>，而不是一条假绿。</p>
+<p><strong>CI 上这四条腿摆在哪</strong>：Ubuntu 与 macOS 各一条 <code>db</code> 矩阵格、MSVC 一条、MinGW 那条腿
+（两次 configure 都开），四者都只跑 SQLite —— 那三个 runner 上没有数据库服务端，而
+Windows 上走的是 <code>UVCPP_DB_SQLITE_FROM_SOURCE</code>（MSYS2 若装了
+<code>mingw-w64-x86_64-sqlite3</code>，<code>find_library</code> 会挑中 <code>libsqlite3.dll.a</code>，dll 就多一个
+<code>sqlite3.dll</code> 依赖）。<strong>远程后端另有一个 job</strong>：Ubuntu 上单独的 <code>db-servers</code>，用两个
+<code>services:</code> 容器跑真 MySQL 8.0 与 PostgreSQL 16 —— <code>services:</code> 是 <strong>job 级</strong>的，塞进矩阵
+会把两个容器拖进全部十一格。那三格把两个远程后端<strong>显式关掉</strong>（不关也只是两条 <code>***Skipped</code>，
+买不到覆盖），<code>db-servers</code> 反过来把 SQLite 显式关掉：<strong>每一边都有一条反向断言</strong>，
+少了它，"开关被改坏了"是一条全绿的路。逐格的四道门禁与两个 service 容器的配置见
+<a href="../ci-guide/"><code>ci-guide.md</code></a> §5。</p>
+<hr />
+<h2 id="11">11. 没做的（如实列出）<a class="headerlink" href="#11" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>ODBC 到 SQL Server 本身 —— <em>本仓</em>没量，但下游的 CI 已经跑到"真库上执行查询"
+  这一步了。</strong> 先说本仓这一半：这个后端进了共用套件（<code>db_odbc_func.cpp</code>，
+  <code>UVCPP_DB_TEST_ODBC_URL</code>），但本仓跑过的那条路是 ODBC 到 SQLite（sqliteodbc，
+  Ubuntu，驱动管理器 unixODBC）。SQL Server 那一族的方言（<code>odbc_mssql_dialect</code>）在
+  <strong>本仓的测试集里一次都没执行过</strong> —— 这里加不进去：跑它要一台真 SQL Server，而
+  CI 里没有。
+  再说另一半，因为它比"完全没验过"要强，不写出来会让人误判成熟度：<strong>下游那个
+  私有项目</strong>（这个后端存在的理由就是它）的 CI 里有一段"探得到就跑、探不到就跳过"
+  的步骤，在 Windows runner 上找到 SQL Server LocalDB 与一个能连它的 ODBC 驱动
+  时，会让它打出来的包<strong>真的建一条连接、真的执行查询、真的把结果读回来</strong>
+  （<code>SELECT DB_NAME(), CONVERT(varchar(30), GETDATE(), 120), @@VERSION</code>，走的就是
+  本库的 ODBC 后端），并且另外用一份夹具库把两条业务口径（会员统计、引车员检测
+  统计）的数字逐个对过 —— 那是 <code>odbc_mssql_dialect</code> 第一次落到真 SQL Server 上。
+  <strong>但那是另一个仓库的 CI</strong>：本仓既不能复现它、也不该把"某台机器上恰好有
+  LocalDB"写成自己的一条判据。所以两句话一起成立：<strong>方言在真库上跑通过（下游
+  验的），而本仓这一列读数仍然是空的</strong>。下面的表说的就是后者。</li>
+<li><strong>ODBC 到 SQL Server 那些</strong>逐条<strong>读数</strong>（<code>IDENTITY</code> / <code>DATETIME2</code> / <code>BIT</code> 落成
+  什么类型、<code>$1</code> 占位符在 mssql 方言下写成什么、DSN 形式的连接串）。这些是上面
+  那条"本仓没量"的具体条目：真去跑真库时，红的第一条先怀疑那份方言的写法，而不是
+  后端本身。<strong>在这一列被谁真量出来之前，别把"ODBC 到 SQL Server"当成与另外三家
+  同等"验证过"的后端。</strong></li>
+<li><strong>ODBC 的 <code>last_insert_id()</code>（除了 SQL Server 那一族）。</strong> 它发的就是
+  <code>SCOPE_IDENTITY()</code>，别的数据源不认，如实返回 <code>UNSUPPORTED</code>（实测：sqliteodbc 上
+  报 <code>UNSUPPORTED</code> 并留下原因，不是编一个 0 出来）。别的数据源要报自增值，得先有
+  一条按数据源分派的写法。</li>
+<li><strong>协程（<code>co_await</code> / C++20 那套）。</strong> 异步门面给的是<strong>回调 + future</strong>两种形状
+  （见 <a href="#3-公开面">§3</a>），本库是 C++11 的，不引入协程。</li>
+<li><strong>门面的背压。</strong> 不限制在途条数 —— 一个连接本来就是串行的，排队等锁不会更快。
+  池子那边也一样：它在途条数的上界就是 <code>max</code>（借不出来就等），没有额外的闸。</li>
+<li><strong>池子的后台回收。</strong> 不起线程、不挂定时器（见 <a href="#31-连接池">§3.1</a>）：不调
+  <code>acquire()</code> / <code>release()</code> / <code>close_idle()</code>，池子就不会缩。这是有意的取舍 ——
+  池子要保持事件循环无关，多一条线程去扫空闲表不值得。</li>
+<li><strong>独立的数据库线程池。</strong> 门面复用的是 libuv 那条默认池（4 条线程，与
+  <code>uv_fs_*</code> / DNS 共用）。慢查询会把文件 IO 挤掉，要缓解只能调
+  <code>uvcpp_set_threadpool_size()</code>。</li>
+<li><strong>真异步只到 PostgreSQL 这条腿。</strong> MySQL / SQLite / ODBC 的客户端库没有可用的
+  异步协议，异步池查询在那三家上仍走线程池（回调形状、线程、返回码都不变，只是
+  又占线程了）；<code>insert</code> 也不在真异步那条路上（两次往返，完成回调只交一张结果表）。</li>
+<li><strong>本模块不是 ORM。</strong> 它没有模型、没有迁移、没有关系映射、没有查询构造器 ——
+  它是"能安全地执行 SQL 并拿到表"，不是 ActiveRecord。命名上叫 <code>db</code> 而不是
+  <code>orm</code>，就是因为后面那半句不打算假装。<blockquote>
+<p>1.12.0 起另有一个<strong>独立的</strong> <code>src/orm/</code> 单表 ORM 层（<code>UVCPP_BUILD_ORM</code>，
+依赖 <code>UVCPP_ENABLE_DB=ON</code>）：<code>nullable&lt;T&gt;</code>、<code>model_traits&lt;T&gt;</code> 与声明宏、
+参数化单表 SQL 构造、同步 CRUD / 结果映射、事务内使用与回调式异步门面。
+它<strong>复用</strong>本模块的 <code>uvcpp_db_client</code> / <code>uvcpp_db_pool</code> / <code>uvcpp_db_tx</code>，
+不重新实现连接、池或事务。1.12.0 不做 JOIN/关联、迁移、复合主键、代码生成、
+MongoDB ORM 或 C ABI 暴露；支持矩阵与未验证项见
+<a href="../orm-guide/"><code>orm-guide.md</code></a> §14。它的 CI 格（<code>orm</code>）与 <code>db</code> 格分开，
+目前只在 SQLite 上真跑 CRUD，MySQL/PostgreSQL 只有 SQL 构造的 golden 用例。</p>
+</blockquote>
+</li>
+<li><strong>准备语句缓存 / 语句复用。</strong> 每次 <code>query</code>/<code>execute</code> 都是新的
+  <code>mysql_stmt_prepare</code> / <code>PQexecParams</code>。省掉它换来的是"状态不跨语句泄漏"，
+  这个取舍是有意的；要批量插入时请用事务包住循环。</li>
+<li><strong><code>DECIMAL</code> 的定点类型</strong>（见 <a href="#8-类型与精度decimal-的钱会丢">§8</a>）。</li>
+<li><strong>SQLite 上的日期时间语义。</strong> 它是文本，<code>date()</code> / <code>datetime()</code> 这些函数能用，
+  但本模块不替你做时区换算 —— 存进去什么字符串，取出来就是什么字符串。</li>
+<li><strong><code>UINT64</code> 超过 <code>INT64_MAX</code> 的往返</strong>：MySQL 有 unsigned 绑定、SQLite 会拒绝、
+  PostgreSQL 的 <code>int8</code> 是有符号的。跨后端要存那么大的数请用 <code>TEXT</code>。</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  回到页面顶部
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="页脚" >
+        
+          
+          <a href="../capi-guide/" class="md-footer__link md-footer__link--prev" aria-label="上一页: C ABI">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                上一页
+              </span>
+              <div class="md-ellipsis">
+                C ABI
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../db-driver-policy/" class="md-footer__link md-footer__link--next" aria-label="下一页: 数据库驱动策略">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                下一页
+              </span>
+              <div class="md-ellipsis">
+                数据库驱动策略
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.0"}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

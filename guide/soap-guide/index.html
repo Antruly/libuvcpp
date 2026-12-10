@@ -1,0 +1,3137 @@
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Modern C++11 wrappers for libuv — networking, HTTP, WebSocket, HTTP/2, HTTP/3, QUIC, databases and WebApp.">
+      
+      
+      
+        <link rel="canonical" href="https://antruly.github.io/libuvcpp/guide/soap-guide/">
+      
+      
+        <link rel="prev" href="../wsdl-guide/">
+      
+      
+        <link rel="next" href="../capi-guide/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/logo-black.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>SOAP - libuvcpp</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#soap" class="md-skip">
+          跳转至
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href=".." title="libuvcpp" class="md-header__button md-logo" aria-label="libuvcpp" data-md-component="logo">
+      
+  <img src="../assets/logo-black.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            libuvcpp
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              SOAP
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="搜索" placeholder="搜索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="查找">
+        
+        <button type="reset" class="md-search__icon md-icon" title="清空当前内容" aria-label="清空当前内容" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            正在初始化搜索引擎
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Antruly/libuvcpp" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Antruly/libuvcpp
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="标签" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  首页
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../build-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  开始使用
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../lowlevel-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  核心
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../net-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  网络
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../web-http-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Web
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../http2-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  协议
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../db-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  数据
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../api/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  API 与类型
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../testing-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  测试与运维
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="libuvcpp" class="md-nav__button md-logo" aria-label="libuvcpp" data-md-component="logo">
+      
+  <img src="../assets/logo-black.svg" alt="logo">
+
+    </a>
+    libuvcpp
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Antruly/libuvcpp" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Antruly/libuvcpp
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    首页
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+          
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../examples/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    开始使用
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    开始使用
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../build-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    构建与安装
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    平台与特性
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    核心
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    核心
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../lowlevel-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    事件循环与 handle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../multiloop-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    多循环设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../expand-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    内存池
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../worker-process-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    多进程设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    网络
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    网络
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../net-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TCP / UDP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../socks5-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SOCKS5
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ssl-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TLS / SSL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Web
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../web-http-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../web-ws-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WebSocket
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../webapp-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web 应用框架
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../webapp-support-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web 应用支撑类型
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    协议
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    协议
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http2-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http2-status/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/2 实际状态
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quic-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    QUIC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http3-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../grpc-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    gRPC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wsdl-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WSDL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SOAP
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SOAP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        目录
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. 这一半解决什么
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. 编译期条件与包含
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. 五分钟上手
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-wsdl" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. 派发键怎么从 WSDL 推
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. 处理函数看到什么
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. 处理函数给什么
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. 响应包装元素不是派发键的对称
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. 拒绝与状态码
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. 版本从信封来
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. 动作值
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-operation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. 单向 operation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-fault" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        12. Fault 的形状
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#13" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        13. 上限与安全
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#14" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        14. 判据
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#15" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        15. 没做的（如实列出）
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../capi-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C ABI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    数据
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../db-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据库
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../db-driver-policy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据库驱动策略
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../orm-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ORM
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mongodb-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MongoDB
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../redis-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Redis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../json-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JSON
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../json-reflect-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JSON 反射
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../api/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API 与类型
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API 与类型
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    测试与运维
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    测试与运维
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../testing-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    测试指南
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ci-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CI 规则
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../release-process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    发布流程
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    基准
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmark-rig/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    基准靶场
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        目录
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. 这一半解决什么
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. 编译期条件与包含
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. 五分钟上手
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-wsdl" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. 派发键怎么从 WSDL 推
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. 处理函数看到什么
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. 处理函数给什么
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. 响应包装元素不是派发键的对称
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. 拒绝与状态码
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. 版本从信封来
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. 动作值
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-operation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. 单向 operation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-fault" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        12. Fault 的形状
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#13" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        13. 上限与安全
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#14" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        14. 判据
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#15" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        15. 没做的（如实列出）
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/Antruly/libuvcpp/edit/master/docs/soap-guide.md" title="编辑此页" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="soap">SOAP 指南（下半：信封、派发与响应）<a class="headerlink" href="#soap" title="Permanent link">&para;</a></h1>
+<p><code>uvcpp</code> 的 WSDL 支持分成上下两半。<strong>这一页只讲下半</strong>：一段报文是不是 SOAP、它是不是
+发给我的、它是哪个 operation、我该回什么。上半（WSDL 1.1 的文档模型、按名字查它、
+把 WSDL 发出去）在 <a href="../wsdl-guide/"><code>docs/wsdl-guide.md</code></a>。</p>
+<p>开关、依赖、编译期条件、以及"模型长什么样"都在那一页（§2 与 §4）：<strong>两半是同一个
+模块</strong>（<code>UVCPP_ENABLE_WSDL</code>、同一个 pugixml 后端），下面只重复一句最要紧的
+——这一页的代码一样要 <code>-DUVCPP_ENABLE_WSDL=ON</code>，一样在 <code>webapp</code> 之上。</p>
+<h2 id="_1">目录<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h2>
+<ol>
+<li><a href="#1-这一半解决什么">这一半解决什么</a></li>
+<li><a href="#2-编译期条件与包含">编译期条件与包含</a></li>
+<li><a href="#3-五分钟上手">五分钟上手</a></li>
+<li><a href="#4-派发键怎么从-wsdl-推">派发键怎么从 WSDL 推</a></li>
+<li><a href="#5-处理函数看到什么">处理函数看到什么</a></li>
+<li><a href="#6-处理函数给什么">处理函数给什么</a></li>
+<li><a href="#7-响应包装元素不是派发键的对称">响应包装元素不是派发键的对称</a></li>
+<li><a href="#8-拒绝与状态码">拒绝与状态码</a></li>
+<li><a href="#9-版本从信封来">版本从信封来</a></li>
+<li><a href="#10-动作值">动作值</a></li>
+<li><a href="#11-单向-operation">单向 operation</a></li>
+<li><a href="#12-fault-的形状">Fault 的形状</a></li>
+<li><a href="#13-上限与安全">上限与安全</a></li>
+<li><a href="#14-判据">判据</a></li>
+<li><a href="#15-没做的如实列出">没做的（如实列出）</a></li>
+</ol>
+<hr />
+<h2 id="1">1. 这一半解决什么<a class="headerlink" href="#1" title="Permanent link">&para;</a></h2>
+<p>信封层管的是"这段 XML 是不是 SOAP"，<strong>它管不了"这段报文是不是发给我的、是不是我要的
+那个操作"</strong>。这一半管后者，一共三件事：</p>
+<table>
+<thead>
+<tr>
+<th>要做的事</th>
+<th>用哪个</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>把绑定到某个 <code>service/port</code> 的 operation 收成一张派发表，按报文派给处理函数</td>
+<td><code>uvcpp_soap_service</code>（§3、§4）</td>
+</tr>
+<tr>
+<td>解析 / 生成 SOAP 信封与 <code>Fault</code>（含 1.1 与 1.2 的差异）</td>
+<td><code>uvcpp_soap_parse</code> / <code>uvcpp_soap_dump_*</code>（§9、§12）</td>
+</tr>
+<tr>
+<td>把它接到 <code>webapp</code> 的一条 POST 路由上</td>
+<td><code>uvcpp_soap_serve()</code>（§3）</td>
+</tr>
+</tbody>
+</table>
+<p>一条设计上的取舍先说出来：<strong>这一半与 WSDL 是强耦合的</strong>，因为规范里"这条报文属于哪个
+operation"没有运行时依据，只有文档依据 —— 派发键是从 <code>binding</code> 推出来的（§4）。所以
+"手搓一个 SOAP 端点、不给 WSDL"这条路在本库里不存在。反过来，只想解析一段信封、
+不关心 operation，那就直接用 §9 那几个函数（<code>uvcpp_soap_message.h</code> 与 WSDL 无关）。</p>
+<h2 id="2">2. 编译期条件与包含<a class="headerlink" href="#2" title="Permanent link">&para;</a></h2>
+<p>与上半同一批（开关、pugixml、<code>UVCPP_WSDL_ENABLE</code>、<code>webapp</code> 依赖、C++11），见
+<a href="../wsdl-guide/"><code>docs/wsdl-guide.md</code></a> §2。这里只列这一页用到的两个头：</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;wsdl/uvcpp_soap_message.h&gt;</span><span class="w">   </span><span class="c1">// 信封、Fault、版本</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;wsdl/uvcpp_soap_service.h&gt;</span><span class="w">   </span><span class="c1">// 端点：派发、处理函数、响应、路由</span>
+</span></code></pre></div>
+<p>两个都<strong>不在</strong> <code>&lt;uvcpp.h&gt;</code> 里（那个聚合头只收 <code>uvcpp_define/version/export</code> 与
+<code>handle/loop/req</code> 三组）。<code>uvcpp_soap_service.h</code> 自己包含 <code>uvcpp_soap_message.h</code>，所以
+用端点时只写后者也编得过。</p>
+<h2 id="3">3. 五分钟上手<a class="headerlink" href="#3" title="Permanent link">&para;</a></h2>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;wsdl/uvcpp_soap_service.h&gt;</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;wsdl/uvcpp_wsdl_document.h&gt;</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdlib&gt;</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="c1">// 装配一个端点：先解析 WSDL，再挑一条 service/port，然后按 operation 名挂处理函数。</span>
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="kt">bool</span><span class="w"> </span><span class="nf">doc_soap_wire</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_web_app</span><span class="o">&amp;</span><span class="w"> </span><span class="n">app</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">wsdl_text</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_wsdl_document</span><span class="w"> </span><span class="n">doc</span><span class="p">;</span>
+</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_wsdl_parse</span><span class="p">(</span><span class="n">wsdl_text</span><span class="p">,</span><span class="w"> </span><span class="n">doc</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">wsdl_status</span><span class="o">::</span><span class="n">OK</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span><span class="w">   </span><span class="c1">// 上半的 §9：状态码与 why 都在那</span>
+</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a>
+</span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w">  </span><span class="c1">// ★ 收的是**模型**，不是字节 —— 没有"给它一份 WSDL 文本"的构造方式。</span>
+</span><span id="__span-1-16"><a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_soap_service</span><span class="o">&gt;</span><span class="w"> </span><span class="n">ep</span><span class="w"> </span><span class="o">=</span>
+</span><span id="__span-1-17"><a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="w">      </span><span class="n">std</span><span class="o">::</span><span class="n">make_shared</span><span class="o">&lt;</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_soap_service</span><span class="o">&gt;</span><span class="p">(</span><span class="n">doc</span><span class="p">,</span><span class="w"> </span><span class="s">"CalculatorService"</span><span class="p">,</span>
+</span><span id="__span-1-18"><a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="w">                                                  </span><span class="s">"CalculatorPort"</span><span class="p">);</span>
+</span><span id="__span-1-19"><a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">ep</span><span class="o">-&gt;</span><span class="n">valid</span><span class="p">())</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span><span class="w">   </span><span class="c1">// ep-&gt;why() 说为什么（静态串）</span>
+</span><span id="__span-1-20"><a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a>
+</span><span id="__span-1-21"><a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a><span class="w">  </span><span class="n">ep</span><span class="o">-&gt;</span><span class="n">operation</span><span class="p">(</span><span class="s">"Add"</span><span class="p">,</span><span class="w"> </span><span class="p">[](</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_soap_call</span><span class="o">&amp;</span><span class="w"> </span><span class="n">call</span><span class="p">,</span>
+</span><span id="__span-1-22"><a id="__codelineno-1-22" name="__codelineno-1-22" href="#__codelineno-1-22"></a><span class="w">                          </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_soap_reply</span><span class="o">&amp;</span><span class="w"> </span><span class="n">reply</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-1-23"><a id="__codelineno-1-23" name="__codelineno-1-23" href="#__codelineno-1-23"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">atoi</span><span class="p">(</span><span class="n">call</span><span class="p">.</span><span class="n">arg</span><span class="p">(</span><span class="s">"a"</span><span class="p">).</span><span class="n">c_str</span><span class="p">());</span>
+</span><span id="__span-1-24"><a id="__codelineno-1-24" name="__codelineno-1-24" href="#__codelineno-1-24"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">atoi</span><span class="p">(</span><span class="n">call</span><span class="p">.</span><span class="n">arg</span><span class="p">(</span><span class="s">"b"</span><span class="p">).</span><span class="n">c_str</span><span class="p">());</span>
+</span><span id="__span-1-25"><a id="__codelineno-1-25" name="__codelineno-1-25" href="#__codelineno-1-25"></a><span class="w">    </span><span class="n">reply</span><span class="p">.</span><span class="n">set_response</span><span class="p">(</span><span class="s">"&lt;result&gt;"</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">to_string</span><span class="p">(</span><span class="n">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">b</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">"&lt;/result&gt;"</span><span class="p">);</span>
+</span><span id="__span-1-26"><a id="__codelineno-1-26" name="__codelineno-1-26" href="#__codelineno-1-26"></a><span class="w">  </span><span class="p">});</span>
+</span><span id="__span-1-27"><a id="__codelineno-1-27" name="__codelineno-1-27" href="#__codelineno-1-27"></a>
+</span><span id="__span-1-28"><a id="__codelineno-1-28" name="__codelineno-1-28" href="#__codelineno-1-28"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_soap_serve</span><span class="p">(</span><span class="n">app</span><span class="p">,</span><span class="w"> </span><span class="s">"/calc"</span><span class="p">,</span><span class="w"> </span><span class="n">ep</span><span class="p">);</span><span class="w">   </span><span class="c1">// 一条 POST 路由</span>
+</span><span id="__span-1-29"><a id="__codelineno-1-29" name="__codelineno-1-29" href="#__codelineno-1-29"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span>
+</span><span id="__span-1-30"><a id="__codelineno-1-30" name="__codelineno-1-30" href="#__codelineno-1-30"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>那个 <code>WS</code> 和 <code>HTTP</code> 的两条路各管一半，合起来才是"一个能自描述的 SOAP 端点"：</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;wsdl/uvcpp_soap_service.h&gt;</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;wsdl/uvcpp_wsdl_serve.h&gt;</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="c1">// POST /calc 走 SOAP，GET /calc.wsdl 发 WSDL —— 两个路径、两条路由、一个模型。</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="kt">void</span><span class="w"> </span><span class="nf">doc_soap_full</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_web_app</span><span class="o">&amp;</span><span class="w"> </span><span class="n">app</span><span class="p">,</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">                   </span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_wsdl_document</span><span class="o">&amp;</span><span class="w"> </span><span class="n">doc</span><span class="p">,</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">                   </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_soap_service</span><span class="o">&gt;</span><span class="w"> </span><span class="n">ep</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_wsdl_serve</span><span class="p">(</span><span class="n">app</span><span class="p">,</span><span class="w"> </span><span class="s">"/calc.wsdl"</span><span class="p">,</span><span class="w"> </span><span class="n">doc</span><span class="p">);</span><span class="w">   </span><span class="c1">// 上半的 §8</span>
+</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_soap_serve</span><span class="p">(</span><span class="n">app</span><span class="p">,</span><span class="w"> </span><span class="s">"/calc"</span><span class="p">,</span><span class="w"> </span><span class="n">ep</span><span class="p">);</span><span class="w">         </span><span class="c1">// 这一半</span>
+</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>四条最容易踩的：</p>
+<ul>
+<li><strong><code>uvcpp_soap_service</code> 收的是文档模型</strong>，构造参数是 <code>(doc, service, port)</code> 三个
+  —— <code>service</code> / <code>port</code> 是<strong>局部名</strong>，都可以留空（"只有一份 service" /"那个 service
+  下只有一个 SOAP port"时自动选）。挑不到<strong>不抛异常</strong>：对象照样构造得出来，但
+  <code>valid()</code> 是假，请求进来一律回 <code>Receiver</code> Fault，原因在 <code>why()</code> 里。</li>
+<li><strong><code>operation()</code> 的名字是 WSDL 里的 operation 局部名</strong>。注册一个 WSDL 里没有的名字
+  不会报错，但它<strong>永远不会被调用</strong> —— 装配期用 <code>has_operation(name)</code> 自查一遍。
+  同一个名字注册两次是<strong>后注册的赢</strong>（同一个端点上的替换语义）。</li>
+<li><strong>要在 <code>app.start()</code> 之前注册完。</strong> 那条路由按值捕获 <code>shared_ptr</code>，所以装完之后你
+  手上那个可以放掉；但请求处理期间从别的线程调 <code>operation()</code> 是数据竞争。</li>
+<li><strong>两个 <code>serve()</code> 都只装一条路由，同一个路径注册两次是静默无效的</strong>（路由表打平时
+  先注册的赢）—— 想"重新装载"得换路径或自己写 handler，理由与上半 §8 那两条同形。</li>
+</ul>
+<h2 id="4-wsdl">4. 派发键怎么从 WSDL 推<a class="headerlink" href="#4-wsdl" title="Permanent link">&para;</a></h2>
+<p>派发键是 <strong>Body 第一个元素的 QName</strong>；而"这个 QName 应该长什么样"是从 WSDL 的
+input message 推出来的：</p>
+<table>
+<thead>
+<tr>
+<th>WSDL 里长什么样</th>
+<th>派发键</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>input message 的<strong>第一个 part 声明了 <code>@element</code></strong></td>
+<td>那个 <code>@element</code> 的 QName（如 <code>{urn:calc}Add</code>）</td>
+</tr>
+<tr>
+<td>其余（<code>rpc/literal</code>，或 part 只声明了 <code>@type</code>，或没有 part）</td>
+<td><code>{input/soap:body/@namespace}</code> + operation 名</td>
+</tr>
+</tbody>
+</table>
+<p>一句话：<strong>WSDL 说了 <code>@element</code> 就按它，没说就按 <code>{命名空间}操作名</code></strong>。不按 <code>style</code>
+分叉 —— 那条规则天然覆盖 <code>document</code>、<code>rpc</code> 与"part 只声明了 <code>@type</code>"，分叉只多一处
+能写错的地方。多 part 的 <code>document</code> 只取<strong>第一个</strong> part（信封层交出来的就是 Body 的
+第一个元素），多的那几个留给处理函数自己从 <code>body_xml</code> 里取。</p>
+<p>★★ <strong><code>rpc</code> 的命名空间错一个字，派发就不发生。</strong> 键是 QName，命名空间是键的一部分：
+<code>{urn:calc}Add</code> 与 <code>{urn:other}Add</code> 是两个不同的键。这不是一个单独的检查，而是键本身
+的形状 —— 于是"名字对、命名空间不对"落到的是<strong>"没有这个 operation"</strong>那条 Fault（对
+一个只认 <code>urn:calc</code> 的端点来说，<code>urn:other</code> 的 <code>Add</code> 确实就是一个不存在的 operation，
+这个报法是对的）。排查时先看这一条，它是最常见的"服务明明在、就是收不到调用"。</p>
+<p><strong>同一份文档里两条 operation 推出同一个键</strong>（坏文档）时<strong>最后一条赢</strong>，另一条永远收
+不到调用，而且这条是<strong>静默</strong>的。装配期自查两句：</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;wsdl/uvcpp_soap_service.h&gt;</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="c1">// 装配期自查：把键与名字印出来对一遍（重键与"WSDL 里有、我没注册"都会露出来）。</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;</span><span class="w"> </span><span class="n">doc_soap_keys</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_soap_service</span><span class="o">&amp;</span><span class="w"> </span><span class="n">ep</span><span class="p">,</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">                                       </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">names</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;</span><span class="w"> </span><span class="n">out</span><span class="p">;</span>
+</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">names</span><span class="p">.</span><span class="n">size</span><span class="p">();</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w">    </span><span class="c1">// has_operation 判"WSDL 里有没有"；dispatch_target_of 判"这个键派给谁"。</span>
+</span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="w">    </span><span class="n">out</span><span class="p">.</span><span class="n">push_back</span><span class="p">(</span><span class="n">names</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="n">ep</span><span class="p">.</span><span class="n">has_operation</span><span class="p">(</span><span class="n">names</span><span class="p">[</span><span class="n">i</span><span class="p">])</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="s">" ok"</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="s">" MISSING"</span><span class="p">));</span>
+</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">out</span><span class="p">;</span>
+</span><span id="__span-3-15"><a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="p">}</span>
+</span></code></pre></div>
+<p><code>operation_names()</code> 给出<strong>能被派发到的</strong>全部名字（按 WSDL 里的顺序），
+<code>dispatch_target_of("{urn:calc}Add")</code> 给出"这个键派给哪个 operation"（没有就空串），
+两者合起来就是上面那句自查。</p>
+<h2 id="5">5. 处理函数看到什么<a class="headerlink" href="#5" title="Permanent link">&para;</a></h2>
+<p>处理函数的签名是 <code>void(uvcpp_soap_call&amp;, uvcpp_soap_reply&amp;)</code>（<code>operation_fn</code>）。
+<code>uvcpp_soap_call</code> 是<strong>只读的本次调用</strong>，字段都是公开的：</p>
+<table>
+<thead>
+<tr>
+<th>字段 / 方法</th>
+<th>是什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>version</code></td>
+<td>信封解析出来的版本（§9）</td>
+</tr>
+<tr>
+<td><code>operation</code></td>
+<td>派到的 operation 局部名</td>
+</tr>
+<tr>
+<td><code>action</code> / <code>action_present</code></td>
+<td>归一后的动作值 / "有一个<strong>非空</strong>的值吗"（§10）</td>
+</tr>
+<tr>
+<td><code>body_local</code> / <code>body_ns</code> / <code>body_qname()</code></td>
+<td>Body 第一个元素的局部名 / 命名空间 / <code>{ns}local</code></td>
+</tr>
+<tr>
+<td><code>body_xml</code></td>
+<td>Body 第一个元素的<strong>整段</strong>原样 XML</td>
+</tr>
+<tr>
+<td><code>header_xml</code> / <code>header_entries</code></td>
+<td><code>Header</code> 整段原样 XML（没有时是空串）/ 它的元素子节点数</td>
+</tr>
+<tr>
+<td><code>arg(local)</code></td>
+<td>Body 元素里第一个局部名为 <code>local</code> 的<strong>直接子元素</strong>的文本</td>
+</tr>
+<tr>
+<td><code>child_xml(local)</code></td>
+<td>同上，但给的是那个子元素的<strong>整段</strong> XML</td>
+</tr>
+</tbody>
+</table>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;wsdl/uvcpp_soap_service.h&gt;</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="c1">// 三种取参数的粒度：整段正文 / 一个参数的文本 / 一个参数的整段 XML。</span>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="nf">doc_soap_introspect</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_soap_call</span><span class="o">&amp;</span><span class="w"> </span><span class="n">call</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">whole</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">call</span><span class="p">.</span><span class="n">body_xml</span><span class="p">;</span>
+</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">call</span><span class="p">.</span><span class="n">arg</span><span class="p">(</span><span class="s">"a"</span><span class="p">);</span>
+</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">a_xml</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">call</span><span class="p">.</span><span class="n">child_xml</span><span class="p">(</span><span class="s">"a"</span><span class="p">);</span>
+</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">whole</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">a_xml</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">call</span><span class="p">.</span><span class="n">body_qname</span><span class="p">();</span>
+</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>三条要知道的：</p>
+<ul>
+<li><strong><code>arg()</code> 只按局部名比，不比命名空间。</strong> 参数的元素名声明在 WSDL 的 <code>types</code> 里，而
+  本层看不懂 XSD，没有一个权威命名空间可以比。要比命名空间就用 <code>child_xml()</code> 拿整段
+  自己看。<code>arg()</code> 返回空串有<strong>两种</strong>可能（没有这个子元素 / 有但文本是空的），要区分
+  就用 <code>child_xml()</code>（空 = 确实没有）。</li>
+<li><strong><code>body_xml</code> 是"语义级原样"，不是字节级。</strong> XML 层没有开 <code>parse_ws_pcdata</code>，所以
+  元素之间的<strong>纯空白文本节点根本不进树</strong>：<code>&lt;a&gt;\n  &lt;b/&gt;\n&lt;/a&gt;</code> 取回来是 <code>&lt;a&gt;&lt;b/&gt;&lt;/a&gt;</code>。
+  对 SOAP 不构成问题（1.1 §4.3 / 1.2 §5.1 都把 <code>Body</code> 定义为只含元素），但别拿它做
+  逐字节比对。</li>
+<li><strong>本层不校验正文内容</strong>：没有 schema，也没有"从 <code>types</code> 编译出反序列化器"这件事
+  （那要一整套 XML Schema）。处理函数拿到的是整段原样 XML，取参数用上面那两个方法，
+  内容的对错由处理函数自己判。</li>
+</ul>
+<h2 id="6">6. 处理函数给什么<a class="headerlink" href="#6" title="Permanent link">&para;</a></h2>
+<p><code>uvcpp_soap_reply</code> 是本次调用的产出，三种结局：</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;wsdl/uvcpp_soap_service.h&gt;</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="kt">void</span><span class="w"> </span><span class="nf">doc_soap_outcomes</span><span class="p">(</span><span class="kt">bool</span><span class="w"> </span><span class="n">failed</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">quiet</span><span class="p">,</span>
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">                       </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_soap_reply</span><span class="o">&amp;</span><span class="w"> </span><span class="n">reply</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">failed</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="w">    </span><span class="c1">// 语义码 + reason（发给对端的那句是英文，见 §12）+ detail 的**内容**。</span>
+</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">    </span><span class="n">reply</span><span class="p">.</span><span class="n">set_fault</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_soap_fault_code</span><span class="o">::</span><span class="n">SERVER</span><span class="p">,</span><span class="w"> </span><span class="s">"backend is down"</span><span class="p">,</span>
+</span><span id="__span-5-10"><a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w">                    </span><span class="s">"&lt;retry&gt;later&lt;/retry&gt;"</span><span class="p">);</span>
+</span><span id="__span-5-11"><a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="w">    </span><span class="k">return</span><span class="p">;</span>
+</span><span id="__span-5-12"><a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-5-13"><a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">quiet</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span><span class="w">   </span><span class="c1">// 什么都不给：请求-响应型 -&gt; Receiver Fault；单向 -&gt; 202</span>
+</span><span id="__span-5-14"><a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="w">  </span><span class="n">reply</span><span class="p">.</span><span class="n">set_response</span><span class="p">(</span><span class="s">"&lt;result&gt;3&lt;/result&gt;"</span><span class="p">);</span><span class="w">   </span><span class="c1">// 包装元素从 WSDL 推（§7）</span>
+</span><span id="__span-5-15"><a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="p">}</span>
+</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>结局</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>set_response(inner_xml)</code></td>
+<td><code>200</code> + 正常响应。<code>inner_xml</code> 进包装元素<strong>里面</strong></td>
+</tr>
+<tr>
+<td><code>set_response_named(local, ns, inner_xml)</code></td>
+<td>同上，但包装元素自己指定</td>
+</tr>
+<tr>
+<td><code>set_fault(code, reason, detail_inner)</code></td>
+<td>按语义码报 Fault（状态码见 §8）</td>
+</tr>
+<tr>
+<td><code>set_fault(const uvcpp_soap_fault&amp;)</code></td>
+<td>整条端上来：想设 <code>role</code> / <code>node</code> / <code>lang</code> / 自定义码时用</td>
+</tr>
+<tr>
+<td><strong>什么都不给</strong></td>
+<td>请求-响应型 ⇒ <code>Receiver</code> Fault（"我这边漏了东西"）；单向 ⇒ <code>202</code>（§11）</td>
+</tr>
+</tbody>
+</table>
+<p>两条容易踩的：</p>
+<ul>
+<li><strong>异常不许穿出去。</strong> 处理函数跑在 libuv 的循环线程上，异常从那里逃出去会穿过 C 写
+  的 <code>uv_run</code> 栈帧 —— 与全库一致，这是未定义行为。同理<strong>不许阻塞</strong>：该走 <code>uvcpp_fs</code> /
+  <code>uvcpp_work</code> 的活自己往那边派（注意它们跑在别的线程上，回来要 <code>uvcpp_loop::post</code>
+  之类的机制，见 <code>webapp</code> 那两页）。</li>
+<li><strong><code>set_fault</code> 的第一个参数是语义码，不是本地名。</strong> 这时候还不知道要发 1.1 还是 1.2
+  （那是信封层解析出来的），所以码先存语义，由这一层按版本翻成 <code>Client</code> / <code>Sender</code>
+  这类本地名。想直接用本地名（或自定义码）就走 <code>set_fault(uvcpp_soap_fault)</code> 那条。</li>
+<li><strong>语义码在那个版本里不存在时，发出去的是 <code>CLIENT</code>，理由那句原样保留。</strong> 今天只有
+  一种：1.1 里没有 <code>DATA_ENCODING_UNKNOWN</code>。不换的话写上线的是<strong>空码</strong>（<code>soap:</code>，
+  一个非法 QName，对端连码都读不到）—— "换个能解开的码"比"报一个读不出来的码"好，
+  所以这一层替调用方兜了这一步。想精确控制就走 <code>set_fault(uvcpp_soap_fault)</code>。</li>
+</ul>
+<h2 id="7">7. 响应包装元素不是派发键的对称<a class="headerlink" href="#7" title="Permanent link">&para;</a></h2>
+<p>前半条与派发键同形：output 那一边第一个 part 有 <code>@element</code> 就按它（<code>AddResponse</code>）。</p>
+<p><strong>后半条不同</strong>：没有 <code>@element</code> 时兜底名是 <code>{output/soap:body/@namespace}</code> +
+<strong>操作名 + <code>Response</code></strong>，不是操作名。</p>
+<p>★★ 为什么这里<strong>必须</strong>与派发键分叉：会走到兜底的是 <code>rpc/literal</code> —— 它的 part 只有
+<code>@type</code>，包装元素<strong>只能</strong>由这条规则造出来。而在 rpc 里包装元素是<strong>协议的一部分</strong>：
+请求是 <code>&lt;Add&gt;</code>、响应是 <code>&lt;AddResponse&gt;</code>，两边同名就等于让对端拿着同一个 QName 分不出
+手上那一段是请求还是响应（与 <code>soap:body/@namespace</code> 一起，这两个名字是 rpc 报文里
+唯一能表明方向的东西）。取操作名不是"少一个后缀"，是<strong>响应不可解析</strong>。<code>document/literal</code>
+走不到兜底（它的 output part 声明了 <code>@element</code>），所以这条只对 rpc 生效 —— 换句话说，
+<strong><code>document</code> 那一档看不出这个错，rpc 那一档才露出来</strong>。</p>
+<p>要自己指定包装元素就用 <code>set_response_named(local, ns, inner)</code>：<code>ns</code> 给空串是合法的
+（"响应元素没有命名空间"），这时不发 <code>xmlns</code>。</p>
+<h2 id="8">8. 拒绝与状态码<a class="headerlink" href="#8" title="Permanent link">&para;</a></h2>
+<p>拒绝分两方，分错的后果是<strong>告警指向错的人</strong>：<code>Sender</code>/<code>Client</code> 是"你的报文/你的请求有
+问题"，<code>Receiver</code>/<code>Server</code> 是"我这边处理不了"。</p>
+<table>
+<thead>
+<tr>
+<th>情形</th>
+<th>码（1.1 / 1.2）</th>
+<th>谁的问题</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Content-Type</code> 不是 SOAP 的两种之一</td>
+<td><code>Client</code> / <code>Sender</code></td>
+<td>对端（<strong><code>415</code></strong>）</td>
+</tr>
+<tr>
+<td>端点没装配好（挑不到 <code>service/port</code>）</td>
+<td><code>Server</code> / <code>Receiver</code></td>
+<td><strong>我方</strong></td>
+</tr>
+<tr>
+<td>解析失败（空 / 语法 / 超限 / 不是信封 / 没有 Body / Body 多于一个元素 / 那个元素是 Fault 但没码）</td>
+<td><code>Client</code> / <code>Sender</code></td>
+<td>对端</td>
+</tr>
+<tr>
+<td>版本不符合策略</td>
+<td><code>VersionMismatch</code></td>
+<td>对端</td>
+</tr>
+<tr>
+<td>有不认识的 <code>mustUnderstand</code> 头</td>
+<td><code>MustUnderstand</code></td>
+<td>对端</td>
+</tr>
+<tr>
+<td><strong>请求本身是一条 Fault</strong></td>
+<td><code>Client</code> / <code>Sender</code></td>
+<td>对端</td>
+</tr>
+<tr>
+<td>Body 元素派不到任何 operation</td>
+<td><code>Client</code> / <code>Sender</code></td>
+<td>对端</td>
+</tr>
+<tr>
+<td>operation 在 WSDL 里、但没注册处理函数</td>
+<td><code>Server</code> / <code>Receiver</code></td>
+<td><strong>我方</strong></td>
+</tr>
+<tr>
+<td>动作值与 WSDL 里声明的不一致</td>
+<td><code>Client</code> / <code>Sender</code></td>
+<td>对端</td>
+</tr>
+</tbody>
+</table>
+<p>HTTP 状态码：<strong>1.1 一律 <code>500</code></strong>（规范 §6.2 的每个例子都是 500），只有准入失败那条是
+<code>415</code>；<strong>1.2 分两张</strong> —— <code>Sender</code> 一族 <code>400</code>、<code>Receiver</code> <code>500</code>。</p>
+<p>★ <strong>解析失败全部算对端的错</strong>，哪怕触发它的是本层的上限：上限是本层的策略没错，但
+"送来这么一份东西"是对端的动作。唯一的例外是端点没装配好 —— 那是<strong>我们的</strong>。</p>
+<p>检查顺序（<strong>顺序本身是判据</strong>，因为它决定"同时踩两条时报哪一条"）：</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>准入 -&gt; 装配 -&gt; 解析 -&gt; 版本策略 -&gt; mustUnderstand -&gt; 请求本身是 Fault
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>     -&gt; 派发 -&gt; 未实现 -&gt; 动作核对 -&gt; 处理函数 -&gt; 三种结局
+</span></code></pre></div>
+<p><code>mustUnderstand</code> 排在"请求本身是 Fault"<strong>之前</strong>：规范里前者属于"初步处理"（1.2 §5.4）
+的一步，而 Body 是后一步 —— 一条<strong>既是 Fault 又带</strong> <code>mustUnderstand</code> 的报文报出来的
+是 <code>MustUnderstand</code>。本层一个头都不理解，所以"数出来大于 0"就是"有不认识的头"；reason
+里带条数（<code>...; count: 2</code>）。</p>
+<p><code>reason</code> / <code>faultstring</code> 是<strong>发给对端的</strong>，读它的常常是别人的 SOAP 工具包。所以这一层
+发出去的每一句都是英文，本地那句中文诊断（<code>uvcpp_soap_parse()</code> 的 <code>why</code>）<strong>不塞进去</strong>
+—— 塞进去两头不讨好：对端看不懂，我们还以为已经把上下文给出去了。</p>
+<h2 id="9">9. 版本从信封来<a class="headerlink" href="#9" title="Permanent link">&para;</a></h2>
+<p><strong>版本是信封自己的属性</strong>：1.1 的信封在 <code>http://schemas.xmlsoap.org/soap/envelope/</code>，
+1.2 的在 <code>http://www.w3.org/2003/05/soap-envelope</code>。两个命名空间不同，所以
+<code>uvcpp_soap_parse()</code> 认出来哪个就是哪个。</p>
+<p><code>Content-Type</code> <strong>只做准入</strong>（决定要不要 <code>415</code>、以及那个 <code>action=</code> 参数，§10）：
+<code>text/xml</code> 归 1.1，<code>application/soap+xml</code> 归 1.2，两者都认、大小写不敏感。它给出来的
+版本<strong>只用于</strong>"该回一个哪一版的 Fault"这种准入级判断。</p>
+<p>★ 于是有一个非对称：<strong>解析失败时，唯一还在手上的版本线索就是 <code>Content-Type</code></strong>（报文
+本身没解出来）。这一层把它当<strong>提示</strong>（<code>hinted</code>，没有任何线索时默认 1.1 —— 兼容面最大
+的那个形状），于是 <strong>1.2 的客户端发一份坏信封，拿到的是 1.2 形状的 Fault + <code>400</code>，不是
+<code>500</code></strong>。这一对在判据里是两个方向都钉了的。</p>
+<p>版本策略只有三档：</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;wsdl/uvcpp_soap_service.h&gt;</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>
+</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="c1">// 只收 1.2；不符合的请求报 VersionMismatch（默认是 ANY，两版都收）。</span>
+</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="kt">void</span><span class="w"> </span><span class="nf">doc_soap_v12_only</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_soap_service</span><span class="o">&gt;</span><span class="w"> </span><span class="n">ep</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="w">  </span><span class="n">ep</span><span class="o">-&gt;</span><span class="n">set_version_policy</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_soap_version_policy</span><span class="o">::</span><span class="n">V1_2_ONLY</span><span class="p">);</span>
+</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="p">}</span>
+</span></code></pre></div>
+<p><code>VERSION_MISMATCH</code> 这个码<strong>唯一用得到的地方就是这里</strong>：本层自己不会因为别的原因发它
+（信封命名空间不对是<strong>解析失败</strong>，落在上面那张表的第一行里）。</p>
+<h2 id="10">10. 动作值<a class="headerlink" href="#10" title="Permanent link">&para;</a></h2>
+<p><code>soapAction</code>（1.1 是 HTTP 头，1.2 是 <code>Content-Type</code> 的 <code>action=</code> 参数）是<strong>可选</strong>的，
+所以核对规则是三条，缺一条都会把正常客户端拒掉：</p>
+<ol>
+<li><strong>只在 WSDL 声明了非空 <code>soapAction</code>、且请求提供了非空值时才核对</strong>；</li>
+<li><strong>空值不算"提供了"</strong>：<code>SOAPAction: ""</code> 与"根本没带这个头"在这一栏都是假。
+   前者规范里的意思是"看报文体自己"（那正是本层的派发依据），后者是客户端漏了；
+   两种都不该拒，所以这一层不区分它们，只区分"有没有一个<strong>非空</strong>的值可比"；</li>
+<li><strong>按信封的版本选读哪个来源</strong> —— 1.1 读 <code>SOAPAction</code> 头，1.2 读 <code>Content-Type</code> 的
+   <code>action=</code> 参数。来源选错的后果是<strong>静默的</strong>（读取的地方没人看），所以两个方向在判据
+   里都钉了。</li>
+</ol>
+<p>比对之前两边都过 <code>uvcpp_soap_normalize_action()</code>：剥掉两端空白与<strong>一对</strong>包着的 <code>"</code>。
+这一步是必须的 —— 1.1 的 <code>SOAPAction</code> 按规范带引号（<code>SOAPAction: "urn:calc#Add"</code>），
+1.2 的 <code>action</code> 不带，不归一会永远比不相等。★ 引号<strong>里面</strong>多出来的空白也一起剥
+（<code>" urn:x "</code> 与 <code>"urn:x"</code> 归一成同一个值）：少这一步，同一份 WSDL 会对前一种客户端
+回 <code>200</code>、对后一种回 Fault，而两边看起来一模一样。</p>
+<p>处理函数拿到的是归一后的 <code>call.action</code> 与 <code>call.action_present</code>（§5）。</p>
+<h2 id="11-operation">11. 单向 operation<a class="headerlink" href="#11-operation" title="Permanent link">&para;</a></h2>
+<p>WSDL 里 <code>portType/operation</code> <strong>没有 <code>output</code></strong> 就是单向（模型里记的是 <code>has_output</code>
+这个"在不在"的布尔，不是"名字是不是空"）。这类调用：</p>
+<ul>
+<li>处理函数<strong>照常跑</strong>（活还是要干的）；</li>
+<li>处理函数给了响应 ⇒ <strong>忽略</strong>，回 <code>202 Accepted</code> + 空正文（规范里单向就是没有响应）；</li>
+<li>处理函数<strong>什么都没给</strong> ⇒ 也回 <code>202</code>。这里<strong>不</strong>套用"没给响应就是 <code>Receiver</code> Fault"
+  那条：单向 operation 的"什么都没给"是<strong>正常</strong>的；</li>
+<li>处理函数给了 <strong>Fault</strong> ⇒ <strong>发那条 Fault</strong>（带正常的 Fault 状态码）。单向调用没有别的
+  方式告诉调用方"失败了"，把它吞掉是最坏的选择。</li>
+</ul>
+<h2 id="12-fault">12. Fault 的形状<a class="headerlink" href="#12-fault" title="Permanent link">&para;</a></h2>
+<p>一条 <code>uvcpp_soap_fault</code> 的字段与<strong>报文里的位置</strong>一一对应，两个版本共用一份结构：</p>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>1.1</th>
+<th>1.2</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>code</code></td>
+<td><code>faultcode</code> 的本地名（<code>Client</code> / <code>Server</code>）</td>
+<td><code>Code/Value</code> 的本地名（<code>Sender</code> / <code>Receiver</code> / …）</td>
+</tr>
+<tr>
+<td><code>code_space</code></td>
+<td><code>faultcode</code> 那个 QName 的命名空间（<strong>只在解析时填</strong>，见下）</td>
+<td>同上（从 <code>Code/Value</code> 里拆）</td>
+</tr>
+<tr>
+<td><code>subcode</code> / <code>subcode_space</code></td>
+<td>——</td>
+<td><code>Code/Subcode/Value</code></td>
+</tr>
+<tr>
+<td><code>reason</code></td>
+<td><code>faultstring</code></td>
+<td><code>Reason/Text</code></td>
+</tr>
+<tr>
+<td><code>lang</code></td>
+<td>——</td>
+<td><code>Reason/Text/@xml:lang</code></td>
+</tr>
+<tr>
+<td><code>node</code></td>
+<td>——</td>
+<td><code>Node</code></td>
+</tr>
+<tr>
+<td><code>role</code></td>
+<td><code>faultactor</code></td>
+<td><code>Role</code></td>
+</tr>
+<tr>
+<td><code>detail</code></td>
+<td><code>detail</code> 元素<strong>整段</strong>原样 XML</td>
+<td><code>Detail</code> 同理</td>
+</tr>
+</tbody>
+</table>
+<p>两个版本的元素名大小写是<strong>故意</strong>不一致的（1.1 全小写、1.2 首字母大写），<code>uvcpp_soap_fault_code_local(code, version)</code> 按版本翻本地名；语义码与本地名的对照表在
+<code>uvcpp_soap_message.h</code> 的文件头。</p>
+<p>★ <strong><code>code_space</code> 只在解析时填，生成时不用它</strong>：写出去的码是按<strong>信封前缀</strong>拼出来的
+QName（<code>soap:Client</code>；信封前缀为空时写裸名 —— 那种写法下默认命名空间正是信封那个，
+所以不是将就）。要给 <code>role</code> /
+<code>node</code> / <code>lang</code> 或自定义码，就自己填一条 <code>uvcpp_soap_fault</code> 交给
+<code>set_fault(const uvcpp_soap_fault&amp;)</code>；★ 那种情况下 HTTP 状态码是<strong>从本地名反查语义码</strong>
+得出的（认不出来按 <code>Client</code> 算，1.2 下就是 <code>400</code>）—— 自定义码在规范里本来就该挂在标准码
+的 <code>Subcode</code> 底下，一个裸的自定义顶层码几乎没有别的信息可依据。</p>
+<h2 id="13">13. 上限与安全<a class="headerlink" href="#13" title="Permanent link">&para;</a></h2>
+<p>上限就是上半的 <code>uvcpp_wsdl_limits</code>（同一份结构，<code>set_limits()</code> 挂到端点上，<code>max_items</code>
+用在 <code>Header</code>/<code>Body</code> 的子元素条数上），规矩也一样：<strong>超过就拒</strong>、<strong>解析之前判</strong>、
+<strong>不抛异常</strong>。</p>
+<p>★ 关于 XXE 与实体炸弹，三条事实（都是 pugixml 的结构决定的，不是本层加的白名单）：</p>
+<ul>
+<li><strong>不取回任何外部东西。</strong> 本层用 <code>pugi::parse_default | parse_declaration</code> 解析，
+  <strong>没有</strong> <code>parse_doctype</code>。pugixml 里根本没有"按 <code>SYSTEM</code>/<code>PUBLIC</code> 去读一个文件或发一个
+  请求"这条路径 —— 所以那些需要外发请求或读本地文件的 XXE 变体在这一层<strong>不可达</strong>。</li>
+<li><strong>未声明的实体引用原样留着，不展开、也不报错。</strong> 解析器只认五种预定义实体
+  （<code>&amp;amp;</code> <code>&amp;lt;</code> <code>&amp;gt;</code> <code>&amp;quot;</code> <code>&amp;apos;</code>）与数字字符引用，其余一律<strong>照原样留在文本里</strong>。
+  于是"内部实体递归展开"那类炸弹（billion laughs）没有可乘之机：实体表里根本没有条目。</li>
+<li><strong>深度与元素数是迭代量的</strong>，不是递归遍历出来的：递归遍历本身就是被防的那件事（一万
+  层嵌套的文档会让守卫自己爆栈）。同理 pugixml 自己的解析器也是迭代实现 —— 这一条正好
+  是我们需要的那条性质。</li>
+</ul>
+<p>还有一条不是安全、是<strong>语义</strong>：<code>Header</code> 里 <code>mustUnderstand</code> 只<strong>数</strong>不判（§8），本层不
+理解任何头。要支持 WS-Security / WS-Addressing 那类头得有对应语义，不在本轮范围
+（§15）。</p>
+<h2 id="14">14. 判据<a class="headerlink" href="#14" title="Permanent link">&para;</a></h2>
+<p>两条用例，都在 <code>UVCPP_ENABLE_WSDL=ON</code> 的树上跑：</p>
+<table>
+<thead>
+<tr>
+<th>用例</th>
+<th>组数</th>
+<th>钉什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>test_soap_message_func</code></td>
+<td>7</td>
+<td>信封层（与 WSDL 无关）：版本认对、字段读对位置、该拒的拒、写出来的字节逐字节对（1.1 与 1.2 各一套）、<code>mustUnderstand</code> 计数与 <code>Fault</code> 大小写</td>
+</tr>
+<tr>
+<td><code>test_web_app_soap_func</code></td>
+<td>6</td>
+<td>端点层：装配（0.x）、派发与响应（1.x）、准入与解析失败（2.x）、版本策略（3.x）、动作值（4.x）、单向（5.x）</td>
+</tr>
+</tbody>
+</table>
+<p>端点那一条需要真的起 TCP 服务，所以它在 <code>web_app</code> 那一类里；信封那一条是纯静态调用点
+（循环里那几条会跑多次，所以印出来的条数比源码里的 <code>check_*</code> 调用点多）。</p>
+<p>三条本身也在判据里，值得知道：</p>
+<ul>
+<li><strong>拒的那九种情形，每一条都配了"只改一处、必须接受"的对照臂</strong>。没有对照的话，"报了
+  错"和"报了<strong>对的</strong>错"分不开，而后者才是要判的。</li>
+<li><strong>动作值与版本那两组，两个方向都钉了</strong>（4.13~4.18：来源选错会怎样；3.8~3.11：
+  内容类型与信封不一致时以谁为准）。</li>
+<li><strong>上限那一条的边界是从报文自己算的</strong>：报文长度<strong>等于</strong>上限要收、<strong>少一字节</strong>要拒。
+  写死一个上限数是危险的 —— 那个数一旦比报文还长，这条判据就退化成"发一个正常请求、
+  看它正常回"，照样 PASS 而一个字节都没验（第一版就是这么撞上的）。</li>
+<li><strong>宏关闭时这两条用例不存在</strong>（不是 <code>[skip]</code>，是文件名过滤器把它们整个拿掉）：
+  <code>UVCPP_ENABLE_WSDL=OFF</code> 单独配一棵树实建实跑，实测 100 条用例、名字含 <code>wsdl|soap</code>
+  的 <strong>0</strong> 条、树里没有 soap 可执行文件、也没 clone pugixml。这一条是刻意的 ——
+  <code>[skip]</code> 照样 PASS 是本仓已知的坑。</li>
+</ul>
+<p>跑法（都在构建树里）：</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>ctest -R soap --output-on-failure
+</span></code></pre></div>
+<h2 id="15">15. 没做的（如实列出）<a class="headerlink" href="#15" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>WS-Security / WS-Addressing 那类头</strong>：不回响应 <code>Header</code>，也不认任何头。
+  <code>mustUnderstand</code> 只是数出来（§8、§13）。</li>
+<li><strong>不做 <code>types</code> 到 C++ 的映射</strong>（§5）：没有 schema 校验，也没有反序列化器。参数取出来
+  是<strong>文本</strong>，转换错误由处理函数自己判。</li>
+<li><strong>不做 MTOM / 附件</strong>：<code>xsd:base64Binary</code> 会当普通文本把整段搬进内存。</li>
+<li><strong><code>rpc/encoded</code> 不实现</strong>：<code>style</code> / <code>use</code> / <code>encodingStyle</code> 都如实读进模型（上半 §4），
+  但本层不据此组包 —— <code>encoded</code> 已经是被 WS-I 基本剖面淘汰的用法。</li>
+<li><strong>不解析 <code>soap:header</code> / <code>soap:headerfault</code></strong>（上半 §12 同一条）：模型里没有它们，
+  所以"Header 里该有什么"本层不知道。</li>
+<li><strong>不做 <code>portType</code> 继承</strong>（上半 §12 同一条）：<code>binding/operation</code> 的 <code>@name</code> 在它引用的
+  portType 里找不到时，本层<strong>照样收下</strong>那条 operation —— 跳过它只会让一个服务方的文档
+  错误在上线后表现成"对端发错了"（<code>Sender</code> Fault）。真用继承的文档会在这里少几个
+  operation，<code>uvcpp_wsdl_check_references()</code> 会报出来。</li>
+<li><strong>不做 SOAP over 别的协议</strong>：只有 HTTP 那一条路（<code>uvcpp_soap_serve()</code> 装的是 POST，
+  <code>GET</code> 不管 —— 要 <code>?wsdl</code> 就另外调上半的 <code>uvcpp_wsdl_serve()</code>）。</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  回到页面顶部
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="页脚" >
+        
+          
+          <a href="../wsdl-guide/" class="md-footer__link md-footer__link--prev" aria-label="上一页: WSDL">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                上一页
+              </span>
+              <div class="md-ellipsis">
+                WSDL
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../capi-guide/" class="md-footer__link md-footer__link--next" aria-label="下一页: C ABI">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                下一页
+              </span>
+              <div class="md-ellipsis">
+                C ABI
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.0"}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

@@ -1,0 +1,2827 @@
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Modern C++11 wrappers for libuv — networking, HTTP, WebSocket, HTTP/2, HTTP/3, QUIC, databases and WebApp.">
+      
+      
+      
+        <link rel="canonical" href="https://antruly.github.io/libuvcpp/guide/release-process/">
+      
+      
+        <link rel="prev" href="../ci-guide/">
+      
+      
+        <link rel="next" href="../benchmark/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/logo-black.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>发布流程 - libuvcpp</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#release-process" class="md-skip">
+          跳转至
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href=".." title="libuvcpp" class="md-header__button md-logo" aria-label="libuvcpp" data-md-component="logo">
+      
+  <img src="../assets/logo-black.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            libuvcpp
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              发布流程
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="搜索" placeholder="搜索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="查找">
+        
+        <button type="reset" class="md-search__icon md-icon" title="清空当前内容" aria-label="清空当前内容" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            正在初始化搜索引擎
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Antruly/libuvcpp" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Antruly/libuvcpp
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="标签" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  首页
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../build-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  开始使用
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../lowlevel-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  核心
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../net-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  网络
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../web-http-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Web
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../http2-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  协议
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../db-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  数据
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../api/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  API 与类型
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../testing-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  测试与运维
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="libuvcpp" class="md-nav__button md-logo" aria-label="libuvcpp" data-md-component="logo">
+      
+  <img src="../assets/logo-black.svg" alt="logo">
+
+    </a>
+    libuvcpp
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Antruly/libuvcpp" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Antruly/libuvcpp
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    首页
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+          
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../examples/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    开始使用
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    开始使用
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../build-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    构建与安装
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    平台与特性
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    核心
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    核心
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../lowlevel-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    事件循环与 handle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../multiloop-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    多循环设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../expand-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    内存池
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../worker-process-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    多进程设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    网络
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    网络
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../net-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TCP / UDP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../socks5-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SOCKS5
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ssl-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TLS / SSL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Web
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../web-http-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../web-ws-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WebSocket
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../webapp-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web 应用框架
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../webapp-support-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web 应用支撑类型
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    协议
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    协议
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http2-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http2-status/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/2 实际状态
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quic-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    QUIC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http3-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../grpc-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    gRPC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wsdl-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WSDL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../soap-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SOAP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../capi-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C ABI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    数据
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../db-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据库
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../db-driver-policy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据库驱动策略
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../orm-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ORM
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mongodb-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MongoDB
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../redis-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Redis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../json-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JSON
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../json-reflect-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JSON 反射
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../api/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API 与类型
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API 与类型
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    测试与运维
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    测试与运维
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../testing-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    测试指南
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ci-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CI 规则
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    发布流程
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    发布流程
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#trigger" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Trigger
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-six-legs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The six legs
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The six legs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-static-recipe" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The static recipe
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#self-containment-is-asserted-as-a-whitelist" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Self-containment is asserted as a whitelist
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#per-leg-self-verification" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Per-leg self-verification
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-package_releasepy-does-that-cmake-install-cannot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What package_release.py does that cmake --install cannot
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#orm-headers-and-the-1120-release-gate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ORM headers and the 1.12.0 release gate
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-publish-checks-that-no-single-leg-can" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What publish checks that no single leg can
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cutting-a-release-by-hand" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cutting a release by hand
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#distro-packages-and-the-package-repositories" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Distro packages and the package repositories
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#known-gaps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Known gaps
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#see-also" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        See also
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    基准
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmark-rig/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    基准靶场
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#trigger" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Trigger
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-six-legs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The six legs
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The six legs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-static-recipe" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The static recipe
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#self-containment-is-asserted-as-a-whitelist" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Self-containment is asserted as a whitelist
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#per-leg-self-verification" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Per-leg self-verification
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-package_releasepy-does-that-cmake-install-cannot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What package_release.py does that cmake --install cannot
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#orm-headers-and-the-1120-release-gate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ORM headers and the 1.12.0 release gate
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-publish-checks-that-no-single-leg-can" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What publish checks that no single leg can
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cutting-a-release-by-hand" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cutting a release by hand
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#distro-packages-and-the-package-repositories" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Distro packages and the package repositories
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#known-gaps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Known gaps
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#see-also" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        See also
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/Antruly/libuvcpp/edit/master/docs/release-process.md" title="编辑此页" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="release-process">Release Process<a class="headerlink" href="#release-process" title="Permanent link">&para;</a></h1>
+<p>How a release is cut: what triggers it, what each of the six build legs produces, how the
+packages are verified, and what the process still does <strong>not</strong> check.</p>
+<p><a href="https://github.com/Antruly/libuvcpp/blob/master/RELEASE.md"><code>RELEASE.md</code></a> is the <em>history</em> of what shipped, not the procedure — and since
+1.6.0 it is also <strong>not</strong> the body of any Release. <code>publish</code> slices that file by tag through
+<a href="https://github.com/Antruly/libuvcpp/blob/master/tests/tools/release_notes.py"><code>tests/tools/release_notes.py</code></a>, which emits a six-platform
+download table, the <code>## vX.Y.Z</code> section for that tag, and a pointer to <code>CHANGELOG.md</code>. This page
+is the procedure.</p>
+<h2 id="trigger">Trigger<a class="headerlink" href="#trigger" title="Permanent link">&para;</a></h2>
+<p><code>.github/workflows/release.yml</code> runs on either:</p>
+<ul>
+<li>a <strong>push of a <code>v*</code> tag</strong>, or</li>
+<li><strong><code>workflow_dispatch</code></strong>, which takes a <code>tag</code> input (it must already exist) and a <code>dry_run</code>
+  boolean (default <code>false</code>).</li>
+</ul>
+<p>A re-run is <strong>idempotent by design</strong>, and this is load-bearing: the first attempt usually fails
+on one platform, and the fix is to re-run just that one. <code>publish</code> uploads with
+<code>gh release upload --clobber</code>, and edits the Release rather than erroring if it already exists.</p>
+<p><code>dry_run: true</code> builds and packages everything and then reports what <em>would</em> be published,
+without touching any public ref. Use it to rehearse.</p>
+<h2 id="the-six-legs">The six legs<a class="headerlink" href="#the-six-legs" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Job</th>
+<th>Runner</th>
+<th>Toolchain</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mingw-x64</code></td>
+<td><code>windows-latest</code></td>
+<td>MSYS2 MINGW64 (GCC)</td>
+</tr>
+<tr>
+<td><code>mingw-arm64</code></td>
+<td><code>windows-11-arm</code></td>
+<td>MSYS2 CLANGARM64 (clang, <strong>libc++</strong>, not libstdc++)</td>
+</tr>
+<tr>
+<td><code>msvc-x64</code></td>
+<td><code>windows-2022</code></td>
+<td>Visual Studio 17 2022, x64</td>
+</tr>
+<tr>
+<td><code>msvc-arm64</code></td>
+<td><code>windows-11-arm</code></td>
+<td>Visual Studio 17 2022, arm64</td>
+</tr>
+<tr>
+<td><code>linux-x64</code></td>
+<td><code>ubuntu-22.04</code></td>
+<td>GCC</td>
+</tr>
+<tr>
+<td><code>linux-arm64</code></td>
+<td><code>ubuntu-22.04-arm</code></td>
+<td>GCC</td>
+</tr>
+</tbody>
+</table>
+<p><code>mingw-x64</code> is the primary artifact: its dependencies are fully static, so it runs on any 64-bit
+Windows without shipping extra DLLs.</p>
+<p><code>mingw-arm64</code> is not "the same leg with a different <code>-A</code>". MSYS2 has no aarch64 GCC, so arm64
+MinGW means clang in a libc++ + libunwind environment rather than libstdc++. Its self-containment
+assertion matters more than x64's, not less.</p>
+<p>Each leg builds a Release tree and a Debug tree, runs the tests, asserts the product's shape,
+packages both into one zip, and uploads it as an artifact.</p>
+<p>The four single-configuration legs build <strong>two separate trees</strong> and pass the second as
+<code>--debug-tree</code> (<code>build-mingw</code> + <code>build-mingw-dbg</code>, <code>build-linux</code> + <code>build-linux-dbg</code>). The two
+MSVC legs pass the <strong>same</strong> tree twice — <code>--tree build-msvc --config Release --debug-tree
+build-msvc</code> — because the Visual Studio generator is multi-config and holds both configurations
+in one tree. So <code>--debug-tree</code> does not imply a second build directory; it names where the Debug
+artifacts can be found.</p>
+<h3 id="the-static-recipe">The static recipe<a class="headerlink" href="#the-static-recipe" title="Permanent link">&para;</a></h3>
+<p>Every leg configures with plain <code>cmake</code> and passes two switches that local development does not:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>-DBUILD_SHARED_LIBS=OFF -DUVCPP_BUILD_LIBUV_FROM_SOURCE=ON
+</span></code></pre></div>
+<p>The first makes the <code>FetchContent</code> dependencies static (otherwise <code>llhttp.dll</code>); the second makes
+libuv static by building it from source (otherwise the system import library gives you
+<code>libuv-1.dll</code>). Passing only one still ships an extra DLL. There is no <code>.dll</code>-side symptom of
+getting this wrong that a naive check would catch, which is why the assertion below is a
+whitelist.</p>
+<h3 id="self-containment-is-asserted-as-a-whitelist">Self-containment is asserted as a whitelist<a class="headerlink" href="#self-containment-is-asserted-as-a-whitelist" title="Permanent link">&para;</a></h3>
+<p>The MinGW legs run <code>objdump -p</code> over the DLL and require every imported module to be <strong>Windows
+itself</strong> — <code>KERNEL32</code>, <code>WS2_32</code>, <code>CRYPT32</code>, <code>api-ms-win-*</code> and so on. Anything outside that list
+fails the leg.</p>
+<p>It is a whitelist rather than a blacklist on purpose, and the reason is a real escape: an early
+blacklist grepped for <code>libgcc|libstdc|libwinpthread</code> and <strong>missed OpenSSL</strong>, because MSYS2
+installs both <code>libssl.a</code> and <code>libssl.dll.a</code> and <code>find_library</code> prefers the <code>.dll.a</code>. The build
+quietly gained a <code>libssl-3-x64.dll</code> dependency and the assertion passed it. The two failure
+directions are not symmetric: a whitelist that is too strict blocks a release (visible, one line
+to fix), while a blacklist that is too loose ships a package that will not start on a clean
+machine.</p>
+<p>Both the Release <strong>and</strong> Debug trees are checked. They are two independent configures, so a
+switch omitted from one produces an extra DLL in that one only — and it would be the Debug
+build, the one a user reaches for exactly when they are already debugging something.</p>
+<h3 id="per-leg-self-verification">Per-leg self-verification<a class="headerlink" href="#per-leg-self-verification" title="Permanent link">&para;</a></h3>
+<p>Beyond the import whitelist, each leg asserts what only it can see:</p>
+<ul>
+<li><strong>MSVC arm64</strong> asserts the generator and platform are exactly <code>Visual Studio 17 2022</code> /
+  <code>arm64</code>. A drifting runner image would silently change the ABI and make this leg
+  incompatible with <code>msvc-x64</code>.</li>
+<li><strong>MSVC legs</strong> assert a list of <code>UVCPP_*</code> cache entries are <code>ON</code>. <code>find_package(OpenSSL QUIET)</code>
+  silently sets <code>UVCPP_ENABLE_OPENSSL</code> to <code>OFF</code> when it cannot find OpenSSL, and the generated
+  header then honestly reports <code>0</code> — so a package with no SSL at all still builds, passes its
+  tests and packages cleanly. <code>.github/scripts/win-openssl-deps.sh</code> runs first specifically so
+  the leg does not proceed without an OpenSSL: it either <em>finds</em> one (the image's own copy counts,
+  and it names the path and version it found) or exits 1. A bare <code>choco install openssl</code> used to
+  stand in for that, but it stopped working on both Windows images — see <code>docs/ci-guide.md</code> §6.</li>
+<li><strong>The ABI assertions use <code>sed -n</code>, not <code>grep</code>.</strong> GitHub's <code>shell: bash</code> runs under <code>-eo
+  pipefail</code>, so a <code>grep</code> with no match returns non-zero, <code>-e</code> aborts the whole step, and the
+  <code>echo</code> / <code>::error</code> lines never execute — leaving a bare "exit code 1" with no explanation.</li>
+</ul>
+<h3 id="what-package_releasepy-does-that-cmake-install-cannot">What <code>package_release.py</code> does that <code>cmake --install</code> cannot<a class="headerlink" href="#what-package_releasepy-does-that-cmake-install-cannot" title="Permanent link">&para;</a></h3>
+<p>The packager <strong>deliberately bypasses <code>cmake --install</code></strong> and reproduces the install layout by
+hand. The reason is that libuv arrives via <code>FetchContent_MakeAvailable</code>, which registers install
+rules referencing a <code>libuv.dll</code> that is never built — and those rules are ordered <em>before</em> this
+project's. The install step therefore aborts as a whole and produces none of this project's
+headers or libraries.</p>
+<p>The packager also verifies its own output, and these checks are not decoration:</p>
+<ul>
+<li><strong>Debug artifacts carry CodeView.</strong> Each Debug DLL must contain an <code>RSDS</code> debug directory
+  naming its own <code>.pdb</code>; zero <code>RSDS</code> hits means <code>/DEBUG</code> did not take effect.</li>
+<li><strong>The <code>.pdb</code> matches the <code>.dll</code>.</strong> A <code>.pdb</code> is matched by GUID + age, recorded in both the PE
+  debug directory and the PDB stream. A mismatch means the <code>.pdb</code> belongs to a different build,
+  and a debugger would either refuse it or silently use wrong symbols.</li>
+<li><strong>Headers get a BOM if they need one.</strong> See
+  <a href="../build-guide/#toolchain-requirements"><code>build-guide.md</code></a>.</li>
+</ul>
+<h3 id="orm-headers-and-the-1120-release-gate">ORM headers and the 1.12.0 release gate<a class="headerlink" href="#orm-headers-and-the-1120-release-gate" title="Permanent link">&para;</a></h3>
+<p><code>src/orm/</code> is part of <code>package_release.MODULES</code>, so every package contains
+<code>include/orm/*.h</code> regardless of which feature legs enabled the module; there are no ORM
+private headers to exclude. <code>UVCPP_BUILD_ORM</code> is an opt-in module (default <code>OFF</code>, and
+force-disabled when <code>UVCPP_ENABLE_DB=OFF</code>), so the generated <code>uvcpp_config.h</code> is the
+authority for whether a particular package has ORM compiled in. The package check is
+therefore: <code>include/orm/</code> is present, <code>UVCPP_ORM_ENABLE</code> in the packaged config matches
+the build, and a <code>find_package(uvcpp)</code> consumer can <code>#include &lt;orm/...&gt;</code>. DB-off builds
+must contain neither ORM headers nor ORM symbols.</p>
+<p>Before tagging <code>v1.12.0</code>, the ORM-specific release gate is:</p>
+<ul>
+<li>the four <code>orm_*</code> functional tests (<code>orm_model_func</code>, <code>orm_sql_func</code>,
+  <code>orm_sqlite_func</code>, <code>orm_tx_async_func</code>) pass, and the SQLite DB tests do not regress;</li>
+<li>the cross-backend ORM work (issue #93) has a real MySQL/PostgreSQL CRUD run, or the
+  Release body keeps saying those backends are <strong>not verified</strong> for ORM CRUD;</li>
+<li>the performance gate (issue #95) passes;</li>
+<li>the documentation gates (<code>check_docs.py</code>, <code>check_doc_lines.py</code>,
+  <code>check_doc_snippets.py</code> against a package, <code>check_ci_layout.py</code>) pass.</li>
+</ul>
+<p>A package produced from a tree with system libuv (rather than a <code>_deps/libuv-src</code> or
+<code>_local_deps/libuv</code> checkout) is not a complete release artifact: the packager aborts
+with "缺少必需的文件" because it cannot copy the libuv headers. That is an environment
+gap, not a reason to fabricate the missing files.</p>
+<h2 id="what-publish-checks-that-no-single-leg-can">What <code>publish</code> checks that no single leg can<a class="headerlink" href="#what-publish-checks-that-no-single-leg-can" title="Permanent link">&para;</a></h2>
+<p><code>publish</code> needs all six legs, merges their artifacts, and runs one <strong>cross-leg</strong> gate: every zip
+must contain a debug library (<code>uvcppd.*</code> / <code>libuvcppd.*</code>) and a <code>uvcpp-debug.pc</code>, and every
+<code>-msvc-</code> zip must additionally contain <code>uvcppd.pdb</code>.</p>
+<p>This exists because the packager cannot catch it. If a leg forgets <code>--debug-tree</code>, the packager
+prints "this package does not contain a debug build" and <strong>succeeds</strong> — each package is verified
+on its own leg, so nothing there notices that one package differs from the other five. The
+result would be five platforms with debug artifacts and one without.</p>
+<p>The MSVC <code>.pdb</code> requirement is stated separately because MinGW and Linux embed debug info in the
+shared library and have no separate symbol file. Do not ask all six for the same shape.</p>
+<p>Then it builds the Release body from the tag and creates or updates the Release:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>python3<span class="w"> </span>tests/tools/release_notes.py<span class="w"> </span>--tag<span class="w"> </span><span class="s2">"</span><span class="nv">$TAG</span><span class="s2">"</span><span class="w"> </span>--repo<span class="w"> </span><span class="s2">"</span><span class="nv">$GITHUB_REPOSITORY</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span>--out<span class="w"> </span><span class="s2">"</span><span class="nv">$RUNNER_TEMP</span><span class="s2">/release-notes.md"</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>gh<span class="w"> </span>release<span class="w"> </span>create<span class="w"> </span><span class="s2">"</span><span class="nv">$TAG</span><span class="s2">"</span><span class="w"> </span>--title<span class="w"> </span><span class="s2">"libuvcpp </span><span class="nv">$TAG</span><span class="s2">"</span><span class="w"> </span>--notes-file<span class="w"> </span><span class="s2">"</span><span class="nv">$RUNNER_TEMP</span><span class="s2">/release-notes.md"</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="c1"># or, if it already exists:</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>gh<span class="w"> </span>release<span class="w"> </span>edit<span class="w"> </span><span class="s2">"</span><span class="nv">$TAG</span><span class="s2">"</span><span class="w"> </span>--title<span class="w"> </span><span class="s2">"libuvcpp </span><span class="nv">$TAG</span><span class="s2">"</span><span class="w"> </span>--notes-file<span class="w"> </span><span class="s2">"</span><span class="nv">$RUNNER_TEMP</span><span class="s2">/release-notes.md"</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>gh<span class="w"> </span>release<span class="w"> </span>upload<span class="w"> </span><span class="s2">"</span><span class="nv">$TAG</span><span class="s2">"</span><span class="w"> </span>dist/*.zip<span class="w"> </span>--clobber
+</span></code></pre></div>
+<p>The slicing step runs <strong>unconditionally</strong>, so <code>dry_run</code> rehearses it too: the thing most likely
+to be exercised for the first time on release day is the step that reads the tag. It exits <code>0</code>
+when a body was produced, <code>1</code> when a criterion failed (no section for that tag; the header claims
+to be a release but disagrees with the tag), and <code>3</code> when a premise is missing (<code>RELEASE.md</code>
+unreadable, tag not of the form <code>vX.Y.Z</code>). <strong><code>3</code> means "not judged", not "green"</strong> — as
+everywhere else in <code>tests/tools/</code>, a non-zero exit fails the job and the distinction only matters
+when reading the log.</p>
+<p>Before 1.6.0 this step did not exist and <code>--notes-file RELEASE.md</code> published the <strong>entire</strong>
+eight-hundred-line archive as every Release's body: a reader arriving at the page had to find
+"what is new in this version" themselves, and the one thing they most wanted — which six packages
+this version has, and where to click — was not in the file at all. <code>check_ci_layout.py</code>
+criterion 13 fails if <code>release_notes.py</code> stops being invoked or if <code>--notes-file RELEASE.md</code>
+comes back.</p>
+<p>The version in the zip names and in <code>uvcpp.pc</code>'s <code>Version</code> field is read by the packager from
+<code>src/uvcpp/uvcpp_version.h</code>. It is <strong>not</strong> written anywhere in the workflow — an early
+<code>env: UVCPP_VERSION: '1.1.0'</code> sat in the file with zero references, still saying <code>1.1.0</code> when the
+tag was <code>v1.1.5</code>, and was removed rather than left available as a false "source of truth".</p>
+<h2 id="cutting-a-release-by-hand">Cutting a release by hand<a class="headerlink" href="#cutting-a-release-by-hand" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>Bump the major/minor and flip the release flag</strong> in <code>src/uvcpp/uvcpp_version.h</code>:
+   set <code>UVCPP_VERSION_MAJOR</code>/<code>MINOR</code>/<code>PATCH</code>, and set <code>UVCPP_VERSION_IS_RELEASE</code> to <code>1</code>.</li>
+<li><strong>Update the four version strings in the two READMEs.</strong> Each README carries the version twice
+   — a shields badge and a bold Version / 版本 line.</li>
+<li><strong>Run <code>python tests/tools/check_doc_versions.py</code>.</strong> It asserts the README strings equal the
+   one in the source tree, so steps 1 and 2 cannot drift apart unnoticed. It runs in CI on every
+   push.</li>
+<li><strong>Add this version's entry to <code>CHANGELOG.md</code>.</strong> That file is the single changelog now — the
+   two READMEs only point at it. Add the version to the per-version list at the end and, when
+   the release folds in development lines, say so in the topic section each folded change
+   belongs to.</li>
+<li><strong>Add the new version's section to <code>RELEASE.md</code></strong> — a <code>## vX.Y.Z 重点 (Highlights)</code> heading.
+   That section, and <em>only</em> that section, becomes the Release body, so write it to stand alone:
+   it is what a reader sees directly under the download table, with no lead-in from the file's
+   preamble. Everything at or below <code>## 以下为归档</code> is archive and never published. Rehearse the
+   slice locally first — <code>python3 tests/tools/release_notes.py --tag vX.Y.Z | head -40</code> — and
+   check it against the real <code>dist/*.zip</code> names rather than against the naming formula.</li>
+<li>Commit, tag <code>vX.Y.Z</code>, and push the tag.</li>
+</ol>
+<p>Between releases, the tree sits at <code>&lt;next&gt;-dev</code>: each feature push bumps the <strong>patch</strong> level and
+keeps <code>UVCPP_VERSION_IS_RELEASE</code> at <code>0</code>, so the tree reports e.g. <code>1.2.1-dev</code>. The major/minor
+bump and the <code>IS_RELEASE</code> flip happen together in the release commit.</p>
+<p><strong>Re-configure after changing the version header.</strong> <code>cmake --build</code> rebuilds nothing: the value
+is read at configure time and the library does not include the header. Re-run
+<code>cmake -S . -B &lt;tree&gt;</code>, and check the version string in the generated <code>uvcppConfig.cmake</code> rather
+than the artifacts' timestamps.</p>
+<h2 id="distro-packages-and-the-package-repositories">Distro packages and the package repositories<a class="headerlink" href="#distro-packages-and-the-package-repositories" title="Permanent link">&para;</a></h2>
+<p>Since 1.7.4 a release also publishes installable packages and keeps two signed
+repositories on GitHub Pages, so <code>apt install libuvcpp-dev</code> and
+<code>dnf install libuvcpp-devel</code> work without downloading a zip. Three extra steps ride
+on the same workflow; none of them changes the six zips.</p>
+<p><strong>A second build tree (<code>build-pkg</code>), on the two Linux legs only.</strong> It is configured
+like the release legs — same module switches, same static OpenSSL — with three
+deliberate differences:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>release legs</th>
+<th><code>build-pkg</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>libuv</td>
+<td>built from source, linked statically</td>
+<td><strong>system</strong> <code>libuv1-dev</code>, <code>libuv.so.1</code></td>
+</tr>
+<tr>
+<td>zlib</td>
+<td><code>CMAKE_DISABLE_FIND_PACKAGE_ZLIB=ON</code></td>
+<td><strong>system</strong> <code>zlib1g-dev</code>, <code>libz.so.1</code></td>
+</tr>
+<tr>
+<td>SONAME</td>
+<td>off (<code>UVCPP_SET_SOVERSION</code> defaults to <code>OFF</code>)</td>
+<td><strong>on</strong> — <code>libuvcpp.so.1.7.4</code> → <code>.so.1</code> → <code>.so</code></td>
+</tr>
+</tbody>
+</table>
+<p>The reason the package has to link the system libuv is the public headers: they
+<code>#include &lt;uv.h&gt;</code>, and <code>uvcpp_loop</code> wraps <code>uv_loop_t</code>. A package that quietly carried
+its own libuv would put two instances in one process as soon as a consumer compiled
+against <code>libuv1-dev</code>. The zips are the opposite trade: self-contained, no system
+libuv, and therefore never installed into <code>/usr/lib</code>. Mixing the two is the hazard.</p>
+<p><code>build-pkg</code> is <strong>built and tested</strong> (<code>ctest</code>, same exclusions as the release leg)
+before anything is packaged; that run is the only place this configuration is
+exercised. Two assertions follow the build: the <code>.so</code>'s <code>DT_NEEDED</code> must contain
+<code>libuv.so.1</code>, <code>libz.so.1</code>, <code>libstdc++.so.6</code>, <code>libgcc_s.so.1</code>, <code>libc.so.6</code> and none
+of ssl/crypto/brotli/llhttp/nghttp2/ngtcp2/nghttp3/sqlite3/mysqlclient/pq/odbc, and
+<code>nm -D -u</code> must show no unresolved <code>mysql_</code>/<code>PQ</code>/<code>SQL[A-Z]</code> symbols. The install
+prefix is then checked to contain none of <code>include/nlohmann</code>, <code>include/libuv</code>,
+<code>zlib.h</code>, <code>zconf.h</code> — those belong to the <code>-dev</code> packages' dependencies, and shipping
+them too makes dpkg refuse the install with a file conflict.</p>
+<p><code>packaging/nfpm/make_packages.py</code> turns that prefix into <code>libuvcpp1</code> /
+<code>libuvcpp-dev</code> (<code>.deb</code>) and <code>libuvcpp1</code> / <code>libuvcpp-devel</code> (<code>.rpm</code>), using nfpm
+pinned by version <strong>and sha256</strong> in <code>packaging/nfpm/nfpm.pin</code>. Keep the pin: a
+floating packager turns one tag into two different packages.</p>
+<p><strong>The Windows installers</strong> are built by the two MSVC legs from the stage directory
+<code>package_release.py</code> already produced — <code>packaging/windows/libuvcpp.iss</code> does not
+re-list the files, it packs the whole directory. That stage has already passed the
+import-table and debug-CRT checks; a second file list would be a second truth.
+Signing is enabled by secrets (<code>WINDOWS_CERT_PFX_BASE64</code>, <code>WINDOWS_CERT_PASSWORD</code>);
+without them the installer is still built, unsigned, with a <code>::warning</code> — a missing
+certificate is a configuration problem, not a build failure.</p>
+<p><strong><code>publish-repo</code></strong> (<code>needs: [linux-x64, linux-arm64]</code>, skipped on <code>dry_run</code>) assembles
+the <code>gh-pages</code> tree with <code>packaging/repo/publish.py</code>: <code>apt/</code> gets <code>InRelease</code>,
+<code>Release.gpg</code> and per-architecture <code>Packages</code>; <code>rpm/</code> gets <code>repodata/</code> plus a
+detached <code>repomd.xml.asc</code>. When <code>GPG_PRIVATE_KEY</code> is absent the job <strong>skips the whole
+publish with a warning</strong> instead of failing the release or publishing an unsigned
+repository — the packages and zips still ship, and the apt/dnf channels simply do not
+exist until the key is configured (the next real release creates them). The <code>.rpm</code> files themselves are not signed (the trust anchor is
+<code>repomd.xml</code>), so the shipped <code>.repo</code> file says <code>gpgcheck=0</code> + <code>repo_gpgcheck=1</code>.
+Signing the packages instead would have to happen <em>before</em> the Release upload, or
+the same version's sha256 would differ between the two copies.</p>
+<p>The site is incremental: <code>publish-repo</code> checks out the previous <code>gh-pages</code>, adds the
+new packages, rebuilds the indexes over the whole tree, and prunes to the newest
+<code>--keep</code> (default 5) versions per package per architecture — GitHub Pages caps a site
+at 1 GB.</p>
+<p>One-time setup before the first release that uses these channels:</p>
+<ol>
+<li>Create the repository signing key and put the <strong>private</strong> key and fingerprint in
+   the repository secrets <code>GPG_PRIVATE_KEY</code> and <code>GPG_KEY_ID</code>. The export commands are
+   in <a href="https://github.com/Antruly/libuvcpp/blob/master/packaging/README.md"><code>packaging/README.md</code></a> (the "首次发布前的一次性准备"
+   section).</li>
+<li>Convert the Windows code-signing PFX to base64 and store it plus its password as
+   <code>WINDOWS_CERT_PFX_BASE64</code> / <code>WINDOWS_CERT_PASSWORD</code>.</li>
+<li>After the first <code>publish-repo</code> run creates <code>gh-pages</code>, point Settings → Pages at
+   that branch. Until then the site 404s; the job itself is green.</li>
+</ol>
+<p>All three are done for this repository: the channels went live with <code>v1.7.4</code>
+(<code>gh-pages</code> at <code>7dffd00</code>, signed by <code>0D7F 9D96 … 7C3A 011C</code>), and both installers
+are signed with the self-signed certificate — <code>signtool</code> reports success, while
+SmartScreen still warns because the certificate is not from a public CA.</p>
+<h2 id="known-gaps">Known gaps<a class="headerlink" href="#known-gaps" title="Permanent link">&para;</a></h2>
+<p>These are recorded rather than fixed. They are real, and a reader should not assume the process
+covers them.</p>
+<p><strong>Nothing asserts the tag matches the version header — almost.</strong> Push <code>v1.3.0</code> against a tree
+whose header says <code>1.2.0</code> and every leg builds happily, the packages are named <code>1.2.0</code>, and the
+Release is published under the tag <code>v1.3.0</code>. Since 1.6.0 <code>release_notes.py</code> checks one direction:
+if the header says it <em>is</em> a release (<code>UVCPP_VERSION_IS_RELEASE</code> non-zero) and its version
+disagrees with <code>--tag</code>, it exits 1 and <code>publish</code> stops before creating anything.</p>
+<p>The remaining hole is deliberate, not an oversight. The check is skipped when the header reports a
+<em>development</em> tree, because <code>master</code> always carries the next version as <code>-dev</code> and re-publishing a
+historical tag (<code>workflow_dispatch</code> with a tag that already exists, to reformat an old Release)
+legitimately runs on exactly that tree — a stricter rule would block the path this document tells
+you to take. The symptom still surfaces, one step later: the download table's URLs are built from
+the tag while the asset names come from the header, so tagging <code>v1.6.0</code> over a <code>1.5.3-dev</code> tree
+publishes a table of 404s.</p>
+<p><code>check_doc_versions.py</code> has a <code>--this-is-a-release</code> flag ("judge by release rules, ignoring the
+header's flag") that would be the right tool for the strict form of this assertion, but <strong>it has
+no call sites</strong> — not in CI, not in the workflows. It was added for manual use and never wired in.</p>
+<p><strong><code>--tag v1.0.0</code> cannot produce a body.</strong> <code>RELEASE.md</code> has no <code>v1.0.0</code> section — that tag predates
+the per-version sections, and it has no GitHub Release either — so <code>release_notes.py</code> exits 1 with
+that reason. Every tag that <em>does</em> have a Release slices fine: <code>v1.1.0</code> through <code>v1.5.0</code> were each
+verified against the live asset list, including <code>v1.1.0</code>, whose heading uses the older
+<code>## 新增模块 (New in v1.1.0)</code> shape instead of <code>## vX.Y.Z 重点</code> (the tool matches on "the heading
+contains the version marker", not on the heading's wording, for exactly this reason).</p>
+<p><strong>macOS cannot run this chain.</strong> <code>package_release.py</code> has no macOS key in its <code>PLATFORMS</code> table,
+so there is no macOS leg and no macOS package. The library itself builds on macOS — see
+<a href="../build-guide/#platform-dependencies"><code>build-guide.md</code></a> — but it is not released from here.</p>
+<p><strong><code>msvc-x64</code> is pinned to <code>windows-2022</code>, not <code>windows-latest</code>.</strong> <code>windows-latest</code> now points at
+a <code>windows-2025-vs2026</code> image containing only VS 2026, where the hard-coded
+<code>-G "Visual Studio 17 2022"</code> fails outright. The alternative — dropping <code>-G</code> and letting CMake
+choose — was rejected because it would tie the released ABI to GitHub's image rotation schedule.
+This is a deliberate choice, not a defect to be tidied away.</p>
+<p><strong>The two MSVC legs ship different OpenSSL major versions.</strong> <code>msvc-x64</code> installs OpenSSL via
+<code>choco install openssl</code> with no version pin, which currently yields 4.x; <code>msvc-arm64</code> builds
+OpenSSL 3.5.8 from source because choco has no arm64 package. Choco does not carry 3.5.8, so the
+two cannot be aligned through choco. This is <strong>accepted status quo</strong>, not a bug: the OpenSSL
+major version is not part of this library's ABI, and the alternatives (vendoring, or dropping the
+arm64 OpenSSL build) are worse. Note that the <code>OPENSSL_VERSION</code> cache variable is an empty shell
+— the version in the log is whatever happened to be installed, not something the workflow
+controls.</p>
+<h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
+<ul>
+<li><a href="https://github.com/Antruly/libuvcpp/blob/master/RELEASE.md"><code>RELEASE.md</code></a> — the release history, and the source each Release body is sliced from</li>
+<li><a href="https://github.com/Antruly/libuvcpp/blob/master/tests/tools/release_notes.py"><code>tests/tools/release_notes.py</code></a> — the slicer; <code>--self-test</code> is its shape table</li>
+<li><a href="../build-guide/"><code>build-guide.md</code></a> — the switches, including the static-build recipe</li>
+<li><a href="../testing-guide/"><code>testing-guide.md</code></a> — what the legs' test steps actually run</li>
+<li><a href="../ci-guide/"><code>ci-guide.md</code></a> — the CI job matrix for ordinary pushes</li>
+<li><a href="https://github.com/Antruly/libuvcpp/blob/master/packaging/README.md"><code>packaging/README.md</code></a> — how the <code>.deb</code>/<code>.rpm</code>, the Windows
+  installer and the two signed repositories are built, and why they link the system libuv</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  回到页面顶部
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="页脚" >
+        
+          
+          <a href="../ci-guide/" class="md-footer__link md-footer__link--prev" aria-label="上一页: CI 规则">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                上一页
+              </span>
+              <div class="md-ellipsis">
+                CI 规则
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../benchmark/" class="md-footer__link md-footer__link--next" aria-label="下一页: 基准">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                下一页
+              </span>
+              <div class="md-ellipsis">
+                基准
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.0"}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

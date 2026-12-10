@@ -1,0 +1,3513 @@
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Modern C++11 wrappers for libuv — networking, HTTP, WebSocket, HTTP/2, HTTP/3, QUIC, databases and WebApp.">
+      
+      
+      
+        <link rel="canonical" href="https://antruly.github.io/libuvcpp/guide/json-guide/">
+      
+      
+        <link rel="prev" href="../redis-guide/">
+      
+      
+        <link rel="next" href="../json-reflect-guide/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/logo-black.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>JSON - libuvcpp</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#json" class="md-skip">
+          跳转至
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href=".." title="libuvcpp" class="md-header__button md-logo" aria-label="libuvcpp" data-md-component="logo">
+      
+  <img src="../assets/logo-black.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            libuvcpp
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              JSON
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="搜索" placeholder="搜索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="查找">
+        
+        <button type="reset" class="md-search__icon md-icon" title="清空当前内容" aria-label="清空当前内容" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            正在初始化搜索引擎
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Antruly/libuvcpp" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Antruly/libuvcpp
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="标签" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  首页
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../build-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  开始使用
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../lowlevel-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  核心
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../net-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  网络
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../web-http-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Web
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../http2-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  协议
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../db-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  数据
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../api/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  API 与类型
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../testing-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  测试与运维
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="libuvcpp" class="md-nav__button md-logo" aria-label="libuvcpp" data-md-component="logo">
+      
+  <img src="../assets/logo-black.svg" alt="logo">
+
+    </a>
+    libuvcpp
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Antruly/libuvcpp" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Antruly/libuvcpp
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    首页
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+          
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../examples/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    开始使用
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    开始使用
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../build-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    构建与安装
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    平台与特性
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    核心
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    核心
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../lowlevel-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    事件循环与 handle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../multiloop-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    多循环设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../expand-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    内存池
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../worker-process-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    多进程设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    网络
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    网络
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../net-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TCP / UDP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../socks5-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SOCKS5
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ssl-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TLS / SSL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Web
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../web-http-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../web-ws-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WebSocket
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../webapp-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web 应用框架
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../webapp-support-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web 应用支撑类型
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    协议
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    协议
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http2-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http2-status/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/2 实际状态
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quic-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    QUIC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http3-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../grpc-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    gRPC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wsdl-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WSDL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../soap-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SOAP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../capi-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C ABI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    数据
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../db-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据库
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../db-driver-policy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据库驱动策略
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../orm-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ORM
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mongodb-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MongoDB
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../redis-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Redis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JSON
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JSON
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        目录
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. 为什么还要一个构造器
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. 编译期条件与包含
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. 五分钟上手
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. 转义契约
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-finish" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. 逗号、括号与 finish()
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. 失败是粘性的
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. 数字
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. 上限与缓冲
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. 接到响应上
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. 线程与所有权
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. 这份代码的判据
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        12. 没做的（如实列出）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#13-yyjson" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        13. yyjson 那一侧：解析、构造、写回（可选）
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="13. yyjson 那一侧：解析、构造、写回（可选）">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#131" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        13.1 怎么开
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#132" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        13.2 五分钟上手
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#133-nlohmann" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        13.3 与 nlohmann 路径如实存在的三处不同
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#134-nlohmann" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        13.4 状态与 nlohmann 路径的对照
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#135" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        13.5 判据
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#136" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        13.6 量出来的两个数
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#137" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        13.7 成本与诚实缺口（如实列出）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#138-uvcpp_json_builder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        13.8 构造侧：uvcpp_json_builder
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../json-reflect-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JSON 反射
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../api/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API 与类型
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API 与类型
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    测试与运维
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    测试与运维
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../testing-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    测试指南
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ci-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CI 规则
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../release-process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    发布流程
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    基准
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmark-rig/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    基准靶场
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        目录
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. 为什么还要一个构造器
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. 编译期条件与包含
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. 五分钟上手
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. 转义契约
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-finish" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. 逗号、括号与 finish()
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. 失败是粘性的
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. 数字
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. 上限与缓冲
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. 接到响应上
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. 线程与所有权
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. 这份代码的判据
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        12. 没做的（如实列出）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#13-yyjson" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        13. yyjson 那一侧：解析、构造、写回（可选）
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="13. yyjson 那一侧：解析、构造、写回（可选）">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#131" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        13.1 怎么开
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#132" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        13.2 五分钟上手
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#133-nlohmann" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        13.3 与 nlohmann 路径如实存在的三处不同
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#134-nlohmann" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        13.4 状态与 nlohmann 路径的对照
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#135" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        13.5 判据
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#136" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        13.6 量出来的两个数
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#137" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        13.7 成本与诚实缺口（如实列出）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#138-uvcpp_json_builder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        13.8 构造侧：uvcpp_json_builder
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/Antruly/libuvcpp/edit/master/docs/json-guide.md" title="编辑此页" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="json">应用层 JSON 构造器指南<a class="headerlink" href="#json" title="Permanent link">&para;</a></h1>
+<p><code>uvcpp_json_writer</code>（<code>src/uvcpp/uvcpp_json_writer.h</code>）是<strong>把几个字段拼成一段 JSON</strong> 的那一层。
+它是<strong>核心模块</strong>：永远在编、零依赖、不吃任何 <code>UVCPP_ENABLE_*</code> 开关，也不需要 nlohmann。</p>
+<p>这一页讲的是"怎么用它"，以及"它的边界在哪"。它不是 JSON <strong>解析</strong>指南 —— 解析与 DOM
+在 <code>webapp/uvcpp_web_json.h</code>（nlohmann 后端），见 <a href="../webapp-guide/"><code>webapp-guide.md</code></a>；
+本页 §13 讲 <strong>yyjson 那一侧</strong>：解析、构造、写回三件事都由本库 bundle 的这一份库做
+（CMake 默认关着，<strong>官方预编译包自 1.7.0 起开着</strong>，见 §13.1）。</p>
+<h2 id="_1">目录<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h2>
+<ol>
+<li><a href="#1-为什么还要一个构造器">为什么还要一个构造器</a></li>
+<li><a href="#2-编译期条件与包含">编译期条件与包含</a></li>
+<li><a href="#3-五分钟上手">五分钟上手</a></li>
+<li><a href="#4-转义契约">转义契约</a></li>
+<li><a href="#5-逗号括号与-finish">逗号、括号与 <code>finish()</code></a></li>
+<li><a href="#6-失败是粘性的">失败是粘性的</a></li>
+<li><a href="#7-数字">数字</a></li>
+<li><a href="#8-上限与缓冲">上限与缓冲</a></li>
+<li><a href="#9-接到响应上">接到响应上</a></li>
+<li><a href="#10-线程与所有权">线程与所有权</a></li>
+<li><a href="#11-这份代码的判据">这份代码的判据</a></li>
+<li><a href="#12-没做的如实列出">没做的（如实列出）</a></li>
+<li><a href="#13-yyjson-那一侧解析构造写回可选">yyjson 那一侧：解析、构造、写回（可选）</a></li>
+</ol>
+<hr />
+<h2 id="1">1. 为什么还要一个构造器<a class="headerlink" href="#1" title="Permanent link">&para;</a></h2>
+<p>本仓的 JSON 支持原来只有两处，两处都不适合"服务端拼几个字段发出去"：</p>
+<table>
+<thead>
+<tr>
+<th>这一处</th>
+<th>做什么</th>
+<th>为什么不够</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>webapp/uvcpp_web_json.h</code></td>
+<td>解析 + DOM 序列化（nlohmann）</td>
+<td>要先建一棵树再 <code>dump()</code>；而且整个挂在 webapp 上，<strong>webapp 默认关掉</strong>（<code>CMakeLists.txt</code>），还会拉一个几十 MB 的 nlohmann 进来</td>
+</tr>
+<tr>
+<td>手写字符串</td>
+<td><code>resp.json_str("{\"size\":" + std::to_string(n) + "}")</code></td>
+<td>字段名是硬编码时"看着对"；一旦值是<strong>运行时来的字符串</strong>，同一句话就漏掉转义，产出<strong>能被注入的 JSON</strong></td>
+</tr>
+</tbody>
+</table>
+<p>第二行不是假想：它在仓里真的存在（<code>src/webapp/uvcpp_web_app.h</code>，静态文件路由那一段），
+今天是对的，因为那个值是个整形的大小。<strong>本模块要解决的就是"下一个人往里塞一个用户发的
+字符串"这件事</strong>：转义、逗号、括号配对三件容易写错的事交给库，使用者只管按顺序描述结构。</p>
+<p>形状是<strong>流式直写</strong>：没有中间表示，按调用顺序把字节写进缓冲。</p>
+<h2 id="2">2. 编译期条件与包含<a class="headerlink" href="#2" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>没有开关。</strong> 它是核心模块，<code>UVCPP_ENABLE_NET</code> / <code>_WEB</code> / <code>_WEBAPP</code> 一个都不影响它；
+  <code>CMakeLists.txt:1922-1922</code> 那个收 <code>src/uvcpp/</code> 下源文件的 GLOB 已经把它收进去了。</li>
+<li><strong>不需要 nlohmann、不需要 OpenSSL、不需要 zlib。</strong> 头文件只带
+  <code>&lt;cstddef&gt;</code> 与 <code>&lt;string&gt;</code>，实现只多带 <code>&lt;cmath&gt; &lt;cstdio&gt; &lt;cstdlib&gt; &lt;cstring&gt; &lt;new&gt; &lt;stdexcept&gt;</code>。</li>
+<li><strong>C++11</strong>（本仓没有 per-target 覆盖），所以没有 <code>std::string_view</code>、没有 <code>if constexpr</code>。</li>
+<li>包含方式：<code>#include &lt;uvcpp/uvcpp_json_writer.h&gt;</code>。<strong>它不在 <code>&lt;uvcpp.h&gt;</code> 里</strong> ——
+  那个聚合头只收 <code>uvcpp_define/version/export</code> 与 <code>handle/loop/req</code> 三组，本模块要单独包含。</li>
+<li>导出的东西：<code>uvcpp_json_writer</code>、<code>json_write_status</code>、<code>json_write_status_name()</code>、
+  <code>json_write_options</code>。</li>
+</ul>
+<h2 id="3">3. 五分钟上手<a class="headerlink" href="#3" title="Permanent link">&para;</a></h2>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;uvcpp/uvcpp_json_writer.h&gt;</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="nf">doc_build_size</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">size</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">name</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">body</span><span class="p">;</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_json_writer</span><span class="w"> </span><span class="n">w</span><span class="p">(</span><span class="n">body</span><span class="p">);</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">  </span><span class="n">w</span><span class="p">.</span><span class="n">object_begin</span><span class="p">();</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">  </span><span class="n">w</span><span class="p">.</span><span class="n">key</span><span class="p">(</span><span class="s">"size"</span><span class="p">);</span>
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">  </span><span class="n">w</span><span class="p">.</span><span class="n">value</span><span class="p">(</span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">long</span><span class="w"> </span><span class="kt">long</span><span class="o">&gt;</span><span class="p">(</span><span class="n">size</span><span class="p">));</span><span class="w">   </span><span class="c1">// 宽度自己选，别指望隐式转换猜对</span>
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">  </span><span class="n">w</span><span class="p">.</span><span class="n">member</span><span class="p">(</span><span class="s">"name"</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">);</span><span class="w">                  </span><span class="c1">// key + value 一步；转义由库做</span>
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">  </span><span class="n">w</span><span class="p">.</span><span class="n">key</span><span class="p">(</span><span class="s">"ids"</span><span class="p">);</span>
+</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="w">  </span><span class="n">w</span><span class="p">.</span><span class="n">array_begin</span><span class="p">();</span>
+</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">3</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="n">w</span><span class="p">.</span><span class="n">value</span><span class="p">(</span><span class="n">i</span><span class="p">);</span>
+</span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="w">  </span><span class="n">w</span><span class="p">.</span><span class="n">array_end</span><span class="p">();</span>
+</span><span id="__span-0-16"><a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="w">  </span><span class="n">w</span><span class="p">.</span><span class="n">object_end</span><span class="p">();</span>
+</span><span id="__span-0-17"><a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">w</span><span class="p">.</span><span class="n">finish</span><span class="p">()</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">json_write_status</span><span class="o">::</span><span class="n">OK</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="p">();</span><span class="w">  </span><span class="c1">// 非 OK ⇒ 丢弃</span>
+</span><span id="__span-0-18"><a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">body</span><span class="p">;</span>
+</span><span id="__span-0-19"><a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>产出是 <code>{"size":1024,"name":"…","ids":[0,1,2]}</code>，<strong>没有空格</strong>（本模块不做美化输出）。</p>
+<p>三条要点：</p>
+<ul>
+<li>每个方法返回 <code>json_write_status</code>。<strong>刻意不给链式</strong>（<code>.key("a").value(1)</code>）：那要求返回
+  <code>*this</code>，错误就只能靠"回头再查 <code>status()</code>"，而漏查一次就变成静默的坏产出。
+  真要接链的只有一类，就是上面那个 <code>member()</code>。</li>
+<li><code>member(k, v)</code> 是<strong>模板</strong>而不是三个重载（<code>src/uvcpp/uvcpp_json_writer.h:288</code>）。理由在
+  头文件里：<code>member("k", 5)</code> 在 <code>(const char*, long long)</code> 与 <code>(const char*, bool)</code> 之间
+  是<strong>歧义</strong>的（<code>int</code> 到这两个的转换同级），而 <code>member("k", true)</code> 只留整数版本又会把
+  JSON 的 <code>true</code> 写成 <code>1</code>。</li>
+<li><code>object_begin()</code> / <code>array_begin()</code> 之后<strong>必须</strong>有对应的 <code>end</code>。<code>finish()</code> 不补字节，
+  它只把"这份产出到底完不完整"变成一个返回值。</li>
+</ul>
+<h2 id="4">4. 转义契约<a class="headerlink" href="#4" title="Permanent link">&para;</a></h2>
+<p>这张表是<strong>契约</strong>，不是实现细节。第三、四行那两个分档住在实现里的
+256 项分类表 <code>escape_table</code>（<code>src/uvcpp/uvcpp_json_writer.cpp:110</code>，用表而不是 <code>switch</code>
+是因为每个字节都要判一次），搬运字节的那一段是 <code>append_escaped()</code>
+（<code>src/uvcpp/uvcpp_json_writer.cpp:308</code>）：</p>
+<p><strong>这张表只有一个消费者，但有两条搬运路径</strong>：<code>append_escaped()</code> 走慢路（逐段追加，缓冲
+快满时用），<code>escape_into()</code>（同文件 <code>src/uvcpp/uvcpp_json_writer.cpp:152</code>）走快路 ——
+它把整段写进一块栈缓冲、再由调用方一次追加。两条路<strong>共用这张表和下面那五个短形态、
+小写十六进制常量</strong>，所以选哪条只影响追加几次，不影响产出：同一个输入在两版上逐字节相同
+（<code>tests/functional/json_writer_func.cpp</code> 的用例 2.13 / 2.14 就是钉这条的）。</p>
+<table>
+<thead>
+<tr>
+<th>输入字节</th>
+<th>产出</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>"</code></td>
+<td><code>\"</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>\</code></td>
+<td><code>\\</code></td>
+<td></td>
+</tr>
+<tr>
+<td>0x08 0x09 0x0A 0x0C 0x0D</td>
+<td><code>\b</code> <code>\t</code> <code>\n</code> <code>\f</code> <code>\r</code></td>
+<td>五个短形态</td>
+</tr>
+<tr>
+<td>其余 0x00–0x1F</td>
+<td><code>\u00XX</code></td>
+<td><strong>小写</strong>十六进制</td>
+</tr>
+<tr>
+<td><code>/</code></td>
+<td><strong>原样</strong></td>
+<td>见下</td>
+</tr>
+<tr>
+<td>0x20 及以上</td>
+<td>原样逐字节</td>
+<td>含 0x7F（DEL）与 UTF-8 多字节</td>
+</tr>
+</tbody>
+</table>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;uvcpp/uvcpp_json_writer.h&gt;</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="kt">void</span><span class="w"> </span><span class="nf">doc_escape</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">user_input</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_json_writer</span><span class="w"> </span><span class="n">w</span><span class="p">(</span><span class="n">out</span><span class="p">);</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">  </span><span class="n">w</span><span class="p">.</span><span class="n">object_begin</span><span class="p">();</span>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">  </span><span class="n">w</span><span class="p">.</span><span class="n">member</span><span class="p">(</span><span class="s">"q"</span><span class="p">,</span><span class="w"> </span><span class="n">user_input</span><span class="p">);</span><span class="w">     </span><span class="c1">// 里面的 " \ 换行 0x01 都由库转义</span>
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">  </span><span class="n">w</span><span class="p">.</span><span class="n">key</span><span class="p">(</span><span class="s">"path/with/slash"</span><span class="p">);</span><span class="w">      </span><span class="c1">// 键走同一条路；`/` 保持原样</span>
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">  </span><span class="n">w</span><span class="p">.</span><span class="n">value</span><span class="p">(</span><span class="mi">1</span><span class="p">);</span>
+</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">  </span><span class="n">w</span><span class="p">.</span><span class="n">object_end</span><span class="p">();</span>
+</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">  </span><span class="n">w</span><span class="p">.</span><span class="n">finish</span><span class="p">();</span>
+</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="p">}</span>
+</span></code></pre></div>
+<p><strong>键与值走的是同一条转义路径</strong>（同一个函数），所以不存在"值转义了、键忘了"这个形状。</p>
+<p><strong>不转义 <code>/</code> 是与 hical 的有意分歧</strong>（hical 在 <code>hical:src/core/CompileTimeJson.h:51</code> 把 <code>/</code>
+转成 <code>\/</code>）。RFC 8259 §7 <strong>不要求</strong>转义 <code>/</code>；转它纯粹是为了 HTML 内嵌 JSON 的
+<code>&lt;/script&gt;</code> 那类场景，而本模块的定位是 <strong>HTTP 响应体</strong>（由 JSON 解析器消费，不经 HTML
+解析器）。真要在 HTML 里内嵌，应当在<strong>嵌入点</strong>处理 —— 那需要"这段 JSON 要嵌到哪"的
+上下文，本模块拿不到，所以它不假装能防。</p>
+<p><strong>不校验 UTF-8。</strong> 本模块逐字节搬运，不解码也不校验：合法 UTF-8 进来就是合法 JSON，
+非法字节序列进来就是非法 JSON。这一点与 nlohmann 不同（它的 <code>dump()</code> 遇到非法 UTF-8 会
+抛 <code>type_error.316</code>），本模块<strong>不抛</strong>，所以只能原样输出。要校验请在上游做。</p>
+<h2 id="5-finish">5. 逗号、括号与 <code>finish()</code><a class="headerlink" href="#5-finish" title="Permanent link">&para;</a></h2>
+<p>逗号是<strong>自动</strong>的，规则一句话：<strong>谁在写一个新元素，谁负责它前面那个逗号</strong>。</p>
+<ul>
+<li>数组：写值之前，若这个数组已经有过元素，先写 <code>,</code>。</li>
+<li>对象：写<strong>键</strong>之前，若这个对象已经有过键值对，先写 <code>,</code>。</li>
+<li>关容器（<code>object_end</code> / <code>array_end</code>）<strong>不写任何逗号</strong>。</li>
+</ul>
+<p>于是"多余逗号"这种错在 API 形状上就写不出来。括号配对是另一种错：<code>object_end()</code> 要求
+栈顶<strong>就是</strong>对象（写的是 <code>[</code> 就是 <code>MISUSE</code>），<code>array_end()</code> 对称。</p>
+<p><code>finish()</code> 检查两件事：<strong>栈已空</strong>（所有容器都关了）与<strong>至少写过一个根值</strong>（不是空的）。
+它不检查"你写的是不是一个有意义的 JSON 文档" —— 它只报 <code>UNCLOSED</code> 与 <code>MISUSE</code> 两种。</p>
+<h2 id="6">6. 失败是粘性的<a class="headerlink" href="#6" title="Permanent link">&para;</a></h2>
+<p><strong>所有方法都不抛异常</strong>（本仓的铁律：异常不得穿透 libuv 回调）。第一次失败之后，后续
+调用<strong>直接返回那个错误、不再动缓冲</strong>（<code>src/uvcpp/uvcpp_json_writer.cpp:280</code> 的 <code>fail()</code>）。
+挡住后续调用的是两处：<code>key()</code> / <code>object_end()</code> / <code>array_end()</code> 开口第一句就是
+<code>if (status_ != OK) return status_;</code>，写值的那条路走 <code>check_value()</code>
+（<code>src/uvcpp/uvcpp_json_writer.cpp:357</code>）的同一句。所以错误路径的代码不必层层检查。</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;uvcpp/uvcpp_json_writer.h&gt;</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="kt">bool</span><span class="w"> </span><span class="nf">doc_status</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">out</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_json_writer</span><span class="w"> </span><span class="n">w</span><span class="p">(</span><span class="n">out</span><span class="p">);</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">json_write_status</span><span class="w"> </span><span class="n">rc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">w</span><span class="p">.</span><span class="n">object_begin</span><span class="p">();</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">  </span><span class="n">rc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">w</span><span class="p">.</span><span class="n">value</span><span class="p">(</span><span class="mi">1</span><span class="p">);</span><span class="w">                 </span><span class="c1">// 对象里没先写键 ⇒ MISUSE</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">rc</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">json_write_status</span><span class="o">::</span><span class="n">OK</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">  </span><span class="n">rc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">w</span><span class="p">.</span><span class="n">value</span><span class="p">(</span><span class="mi">2</span><span class="p">);</span><span class="w">                 </span><span class="c1">// 粘性：这里拿到的还是 MISUSE，缓冲没动</span>
+</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">rc</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">json_write_status</span><span class="o">::</span><span class="n">OK</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">w</span><span class="p">.</span><span class="n">ok</span><span class="p">();</span>
+</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="p">}</span>
+</span></code></pre></div>
+<p><strong>一旦返回非 OK，<code>str()</code> 里的内容就可能是个半截 JSON</strong>（比如逗号已经写出去，才发现这个
+位置不该有值）。这是流式构造器的固有代价：要么先建树（那正是本模块要避开的），要么允许
+失败时丢弃缓冲。所以规矩是：<strong>非 OK 就丢弃产出，别把它发出去</strong>。</p>
+<p>失败有五种（<code>json_write_status</code>，<code>src/uvcpp/uvcpp_json_writer.h:119</code>），
+<code>json_write_status_name()</code> 可以把它们打成可读串：</p>
+<table>
+<thead>
+<tr>
+<th>值</th>
+<th>什么时候</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>MISUSE</code></td>
+<td>调用次序不合法：值没配键、键没配值、容器不配对、根值写了两次</td>
+</tr>
+<tr>
+<td><code>TOO_DEEP</code></td>
+<td>嵌套超过 <code>max_depth</code>（默认 64）</td>
+</tr>
+<tr>
+<td><code>TOO_LARGE</code></td>
+<td>产出超过 <code>max_bytes</code>（默认 8 MiB）</td>
+</tr>
+<tr>
+<td><code>UNCLOSED</code></td>
+<td><code>finish()</code> 时还有容器没关</td>
+</tr>
+<tr>
+<td><code>NO_MEMORY</code></td>
+<td>缓冲扩容失败（<code>std::bad_alloc</code>，以及其它异常一并归到这里）</td>
+</tr>
+</tbody>
+</table>
+<h2 id="7">7. 数字<a class="headerlink" href="#7" title="Permanent link">&para;</a></h2>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;uvcpp/uvcpp_json_writer.h&gt;</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="kt">void</span><span class="w"> </span><span class="nf">doc_numbers</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_json_writer</span><span class="o">&amp;</span><span class="w"> </span><span class="n">w</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span><span class="n">w</span><span class="p">.</span><span class="n">member</span><span class="p">(</span><span class="s">"i32"</span><span class="p">,</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">(</span><span class="mi">-7</span><span class="p">));</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">  </span><span class="n">w</span><span class="p">.</span><span class="n">member</span><span class="p">(</span><span class="s">"u64"</span><span class="p">,</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="kt">long</span><span class="o">&gt;</span><span class="p">(</span><span class="mi">18446744073709551615ull</span><span class="p">));</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">  </span><span class="n">w</span><span class="p">.</span><span class="n">member</span><span class="p">(</span><span class="s">"d"</span><span class="p">,</span><span class="w"> </span><span class="mf">0.1</span><span class="p">);</span><span class="w">                        </span><span class="c1">// 最短可往返形态 ⇒ "0.1"</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">  </span><span class="n">w</span><span class="p">.</span><span class="n">member</span><span class="p">(</span><span class="s">"f"</span><span class="p">,</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">float</span><span class="o">&gt;</span><span class="p">(</span><span class="mf">0.1f</span><span class="p">));</span><span class="w">   </span><span class="c1">// 按 float 的精度算往返</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">  </span><span class="n">w</span><span class="p">.</span><span class="n">key</span><span class="p">(</span><span class="s">"n"</span><span class="p">);</span>
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">  </span><span class="n">w</span><span class="p">.</span><span class="n">null_value</span><span class="p">();</span><span class="w">                            </span><span class="c1">// 值位上的 null</span>
+</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="p">}</span>
+</span></code></pre></div>
+<ul>
+<li><strong>整数有八个宽度的重载</strong>（<code>short</code> 到 <code>unsigned long long</code>），按你给的类型原样写十进制。
+  自己选宽度：<code>size_t</code> 在 Linux 是 <code>unsigned long</code>、在 Windows 是 <code>unsigned long long</code>，
+  两边都对，但<strong>跨平台比对的 JSON 里最好显式用 <code>long long</code></strong>。</li>
+<li><strong>浮点先试"最短可往返"形态</strong>（<code>format_fp()</code>，<code>src/uvcpp/uvcpp_json_writer.cpp:218</code>）：
+  <code>%.15g</code>（<code>float</code> 是 <code>%.6g</code>）→ 用 <code>strtod</code> 读回来比对，不等再上 <code>%.17g</code>（<code>float</code> 是
+  <code>%.9g</code>）。所以 <code>0.1</code> 写出来就是 <code>0.1</code>，而 π 会写成 17 位 —— 15 位回不到同一个 <code>double</code>。</li>
+<li><strong><code>NaN</code> 与 <code>±Inf</code> 产出 <code>null</code></strong>：JSON 没有这三个字面量（与 nlohmann 的 <code>dump()</code> 同）。
+  如果你需要"这两个值不一样"，得在调用方自己编码。</li>
+<li><strong>没有 <code>long double</code></strong>：<code>value(long double)</code> 不存在（在 MSVC 上它和 <code>double</code> 同宽，
+  在别处不同宽，给一个"看着能用、跨平台精度不同"的重载比不给更坏）。</li>
+</ul>
+<h2 id="8">8. 上限与缓冲<a class="headerlink" href="#8" title="Permanent link">&para;</a></h2>
+<ul>
+<li><code>max_depth</code> <strong>默认 64</strong>（<code>src/uvcpp/uvcpp_json_writer.h:137</code>），并被<strong>夹到
+  <code>[0, k_max_depth]</code></strong>（<code>k_max_depth</code> 也是 64，<code>src/uvcpp/uvcpp_json_writer.h:157</code>）。
+  状态栈是<strong>定长数组</strong>（不分配是这个类的设计前提），所以夹到 64 这件事没有返回值可报
+  —— 把 <code>max_depth</code> 设成 128 得到的仍然是一个能用的 64 层构造器。
+  <code>max_depth = 0</code> 时只能写一个标量根值，<code>object_begin()</code> 会报 <code>TOO_DEEP</code>。</li>
+<li><code>max_bytes</code> 默认 <strong>8 MiB</strong>，数的是<strong>本 writer 自己写进去的字节数</strong>，不是缓冲的总长度。
+  判定在 <code>append_raw()</code>（<code>src/uvcpp/uvcpp_json_writer.cpp:287</code>）里，写法是
+  <code>n &gt; max_bytes_ - written_</code> —— <strong>减法形态</strong>，回绕不了。</li>
+<li>构造时给一个 <code>std::string&amp;</code> 就是<strong>直写调用方的缓冲</strong>：产出<strong>追加</strong>到它现有的内容之后，
+  不读、不清空、不要求它是空的。<code>written()</code> 与 <code>max_bytes</code> 都只算自己写的那一段。</li>
+</ul>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;uvcpp/uvcpp_json_writer.h&gt;</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstddef&gt;</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">doc_reuse</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">scratch</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">  </span><span class="n">scratch</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="s">"prefix:"</span><span class="p">;</span><span class="w">                   </span><span class="c1">// 已有内容不会被清掉</span>
+</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_json_writer</span><span class="w"> </span><span class="n">w</span><span class="p">(</span><span class="n">scratch</span><span class="p">);</span>
+</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">  </span><span class="n">w</span><span class="p">.</span><span class="n">value</span><span class="p">(</span><span class="mi">1</span><span class="p">);</span>
+</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">  </span><span class="n">w</span><span class="p">.</span><span class="n">clear</span><span class="p">();</span><span class="w">                              </span><span class="c1">// 只截回构造时的长度，前缀还在</span>
+</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">  </span><span class="n">w</span><span class="p">.</span><span class="n">object_begin</span><span class="p">();</span>
+</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="w">  </span><span class="n">w</span><span class="p">.</span><span class="n">member</span><span class="p">(</span><span class="s">"k"</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+</span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="w">  </span><span class="n">w</span><span class="p">.</span><span class="n">object_end</span><span class="p">();</span>
+</span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="w">  </span><span class="n">w</span><span class="p">.</span><span class="n">finish</span><span class="p">();</span>
+</span><span id="__span-4-15"><a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">w</span><span class="p">.</span><span class="n">written</span><span class="p">();</span><span class="w">                     </span><span class="c1">// 9：只数自己写的，不含 "prefix:"</span>
+</span><span id="__span-4-16"><a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="p">}</span>
+</span></code></pre></div>
+<p><code>clear()</code>（<code>src/uvcpp/uvcpp_json_writer.cpp:668</code>）把缓冲<strong>截回构造时的长度</strong>而不是清空
+整个串 —— 把前缀放在缓冲里是合法用法，<code>clear()</code> 不该顺手吃掉它。它是为"一个线程上一份
+可复用的缓冲"设计的：省掉每次请求一次分配，而不是每次请求重建一个 writer。</p>
+<p><code>clear()</code> 也会把错误清掉、栈清空、<code>written()</code> 归零，所以失败之后可以原地重来。</p>
+<h2 id="9">9. 接到响应上<a class="headerlink" href="#9" title="Permanent link">&para;</a></h2>
+<p>响应侧<strong>不需要新 API</strong>：产出是"已经序列化好的 JSON 串"，<code>json_str()</code> 就是给它准备的。</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;uvcpp/uvcpp_json_writer.h&gt;</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;webapp/uvcpp_web_response.h&gt;</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstddef&gt;</span>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="kt">void</span><span class="w"> </span><span class="nf">doc_into_response</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_web_response</span><span class="o">&amp;</span><span class="w"> </span><span class="n">resp</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">size</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">body</span><span class="p">;</span>
+</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_json_writer</span><span class="w"> </span><span class="n">w</span><span class="p">(</span><span class="n">body</span><span class="p">);</span>
+</span><span id="__span-5-10"><a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w">  </span><span class="n">w</span><span class="p">.</span><span class="n">object_begin</span><span class="p">();</span>
+</span><span id="__span-5-11"><a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="w">  </span><span class="n">w</span><span class="p">.</span><span class="n">member</span><span class="p">(</span><span class="s">"size"</span><span class="p">,</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">long</span><span class="w"> </span><span class="kt">long</span><span class="o">&gt;</span><span class="p">(</span><span class="n">size</span><span class="p">));</span>
+</span><span id="__span-5-12"><a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="w">  </span><span class="n">w</span><span class="p">.</span><span class="n">object_end</span><span class="p">();</span>
+</span><span id="__span-5-13"><a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">w</span><span class="p">.</span><span class="n">finish</span><span class="p">()</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">json_write_status</span><span class="o">::</span><span class="n">OK</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-5-14"><a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="w">    </span><span class="n">resp</span><span class="p">.</span><span class="n">status</span><span class="p">(</span><span class="mi">500</span><span class="p">).</span><span class="n">text</span><span class="p">(</span><span class="s">"json build failed"</span><span class="p">);</span>
+</span><span id="__span-5-15"><a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="w">    </span><span class="k">return</span><span class="p">;</span>
+</span><span id="__span-5-16"><a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-5-17"><a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a><span class="w">  </span><span class="n">resp</span><span class="p">.</span><span class="n">json_str</span><span class="p">(</span><span class="n">w</span><span class="p">.</span><span class="n">str</span><span class="p">());</span><span class="w">     </span><span class="c1">// 已序列化好 ⇒ 走 json_str，不走 json()</span>
+</span><span id="__span-5-18"><a id="__codelineno-5-18" name="__codelineno-5-18" href="#__codelineno-5-18"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>上面那段为什么有两个 <code>include</code>：<strong><code>webapp/uvcpp_web_response.h</code> 不含本模块的头</strong>（两者的
+依赖方向是"应用层用核心模块"，不是反过来），所以用到 writer 的翻译单元要自己包含它。
+这也是本模块"不吃 webapp 门禁"的另一面 —— 顺序永远是核心模块在下面。</p>
+<p><strong>为什么不做"零拷贝把那串交给 body"的入口</strong>：<code>json_str()</code> 收 <code>const std::string&amp;</code>
+（<code>src/webapp/uvcpp_web_response.h:346</code>），一份小 JSON 的拷贝在这个尺度上量不出来，而多一个
+入口就多一处能在失败路径上漏掉检查的地方。真在意那一次拷贝，用<strong>外部缓冲</strong>（§8）：把
+每个连接自己那份 <code>std::string</code> 攒下来复用，省的是分配不是拷贝。</p>
+<p>反过来，<strong>nlohmann 那侧照样能用</strong>：本模块负责产出，<code>uvcpp_json_parse()</code> 负责读回来
+（两边的 <code>json_status</code> 是两个枚举，别混）。</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;webapp/uvcpp_web_json.h&gt;</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="kt">bool</span><span class="w"> </span><span class="nf">doc_round_trip</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">text</span><span class="p">,</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="kt">long</span><span class="o">&amp;</span><span class="w"> </span><span class="n">out_size</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_json</span><span class="w"> </span><span class="n">j</span><span class="p">;</span>
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_json_parse</span><span class="p">(</span><span class="n">text</span><span class="p">,</span><span class="w"> </span><span class="n">j</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">json_status</span><span class="o">::</span><span class="n">OK</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">j</span><span class="p">.</span><span class="n">is_object</span><span class="p">()</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="o">!</span><span class="n">j</span><span class="p">.</span><span class="n">contains</span><span class="p">(</span><span class="s">"size"</span><span class="p">))</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">j</span><span class="p">[</span><span class="s">"size"</span><span class="p">].</span><span class="n">is_number_integer</span><span class="p">())</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="w">  </span><span class="n">out_size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">j</span><span class="p">[</span><span class="s">"size"</span><span class="p">].</span><span class="n">get</span><span class="o">&lt;</span><span class="kt">long</span><span class="w"> </span><span class="kt">long</span><span class="o">&gt;</span><span class="p">();</span>
+</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span>
+</span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="p">}</span>
+</span></code></pre></div>
+<h2 id="10">10. 线程与所有权<a class="headerlink" href="#10" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>一个 writer 只属于一个线程</strong>，不是在写中间共享。跨线程共享要调用方自己加锁，
+  本模块不提供任何同步。</li>
+<li>外部缓冲模式下 <strong><code>out</code> 必须比 writer 活得久</strong>。本类不可拷贝、不可移动，
+  所以这个前提不容易被意外破坏。</li>
+<li>构造器<strong>不分配</strong>（状态栈是定长的成员数组）：唯一的分配来自产出缓冲的扩容，
+  或者使用者选的那个缓冲。</li>
+</ul>
+<h2 id="11">11. 这份代码的判据<a class="headerlink" href="#11" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>用例</th>
+<th>它判什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tests/functional/json_writer_func.cpp</code></td>
+<td>逐字节判产出本身：结构/逗号、转义表逐项、数字的每个宽度、MISUSE 的每种形状、深度与大小上限、外部缓冲与 <code>clear()</code></td>
+</tr>
+<tr>
+<td><code>tests/functional/web_app_json_writer_func.cpp</code></td>
+<td>拿 <strong>nlohmann 当独立见证</strong>：产出能不能被另一个实现读回来，且<strong>逐字节相等</strong></td>
+</tr>
+</tbody>
+</table>
+<p>第二条那一页里最要紧的是它的<strong>对照臂</strong>：手写的坏 JSON（值缺失、尾随逗号、括号不配对）
+必须被解析器<strong>拒</strong>；以及"字符串里一个<strong>裸</strong>换行会被拒、而本模块写出的转义形态会被收"
+—— 这两条一起，才说明这一层的转义是<strong>承重</strong>的，而不是装饰。（只判"解析成功"的话，
+一个对什么都说 OK 的解析器能让它全绿。）</p>
+<p>两页都跑过<strong>变异核查</strong>（改一处实现、用例必须红、再还原）：核心那条 9 个变异、
+往返那条 5 个，逐个都把对应的那组判据跑红。</p>
+<p><strong>诚实缺口</strong>：转义的<strong>跨度批量</strong>（一段干净字节整段追加，而不是逐字节追加）只有
+"产出逐字节正确"这一个见证，<strong>效率没有独立读数</strong> —— 它是个实现选择，不是契约。</p>
+<h2 id="12">12. 没做的（如实列出）<a class="headerlink" href="#12" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>不解析。</strong> 解析、DOM 查询、<code>dump()</code> 都在 nlohmann 那侧（webapp 模块）。</li>
+<li><strong>不校验 UTF-8</strong>（§4）。</li>
+<li><strong>不转义 <code>/</code></strong>（§4，与 hical 的有意分歧）。</li>
+<li><strong>不给"裸字节值"</strong>（<code>value_raw</code> 之类）：那等于把转义的责任又还给调用方，而转义正是
+  本模块存在的理由。要拼已经序列化好的片段，请在<strong>外面</strong>拼，拼接点由你负责。</li>
+<li><strong>不给链式</strong>（<code>member()</code> 除外，它是一个合并形态而不是链）。</li>
+<li><strong>不做美化输出</strong>（没有缩进开关）。要人读的 JSON 请用别处。</li>
+<li><strong>失败之后产出不作保证</strong>，也不支持"失败后继续"（§6）。</li>
+<li><strong>不认识任何"对象/结构体"</strong>：本页只讲"手写字段"，把结构体整个写成 JSON 是<strong>反射那一层</strong>
+  的事（它接在本模块的 writer 上，产出这一侧因此仍然是"无 DOM"的）—— 那一层有
+  自己的一页：<a href="../json-reflect-guide/"><code>json-reflect-guide.md</code></a>。</li>
+</ul>
+<hr />
+<h2 id="13-yyjson">13. yyjson 那一侧：解析、构造、写回（可选）<a class="headerlink" href="#13-yyjson" title="Permanent link">&para;</a></h2>
+<p>本页 §1–§12 讲的是<strong>写法</strong>那一侧（<code>uvcpp_json_writer</code>，核心模块、零依赖、永远在编）。
+<strong>读入</strong>那一侧在这之前只有一条路：<code>webapp/uvcpp_web_json.h</code> 的 nlohmann 后端 ——
+header-only、语义完整、也<strong>慢</strong>：每个值占一个 <code>std::map</code> / <code>std::vector</code> 节点，一份
+几 KB 的文档解析下来是成百上千次 <code>operator new</code>。</p>
+<p><code>src/yyjson/</code> 是本库自己 bundle 的那份 <a href="https://github.com/ibireme/yyjson">yyjson</a> 的出口，
+<strong>两个方向都走它</strong>（"一个模块、两侧"，见 <code>src/yyjson/uvcpp_json_doc.h</code> 的文件头）：</p>
+<ul>
+<li><strong>解析</strong>：<code>uvcpp_json_doc</code> 拿 yyjson 解析，之后可以</li>
+<li>用与 nlohmann 路径<strong>同名</strong>的访问器取值（<code>uvcpp_json_get_string/bool/int/double</code>），</li>
+<li>用同一套"查不到就给默认值"的语义遍历（<code>uvcpp_json_object_iter</code> / <code>at()</code>）。</li>
+<li><strong>构造</strong>：<code>uvcpp_json_builder</code> 用 yyjson 的<strong>可变 DOM</strong> 建一棵树，句柄是
+  <code>uvcpp_json_node</code>（§13.8）；也能用 <code>add_copy()</code> 把解析侧的一棵子树整块搬进来。</li>
+<li><strong>写回</strong>：<code>uvcpp_json_write</code> 走 <strong>yyjson 自己的序列化器</strong>
+  （<code>yyjson_val_write_buf</code> / <code>yyjson_mut_val_write_buf</code>）。1.7.2 以前它把 DOM 喂给本页的
+  <code>uvcpp_json_writer</code>，那道桥<strong>已删</strong> —— <code>uvcpp_json_write</code> 换了签名，是一次
+  <strong>API 变更</strong>（<code>CHANGELOG.md</code> 的 <code>### JSON</code> 段里有）。</li>
+</ul>
+<p>所以这一侧<strong>来路与出路都是同一份生态里已有的生产级库</strong>，一行手搓序列化都没有 ——
+想换后端的人，改的是<strong>变量的类型</strong>，不是成片的调用点。</p>
+<p><strong>这不是替换。</strong> <code>using uvcpp_json = nlohmann::json</code> 一个字没动，<code>uvcpp_json_parse</code> /
+<code>uvcpp_json_dump</code> / <code>uvcpp_json_get_*</code> 的行为一个字没改（nlohmann 那侧的重载仍在）。
+两侧可以同时出现在一个工程里，甚至一个函数里 —— <code>uvcpp_json_get_int</code> 有<strong>两组</strong>
+重载，第一参数是 <code>uvcpp_json</code> 还是 <code>uvcpp_json_value</code> 就决定了走哪一侧。</p>
+<h3 id="131">13.1 怎么开<a class="headerlink" href="#131" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CMake 选项</td>
+<td><code>-DUVCPP_ENABLE_YYJSON=ON</code>，<strong>默认 OFF</strong>（但<strong>发布包自 1.7.0 起开着</strong>，见 §13.7）</td>
+</tr>
+<tr>
+<td>包含</td>
+<td><code>#include &lt;yyjson/uvcpp_json_doc.h&gt;</code></td>
+</tr>
+<tr>
+<td>依赖</td>
+<td>yyjson（单头 + 单 <code>.c</code>），<strong>私有</strong>：<code>&lt;yyjson.h&gt;</code> 只出现在本模块的 <code>.cpp</code> 里</td>
+</tr>
+<tr>
+<td>关掉时</td>
+<td><code>src/yyjson/</code> <strong>整个不参与编译</strong>，这个头里的声明也整段消失</td>
+</tr>
+</tbody>
+</table>
+<p>最后一行要说清楚：关掉时 include 它<strong>不是"降级"，是"这个模块不在库里"</strong>（与 <code>webapp/</code>、
+<code>wsdl/</code>、<code>quic/</code> 同形，报的是未声明的类型而不是"这个函数返回了什么默认值"）。判据是
+<strong>默认配置不受影响</strong> —— 见 §13.5。</p>
+<p>一处容易想反的地方，顺便记清楚：<code>cmake --install</code> 的规则挂在 <code>UVCPP_ENABLE_YYJSON</code> 上
+（关掉时不装这个头），但<strong>发布包是 <code>tests/tools/package_release.py</code> 按模块目录整体拷头
+做出来的、不看开关</strong> —— 所以一个把 yyjson 关掉的包里照样能找到
+<code>include/yyjson/uvcpp_json_doc.h</code>，只是一个空的壳（宏为 0，里面一个声明都没有）。
+真正拦住你的是宏，不是"包里没有这个文件"。（<strong>官方预编译包自 1.7.0 起不关它</strong>：
+六条腿都传 <code>-DUVCPP_ENABLE_YYJSON=ON</code>，包里那个头的宏是 1。上面这句讲的是机制，
+不是今天发布包的状态。）</p>
+<p><code>-DUVCPP_ENABLE_YYJSON=ON</code> 这个组合<strong>在 CI 里真的有三格</strong>（Ubuntu / macOS / MSVC）
+—— 自 1.7.0 起发布腿也开着它，所以这三格是发布配置在 push/PR 阶段的替身，而"发布了
+但没人编过"这句话对 yyjson <strong>已经不再成立</strong>（1.6.x 的包才是那个状态）。三格的门禁串、
+装包表、以及为什么 macOS 那一格在而 <code>wsdl</code> 没有 macOS 格，见
+<a href="../ci-guide/"><code>ci-guide.md</code></a> §5 的 <code>yyjson</code> 那一节。</p>
+<h3 id="132">13.2 五分钟上手<a class="headerlink" href="#132" title="Permanent link">&para;</a></h3>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;yyjson/uvcpp_json_doc.h&gt;</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>
+</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="c1">// 把一份请求体解出来，取两个字段，再用 yyjson 自己的序列化器写回去。</span>
+</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="nf">doc_roundtrip</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">body</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="o">*</span><span class="w"> </span><span class="n">ok</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_json_doc</span><span class="w"> </span><span class="n">doc</span><span class="p">;</span>
+</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">doc</span><span class="p">.</span><span class="n">parse</span><span class="p">(</span><span class="n">body</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">json_doc_status</span><span class="o">::</span><span class="n">OK</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">   </span><span class="c1">// 失败时 doc 不被改动</span>
+</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="w">    </span><span class="o">*</span><span class="n">ok</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+</span><span id="__span-7-10"><a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="p">();</span>
+</span><span id="__span-7-11"><a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-7-12"><a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a>
+</span><span id="__span-7-13"><a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a><span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_json_value</span><span class="w"> </span><span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">doc</span><span class="p">.</span><span class="n">root</span><span class="p">();</span>
+</span><span id="__span-7-14"><a id="__codelineno-7-14" name="__codelineno-7-14" href="#__codelineno-7-14"></a><span class="w">  </span><span class="kt">long</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="n">size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span id="__span-7-15"><a id="__codelineno-7-15" name="__codelineno-7-15" href="#__codelineno-7-15"></a><span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">has_size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_json_get_int</span><span class="p">(</span><span class="n">root</span><span class="p">,</span><span class="w"> </span><span class="s">"size"</span><span class="p">,</span><span class="w"> </span><span class="n">size</span><span class="p">);</span>
+</span><span id="__span-7-16"><a id="__codelineno-7-16" name="__codelineno-7-16" href="#__codelineno-7-16"></a><span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">name</span><span class="w"> </span><span class="o">=</span>
+</span><span id="__span-7-17"><a id="__codelineno-7-17" name="__codelineno-7-17" href="#__codelineno-7-17"></a><span class="w">      </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_json_get_string</span><span class="p">(</span><span class="n">root</span><span class="p">,</span><span class="w"> </span><span class="s">"name"</span><span class="p">,</span><span class="w"> </span><span class="s">"unnamed"</span><span class="p">);</span><span class="w">  </span><span class="c1">// 取不到给默认值</span>
+</span><span id="__span-7-18"><a id="__codelineno-7-18" name="__codelineno-7-18" href="#__codelineno-7-18"></a>
+</span><span id="__span-7-19"><a id="__codelineno-7-19" name="__codelineno-7-19" href="#__codelineno-7-19"></a><span class="w">  </span><span class="c1">// 写回：产出由 yyjson 自己的序列化器产生 —— 写之前 out 被清空，</span>
+</span><span id="__span-7-20"><a id="__codelineno-7-20" name="__codelineno-7-20" href="#__codelineno-7-20"></a><span class="w">  </span><span class="c1">// 成功时 out 就是那头 JSON，失败时它为空。</span>
+</span><span id="__span-7-21"><a id="__codelineno-7-21" name="__codelineno-7-21" href="#__codelineno-7-21"></a><span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">out</span><span class="p">;</span>
+</span><span id="__span-7-22"><a id="__codelineno-7-22" name="__codelineno-7-22" href="#__codelineno-7-22"></a><span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">json_write_status</span><span class="w"> </span><span class="n">ws</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_json_write</span><span class="p">(</span><span class="n">root</span><span class="p">,</span><span class="w"> </span><span class="n">out</span><span class="p">);</span>
+</span><span id="__span-7-23"><a id="__codelineno-7-23" name="__codelineno-7-23" href="#__codelineno-7-23"></a>
+</span><span id="__span-7-24"><a id="__codelineno-7-24" name="__codelineno-7-24" href="#__codelineno-7-24"></a><span class="w">  </span><span class="o">*</span><span class="n">ok</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">has_size</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="p">(</span><span class="n">ws</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">json_write_status</span><span class="o">::</span><span class="n">OK</span><span class="p">);</span>
+</span><span id="__span-7-25"><a id="__codelineno-7-25" name="__codelineno-7-25" href="#__codelineno-7-25"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">out</span><span class="p">;</span>
+</span><span id="__span-7-26"><a id="__codelineno-7-26" name="__codelineno-7-26" href="#__codelineno-7-26"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>三处与 nlohmann 路径<strong>不同名</strong>的东西，都是刻意的：</p>
+<ul>
+<li><code>uvcpp_json_doc</code> 是<strong>拥有</strong>整棵 DOM 的那个对象（不可拷贝、可移动，移动后源对象
+  <code>valid() == false</code>，与 <code>std::unique_ptr</code> 同形）。nlohmann 那边 DOM 就是 <code>uvcpp_json</code> 本身。</li>
+<li><code>uvcpp_json_value</code> 是<strong>视图</strong>：文档 <code>reset()</code> / 重新 <code>parse()</code> / 析构之后，之前拿到的
+  值全部悬空（与 <code>std::string_view</code> 同形）。</li>
+<li><code>json_doc_options</code> 与 webapp 的 <code>json_parse_options</code> 是<strong>各自独立的类型</strong>（本模块不依赖
+  webapp，所以共用不了那一个），但<strong>默认值相同</strong>：深度 64、8 MiB。</li>
+</ul>
+<h3 id="133-nlohmann">13.3 与 nlohmann 路径<strong>如实</strong>存在的三处不同<a class="headerlink" href="#133-nlohmann" title="Permanent link">&para;</a></h3>
+<p>三处都是<strong>设计选择</strong>、不是待修的差异。写在这里是为了让"换后端"这件事可预期：</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>这一处</th>
+<th>yyjson 这一侧</th>
+<th>nlohmann 路径</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>成员顺序</td>
+<td><strong>文档里的顺序</strong>（yyjson 按读入次序存；构造侧是<strong>插入顺序</strong>）</td>
+<td>按键<strong>排序</strong>（对象类型是 <code>std::map</code>），<code>dump()</code> 出来也是排序的</td>
+</tr>
+<tr>
+<td>2</td>
+<td>重复键</td>
+<td>取<strong>第一个</strong>（<code>obj_get</code> 语义）</td>
+<td>取<strong>最后一个</strong>（<code>std::map</code> 插入覆盖）</td>
+</tr>
+<tr>
+<td>3</td>
+<td>浮点写回去的形态</td>
+<td>写回走 yyjson 自己的序列化器：科学记数法的<strong>阈值</strong>是 ECMAScript 那条线（<code>1e-6 ≤ \|x\| &lt; 1e21</code> 一律定点），指数里<strong>没有 <code>+</code></strong>（<code>1e300</code>）</td>
+<td><code>dump()</code> 走自己的最短往返算法：<code>1e+15</code>、<code>1e-05</code>、<code>1e+300</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>整数、字符串转义、UTF-8 这三块两边逐字节相同</strong>：<code>1.0</code> 两边都写 <code>1.0</code>、<code>\u0000</code> 是小写
+十六进制、<code>中文</code> 原样不转义、<code>/</code> 不转义。（1.7.2 之前的写器把 <code>1.0</code> 写成 <code>1</code> —— 那是旧的
+第 3 处不同，换掉写器之后<strong>没了</strong>。）</p>
+<p>三处各自的判据：</p>
+<ol>
+<li>键序<strong>不是数据</strong>：<code>uvcpp_json_get_*</code> 与 <code>get(key)</code> 都不受它影响。要逐字节比两份输出，
+   就得让两边的键<strong>本来就是同序的</strong>（用例里的语料键一律升序写，构造侧那条路在建树时
+   <strong>按键的升序插入</strong> —— <code>add_copy()</code> 搬过来的子树保留的是<strong>源文档的键序</strong>，别拿它去
+   对齐 nlohmann 的排序）。</li>
+<li>两边都<strong>接受</strong>重复键（都报 OK），只是取值不同。RFC 8259 里重复键"行为不可移植"，
+   所以这不是谁对谁错；用例把<strong>两边各自的行为都钉住</strong>，而不是假装它们一样。</li>
+<li>差别<strong>只在浮点的科学记数法</strong>，两种形态，都是<strong>实测</strong>的（用例第 6/7/8 组按那张表逐条钉）：
+   (a) <strong>阈值不同</strong> —— <code>1e15</code> 这一侧写 <code>1000000000000000.0</code>、nlohmann 写 <code>1e+15</code>；<code>1e-5</code>
+   这一侧写 <code>0.00001</code>、nlohmann 写 <code>1e-05</code>；(b) <strong>正指数差一个 <code>+</code></strong> —— <code>1e300</code> 对
+   <code>1e+300</code>（负指数没有这个符号，所以 <code>1e-300</code> / <code>5e-324</code> / <code>2.5e-10</code> 两边逐字节相同）。
+   <strong>值相同、字节不同</strong>，别写"逐字节全同"。</li>
+</ol>
+<p><strong>写回不递归了</strong>：yyjson 的写器用显式栈（缓冲尾部那段 <code>yyjson_write_ctx</code>），所以老的第 4 处
+不同（"本后端递归、栈是你自己的"）<strong>没有了</strong> —— 两侧都不递归，深度只受解析侧预扫描
+（<code>&lt;uvcpp/uvcpp_json_scan.h&gt;</code>，默认 64）与内存的限制。十万层的文档写得出来，用例里有一条
+钉着这件事。</p>
+<p>还有一条<strong>不对称</strong>：<code>dump()</code> 遇到非法 UTF-8 会抛 <code>type_error.316</code>，这一侧原样透传那些字节
+（<code>YYJSON_WRITE_ALLOW_INVALID_UNICODE</code>，与老写器一样二进制安全）。所以"两份输出逐字节比"
+这件事在含非法字节的语料上<strong>没有对照物</strong> —— 用例里那条是单向的。</p>
+<h3 id="134-nlohmann">13.4 状态与 nlohmann 路径的对照<a class="headerlink" href="#134-nlohmann" title="Permanent link">&para;</a></h3>
+<p><code>json_doc_status</code> 是 <code>json_status</code> 前五项的同义物（一样的判定顺序、一样的边界）：</p>
+<table>
+<thead>
+<tr>
+<th>本后端</th>
+<th>nlohmann 路径</th>
+<th>判定</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>EMPTY</code></td>
+<td><code>EMPTY</code></td>
+<td><code>data == nullptr \|\| len == 0</code></td>
+</tr>
+<tr>
+<td><code>TOO_LARGE</code></td>
+<td><code>TOO_LARGE</code></td>
+<td><code>len &gt; max_bytes</code></td>
+</tr>
+<tr>
+<td><code>TOO_DEEP</code></td>
+<td><code>TOO_DEEP</code></td>
+<td><code>uvcpp_json_max_nesting() &gt; max_depth</code></td>
+</tr>
+<tr>
+<td><code>SYNTAX</code></td>
+<td><code>SYNTAX</code></td>
+<td>其余一切解析失败（含纯空白输入 —— 它不是"空"，是"不是 JSON"）</td>
+</tr>
+<tr>
+<td><code>NO_MEMORY</code></td>
+<td>（<code>bad_alloc</code>）</td>
+<td>分配失败：本后端<strong>不抛异常</strong>，报这个</td>
+</tr>
+</tbody>
+</table>
+<p>不在这张表里的三个（<code>MISMATCH</code>/<code>MISSING</code>/<code>UNKNOWN</code>）来自 webapp 的<strong>反射读入</strong>，不属于解析。</p>
+<h3 id="135">13.5 判据<a class="headerlink" href="#135" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>用例</th>
+<th>它判什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tests/functional/yyjson_doc_func.cpp</code></td>
+<td>解析侧 + 写回</td>
+</tr>
+<tr>
+<td><code>tests/functional/yyjson_build_func.cpp</code></td>
+<td>构造侧（<code>uvcpp_json_builder</code> / <code>uvcpp_json_node</code>，§13.8）</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>与 nlohmann 路径状态逐条一致</strong>：一张 25 行的表（16 条坏输入 + 边界：空、纯空白、超长、
+  超深、BOM、非法 UTF-8、重复键、64 与 65 层、又长又深、又深又坏、<code>max_depth = 0</code>），
+  每条<strong>先与手写期望值比</strong>，再（webapp 开着时）<strong>与 nlohmann 逐条比</strong>。判"两边一样"而不判
+  "其中一边是什么"，是特意的：一个对什么都说 OK 的解析器让两边都错也能全绿。</li>
+<li><strong>写回：逐字节相同的那几份 + 如实不同的那一格</strong>：四份语料（转义、控制字符与 UTF-8、
+  整数两端、数组）的键全部升序排，于是 <code>uvcpp_json_write</code> 的产出与 nlohmann <code>dump()</code>
+  <strong>逐字节相等</strong>；这半边另有一条<strong>反空洞</strong>断言：先确认 nlohmann 侧产出<strong>非空且不是
+  <code>null</code></strong>，否则两边一起坏也判绿。<code>1e+300</code> 那一份<strong>单独</strong>列成"值相同、字节在第 3 处不同"
+  那一格，并同时钉住两边的字节（<code>{"c":1e300}</code> 对 <code>{"c":1e+300}</code>）。浮点那张表按 §13.3 的
+  形态逐格写死（<code>1</code> / <code>1.0</code> / <code>0.0</code> / <code>-0.0</code> / <code>1e15</code> / <code>1e-5</code> / <code>1e21</code> / <code>1e300</code> / 17 位
+  double / denormal…）。</li>
+<li><strong>数字语义相同</strong>：把两边输出都交给 nlohmann 再比 <code>==</code>，覆盖 <code>1.0</code> / <code>0.0</code> / <code>-0.0</code> /
+  17 位 double / denormal / 超 uint64 的大整数。第 3 条不同有<strong>两条</strong>见证：<code>{"v":1.0}</code> 两边
+  现在<strong>一致</strong>（换掉写器之后旧写器的 <code>{"v":1}</code> 没了），<code>{"v":1e300}</code> 两边<strong>不一致</strong>
+  （<code>1e300</code> 对 <code>1e+300</code>）。</li>
+<li><strong>两侧都不递归</strong>：十万层的文档既能解析（把上限抬到它之上）也能<strong>写出来</strong>，同一条用例钉住
+  两侧（<code>out == deep</code>）。这一条是"能报 TOO_DEEP"之外的另一半 —— 深度是<strong>策略</strong>，栈是<strong>物理</strong>，
+  两者都要有见证。</li>
+<li><strong><code>memory_bytes()</code> 的可测形式</strong>：空文档是 0、<code>reset()</code> 后回到 0、反复失败（200 次）后
+  文档<strong>逐字节不变</strong>（与一份新解析的同文文档比）、移动之后不重复计数。</li>
+<li><strong>构造侧</strong>（<code>yyjson_build_func.cpp</code>，九组）：各类型往返（建树 → 写 → 重新解析 → 取值）；
+  键与字符串的<strong>拷贝</strong>语义（临时 <code>std::string</code> 当键、栈缓冲区当键、含 <code>\0</code> 的键）；<code>add_copy()</code>
+  在<strong>源文档析构之后</strong>仍然正确；<strong>句柄稳定性</strong>（取一个句柄，往同一容器再加一万个元素，
+  旧句柄仍有效、且仍是那个节点）；记账（空树 0 / <code>reset()</code> 回 0 / 移动把计数带走 /
+  <code>reserve()</code> 降低分配次数）；键序 = <strong>插入序</strong>（含重复键）；与 nlohmann 的逐字节对照
+  （<strong>升序插入</strong>时相同，非升序时给出键序分歧的见证）；失败路径（错的容器类型、无效节点、
+  <code>nullptr</code> 字符串与键、失败之后树<strong>一字不变</strong>、<code>last_error()</code>、一个异常都不抛）；
+  写回侧（无效节点写 <code>null</code>、标量与空容器当根、缓冲复用、写→解析→写幂等）。</li>
+</ul>
+<p><strong>吞吐与常驻内存不在门禁里</strong>，它们是这一节的读数（§13.6）。压测数字进用例就是造一条
+会随机变红的门禁。</p>
+<h3 id="136">13.6 量出来的两个数<a class="headerlink" href="#136" title="Permanent link">&para;</a></h3>
+<p>量具在<strong>仓外</strong>（<code>/tmp/yyexp/bench.cpp</code>，不进仓库）：200 次预热 + 5 轮 × 20,000 次取最好，
+<code>taskset -c 0-3</code>。语料是一份 <code>{"items":[{id,name,category,price,quantity,active,tags[]}…],"total":n}</code>
+（键按升序写，好让两边的产出可比），三档规模。</p>
+<p><strong>解析吞吐</strong>（ns/次，越小越好）。两个口径都给：<strong>库入口</strong>是
+<code>uvcpp_json_parse(s, doc)</code> 对 <code>doc.parse(s)</code>，<strong>纯解析</strong>是 <code>nlohmann::json::parse</code> 对
+<code>doc.parse(s)</code> —— 前者多含 webapp 那层的门（EMPTY/TOO_LARGE/TOO_DEEP 预扫描 +
+<code>is_discarded()</code>），所以两个数不一样，两个都写出来免得把"入口的开销"记成"解析器的差距"。</p>
+<table>
+<thead>
+<tr>
+<th>语料</th>
+<th>库入口</th>
+<th>纯解析</th>
+<th>小文档（220 B，一次请求体那种）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1,147 B / 10 项</td>
+<td>21,070 → 1,569（<strong>13.4×</strong>）</td>
+<td>15,184 → 1,569（9.7×）</td>
+<td>2,510 → 226（11.1×）</td>
+</tr>
+<tr>
+<td>5,727 B / 50 项</td>
+<td>114,634 → 7,478（<strong>15.3×</strong>）</td>
+<td>79,311 → 7,478（10.6×）</td>
+<td>2,502 → 228（11.0×）</td>
+</tr>
+<tr>
+<td>22,973 B / 200 项</td>
+<td>451,279 → 30,863（<strong>14.6×</strong>）</td>
+<td>315,150 → 30,863（10.2×）</td>
+<td>2,487 → 216（11.5×）</td>
+</tr>
+</tbody>
+</table>
+<p><strong>DOM 常驻内存</strong>（同一份文档解析完，峰值）：</p>
+<table>
+<thead>
+<tr>
+<th>语料</th>
+<th>nlohmann</th>
+<th>yyjson</th>
+<th>倍数</th>
+<th>分配次数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1,147 B</td>
+<td>8,312 B（7.25× 输入）</td>
+<td>4,367 B（3.81× 输入）</td>
+<td><strong>1.9×</strong></td>
+<td>318 → 2</td>
+</tr>
+<tr>
+<td>5,727 B</td>
+<td>40,632 B（7.09× 输入）</td>
+<td>21,155 B（3.69× 输入）</td>
+<td><strong>1.9×</strong></td>
+<td>1,481 → 2</td>
+</tr>
+<tr>
+<td>22,973 B</td>
+<td>161,832 B（7.04× 输入）</td>
+<td>84,385 B（3.67× 输入）</td>
+<td><strong>1.9×</strong></td>
+<td>5,835 → 2</td>
+</tr>
+</tbody>
+</table>
+<p><strong>这两列不是同一把尺子的读数</strong>，必须写出来：nlohmann 那一列来自量具里全局覆盖的
+<code>operator new</code>（数的是<strong>申请</strong>字节），yyjson 那一列来自后端的 <code>memory_bytes()</code>（数的是
+<strong>它自己的分配器实测</strong>）—— 因为 yyjson 走的是 <code>std::malloc</code>，全局 <code>operator new</code> 覆盖
+<strong>看不到它</strong>（这是量具的一处真实盲区，值得单独记）。两个口径都是"这次解析向系统要了多少
+字节"，量级可比，但<strong>不是逐字节同源</strong>。要一把真正统一的尺子，得给 yyjson 也包一层
+<code>operator new</code> —— 那要求它用 C++ 的分配路径，代价比这个数大。</p>
+<h3 id="137">13.7 成本与诚实缺口（如实列出）<a class="headerlink" href="#137" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>多一个第三方依赖</strong>（yyjson 0.13.0）。只在 ON 时进构建，OFF 时<strong>一个目标文件都不编</strong>；
+  取源码用的是 <code>FetchContent_Populate</code> 而不是 <code>MakeAvailable</code>，所以 yyjson 自己那套
+  <code>install()</code> 规则<strong>不会</strong>被登记（上游 <code>YYJSON_INSTALL</code> 默认是 <strong>ON</strong>）。</li>
+<li><strong>默认 OFF，但它在 CI 与发布腿上都真的被编</strong>：<code>yyjson</code> 三格（Ubuntu / macOS / MSVC）
+  的 <code>flags</code> = <code>web</code> 加一个 <code>-DUVCPP_ENABLE_YYJSON=ON</code>，而<strong>六条发布腿自 1.7.0 起
+  也传同一个 <code>-D</code></strong> —— 所以官方预编译包里 <code>UVCPP_YYJSON_ENABLE</code> 是 1，模块真的在库里
+  （1.6.x 及以前不是：那时包里只有一个空壳头，这三格是它唯一的编译处）。三格仍然不是
+  可选的：发布腿只在打标签那天跑，push/PR 阶段靠的就是它们。四道门禁串与"为什么是这
+  三格"写在 <a href="../ci-guide/"><code>ci-guide.md</code></a> §5 的 <code>yyjson</code> 那一节；macOS 那一格在的理由是
+  <strong>它用 libc++</strong>，而写回逐字节那条正好是跨 libstdc++/libc++ 会分叉的那类断言。</li>
+<li><code>check_doc_snippets.py</code> 里本页那几条片段曾经对<strong>发布包</strong>判 <code>[跳·默认关]</code>
+  （<code>DEFAULT_OFF</code> 里的 <code>UVCPP_YYJSON_ENABLE</code>）。1.7.0 起发布包开着 yyjson，<strong>那条豁免
+  同批删掉了</strong> —— 现在本页片段拿官方包跑是真编真判的（§13.7 末条那个手工验证就是
+  用一棵 <code>-DUVCPP_ENABLE_YYJSON=ON</code> 的树装出来的前缀做的）。</li>
+<li>上面<strong>手工验过一次</strong>：本机 <code>-DUVCPP_ENABLE_YYJSON=ON</code> 的树 <code>cmake --install</code> 到
+  一个临时前缀（<code>include/yyjson/uvcpp_json_doc.h</code> 与 <code>include/uvcpp/uvcpp_json_scan.h</code>
+  都在），拿该前缀跑 <code>python3 tests/tools/check_doc_snippets.py --pkg &lt;前缀&gt;</code> ——
+  <strong>本页这几条片段（含 §13.2 与 §13.8 那两条）判绿</strong>。同一棵树上的 ctest 也是
+  全绿（94/94）；四个 CI 门禁串也按 <code>yyjson</code> 那一格的原命令行在本机复现过。
+  <strong>豁免删掉之后又按发布包的形状验了一遍</strong>（<code>package_release.py --platform linux-x64</code>
+  出的那棵树，包内 <code>UVCPP_YYJSON_ENABLE</code> 是 1）：<code>check_doc_snippets.py --pkg …</code> ⇒
+  本页 <strong>编过 9/9 条</strong>、一条不跳；整仓那一行是 <code>候选 203 条：编过 75 条 … 跳过 32 条</code>、
+  退 3 —— <strong>那个数与本页无关</strong>，它由"这个前缀里开了几个模块"决定（那棵树没开
+  wsdl / ssl / quic 这些），本页 9 条全部真编真判。反向对照也做过：拿一棵 yyjson
+  关着的旧包跑同一条命令，本页 §13.2 那条片段变成 <code>[跳]</code>、整条<strong>退 3</strong> —— 这正是
+  三个 config-contract 档必须跟着传 <code>-DUVCPP_ENABLE_YYJSON=ON</code> 的原因。</li>
+<li><strong>一条 API 变更</strong>：<code>uvcpp_json_write(const uvcpp_json_value&amp;, uvcpp_json_writer&amp;)</code>
+  在 1.7.2 <strong>被删掉</strong>，换成 <code>uvcpp_json_write(const uvcpp_json_value&amp;, std::string&amp;)</code>
+  （构造侧另有一条收 <code>uvcpp_json_node</code> 的重载）。仓内调用点只有
+  <code>tests/functional/yyjson_doc_func.cpp</code> 的三处，但它是<strong>公开 API</strong> ⇒ <code>CHANGELOG.md</code>
+  的 <code>### JSON</code> 段明写、本页与模块头重写。<strong>旧路那两道闸也没了</strong>：过去调用方用
+  <code>json_write_options</code> 的 <code>max_depth</code> / <code>max_bytes</code> 兜住写回，换掉写器之后这两道门
+  不存在了（解析侧的深度门仍在，默认 64；输出侧只剩一条 64 MiB 的失控上限 + 一条
+  精确尺寸的分配式慢路）。这是"换"这个选择的直接代价，写在这里不掩饰。</li>
+<li><strong>对照那一半需要 webapp</strong>：nlohmann 是 webapp 的依赖，<code>UVCPP_BUILD_WEBAPP=OFF</code> 的树上
+  那条 include 不存在。<strong>两个</strong>用例文件里与 nlohmann 对照的那几组都整段套在
+  <code>#if UVCPP_WEBAPP_ENABLE</code> 里，并打印一行<strong>显眼的 <code>[SKIP]</code></strong> —— 不是静默通过
+  （本仓最忌讳的那种绿）；其余分组在 <code>WEBAPP=OFF</code> 的树上真跑。</li>
+<li><strong>不给"换后端"提供自动迁移</strong>：两边的类型名不同（<code>uvcpp_json</code> / <code>uvcpp_json_doc</code>），
+  换的时候编译器会指出来；但不提供兼容层，也不打算把默认后端换掉。</li>
+</ul>
+<h3 id="138-uvcpp_json_builder">13.8 构造侧：<code>uvcpp_json_builder</code><a class="headerlink" href="#138-uvcpp_json_builder" title="Permanent link">&para;</a></h3>
+<p>§13.2 那条片段是"解出来、读两个字段、原样写回去"。这一节是<strong>另一个方向</strong>：自己建一棵树。</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;yyjson/uvcpp_json_doc.h&gt;</span>
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
+</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>
+</span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="c1">// 建一份 {"count":3,"items":["a","b"],"total":1.5}，用 yyjson 自己的写器写出去。</span>
+</span><span id="__span-8-6"><a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="nf">build_json</span><span class="p">(</span><span class="kt">bool</span><span class="o">*</span><span class="w"> </span><span class="n">ok</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-8-7"><a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_json_builder</span><span class="w"> </span><span class="n">b</span><span class="p">;</span>
+</span><span id="__span-8-8"><a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a><span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_json_node</span><span class="w"> </span><span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">make_object</span><span class="p">();</span>
+</span><span id="__span-8-9"><a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a><span class="w">  </span><span class="n">b</span><span class="p">.</span><span class="n">set_root</span><span class="p">(</span><span class="n">root</span><span class="p">);</span><span class="w">                         </span><span class="c1">// 挂成根；已经有根时返回 false</span>
+</span><span id="__span-8-10"><a id="__codelineno-8-10" name="__codelineno-8-10" href="#__codelineno-8-10"></a>
+</span><span id="__span-8-11"><a id="__codelineno-8-11" name="__codelineno-8-11" href="#__codelineno-8-11"></a><span class="w">  </span><span class="n">b</span><span class="p">.</span><span class="n">add_int</span><span class="p">(</span><span class="n">root</span><span class="p">,</span><span class="w"> </span><span class="s">"count"</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">);</span>
+</span><span id="__span-8-12"><a id="__codelineno-8-12" name="__codelineno-8-12" href="#__codelineno-8-12"></a><span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_json_node</span><span class="w"> </span><span class="n">items</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">add_array</span><span class="p">(</span><span class="n">root</span><span class="p">,</span><span class="w"> </span><span class="s">"items"</span><span class="p">);</span>
+</span><span id="__span-8-13"><a id="__codelineno-8-13" name="__codelineno-8-13" href="#__codelineno-8-13"></a><span class="w">  </span><span class="n">b</span><span class="p">.</span><span class="n">push_string</span><span class="p">(</span><span class="n">items</span><span class="p">,</span><span class="w"> </span><span class="s">"a"</span><span class="p">);</span><span class="w">                </span><span class="c1">// 键与字符串都是**拷进来**的</span>
+</span><span id="__span-8-14"><a id="__codelineno-8-14" name="__codelineno-8-14" href="#__codelineno-8-14"></a><span class="w">  </span><span class="n">b</span><span class="p">.</span><span class="n">push_string</span><span class="p">(</span><span class="n">items</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="p">(</span><span class="s">"b"</span><span class="p">));</span><span class="w">   </span><span class="c1">// 传临时对象也安全</span>
+</span><span id="__span-8-15"><a id="__codelineno-8-15" name="__codelineno-8-15" href="#__codelineno-8-15"></a><span class="w">  </span><span class="n">b</span><span class="p">.</span><span class="n">add_double</span><span class="p">(</span><span class="n">root</span><span class="p">,</span><span class="w"> </span><span class="s">"total"</span><span class="p">,</span><span class="w"> </span><span class="mf">1.5</span><span class="p">);</span>
+</span><span id="__span-8-16"><a id="__codelineno-8-16" name="__codelineno-8-16" href="#__codelineno-8-16"></a>
+</span><span id="__span-8-17"><a id="__codelineno-8-17" name="__codelineno-8-17" href="#__codelineno-8-17"></a><span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">out</span><span class="p">;</span>
+</span><span id="__span-8-18"><a id="__codelineno-8-18" name="__codelineno-8-18" href="#__codelineno-8-18"></a><span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">json_write_status</span><span class="w"> </span><span class="n">ws</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_json_write</span><span class="p">(</span><span class="n">root</span><span class="p">,</span><span class="w"> </span><span class="n">out</span><span class="p">);</span>
+</span><span id="__span-8-19"><a id="__codelineno-8-19" name="__codelineno-8-19" href="#__codelineno-8-19"></a><span class="w">  </span><span class="o">*</span><span class="n">ok</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">ws</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">json_write_status</span><span class="o">::</span><span class="n">OK</span><span class="p">);</span>
+</span><span id="__span-8-20"><a id="__codelineno-8-20" name="__codelineno-8-20" href="#__codelineno-8-20"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">out</span><span class="p">;</span>
+</span><span id="__span-8-21"><a id="__codelineno-8-21" name="__codelineno-8-21" href="#__codelineno-8-21"></a><span class="p">}</span>
+</span></code></pre></div>
+<p><code>out</code> 里是 <code>{"count":3,"items":["a","b"],"total":1.5}</code> —— 键序就是<strong>插入序</strong>（第 1 处不同）。</p>
+<p>几件要记住的：</p>
+<ul>
+<li><strong>两个类型，不是给 <code>uvcpp_json_doc</code> 加方法</strong>：yyjson 的<strong>可变值读不出来</strong> ——
+  <code>yyjson_val</code> 是 16 字节（tag + uni，子节点是一段连续数组），<code>yyjson_mut_val</code> 是 24 字节
+  （多一个 <code>next</code>，子节点是循环链表）。两套句柄互不通用，所以构造侧有它自己的一组类型，
+  公开头里一个 yyjson 类型都不出现（与解析侧同形）。</li>
+<li><strong><code>uvcpp_json_node</code> 是视图</strong>：builder <code>reset()</code> / 析构之后，之前拿到的节点全部悬空
+  （与 <code>uvcpp_json_value</code> 对 <code>uvcpp_json_doc</code> 的关系一样）。但<strong>容器长大不会让它悬空</strong> ——
+  追加只搬容器自己那张子指针表，所以"取一个句柄、往同一容器再加一万个元素、再用旧句柄"
+  是<strong>成立</strong>的（用例里钉着）。</li>
+<li><strong>失败一律返回 <code>false</code> / 无效节点，不抛异常</strong>，也不改动已经建好的部分；原因在
+  <code>last_error()</code> 里（yyjson 的可变 API 只回 <code>bool</code> / <code>NULL</code>，那句话是本模块自己写的）。
+  传 <code>nullptr</code> 当字符串是<strong>失败</strong>，不是空串也不是 <code>null</code> —— 要 null 用 <code>add_null()</code>。</li>
+<li><strong>分配</strong>：整棵树从 builder 自己的字符串池 / 值池里出，池按 2 倍长块 ⇒ 一棵 50 项的树是
+  <strong>13 次</strong> <code>malloc</code>（同一棵树走 nlohmann 的 <code>std::map</code> DOM 是 <strong>2,625 次</strong> <code>operator new</code>；
+  两把尺子都是"向堆要了几次"，不是同一个计数器，见 §13.6 末段那条告诫）。<strong>写回自己不向堆
+  要内存</strong> —— 这条不能拿 <code>allocation_count()</code> 证（那条路用的是写回自己的一块账本，压根不
+  记在 builder 头上），得从<strong>进程外面</strong>数：<code>LD_PRELOAD</code> 一个 <code>malloc</code> 计数器，同一棵 50 项
+  的树、"建树 + 写回"是 <strong>14.002 次/调用</strong>、"只建树不写"是 <strong>14.000</strong> ⇒ 多出来的那 0.002
+  是<strong>第一次</strong>把缓冲长大那几次摊到 2 000 次调用上的尾巴，稳态一次都不分配。同一棵树交给
+  yyjson 自己的 <code>yyjson_mut_val_write</code> 是 <strong>27 次</strong>（多出来的是它那条"小缓冲起步、按需
+  长大"的路）。<code>13</code> 与 <code>14</code> 不矛盾：builder 自己那块计数块的一次 <code>new</code> 不算在
+  <code>allocation_count()</code> 里。
+  <code>reserve(vals, str_bytes)</code> 只是给池一个初始尺寸的提示（建树<strong>之前</strong>调），不调也正确。
+  <code>memory_bytes()</code> / <code>peak_bytes()</code> / <code>allocation_count()</code> 是同一个借用分配器的实测。</li>
+<li><strong>写回那一侧的数</strong>（同一棵 builder 树、8 397 B 的产出，min-of-7×3000、<code>taskset -c 10</code>）：
+  我们这条路 <strong>7.9 µs</strong>、yyjson 自己的 <code>yyjson_mut_val_write</code> <strong>8.9 µs</strong>、直接往一块足够
+  大的缓冲里写（<code>yyjson_mut_val_write_buf</code>）<strong>7.5 µs</strong> ⇒ <strong>写回不比"自己调 yyjson"慢</strong>；
+  同一棵树的 nlohmann 路（DOM + <code>dump()</code>）是 <strong>129.6 µs</strong>。<strong>快路的缓冲必须比产出大</strong>：
+  写器把 <code>yyjson_write_ctx</code> 栈放在缓冲尾部，而且每写一段之前按<strong>最坏展开量</strong>预留（字符串
+  那条是 <code>str_len * 6 + 16</code>，见 <code>yyjson.c</code> 的 <code>incr_len</code>），所以"刚好装下"一定失败、差的
+  还不是一两个字节 ⇒ 装不下就<strong>翻倍重试</strong>，成功的 <code>resize(len)</code> 把多出来的容量留在 <code>out</code>
+  里，同一形状从第二次起一遍过。</li>
+<li><strong><code>add_copy()</code> / <code>push_copy()</code></strong> 是两个 DOM 之间<strong>唯一</strong>的通道：把解析侧的一棵子树整块
+  深拷进来（一遍迭代扫描，字符串进池），<strong>拷完与源文档再无关系</strong>，源 <code>uvcpp_json_doc</code>
+  可以立刻析构。<strong>它保留的是源文档的键序</strong> —— 想对齐 nlohmann 的排序就得自己按键的升序
+  重新插一遍（用例第 7 组把这处分歧钉着）。</li>
+<li><strong>不做 <code>remove</code> / <code>rename</code></strong>：构造侧不需要，要删就重建。</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  回到页面顶部
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="页脚" >
+        
+          
+          <a href="../redis-guide/" class="md-footer__link md-footer__link--prev" aria-label="上一页: Redis">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                上一页
+              </span>
+              <div class="md-ellipsis">
+                Redis
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../json-reflect-guide/" class="md-footer__link md-footer__link--next" aria-label="下一页: JSON 反射">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                下一页
+              </span>
+              <div class="md-ellipsis">
+                JSON 反射
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.0"}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

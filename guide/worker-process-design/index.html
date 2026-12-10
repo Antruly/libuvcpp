@@ -1,0 +1,3542 @@
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Modern C++11 wrappers for libuv — networking, HTTP, WebSocket, HTTP/2, HTTP/3, QUIC, databases and WebApp.">
+      
+      
+      
+        <link rel="canonical" href="https://antruly.github.io/libuvcpp/guide/worker-process-design/">
+      
+      
+        <link rel="prev" href="../expand-guide/">
+      
+      
+        <link rel="next" href="../net-guide/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/logo-black.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>多进程设计 - libuvcpp</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#set_worker_processes" class="md-skip">
+          跳转至
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href=".." title="libuvcpp" class="md-header__button md-logo" aria-label="libuvcpp" data-md-component="logo">
+      
+  <img src="../assets/logo-black.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            libuvcpp
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              多进程设计
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="搜索" placeholder="搜索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="查找">
+        
+        <button type="reset" class="md-search__icon md-icon" title="清空当前内容" aria-label="清空当前内容" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            正在初始化搜索引擎
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Antruly/libuvcpp" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Antruly/libuvcpp
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="标签" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  首页
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../build-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  开始使用
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../lowlevel-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  核心
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../net-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  网络
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../web-http-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Web
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../http2-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  协议
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../db-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  数据
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../api/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  API 与类型
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../testing-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  测试与运维
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="libuvcpp" class="md-nav__button md-logo" aria-label="libuvcpp" data-md-component="logo">
+      
+  <img src="../assets/logo-black.svg" alt="logo">
+
+    </a>
+    libuvcpp
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Antruly/libuvcpp" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Antruly/libuvcpp
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    首页
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+          
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../examples/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    开始使用
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    开始使用
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../build-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    构建与安装
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    平台与特性
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    核心
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    核心
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../lowlevel-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    事件循环与 handle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../multiloop-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    多循环设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../expand-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    内存池
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    多进程设计
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    多进程设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. 形状
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-main" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. 为什么是重跑 main()，不是"在那个方法里把服务跑完"
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-posixlinux-macos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. POSIX（Linux / macOS）：零通讯
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-master" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. master 只监督
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. 三条对外约束
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. 三条对外约束">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#51-set_worker_processes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.1 不调用 set_worker_processes() ＝ 今天逐字节相同
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#52-main-n" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.2 用户的 main() 会跑 n 遍
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#53-worker-_exit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.3 worker 退出用 _exit()
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-windows-n1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Windows：这一版 n&gt;1 直接报错
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. 不做 / 没解决
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. 突发拒连接：实测结论
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="8. 突发拒连接：实测结论">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        这批没有证明的事（别读成结论）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-windows-libuv" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Windows 转手路径挂着一条 libuv 层的内存安全缺陷
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="9. Windows 转手路径挂着一条 libuv 层的内存安全缺陷">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#91-libuv-windows-socket" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9.1 机制：libuv 在 Windows 写路径上依赖的一条不变式，在转手 socket 上破了
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#92-uvcpp-uaf" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9.2 uvcpp 侧为什么变成 UAF，而不是"多跑一次回调"
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#93" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9.3 三条候选修法，与先做哪一条
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#94-req-socketinvalid_socket" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9.4 一处我先读错的读数：req-socket=INVALID_SOCKET
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#95" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9.5 这件事对本设计的意义
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#96" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9.6 源码级定位：读干净树得到的三件
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#97-5-2026-09-22" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9.7 §5 判定实验的收尾读数（外部装置，2026-09-22）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#98-2026-09-22" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9.8 上游证据包（外部装置，2026-09-22 晚）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#99-5282-2026-09-22" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9.9 归口：哪条血统在 #5282 上（外部装置 + 本机探针，2026-09-22）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    网络
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    网络
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../net-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TCP / UDP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../socks5-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SOCKS5
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ssl-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TLS / SSL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Web
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../web-http-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../web-ws-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WebSocket
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../webapp-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web 应用框架
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../webapp-support-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web 应用支撑类型
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    协议
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    协议
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http2-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http2-status/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/2 实际状态
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quic-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    QUIC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http3-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../grpc-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    gRPC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wsdl-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WSDL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../soap-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SOAP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../capi-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C ABI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    数据
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../db-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据库
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../db-driver-policy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据库驱动策略
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../orm-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ORM
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mongodb-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MongoDB
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../redis-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Redis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../json-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JSON
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../json-reflect-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JSON 反射
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../api/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API 与类型
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API 与类型
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    测试与运维
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    测试与运维
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../testing-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    测试指南
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ci-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CI 规则
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../release-process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    发布流程
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    基准
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmark-rig/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    基准靶场
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. 形状
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-main" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. 为什么是重跑 main()，不是"在那个方法里把服务跑完"
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-posixlinux-macos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. POSIX（Linux / macOS）：零通讯
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-master" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. master 只监督
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. 三条对外约束
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. 三条对外约束">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#51-set_worker_processes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.1 不调用 set_worker_processes() ＝ 今天逐字节相同
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#52-main-n" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.2 用户的 main() 会跑 n 遍
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#53-worker-_exit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.3 worker 退出用 _exit()
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-windows-n1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Windows：这一版 n&gt;1 直接报错
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. 不做 / 没解决
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. 突发拒连接：实测结论
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="8. 突发拒连接：实测结论">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        这批没有证明的事（别读成结论）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-windows-libuv" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Windows 转手路径挂着一条 libuv 层的内存安全缺陷
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="9. Windows 转手路径挂着一条 libuv 层的内存安全缺陷">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#91-libuv-windows-socket" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9.1 机制：libuv 在 Windows 写路径上依赖的一条不变式，在转手 socket 上破了
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#92-uvcpp-uaf" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9.2 uvcpp 侧为什么变成 UAF，而不是"多跑一次回调"
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#93" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9.3 三条候选修法，与先做哪一条
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#94-req-socketinvalid_socket" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9.4 一处我先读错的读数：req-socket=INVALID_SOCKET
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#95" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9.5 这件事对本设计的意义
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#96" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9.6 源码级定位：读干净树得到的三件
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#97-5-2026-09-22" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9.7 §5 判定实验的收尾读数（外部装置，2026-09-22）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#98-2026-09-22" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9.8 上游证据包（外部装置，2026-09-22 晚）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#99-5282-2026-09-22" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9.9 归口：哪条血统在 #5282 上（外部装置 + 本机探针，2026-09-22）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/Antruly/libuvcpp/edit/master/docs/worker-process-design.md" title="编辑此页" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="set_worker_processes">多进程横向扩展设计（<code>set_worker_processes</code>）<a class="headerlink" href="#set_worker_processes" title="Permanent link">&para;</a></h1>
+<blockquote>
+<p><strong>状态：设计稿，未实现。</strong> 本文定的是形状与判据，代码还没有。
+文里的 <code>src/...:行号</code> 引用由 <code>check_doc_lines.py</code> 锁着 —— 改代码时门禁会把该一起改的地方顶红。</p>
+</blockquote>
+<p>这一篇讲<strong>打算怎么做</strong>。做成之后怎么用，会进 <a href="../webapp-guide/">webapp 应用框架开发者指南</a>。</p>
+<h2 id="1">1. 形状<a class="headerlink" href="#1" title="Permanent link">&para;</a></h2>
+<p>接入成本是 <code>main()</code> 里的<strong>一条语句</strong>，外加一个 setter（它的返回码要接，见下）：</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1">// doc-snippet: fragment — 目标形状，不是可用代码：uvcpp_worker_process 与</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="c1">// set_worker_processes() 都还不存在（本页状态是"设计稿，未实现"），handler 也是占位。</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;webapp/uvcpp_web_app.h&gt;</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="k">using</span><span class="w"> </span><span class="k">namespace</span><span class="w"> </span><span class="nn">uvcpp</span><span class="p">;</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">argc</span><span class="p">,</span><span class="w"> </span><span class="kt">char</span><span class="o">**</span><span class="w"> </span><span class="n">argv</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">  </span><span class="n">uvcpp_worker_process</span><span class="o">::</span><span class="n">split</span><span class="p">(</span><span class="n">argc</span><span class="p">,</span><span class="w"> </span><span class="n">argv</span><span class="p">);</span><span class="w">  </span><span class="c1">// ← 必须是 main 的第一条语句</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">  </span><span class="n">uvcpp_web_app</span><span class="w"> </span><span class="n">app</span><span class="p">;</span>
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">  </span><span class="n">app</span><span class="p">.</span><span class="n">set_host</span><span class="p">(</span><span class="s">"0.0.0.0"</span><span class="p">).</span><span class="n">set_port</span><span class="p">(</span><span class="mi">8080</span><span class="p">);</span>
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">  </span><span class="c1">// **不能链式**：`set_worker_processes()` 返的是错误码，与 `set_loops(n)` 同形状</span>
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">  </span><span class="c1">// （理由见 §1 末）。Windows 上 n &gt; 1 就在这里拿到非 0，服务根本不会起（§6）。</span>
+</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="n">rc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">app</span><span class="p">.</span><span class="n">set_worker_processes</span><span class="p">(</span><span class="mi">4</span><span class="p">);</span><span class="w">     </span><span class="c1">// 不调用 = 1 = 今天的行为</span>
+</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">rc</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">rc</span><span class="p">;</span>
+</span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>
+</span><span id="__span-0-16"><a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="w">  </span><span class="n">app</span><span class="p">.</span><span class="n">get</span><span class="p">(</span><span class="s">"/hello"</span><span class="p">,</span><span class="w"> </span><span class="n">handler</span><span class="p">);</span>
+</span><span id="__span-0-17"><a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>
+</span><span id="__span-0-18"><a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="w">  </span><span class="n">app</span><span class="p">.</span><span class="n">start</span><span class="p">();</span><span class="w">                              </span><span class="c1">// worker：接住继承来的监听 fd</span>
+</span><span id="__span-0-19"><a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="w">  </span><span class="n">app</span><span class="p">.</span><span class="n">join</span><span class="p">();</span><span class="w">                               </span><span class="c1">// worker：跑完就退进程，不返回</span>
+</span><span id="__span-0-20"><a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a><span class="w">                                            </span><span class="c1">// master：监督循环</span>
+</span><span id="__span-0-21"><a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w">                                 </span><span class="c1">// 只有 master 走到这一行</span>
+</span><span id="__span-0-22"><a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>角色的自动判定发生在两处，用户都不用管：</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><code>worker_process::split()</code></th>
+<th><code>start()</code> / <code>join()</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>master</strong></td>
+<td>认出"我不是 worker"，返回</td>
+<td>bind+listen 持住端口；<code>join()</code> 起 worker 并监督</td>
+</tr>
+<tr>
+<td><strong>worker</strong></td>
+<td>认出"我是第 k 个"，记下身份，返回</td>
+<td>接住继承来的 fd；<code>join()</code> 跑完就 <code>_exit(0)</code></td>
+</tr>
+<tr>
+<td><strong>不启用</strong>（默认）</td>
+<td>一个分支都不走</td>
+<td>今天的行为，逐字节相同</td>
+</tr>
+</tbody>
+</table>
+<p><code>uvcpp_worker_process</code> 由库提供全局实例。它是全局的，有两个硬理由：身份必须在 <code>app.start()</code>
+处可见；分裂点必须早于任何用户线程。</p>
+<p><strong>三个名字已定：<code>uvcpp_worker_process</code> / <code>split()</code> / <code>index()</code>，setter 是
+<code>set_worker_processes(n)</code>。</strong> 两处取舍写在这里，省得以后有人问"为什么不是别的"：</p>
+<ul>
+<li><strong>不叫 <code>run()</code></strong> —— <code>uvcpp_web_app::run(uv_run_mode)</code> 已经有别的意思了，同一个库里两个
+  <code>run</code> 含义不同会混。<code>split</code> 说的是它真正干的事。</li>
+<li><strong>class 不叫 <code>guard</code></strong> —— 它同时管 master 与 worker 两个角色，不只是"守卫"。
+  叫"工作进程类"是按使用者的说法来的。</li>
+<li><strong>不需要用户自己声明全局变量</strong>：库内部持有那份全局实例。用户声明会多一处可以写错的地方，
+  而"必须在 <code>main()</code> 第一条语句"这条纪律已经够容易违反了。</li>
+<li><strong><code>set_worker_processes()</code> 返 <code>int</code>（0 成功，非 0 是错误码），所以不能链式。</strong> 与
+  <code>set_loops(n)</code> 同形状（<code>docs/multiloop-design.md:58-59</code> 已为同名 setter 定过这条）。
+  §6 那条"Windows 上 <code>n&gt;1</code> 返回错误"<strong>要有地方报</strong> —— 链起来写就没有地方接错误码，
+  两处自相矛盾时以 §6 为准。</li>
+</ul>
+<p>还有一条<strong>没定</strong>：多进程横向扩展<strong>进不进 README 的性能口径那一行</strong>。我的判断是<strong>先不进</strong> ——
+它是尚未实现的设计，而 README 顶上那个数是和 hical 做对比的口径，扩进来会把"单核比单核"
+这个前提弄糊。实现之后单开一节写扩展性，单核那行不动。</p>
+<h2 id="2-main">2. 为什么是重跑 <code>main()</code>，不是"在那个方法里把服务跑完"<a class="headerlink" href="#2-main" title="Permanent link">&para;</a></h2>
+<p>这一条决定了整套机制的形态，而且它是从"路由注册写在哪"推出来的，不是选出来的：</p>
+<p><strong>路由是在 <code>worker_process::split()</code> 那一句</strong>之后<strong>注册的。</strong> 所以 worker 进程必须<strong>把用户的
+<code>main()</code> 走完</strong>才拿得到路由表 —— <code>run()</code> 那一刻它还不知道有哪些路由，没法替用户把服务跑起来。</p>
+<p>于是只有两种做法：</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>做法</th>
+<th>结论</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>(a)</td>
+<td>worker <strong>重跑 main</strong>：POSIX <code>fork</code> 从那一句继续往下跑</td>
+<td><strong>采用</strong></td>
+</tr>
+<tr>
+<td>(b)</td>
+<td>把路由注册提到那一句之前（全局构造期注册）</td>
+<td>否 —— 依赖静态初始化顺序，脆弱</td>
+</tr>
+</tbody>
+</table>
+<p>由此推出两条对用户可见的语义：</p>
+<ol>
+<li><code>worker_process::split()</code> 在 worker 里<strong>必须返回</strong>（否则后面那段注册代码不跑）。</li>
+<li>「worker 跑完就退进程」落在 <strong><code>join()</code></strong> 上：worker 的 <code>join()</code> 永不正常返回，直接退进程。</li>
+</ol>
+<blockquote>
+<p>注意是 <code>join()</code> 而不是 <code>start()</code> —— <code>start()</code> 按今天的语义是"起后台线程、阻塞到 bind
+有结果为止"，它会返回。真正阻塞的是 <code>join()</code>，所以语义分叉点在那里。</p>
+</blockquote>
+<h2 id="3-posixlinux-macos">3. POSIX（Linux / macOS）：零通讯<a class="headerlink" href="#3-posixlinux-macos" title="Permanent link">&para;</a></h2>
+<p><strong>master 只做一件事：把端口占住。</strong> 它走今天已有的 bind 链
+（<code>src/webapp/uvcpp_web_app.cpp:2307-2307</code> → <code>src/web/uvcpp_http_server.cpp:688-689</code> →
+<code>src/net/uvcpp_tcp_server.cpp:387-392</code> → <code>src/handle/uvcpp_tcp.h:59-60</code>）建出监听 socket，
+<strong>然后不跑循环</strong> —— <code>uv_listen</code> 会在 <code>listen(fd, backlog)</code> 那一步就把端口占住，
+而 master 的 loop 从不 <code>uv_run</code>，所以它永远不会 accept。于是"master 不接请求"是天然的，
+不需要额外机制。</p>
+<p><strong>worker 继承那个 fd，各自 <code>uv_tcp_open</code> + <code>uv_listen</code>。</strong> 所有 worker 阻塞在<strong>同一个
+accept 队列</strong>上，内核叫醒一个 —— worker 之间<strong>零通讯、零共享内存、零路由复制</strong>。</p>
+<p>这条路在 libuv 上走得通，我核过三处：</p>
+<ul>
+<li><code>uv_tcp_open</code> 只要求该 fd 不被同一个 loop 重复持有（<code>libuv:unix/tcp.c:352-365</code>）；</li>
+<li><code>maybe_new_socket</code> 在句柄已有 fd 时直接返回、<strong>不重建 socket</strong>（<code>libuv:unix/tcp.c:85-110</code>）；</li>
+<li><code>listen()</code> 对<strong>已经在监听的 socket 是合法的</strong>，只更新 backlog（<code>libuv:unix/tcp.c:440</code>）。</li>
+</ul>
+<p>本库这边已经有现成的口子：<code>src/handle/uvcpp_tcp.cpp:53</code> 的 <code>uvcpp_tcp::open</code> 就是
+<code>uv_tcp_open</code>。</p>
+<p><strong>分裂用 <code>fork()</code>。</strong> 不用 re-exec，三条理由：fd 自动继承（不需要传 fd 号、不需要清
+<code>FD_CLOEXEC</code>）；写时复制便宜；<strong>用户的全局构造只跑一遍</strong>（子进程直接继承那份已经构造好的
+全局状态），而 re-exec 会让全局构造也跑 n+1 遍。</p>
+<p><code>fork()</code> 的代价是一条必须写进文档的约束：<strong>fork 点必须在任何用户线程起来之前。</strong>
+<code>worker_process::split()</code> 已经在 <code>main</code> 的第一条语句，处在最安全的位置；但如果用户的<strong>全局
+构造器</strong>起了线程或连了库，这条就破了（<code>fork</code> 之后子进程里只有调用线程活着，别的线程持有的
+锁在子进程里永远不释放）。这是用 <code>fork</code> 必须付的账，nginx 也是同一条规矩。</p>
+<h2 id="4-master">4. master 只监督<a class="headerlink" href="#4-master" title="Permanent link">&para;</a></h2>
+<p>master 不接请求、不进请求路径。它的 <code>join()</code> 是一个监督循环：起 worker、等 worker
+（<code>waitpid</code>）、死了拉起、收到 <code>SIGTERM</code> 时先停 worker 再退。</p>
+<p>这条性质是运维侧的前提 —— master 不持有连接状态，才有资格在 worker 之外独立地做重启与
+换班。它与 nginx 一致。</p>
+<h2 id="5">5. 三条对外约束<a class="headerlink" href="#5" title="Permanent link">&para;</a></h2>
+<h3 id="51-set_worker_processes">5.1 不调用 <code>set_worker_processes()</code> ＝ 今天逐字节相同<a class="headerlink" href="#51-set_worker_processes" title="Permanent link">&para;</a></h3>
+<p>不 fork、不 exec、不碰 fd、不看环境变量。这条要能<strong>变异证明</strong>：把 n=1 那条分支改坏，
+现有用例里必须有一个红。没有这条，"默认没开"就只是一句承诺。</p>
+<h3 id="52-main-n">5.2 用户的 <code>main()</code> 会跑 n 遍<a class="headerlink" href="#52-main-n" title="Permanent link">&para;</a></h3>
+<p>worker 从 <code>worker_process::split()</code> 那一句继续往下跑（§2），所以用户写在 <code>main()</code> 里的一切
+<strong>每进程一次</strong>的初始化 —— 连数据库、开日志文件、读配置、建线程池 —— 会<strong>在每个 worker
+里各跑一遍</strong>。逃生口是</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1">// doc-snippet: fragment — 同样是目标形状：这个静态方法还没实现。</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">uvcpp_worker_process</span><span class="o">::</span><span class="n">index</span><span class="p">();</span><span class="w">   </span><span class="c1">// -1 = master，0..n-1 = worker</span>
+</span></code></pre></div>
+<p><strong>这是这个形状唯一要用户操心的点</strong>，必须写进使用文档。它也是这条路线相对"单进程多循环"
+的<strong>结构性代价</strong>：nginx 能做多进程是因为它<strong>拥有 <code>main()</code></strong>，而本库是被嵌进别人的
+<code>main()</code> 的库 —— 框架替用户起进程这件事本身逆着库的形状。</p>
+<p>（<code>fork</code> 让<strong>全局</strong>构造只跑一遍，所以"每进程一次"的重灾区是 <code>main()</code> 里那段，不是全局
+初始化。这是 §3 选 <code>fork</code> 而不是 re-exec 的直接好处。）</p>
+<h3 id="53-worker-_exit">5.3 worker 退出用 <code>_exit()</code><a class="headerlink" href="#53-worker-_exit" title="Permanent link">&para;</a></h3>
+<p>worker 的 <code>join()</code> 跑完循环后直接 <code>_exit(0)</code>：<strong>跳过用户的 <code>atexit</code> 与静态析构</strong> ——
+这正是"不跑后面的代码"要的语义。代价是<strong>框架必须在退出前自己 flush</strong>（日志、统计），
+不能指望用户的清理代码。</p>
+<h2 id="6-windows-n1">6. Windows：这一版 <code>n&gt;1</code> 直接报错<a class="headerlink" href="#6-windows-n1" title="Permanent link">&para;</a></h2>
+<p><code>set_worker_processes(n&gt;1)</code> 在 Windows 上<strong>返回错误、拒绝启动</strong>，而不是退化成"只有一个
+worker 真干活"。</p>
+<p>这条是有意的。Windows 上 <code>fork</code> 与免通讯的共享端口<strong>都不存在</strong>：<code>UV_TCP_REUSEPORT</code>
+被 libuv 无条件拒绝（<code>libuv:win/tcp.c:298-299</code> 直接 <code>return ERROR_NOT_SUPPORTED;</code>），
+而 libuv 在 Windows <strong>故意不设</strong> <code>SO_REUSEADDR</code>（<code>libuv:win/tcp.c:277-287</code>，注释写的是
+它"effectively allows 'stealing' a port which is in use by another application"）。</p>
+<p><strong>于是静默退化是这条路唯一危险的失败方式，而它长得和成功一模一样</strong> —— nginx 在 Windows
+上就是这个现状（官方已知问题：几个 worker 都能起，但只有一个真的干活）。报错是响的，比
+静默好。旁边那条路（把 listener 复制给各 worker、各自 <code>uv_listen</code>）也验证过了：两个
+worker <strong>恒定为 0 条连接</strong>、rps 单调恶化，而每个 worker 都打 <code>rc=0</code>。</p>
+<p>Windows 要真正能用，得走 <strong>master 自己 <code>accept()</code> + 每连接 <code>WSADuplicateSocketW</code> 转手</strong>。
+那套的账写在 §7，等两件事查清再上。</p>
+<h2 id="7">7. 不做 / 没解决<a class="headerlink" href="#7" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Windows 的转手机制</strong>（master 接受 + <code>WSADuplicateSocketW</code> + 管道 + ack）。它的代价是
+  <strong>master 变成单接受者</strong>（它死了整个服务就停）、每条连接多一次 IPC 与 ack 往返，
+  并且 master 必须<strong>排空 backlog</strong>（一次唤醒 accept 到 <code>WSAEWOULDBLOCK</code>）并把转手
+  pipelined 化。上它之前要先查清的两件事<strong>已经查完了</strong>，结论在 §8；但这条路上后来又冒出
+  <strong>第三件事，而且是拦路的</strong> —— 见 §9。</li>
+<li><strong>不解决 <code>contexts_</code> 那一族。</strong> 多进程形态下它们天然正确：每个 worker 一份，就是今天的
+  n=1 语义。<code>uvcpp_http_server</code> 的 <code>contexts_</code>（<code>src/web/uvcpp_http_server.h:1875-1875</code>）、
+  <code>uvcpp_web_app</code> 的 <code>upgraded</code> / <code>inflight</code>（<code>src/webapp/uvcpp_web_app.h:2305-2305</code> /
+  <code>src/webapp/uvcpp_web_app.h:2246-2246</code>；这两个容器后来在多循环那条路上被搬进了
+  <code>loop_slot</code>，见 <code>docs/multiloop-design.md</code> §4.1）、
+  <code>uvcpp_tcp_server</code> 的 <code>clients_</code>（<code>src/net/uvcpp_tcp_server.h:967-967</code>）都不需要切成 per-loop。
+  这是选这条路<strong>白拿</strong>的最大一块。</li>
+<li><strong>日志那条闸门在进程内照样存在。</strong> 1.4.0 之后 <code>src/webapp/uvcpp_log.cpp:416-436</code> 的
+  <code>write()</code> 已经<strong>不持锁调 sink</strong> 了（锁内只快照一次 <code>sink()</code>，<code>:342-351</code>），但默认
+  console sink <strong>自己</strong>那把锁与锁内的 <code>std::string</code> 拼接 / <code>fwrite</code> 仍在（
+  <code>src/webapp/uvcpp_log_console.cpp:193-256</code>）⇒ 同一条进程内，打日志的线程们仍然在
+  这一处排队。多进程不改变这一点，多进程改的是<strong>别的</strong>东西（见上面的闸门表）。</li>
+<li><strong><code>work_limit_</code> 仍按进程推。</strong> <code>src/webapp/uvcpp_web_work_limit.cpp:222-226</code> 是
+  <code>UV_THREADPOOL_SIZE × 4</code>（下限 16），与进程数无关 ⇒ n 个 worker 下它<strong>仍然是对的数</strong>。
+  要写进文档的是另一件事：<strong>n 个 worker × 每进程 4 条池线程 = 4n 条</strong>，调
+  <code>UV_THREADPOOL_SIZE</code> 时按每进程算。</li>
+<li><strong>统计要跨进程聚合。</strong> <code>uvcpp_tcp_client</code> 的 <code>reclaim_stats()</code> / <code>try_write_stats()</code>
+  （<code>src/net/uvcpp_tcp_client.h:849-849</code> / <code>src/net/uvcpp_tcp_client.h:877-877</code>）本来就是 <code>static</code> 的进程级聚合，
+  多进程下变成"每进程一份"，要看总数得自己聚合。</li>
+<li><strong>那个突发探针不进仓库、不进 CI。</strong> 它要断言的失败模式（"队列满了会拒连接"）在这台机器上
+  <strong>基本不出现</strong>（§8），而且"满了之后是被拒还是挂住"<strong>本身随平台变</strong>（POSIX 给 RST、
+  Windows 挂住）⇒ 写成用例只会得到一条在 CI 上恒绿、换个平台恒红或恒绿、断言的东西还不是
+  被测物的用例。结论留在 §8 的文字里，装置留在仓库外的 <code>_probe/</code>。</li>
+</ul>
+<h2 id="8">8. 突发拒连接：实测结论<a class="headerlink" href="#8" title="Permanent link">&para;</a></h2>
+<p>§7 说要先查清两件事：外部贡献者读到的<strong>突发拒连接</strong>，以及<strong>本库自己的 accept 路径在突发下的
+表现</strong>。都量完了。</p>
+<p>装置：<code>_probe/burst/burst_probe.cpp</code>（仓库外，链 <code>build-h2</code> 的库）。三臂，同一突发形状、
+同一 backlog，<strong>只换"谁在 accept"</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>臂</th>
+<th>是什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>nodrain</code></td>
+<td>裸 <code>listen(backlog)</code>，<strong>一声不接</strong> —— 对照组</td>
+</tr>
+<tr>
+<td><code>rawdrain</code></td>
+<td>裸 <code>listen(backlog)</code> + 紧循环 <code>accept()</code> 立刻关 —— 排空上限</td>
+</tr>
+<tr>
+<td><code>uvcpp</code></td>
+<td><code>uvcpp_web_app</code> + <code>set_backlog(backlog)</code>，走真实接入路径</td>
+</tr>
+</tbody>
+</table>
+<p>下面的每个数都来自一次落盘的运行（<code>_probe/burst/log.txt</code>，仓库外），不是回忆。</p>
+<p><strong>读数一（对照组成立）：队列填满之后，客户端拿到的是"挂住"，不是"被拒"。</strong>
+<code>nodrain</code>、backlog 128、4 线程一批压 512 条：<strong>ok=128 / refused=0 / timeout=1920</strong>。
+128 恰好等于 backlog —— 队列确实被填满了，而被填满之后多出来的那些<strong>永远停在
+SYN_SENT</strong>。⇒ 判据必须把<strong>超时</strong>和<strong>被拒</strong>分开记：只数"拒连接条数"在这台机器上
+几乎什么都测不出来。</p>
+<p><strong>读数二：本库的接入路径在突发下不失败。</strong> 10 轮、合计 <strong>35 328 条连接</strong>，
+<strong>refused=0、timeout=0</strong>，服务端 <code>accepted</code> 与客户端 <code>ok</code> 逐轮相等：</p>
+<table>
+<thead>
+<tr>
+<th>形状</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>峰值并发 512（<code>2×3×256</code>），backlog 128</td>
+<td>1536/1536</td>
+</tr>
+<tr>
+<td>峰值并发 2048（<code>4×3×512</code>），backlog 128</td>
+<td>6144/6144</td>
+</tr>
+<tr>
+<td>峰值并发 4096（<code>4×4×1024</code>），backlog 128</td>
+<td>16384/16384</td>
+</tr>
+<tr>
+<td>峰值并发 512，<strong>backlog 8</strong>（队列 8 槽）×3 轮</td>
+<td>1536/1536 三轮</td>
+</tr>
+<tr>
+<td>峰值并发 512，<strong>backlog 1</strong>（队列 2 槽）×3 轮</td>
+<td>1536/1536 三轮</td>
+</tr>
+</tbody>
+</table>
+<p><strong>backlog=1 那一格是这条结论的承重证据</strong>，因为它是<strong>机制</strong>不是空读数：队列只有 2 槽、
+同时压 512 条而全部完成 ⇒ 排空速率远超到达速率，<strong>连最尖的形状都不需要"排空到
+<code>WSAEWOULDBLOCK</code>"来救</strong>。反过来，"峰值并发 4096 也全过"这一格的说服力<strong>弱于</strong>它看起来的样子
+（见读数三的尾巴：溢出在这台机器上本来就多数表现为挂住而不是拒绝）。</p>
+<p><strong>读数三（平台事实）：Windows 上 <code>listen(n)</code> 的队列深度是 <code>n</code>，n&gt;200 之后封顶在 200。</strong>
+<code>nodrain</code> 逐档量，<code>ok</code> 数即实际队列深度：</p>
+<table>
+<thead>
+<tr>
+<th><code>backlog</code></th>
+<th>8</th>
+<th>32</th>
+<th>64</th>
+<th>100</th>
+<th>128</th>
+<th>200</th>
+<th>201</th>
+<th>256</th>
+<th>512</th>
+<th>1024</th>
+<th>4096</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>实际</td>
+<td>8</td>
+<td>32</td>
+<td>64</td>
+<td>100</td>
+<td>128</td>
+<td>200</td>
+<td>200</td>
+<td>200</td>
+<td>200</td>
+<td>200</td>
+<td>200</td>
+</tr>
+</tbody>
+</table>
+<p>⇒ <strong><code>set_backlog(&gt;200)</code> 在 Windows 上是静默无效的</strong>（默认 128 在限内，所以今天没问题）。
+"backlog 给足"这条建议在 Windows 上有硬顶，写进文档要带这个数。</p>
+<p><strong>这条的尾巴：「这台机器不给 RST」不是平台不变量 —— 拒连接出现过，只是不可复现。</strong>
+11 档逐档扫的那一轮里，<code>backlog=4096</code>（单批深度 4128）那一格是
+<strong>ok=200 / refused=534 / timeout=3394</strong>。两臂归因（把"backlog 值"和"单批深度"分开）<strong>都归不到</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>归因臂</th>
+<th>refused</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>backlog 128，深度 4128（同深度、小 backlog）</td>
+<td>0</td>
+</tr>
+<tr>
+<td>backlog 4096，深度 1056（同 backlog、小深度）</td>
+<td>0</td>
+</tr>
+<tr>
+<td>backlog 200，深度 4128</td>
+<td>0</td>
+</tr>
+<tr>
+<td>backlog 4096，深度 4128 —— <strong>原配置复现两次</strong></td>
+<td><strong>0 / 0</strong></td>
+</tr>
+</tbody>
+</table>
+<p>⇒ 两个候选变量各自中和之后<strong>都没复现</strong>，原配置重跑两次也<strong>都没复现</strong>。能说的只有：
+深突发下偶发，1/15 轮，<strong>与 backlog 值和批深度都不单独对应</strong>（剩下的嫌疑是连跑累积的机器状态，
+没验）。<strong>所以 §7 那条设计不能假设"拒连接不会发生"</strong>，只是不必把它当常态失败模式。</p>
+<h3 id="_1">这批<strong>没有</strong>证明的事（别读成结论）<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>吞吐对比不作数。</strong> 同一形状（<code>4×1×512</code>，backlog 128）下 <code>rawdrain</code> 是 705.5 ms、
+  <code>uvcpp</code> 是 203.9 ms；而更早的批次里排序是<strong>反的</strong>。机制是清楚的：<code>rawdrain</code> 那条臂是
+  <strong>自己空转的 <code>accept()</code> 紧循环</strong>，烧掉一个核，而客户端线程与它在<strong>同一个进程</strong>里抢核 ⇒
+  烧 CPU 多的那条臂看起来更慢。再加上回环上那笔随负载伸缩的税 ⇒ 这个装置的 <code>WALL_MS</code>
+  <strong>分辨不了接入路径的开销</strong>。要真比，得把服务端与客户端拆成两个进程、逐轮配对同号。</li>
+<li><strong>没测每连接的应用层工作量。</strong> 客户端只 connect 就关，<strong>不发请求</strong> ⇒ 量的是接入与关闭，
+  <code>enable_tls</code>（<code>src/net/uvcpp_tcp_server.cpp:782-782</code>）那次 arm 之后的请求处理没进这条路径。</li>
+<li><strong>没测"master 自己 accept + IPC 转手"那条路</strong>（§7 的机制本身还没实现）。
+  外部贡献者的拒连接读数在他的装置上，本探针<strong>没有</strong>复现它、也<strong>没有</strong>否证它 ——
+  只否证了"本库单进程的接入路径在突发下会拒"这个具体担忧。</li>
+</ul>
+<p><strong>由此对 §7 的修正：</strong>「master 必须排空 backlog，否则突发下会拒连接」里<strong>因与果都换了</strong>——
+在这台机器上突发<strong>几乎不</strong>拒连接，而排空仍然值得做，理由从"防拒连接"变成<strong>降接入延迟</strong>
+（队列深了，客户端的 connect 要等排空才有归宿）。<code>WSAEWOULDBLOCK</code> 那条仍是正确写法，
+但它保的是延迟不是可用性。</p>
+<h2 id="9-windows-libuv">9. Windows 转手路径挂着一条 libuv 层的内存安全缺陷<a class="headerlink" href="#9-windows-libuv" title="Permanent link">&para;</a></h2>
+<p>§7 那条「master 接受 + <code>WSADuplicateSocketW</code> 每连接转手」有人搭出来跑了：<strong>能跑，但会崩，崩的是
+内存安全</strong> —— <code>0xC0000374</code> / ASan <code>heap-use-after-free</code>。不是延迟、不是吞吐、不是优雅退出。
+频率按落盘日志重算是 <strong>每 ~94 480 条 worker 连接一次</strong>（12 次事件 / 1 133 759 条连接，两次完整
+跑动）⇒ <strong>不是"CI 恒绿"那种稀有，几轮 churn 就中</strong>。</p>
+<p><strong>读数来自外部贡献者的装置</strong>（本机没有 adopt 路径，复现不了，按他的读数引用）；<strong>下面引的源码
+位置是我在 vendored 树里逐条核过的</strong>。注意他最初给的行号取自他加了仪器的树，与干净树有偏移，
+这里一律用干净树的号。</p>
+<h3 id="91-libuv-windows-socket">9.1 机制：libuv 在 Windows 写路径上依赖的一条不变式，在转手 socket 上破了<a class="headerlink" href="#91-libuv-windows-socket" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>libuv:win/tcp.c:120-125</code> —— 只有<strong>不是</strong> <code>UV_HANDLE_EMULATE_IOCP</code> <strong>且</strong>没有非 IFS LSP 时，
+  libuv 才调 <code>SetFileCompletionNotificationModes(FILE_SKIP_COMPLETION_PORT_ON_SUCCESS)</code>
+  （<code>:122</code>）并置 <code>UV_HANDLE_SYNC_BYPASS_IOCP</code>（<code>:124</code>）；</li>
+<li><code>libuv:win/req-inl.h:70</code> —— <code>UV_SUCCEEDED_WITHOUT_IOCP(r)</code> = <code>r &amp;&amp; (flags &amp; SYNC_BYPASS_IOCP)</code>；</li>
+<li><code>libuv:win/tcp.c:921-929</code> —— <code>WSASend</code> 同步成功 + 这个标志 ⇒ libuv 判定"内核不会投包"，于是
+  <strong>自己</strong>把 req 插进 pending 队列（注释原话 <code>Request completed immediately.</code>，<code>:924</code>）。</li>
+</ul>
+<p><strong>不变式 =「标志在 ⇒ skip-on-success 生效 ⇒ 同步成功不会来包」。它在转手过来的 socket 上破了</strong>
+⇒ 同一个写请求被派发两次：一次来自 libuv 自己的插入，一次来自内核真的投来的完成包。</p>
+<p><strong>洞的形状</strong>（这一处是拼上他读数之后才清楚的）：<code>libuv:win/tcp.c:102-111</code> 里，
+<code>CreateIoCompletionPort</code> <strong>失败</strong>且句柄是 imported 才置 <code>UV_HANDLE_EMULATE_IOCP</code> —— 而那个标志
+会正确关掉上面那个 BYPASS 分支。<strong>关联成功的 imported 句柄不置它</strong> ⇒ <code>:120</code> 的
+<code>if (!EMULATE_IOCP &amp;&amp; !non_ifs_lsp)</code> 照进 ⇒ BYPASS 照设。而 <code>uv_tcp_open</code> 恰恰走 <code>imported=1</code>
+（<code>libuv:win/tcp.c:1489</code>），转手那一步在 <code>libuv:win/tcp.c:1506-1510</code> ⇒ <strong>本库的
+<code>uvcpp_tcp::open</code>（<code>src/handle/uvcpp_tcp.cpp:53</code>）正是踩在这一步上的那个入口。</strong></p>
+<p><strong>但这条链有个前提</strong>（2026-09-22 才量清楚，见 §9.9）：worker 侧那次 <code>CreateIoCompletionPort</code>
+得<strong>成功</strong> —— 也就是<strong>源 socket 从没被关联过</strong>。源是 <code>uv_accept</code> 出来的那种、且走了<strong>转手</strong>的
+（本库 <code>set_loops(n&gt;1)</code> 那条路）在这一步就失败 <code>87</code>、落进 EMULATE 分支，BYPASS 永远不置 ⇒
+进不了本条说的那一族。<strong><code>set_loops(1)</code>（= 不调用，也就是默认）根本没有"这一步"</strong> ——
+不转手就没有 worker 侧那次关联，所以也没有那次 87。上面那句"本库的 <code>uvcpp_tcp::open</code> 踩在
+这一步上"，说的是<strong>多进程那条血统</strong>。</p>
+<h3 id="92-uvcpp-uaf">9.2 uvcpp 侧为什么变成 UAF，而不是"多跑一次回调"<a class="headerlink" href="#92-uvcpp-uaf" title="Permanent link">&para;</a></h3>
+<p><code>callback_write</code>（<code>src/req/uvcpp_write.cpp:223-223</code>）取出闭包后走 <code>invoke_completion</code>
+（<code>src/req/uvcpp_req.h:175-175</code>）——<strong>回调返回之后 <code>delete self</code></strong>。所以重复的那次完成打在已释放对象上。
+⇒ 「在自己的完成回调里释放自己」这个形状，<strong>活不过一次重复投递</strong>，与内核为什么多投无关。</p>
+<h3 id="93">9.3 三条候选修法，与先做哪一条<a class="headerlink" href="#93" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>(甲) uvcpp 侧：写对象别在自己的完成回调里释放（推迟释放）—— 读完源码后否掉了，见 §9.6。</strong>
+  它不是"窗口不够宽"，是<strong>约束根本不落在写对象的生存期上</strong>：重复的那次派发走的是 libuv 自己的
+  <code>uv__process_tcp_write_req</code>（<code>libuv:win/tcp.c:1111-1155</code>），而那个函数里<strong>只有 <code>req-&gt;cb</code> 一步
+  是被守卫的</strong>（<code>:1133</code> <code>if (req-&gt;cb)</code>）；它前面是 <code>handle-&gt;write_queue_size -= req-&gt;u.io.queued_bytes</code>
+  （<code>:1117-1118</code>），后面是 <code>handle-&gt;stream.conn.write_reqs_pending--</code>（<code>:1142</code>），收尾是
+  <code>DECREASE_PENDING_REQ_COUNT(handle)</code>（<code>:1154</code>）—— 而那个宏第一步就是
+  <code>assert(handle-&gt;reqs_pending &gt; 0)</code>（<code>libuv:win/handle-inl.h:51-60</code>）。⇒ 重复派发把<strong>句柄级的两个
+  计数器打成负数</strong>：Debug 构建下当场断言，Release 下 <code>reqs_pending</code> 再也回不到 0 ⇒
+  <code>uv__tcp_endgame</code>（<code>libuv:win/tcp.c:233-239</code>，四条 assert 之一是 <code>reqs_pending == 0</code>）<strong>永远不会
+  为这个句柄跑</strong>。<strong>推迟释放救不了，把 <code>cb</code> 清空也救不了 —— 两次派发打的是同一份句柄记账。</strong></li>
+</ul>
+<p><strong>这一句已被实测修正（§9.7 有完整读数）</strong>：装置里这个句柄上恒挂着一个未完成的零长读
+  （取包时 <code>flags</code> 含 <code>UV_HANDLE_READ_PENDING</code> / <code>ZERO_READ</code>），它给 <code>reqs_pending</code> 留了余量 ⇒
+  第二次派发的减数落到<strong>流级的 <code>write_reqs_pending</code></strong> 上（0 → <strong>−1</strong>），而 <code>reqs_pending</code> 只是
+  1 → 0、endgame <strong>照常入队</strong>、句柄<strong>照常关</strong>（<strong>没有泄漏</strong>）。但那个 −1 是<strong>静默</strong>的：
+  <code>:1143</code> 那一整块（含 CLOSING 时的 <code>closesocket</code>、以及 <code>uv__process_tcp_shutdown_req</code> 的
+  <strong>唯一</strong>调用点 <code>:1148-1151</code>）不再走；<code>uv__tcp_try_cancel_reqs</code> 的 <code>writing</code>（<code>:1399</code>）为假 ⇒
+  <code>CancelIo</code>（<code>:1406</code>）被跳过（在途写不取消）；<code>uv__process_tcp_shutdown_req</code> 里那条
+  <code>assert(write_reqs_pending == 0)</code>（<code>:210</code>）<strong>永远到不了</strong>。
+  ⇒ <strong>结论不变，理由更精确</strong>：推迟释放挡掉的是"打在已释放对象上"这一次，挡不掉第二次回调
+  与这份记账损伤 —— 换症状，不是防线。
+- <strong>(乙) libuv 侧：别让派发重复。</strong> 两个候选形状（读数见 §9.7；都是上游的事，不是本仓的）：
+  <strong>(乙1) 对 imported 句柄不拿同步快路径</strong> —— 不调 <code>SetFileCompletionNotificationModes</code>
+  （<code>libuv:win/tcp.c:79</code> / <code>:122-124</code>），代价是这类连接每次写多一个 IOCP 往返。<strong>这条已 A/B 实测</strong>
+  （§9.7：死亡 55 → 0、ASan 报告 54 → 0，代价 ≈2.5% rps，且它是<strong>修复</strong>不是护栏 —— 关掉 BYPASS 后
+  libuv 不再自己插队、只等内核的包，"给一个消费一个"两种情况下账都对）；<strong>(乙2) 真做幂等派发</strong> —— 但"这条包是重复的"只能从 req 内存判断，
+  而那份内存应用已经交还（§9.7 的次序读数）⇒ 它不能只加一个 <code>dispatched</code> 位，
+  得连内存生命周期一起设计。
+- <strong>(丙) 结构上别用 master 已经关联过的句柄</strong>：让 worker 走"自己建、自己关联"的接受路径。
+  两个形状 —— (a) <strong>监听</strong>句柄在<strong>首次关联之前</strong>就复制给各 worker、各自 <code>uv_listen</code>；
+  (b) 监听只归 master，但 worker 用<strong>自建</strong>的接受句柄 <code>AcceptEx</code> 接进来（§9.6 第三条）。
+  §6 实测那条腿恒 0，原因（完成端口关联是<strong>一次性</strong>的，第二次报 <code>87</code>）已查清，所以 (a) 今天做不到。
+  两个形状都要求 worker 手里那条句柄<strong>还没被谁关联过</strong> ⇒ <strong>它们由同一个判据决定成败</strong>：
+  那个洞是 <code>FROM_PROTOCOL_INFO</code> 造的句柄特有的，还是所有走 <code>uv_tcp_open</code>（<code>imported=1</code>）的句柄都这样。
+  <strong>这是设计问题，不是补丁问题</strong> —— 而且它正好就是判定实验第三臂要回答的那件事。</p>
+<p><strong>（甲) 一否掉，候选就只剩 (乙) 与 (丙)，两条都不在本仓手里。</strong> §9.3 初稿把 (甲) 排在最前，
+理由是"① 缺口在 CI 里复现不出来（库今天没有任何用例走 adopt）⇒ 会是一行没人能证伪的防御代码，
+还挂在每次响应写热路径上；② 判定实验决定走 (乙) 还是 (丙)、(甲) 不决定；③ 实验在对方装置上"。
+②③ 仍然成立，① 也仍然成立 —— 但它已经不重要了：<strong>(甲) 不是"没证据就先别做"，是做了也没用</strong>（§9.6）。</p>
+<p><strong>新的顺序：判定实验（在对方装置上）→ 假设成立则 (乙) 提上游 / 不成立则回到 (丙)。</strong></p>
+<p><strong>判定实验（假设，可证伪）</strong>：<code>SetFileCompletionNotificationModes</code> 在一个由
+<code>WSASocketW(FROM_PROTOCOL_INFO)</code> 从 <code>WSADuplicateSocketW</code> blob 造出来的句柄上<strong>返回 TRUE 但不生效</strong>。
+三臂（第三臂见 §9.6）：走 adopt（甲臂）vs 同一 socket 显式补一次该调用（乙臂）
+vs <strong>worker 侧自建接受句柄</strong>（丙臂），看"已派发又插包"是否只在甲臂出现。</p>
+<h3 id="94-req-socketinvalid_socket">9.4 一处我先读错的读数：<code>req-socket=INVALID_SOCKET</code><a class="headerlink" href="#94-req-socketinvalid_socket" title="Permanent link">&para;</a></h3>
+<p>我上一版据此推过"重复包是在连接关掉之后才被取走的，所以释放得推迟到 close callback 之后"。
+<strong>这个推论不成立 —— 源码里有更简单的一种解释。</strong></p>
+<p>那个 <code>INVALID_SOCKET</code> 是<strong>第一次</strong>派发自己置上的：<code>uv__process_tcp_write_req</code> 里
+<code>write_reqs_pending--</code> 归零 + <code>UV_HANDLE_CLOSING</code> ⇒ <code>closesocket(handle-&gt;socket); handle-&gt;socket =
+INVALID_SOCKET;</code>（<code>libuv:win/tcp.c:1143-1147</code>）。<strong>第二次</strong>派发随后才读到它，于是打包成完成包
+的 <code>req-socket</code> 字段送出。⇒ <strong>这条读数只能说明包"迟到"</strong>（连接已经关了才被取走），
+<strong>说明不了它迟到到 <code>uv__tcp_endgame</code>（<code>:233-239</code>）之后</strong> —— 次序恰好相反：endgame 要等
+<code>reqs_pending == 0</code>，而重复派发把那个数打负了（§9.6），所以 endgame 根本不会跑。</p>
+<p><strong>读数仍然值得留</strong>（上游报告里"包迟到"是要给的一份证据），<strong>但它不再是判据</strong> —— (甲) 的存废
+由 §9.6 的句柄记账决定，与"取走时刻"无关。</p>
+<h3 id="95">9.5 这件事对本设计的意义<a class="headerlink" href="#95" title="Permanent link">&para;</a></h3>
+<ul>
+<li>§7 那条转手是<strong>这条路上 Windows 唯一的一条</strong>，而它现在挂着一条内存安全缺陷 ⇒ <strong>§6 那条
+  「Windows <code>n&gt;1</code> 直接报错」的决定不变，而且更站得住了</strong>：既然唯一那条真能用的路有拦路的缺陷，
+  "报错"就不是保守，是当前唯一诚实的默认。</li>
+<li><strong>别和 §6 那条恒 0 的机制混起来</strong>：那条是"完成端口关联只能做一次"，这条是"BYPASS 标志在
+  adopted 句柄上不生效"（<strong>假设，待判定</strong>；§9.6 第一条把它的竞争解释挤到只剩它一个）。
+  <strong>这条假设只适用于「源 socket 未被关联过」那条血统</strong>（§9.9）：源已关联时 worker 侧那次
+  关联根本不成功，BYPASS 压根没置，谈不上"置了不生效"。</li>
+<li>顺带把 §6 那条恒 0 的<strong>根因</strong>补上：两个 worker 各对同一个继承
+  socket 发 <code>uv_listen</code>，第二次 <code>CreateIoCompletionPort</code> 报 <code>87</code> ⇒ 第二个 worker 预投的包
+  <strong>永远回不来</strong>，<code>uv_listen</code> 照样返回 0。<strong>但根因不是"还有在途 I/O"</strong> —— 这一句在 2026-09-22
+  被实测推翻（与 §2 那四条情形是同一条事实，归口见 §9.9）：<strong>关联是一次性的、绑在端点上</strong>，
+  一个 socket 对象只能属于一个完成端口，与有没有在途 I/O <strong>无关</strong>。所以「一条刚接受、还没有
+  在途 I/O 的连接 socket 可以被重新关联」是<strong>反的</strong>：<code>uv_accept</code> 交出来的连接 socket
+  <strong>返回时就已经关联过了</strong>（<code>libuv:win/tcp.c:662</code> 那次 <code>imported=0</code> 的调用），再关联一律 <code>87</code>。
+  <strong>"静默"（§6）与"崩溃"（§9）是同一个约束的两面：一条 socket 的完成端口，一关联就定终身。</strong></li>
+<li>顺带记一条：<strong>"把 master 那条监听句柄直接转给 worker"在 Windows 上不是"还没设计"，是今天做不到</strong>
+  —— 它已经被 master 关联过，而关联是<strong>一次性的</strong>（上一条；不是"因为有在途 I/O 才被拒"）
+  ⇒ 一律被拒（这就是 §6 那条恒 0）。要让它成立，worker 得在<strong>首次关联之前</strong>拿到它，或者改用自建的
+  接受句柄（§9.6 第三条）。</li>
+</ul>
+<h3 id="96">9.6 源码级定位：读干净树得到的三件<a class="headerlink" href="#96" title="Permanent link">&para;</a></h3>
+<p>三件都是<strong>读出来的</strong>（vendored 树，行号为干净树），不是猜的。</p>
+<ol>
+<li><strong>"标志在 ⇒ 那次调用返回过 TRUE"是代码保证的。</strong> <code>uv__tcp_set_socket</code> 里
+   <code>if (!SetFileCompletionNotificationModes(...)) return GetLastError();</code>（<code>libuv:win/tcp.c:122-123</code>），
+   <strong>置标志在 <code>:124</code></strong> —— 调用失败就直接返回错误、根本走不到置标志那一步。他读到的
+   <code>flags=6f08c</code>（BYPASS=1）与"同步成功"并存，<strong>"返回真但不生效"是唯一幸存的解释</strong>。</li>
+<li><strong>取包循环零过滤。</strong> <code>libuv:win/core.c:489-495</code>：每个出队条目只做两件事 ——
+   <code>req = uv__overlapped_to_req(overlappeds[i].lpOverlapped);</code> 然后
+   <code>uv__insert_pending_req(loop, req);</code>。<strong>不看 <code>lpCompletionKey</code>、不看句柄状态、不看这个 req
+   是不是已经被派发过。</strong> ⇒ libuv 在 Windows 上<strong>没有任何一层</strong>能吸收一个多余的完成包；
+   唯一的不变式就是"内核不会投"。<strong>这同时说明 (甲) 为什么救不了</strong>（§9.3）：包会先被写进
+   <code>req-&gt;next_req</code> —— 而本库的 <code>uv_req_t</code> 是<strong>独立分配</strong>的（<code>src/req/uvcpp_req.h:203-203</code> 那个成员），
+   <code>delete self</code> 经 <code>~uvcpp_req()</code>（<code>src/req/uvcpp_req.cpp:25-25</code>）走 <code>free_req()</code>（<code>:105-105</code>）把它一起还掉
+   ⇒ <strong>那一写就已经落在已释放内存上，比派发更早</strong>。</li>
+</ol>
+<p><strong>顺带把 (甲) 的成色说准</strong>（这是我第一版说糊的地方）：推迟释放<strong>能</strong>挡掉"打在已释放对象上"
+   这一次，<strong>挡不掉</strong>随后那次派发对句柄记账的破坏 —— 于是崩溃被换成了"Debug 断言 + Release 下
+   这个句柄永远走不到 endgame（连接泄漏）"。<strong>那是换个症状，不是防线。</strong>
+3. <strong>一条还没被排除的结构性出路（线索，不是结论）。</strong> 把"关联"从<strong>监听</strong>句柄挪到<strong>接受</strong>句柄：
+   监听句柄<strong>不关联任何 IOCP</strong>，各 worker 自建接受句柄、各自关联到自己的端口。按文档，<code>AcceptEx</code>
+   的完成包投给<strong>接受句柄所属的端口</strong>（监听句柄没有端口时）—— <strong>这一条我是从文档读的，没在
+   本机量过</strong>。若成立，worker 走的就是 libuv 在 Windows 上天天走的标准路径（自己 <code>WSASocket</code>
+   建的句柄、自己关联），那个"skip-on-success 不生效"的洞<strong>可能压根不适用</strong>。
+   <strong>它成不成立只取决于一件事</strong>：那个洞是 <code>WSASocketW(FROM_PROTOCOL_INFO)</code> 造出来的句柄特有的，
+   还是<strong>所有走 <code>uv_tcp_open</code>（<code>imported=1</code>）的句柄都这样</strong>。
+   ⇒ 判定实验要加<strong>第三臂</strong>：worker 侧 <code>WSASocket(AF_INET, SOCK_STREAM, IPPROTO_TCP, NULL, 0,
+   WSA_FLAG_OVERLAPPED)</code> 自建接受句柄，<code>AcceptEx</code> + <code>SO_UPDATE_ACCEPT_CONTEXT</code> 接进来，再
+   <code>uv_tcp_open</code>。<strong>只有这一臂决定 Windows 上还剩不剩一条既免转手、也免得改上游的路。</strong></p>
+<h3 id="97-5-2026-09-22">9.7 §5 判定实验的收尾读数（外部装置，2026-09-22）<a class="headerlink" href="#97-5-2026-09-22" title="Permanent link">&para;</a></h3>
+<p><strong>装置臂：17 次命中 / ~3.3×10⁶ 条成功连接 ⇒ ≈1/1.9×10⁵</strong>，而 17 次的计数<strong>逐字同形</strong>
+（<code>sync == sends == procs</code>、<code>pend=0 fail=0 bad=0</code>、<code>insW = sends+1</code>、<code>iSync = sends</code>、
+<code>iPkt=1</code>、<code>iAfter=1</code>、<code>iRedun=0</code>）。读法：</p>
+<ul>
+<li><code>pend = 0</code> ⇒ 那条包<strong>不是</strong>"它自己 pending 写的合法完成"（否则 <code>pend ≥ 1</code>）；</li>
+<li><code>insW = sends+1</code> 且 <code>iAfter = 1</code> ⇒ 同一条 req 被插了两次，第二次发生在<strong>它已经被派发过之后</strong>；</li>
+<li>派发侧独立计数 <code>procs = sends + 1</code>（<code>uv__process_tcp_write_req</code> 入口）⇒ <strong>不只是插进队列，
+  应用的回调真的被调了第二次</strong>。</li>
+<li>包的字段这次取对了：<code>status=0</code> + <code>bytes=117</code> ⇒ <strong>一次成功的发送完成</strong>，不是取消
+  （取消会是 <code>0xC0000120</code>、bytes=0）。（他上一版那条"包字段"取自 req 自己的 overlapped，
+  已自行更正。）</li>
+</ul>
+<p><strong>微观臂（进程内 adopt 同形探针，4×10⁶ 轮）：0 命中</strong>，上界 1/1.3×10⁶（rule of three）
+—— 比装置里的速率还低 6 倍 ⇒ <strong>光"adopt"这一件事解释不了它</strong>。阳性对照是有牙的：去掉 modes
+的 2000 轮 = 2000/2000，且包在 <code>WSASend</code> 返回时<strong>已经躺在队列里</strong>（所以"返回后立刻零超时取一次"
+是完备探测，不是抽样）。</p>
+<blockquote>
+<p><strong>他同时撤回了自己上一轮那句"假设被证伪"</strong>：当时那 1600 轮阴性只排除快于 1/533 的速率，
+而装置里的速率是 1/2×10⁵ —— <strong>没有功率的阴性结果不是反证</strong>。这条单记，它正是
+"判据要有牙"的一个实例（本仓的规矩：判据要对着对照组跑一遍）。</p>
+</blockquote>
+<p><strong>次序读数（§9.4 缺的那一半，他重做了）</strong>：他原来的事件环<strong>按 socket 号认人，而 socket 号会回收</strong>
+（64 K 事件窗口里约 10 代）⇒ 上一版那个"取走时刻"取错了人。改成按 req/handle 认人后两次命中同形：</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>S 提交 → D 派发进入 → C uv__tcp_close 进入 → Z 应用写回调返回
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>      → W write_reqs_pending-- → X closesocket() → P 重复包出队
+</span></code></pre></div>
+<p>⇒ <strong>P 在 Z 之后</strong>（应用已经把写对象交还），<strong>P 在 X 之后而 endgame 还没跑</strong>。
+这与 §9.4 的更正一致（<code>INVALID_SOCKET</code> 是第一次派发自己置的），并且补上了那一半：
+包确实<strong>迟到</strong>，迟到到"对象已释放"之后。</p>
+<p><strong>我那条预测，实测下来是"机制对、计数器错"</strong>（他按上面的判据读了）：<code>reqs_pending</code> 是 <strong>1 → 0</strong>，
+<strong>没有变负</strong>；变负的是<strong>流级的 <code>write_reqs_pending</code></strong>（0 → <strong>−1</strong>）。原因写在 flags 里：那一刻
+句柄上<strong>还挂着一个未完成的零长读</strong>（<code>0x10000</code> / <code>0x40000</code>）⇒ 它给 <code>reqs_pending</code> 提供了余量，
+而 <code>write_reqs_pending</code> 只被写 req 加减、没有余量。所以：</p>
+<ul>
+<li><strong>"句柄永远停在 CLOSING"不成立</strong>：<code>flags</code> 从 <code>0x72089</code> 变成 <code>0x720a9</code>，多出来的正是
+  <code>UV_HANDLE_ENDGAME_QUEUED</code>（<code>0x20</code>，<code>libuv:src/uv-common.h:87</code>）⇒ <strong>endgame 被正常排队、
+  句柄照常关</strong>，没有泄漏。</li>
+<li><strong>但 −1 是真的，而且是静默的</strong>：它跳过 <code>libuv:win/tcp.c:1143</code> 那一整块
+  （块内含 CLOSING 时的 <code>closesocket</code>，以及 <code>uv__process_tcp_shutdown_req</code> 的<strong>唯一</strong>调用点
+  <code>:1148-1151</code>）、让 <code>uv__tcp_try_cancel_reqs</code> 的 <code>writing</code>（<code>:1399</code>）为假从而跳过
+  <code>CancelIo</code>（<code>:1406</code>）、并使 <code>uv__process_tcp_shutdown_req</code> 里那条
+  <code>assert(write_reqs_pending == 0)</code>（<code>:210</code>）<strong>永远到不了</strong> —— 也就是说
+  <strong>"Debug 下当场断言"不会以预期的形式出现</strong>。</li>
+<li>对"句柄上当时没有别的 req"的情形，我原来那版才成立（第一派发就把 <code>reqs_pending</code> 减到 0 ⇒
+  <code>DECREASE_PENDING_REQ_COUNT</code> 的 <code>assert(reqs_pending &gt; 0)</code> 在 Debug 下会断）。<strong>本 rig 不满足这个前提</strong>
+  —— 服务端连接恒挂零长读。（这一条我写在这里，是因为它是"把条件写全"的实例：我漏了那个并存的读请求。）</li>
+<li>同一批还有一条形状读数：<strong>大多数进程生命是"两次打印之间就没了"</strong>（<code>ENTRY=1, EXIT=0</code>），
+  而那两次之间只有 <code>req-&gt;cb()</code> ⇒ Release 下<strong>每次事件几乎等于一次死亡</strong>；ASan 臂死得更早
+  —— 死在我预测的那一处，<code>uv__insert_pending_req</code> 里那 8 字节的写。</li>
+</ul>
+<p><strong>次序那个怀疑也降级了</strong>（他补了我没列的一个维度）：他那个进程内探针的句柄是 <strong><code>FROM_PROTOCOL_INFO</code>
+血统</strong>（<code>WSADuplicateSocketW</code> 同进程 + <code>WSASocketW(FROM_PROTOCOL_INFO,…)</code>），不是我猜的自建句柄；
+而<strong>源副本什么时候关</strong>这个维度他用三臂扫了（关在 modes 后 / 关在关联前 / 关在两者之间，
+每臂 <strong>1 000 000 轮</strong>：<strong>0 / 0 / 0</strong>；同一次跑动的正对照关掉 modes = 3000/3000 全中）⇒
+<strong>次序不是触发条件</strong>（进程内）。把它和"进程内怎么摆都是 0"拼起来，剩下的差别只有<strong>真的跨了进程</strong> —— <strong>这一句已被他下一轮证伪</strong>（§9.8 第 3 条）。</p>
+<p><strong>⇒ (乙1) 已有 A/B 实测，而且它是修复不是护栏</strong>（同一份 uv.dll，只翻一个开关）：</p>
+<table>
+<thead>
+<tr>
+<th>臂</th>
+<th>连接</th>
+<th>worker 退出</th>
+<th>ASan 报告</th>
+<th>口径</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A（现状）Release</td>
+<td>581 955</td>
+<td>55（1/10 582）</td>
+<td>—</td>
+<td>单轮</td>
+</tr>
+<tr>
+<td><strong>B（imported 不设 <code>FILE_SKIP_COMPLETION_PORT_ON_SUCCESS</code>）</strong> Release</td>
+<td>578 296</td>
+<td><strong>0</strong></td>
+<td>—</td>
+<td>单轮</td>
+</tr>
+<tr>
+<td>A ASan</td>
+<td>429 107</td>
+<td>27 / 25（合计 52）</td>
+<td><strong>28 / 26（合计 54）</strong></td>
+<td><strong>两轮之和</strong></td>
+</tr>
+<tr>
+<td><strong>B ASan</strong></td>
+<td>582 236</td>
+<td><strong>0 / 0</strong></td>
+<td><strong>0 / 0</strong></td>
+<td><strong>两轮之和</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>口径必须跟着数一起读</strong>（他这一轮点出来的；这一类我们俩都栽过）：Release 两行是<strong>单轮</strong>，
+ASan 两行的<strong>连接数与事件数都是两轮之和</strong>（<code>27 / 25</code> 是两轮各自的死亡数，合计 52）。B 两档
+都是 0 ⇒ 用 rule of three 取上界 <code>3 / n</code>：</p>
+<ul>
+<li>Release：<code>3 / 578 296</code> = <strong>1/192 765</strong>，除以 A 的 1/10 582 ⇒ <strong>18.2×</strong>；</li>
+<li>ASan：<code>3 / 582 236</code> = <strong>1/194 078</strong>，除以 A 的 <code>52 / 429 107</code> = 1/8 252 ⇒ <strong>23.5×</strong>。
+  <strong>若把 A 那行的死亡数按单轮读</strong>（27 而不是合计 52）配两轮之和的连接数，就会算成 <strong>12.2×</strong>
+  （<code>27 / 429 107</code> = 1/15 893 ⇒ 194 078 ÷ 15 893）—— 正是"印出来的数和算出来的数对不上"
+  的实例，所以口径写进表里而不是留给读者推。</li>
+</ul>
+<p><strong>为什么是修复</strong>：BYPASS 在时，同步成功走 <code>libuv:win/tcp.c:923</code> 那条分支 —— <strong>libuv 自己把 req 插进队列</strong>
+（<code>:929</code>），<strong>它根本不期待完成包</strong>；内核多给的那一个只能撞到同一个 req 上。BYPASS 关掉后走
+<code>:930</code> 那条（<code>UV_SUCCEEDED_WITH_IOCP</code>）—— <strong>libuv 不插、等内核的包</strong> ⇒ 内核给一个消费一个，
+<strong>两种情况下账都对</strong>：B 不再依赖那条不变式。</p>
+<p><strong>代价</strong>（真栈 QPS，4 worker / 100 并发 / 10 s，四档服务端 CPU 都 ≈4.00 核）：
+A 351 814 / 342 707 rps，B 341 820 / 335 431 rps ⇒ <strong>≈2.5% rps、延迟 +8 µs</strong>。
+那条装置里<strong>每条连接都是转手来的</strong> ⇒ 这是"adopt 用户付全额"的<strong>上界</strong>，混合部署按 imported
+句柄占比摊。（单次对比看不出来：A 自己两次就差 2.6%。）</p>
+<p><strong>一条对 §7 那套转手有约束的装置侧发现</strong>：他想用"推迟 master 关副本"来验上面那条嫌疑，
+结果 <code>MP_CLOSE_DELAY_MS=1000</code> 直接把吞吐打到 <strong>63 连接/s</strong> —— 原因是<strong>重复句柄的 FIN 只在
+"最后一个句柄关闭"时才发</strong>，而 churn 客户端是 FIN 定界（<code>Connection: close</code> + 读到 EOF 才重连）
+⇒ <strong>在这个设计里，连接的收尾其实是由 master 关掉自己那份副本促成的。</strong>
+任何推迟这个关闭的实验都会改掉连接寿命形状（同一份重建 DLL 在 delay=0 下复现基线
+1/8 800 ⇒ 重建无污染，塌的是形状）。⇒ 写进 §7 那条：master 必须<strong>及时</strong>关掉自己那份副本，
+否则连接不会收尾 —— 这不是优化，是这条机制的工作条件之一。</p>
+<p><strong>他上一版那条头号假设（未证 ⇒ 本轮已做、已证伪，见 §9.8）</strong>：差异在"<strong>真的跨进程</strong>"那一步 —— blob 过管道交给另一个进程打开、
+且 master 那份副本在 worker 调 modes 时<strong>还开着</strong>。那个验证实验（子进程 + blob 走管道，其余不变）
+<strong>他这一轮就做了，连同它自己的对照臂（<code>nomodes keep</code> 2 000/2 000）</strong> ⇒ <strong>证伪</strong>：
+最小跨进程形状是 0/1×10⁶，我点名的那一格也是 0/1×10⁶（§9.8 第 3、4 条）。</p>
+<p><strong>⇒ 第三臂（§9.6 第三条）的次序，因此也定了：先走 (乙1)，第三臂只在 (乙1) 被上游拒了才做。</strong></p>
+<p>理由（<strong>已改写</strong>：原来写的是"0/10⁶ 说明这个洞需要真的跨进程的形状"，那个候选已被证伪）：它只剩
+"<code>uvcpp_tcp::open</code> 对<strong>同进程</strong> adopt 用户安不安全"这一个用途，而这个用途<strong>在进程内装置上答不了</strong>
+—— 不是因为它需要跨进程，而是因为<strong>进程内试过的所有摆法（两种血统 × 三种次序，各 1×10⁶ 轮）
+一次都复现不出来</strong> ⇒ 要答它必须把自建接受句柄搬进真 rig。<strong>注意 0/10⁶ 是上界，不是"证明干净"。</strong></p>
+<p>于是两条路的定位是：</p>
+<ol>
+<li><strong>(乙1) 便宜、已实测有效、但需要上游</strong>：(乙1) 落地后，"设计上还留不留一条免转手的路"这个问题
+   就<strong>不必再答</strong>；</li>
+<li><strong>第三臂（自建接受句柄）是唯一不需要改上游的路</strong>，代价是架构级改动 ⇒ 只在 (乙1) 走不通时才做。
+   它能不能成立，取决于那个洞是 <strong><code>FROM_PROTOCOL_INFO</code> 血统特有</strong>、还是<strong>所有 <code>imported=1</code> 句柄
+   都这样</strong>（§9.6 第三条）。<strong>这条推论原来的那半句理由（"那条句柄从来没跨过进程"，与"需要跨进程"
+   同方向）随着那个候选被证伪一起作废</strong> ⇒ 现在它<strong>没有方向性依据，纯粹是要量的问题</strong>。</li>
+</ol>
+<h3 id="98-2026-09-22">9.8 上游证据包（外部装置，2026-09-22 晚）<a class="headerlink" href="#98-2026-09-22" title="Permanent link">&para;</a></h3>
+<p>按 §5 提的两条要求（<strong>必须有对照组</strong>、<strong>必须写明边界</strong>）摆好的包，以及三处对 §9.7 的更正。
+<strong>方案不变</strong>（(乙1) 先走上游、第三臂延后），改的是理由与几处口径。</p>
+<p><strong>1. 用例自带对照组，而且是"先红后绿"的。</strong> 他做的库内用例断言的<strong>不是</strong>"没观察到二次派发"，
+而是那位开关的<strong>效果本身</strong>（"一个同步完成的 <code>WSASend</code> 必须投递一个完成包"）⇒ <strong>库的现状就是
+它的对照臂</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>同一份用例（<code>test-tcp-open-sync-bypass</code>）</th>
+<th>干净 libuv 1.51.0</th>
+<th>同一棵树 + 补丁</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>uv_tcp_open</code> 一个已连接 socket → 同步完成的 <code>WSASend(117)</code> → 在 loop 的 iocp 上等那个包</td>
+<td><strong>5/5 红</strong>（<code>ovp == &amp;ov</code>：包根本不出现 ⇒ 这个句柄确实走了捷径）</td>
+<td><strong>5/5 绿</strong></td>
+</tr>
+</tbody>
+</table>
+<p>⇒ <strong>红 = 缺陷的前提成立，绿 = 前提被去掉</strong>；探针层另有对照 <code>nomodes</code> 5 000/5 000（检出率 100%）。
+<strong>但它抓不到那个概率性事件</strong>（内核偶尔仍投包）—— 那一层只有 rig 能复现，所以 rig 读数必须随包走。
+⇒ <strong>包里不能声称有最小复现</strong>，能声称的是"<strong>只有 rig 能复现</strong>"。</p>
+<p><strong>2. 更大规模的一批 rig 读数（同一装置）。</strong> 干净 1.51.0：<strong>2 170 885 条连接 / 87 次 worker 退出 /
+93 份 ASan 报告</strong>（1/24 950）；把那个开关关掉：<strong>3 462 684 / 0 / 0</strong> ⇒ 上界 8.7×10⁻⁷，
+比现场速率低 40 倍以上。<strong>ASan 报告数（93）≥ 退出数（87）</strong> ⇒ 每次事件基本都被抓到，
+所以那个 0 才算数（否则"没报"可能只是"没看见"）。</p>
+<p><strong>3. "真的跨进程"这个候选已证伪</strong>（§9.7 那两句据此作废）：他把跨进程也做成了探针
+（<code>skipon-success-probe5</code>：一个 exe 双进程、blob 过管道、管道消息把次序钉死、子进程用<strong>自己的</strong>
+IOCP），最小跨进程形状是 <strong>0/1×10⁶</strong> ⇒ "跨进程"跟"血统"、"（进程内）次序"一样，<strong>是被证伪的
+候选，不是剩下的解释</strong>。仍然为真的是弱版本：<strong>唯一已知能复现的装置是他的 rig</strong>（而 rig 恰好跨进程
+—— 但跨进程不是充分条件）。</p>
+<p><strong>4. 我点名的那一格（源副本"还开着"）连同它自己的对照臂一起做了</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>跨进程臂（blob 过管道，子进程自己的 IOCP）</th>
+<th>子进程调 modes 时源副本</th>
+<th>送的时候有未完成零长读</th>
+<th>轮数</th>
+<th>同步成功却收到包</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>nomodes</code>（正对照）</td>
+<td>已关</td>
+<td>否</td>
+<td>5 000</td>
+<td><strong>5 000/5 000</strong></td>
+</tr>
+<tr>
+<td><code>modes</code>（与现场同）</td>
+<td>已关</td>
+<td>否</td>
+<td>1 000 000</td>
+<td><strong>0</strong></td>
+</tr>
+<tr>
+<td><code>modes pz</code></td>
+<td>已关</td>
+<td><strong>是</strong></td>
+<td>1 000 000</td>
+<td><strong>0</strong></td>
+</tr>
+<tr>
+<td><code>modes keep</code>（= 我假设的那一格）</td>
+<td><strong>开着</strong></td>
+<td>否</td>
+<td>1 000 000</td>
+<td><strong>0</strong></td>
+</tr>
+<tr>
+<td><code>nomodes keep</code>（新增臂自己的对照）</td>
+<td>开着</td>
+<td>否</td>
+<td>2 000</td>
+<td><strong>2 000/2 000</strong></td>
+</tr>
+</tbody>
+</table>
+<p><code>keep</code> 那轮的健康度：<code>rounds=1 000 000 no_verdict=0 ready_fail=0 读到包=1 000 000 other=0</code>
+⇒ 管子是活的（每轮都有读完成），<strong>不是"装置哑了所以 0"</strong>。</p>
+<p><strong>5. 包的状态。</strong> 补丁 + 用例（4 文件 / +178−1）在<strong>私有 gist</strong> 里，<code>git apply --check</code> 过了全新的
+<code>5152db2</code> 检出，在干净检出上 apply → 编译 → 跑用例 = 绿。<strong>不往上推</strong>：(乙) 提上游仍是我先问
+维护者那件事，<strong>还没有回音</strong> ⇒ 包停在"知道在哪"的状态。</p>
+<h3 id="99-5282-2026-09-22">9.9 归口：<strong>哪条血统在 <code>#5282</code> 上</strong>（外部装置 + 本机探针，2026-09-22）<a class="headerlink" href="#99-5282-2026-09-22" title="Permanent link">&para;</a></h3>
+<p>§9 通篇讲的是<strong>一条</strong>缺陷，但"哪条腿会走到它"直到这一天才有实测答案。判据是
+<strong>源 socket 有没有被关联过</strong> —— 不是"谁造的句柄"，也不是"那笔 I/O 在不在途"。</p>
+<table>
+<thead>
+<tr>
+<th>血统（socket 从哪来）</th>
+<th>源 socket</th>
+<th>worker 侧 <code>CreateIoCompletionPort</code></th>
+<th>EMULATE</th>
+<th>BYPASS</th>
+<th>在 <code>#5282</code> 一族上</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>本库 <code>set_loops(n&gt;1)</code></strong>（被收养句柄）</td>
+<td><strong>已关联</strong></td>
+<td><strong>失败 <code>87</code></strong></td>
+<td><strong>1</strong></td>
+<td><strong>0</strong></td>
+<td><strong>否：没有入口</strong></td>
+</tr>
+<tr>
+<td><strong>本库 <code>set_loops(1)</code></strong>（= 不调用，<strong>默认</strong>；同循环 <code>uv_accept</code>）</td>
+<td><strong>已关联</strong></td>
+<td><strong>没有这一步</strong></td>
+<td><strong>0</strong></td>
+<td><strong>1</strong></td>
+<td><strong>否：不是入口</strong></td>
+</tr>
+<tr>
+<td><strong>master 裸 <code>accept()</code></strong>（多进程那条形状，也是 rig 的形状）</td>
+<td>未关联</td>
+<td><strong>成功</strong></td>
+<td>0</td>
+<td><strong>1</strong></td>
+<td><strong>是</strong></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>
+<p><strong><code>imported</code> 的两个调用点各管一件事，别互相顶替</strong>（2026-09-22 逐参复核）：87 与"失败被
+  静默吞成 EMULATE"这两个后果都发生在<strong>转手腿自己</strong>那次 <code>uv__tcp_set_socket(..., 1)</code>
+  （<code>uv_tcp_open</code> 那个调用点）；而 <code>imported=0</code> 那次（<code>uv__tcp_accept</code>）只负责让<strong>源 socket
+  被关联上</strong>，它<strong>不是</strong> 87 发生的地点。⇒ <strong>EMULATE 这个后果的作者是 <code>imported=1</code>。</strong>
+  行号请按<strong>函数名 + 实参</strong>核：<code>imported</code> 实参在 <code>uv_tcp_init_ex</code> / <code>uv__tcp_try_bind</code> /
+  <code>uv__tcp_accept</code> 是 <code>0</code>，在 <code>uv__tcp_xfer_import</code> / <code>uv_tcp_open</code> 是 <code>1</code>（外部贡献者那份
+  <code>libuv-clean</code> 与本仓引用的修订行号不等差，所以本文只说函数与实参）。</p>
+</li>
+<li>
+<p><strong>闸只有 BYPASS 一个位。</strong> <code>UV_SUCCEEDED_WITHOUT_IOCP</code>（<code>libuv:win/req-inl.h:69-70</code>）
+  = <code>(result) &amp;&amp; (handle-&gt;flags &amp; UV_HANDLE_SYNC_BYPASS_IOCP)</code>；BYPASS 只在
+  <code>libuv:win/tcp.c:117-124</code> 那段里置，而那段被 <code>:119</code> 的
+  <code>!(handle-&gt;flags &amp; UV_HANDLE_EMULATE_IOCP)</code> 挡着 ⇒ <strong>EMULATE 与 BYPASS 互斥</strong>，
+  EMULATE 一旦置上就永远进不了那一支。</p>
+</li>
+<li><strong>实测 worker 句柄的 flags 恰好差在这一对上</strong>（外部装置，仪器打在 <code>uv__tcp_set_socket</code>
+  出口；位值见 <code>libuv:src/uv-common.h:102</code> 与 <code>:104</code>）：<code>set_loops(n&gt;1)</code> 那条腿 <strong><code>0x8e088</code></strong>
+  （<code>EMULATE_IOCP</code> = 1、<code>SYNC_BYPASS_IOCP</code> = 0），裸 <code>accept()</code> 那条腿 <strong><code>0x6f08c</code></strong>（反之）。
+  ⇒ <strong>§9.6 第 1 条那段"返回真但不生效"的推理，只属于最后一行</strong>（源未关联那一支），
+  它不是本库这条转手路的解释。</li>
+<li><strong><code>set_loops(1)</code> 的读数把它放在"同档、不同入口"上</strong>（2026-09-22 加：一个二进制、一次跑动、
+  只翻 <code>set_loops</code> 的实参）：arm 了读时 <strong><code>0x0007f08c</code></strong>（<code>SYNC_BYPASS_IOCP</code> = 1、
+  <code>EMULATE_IOCP</code> = 0）—— <strong>实测</strong>；未 arm 时 <strong><code>0x6f08c</code></strong> —— <strong>推得的</strong>（<code>0x0007f08c</code>
+  减掉 <code>READ_PENDING</code> 那一位，不是测的），与上面最后一行<strong>同值</strong>。所以第 2 行与
+  第 3 行<strong>同一档</strong>（都走同步腿），<strong>但不是同一个入口</strong>：第 2 行那个 socket 是 libuv 自己
+  <code>accept</code> 出来的（<code>imported=0</code>）。两栏要分开写，只写 BYPASS 会把这两行读成一行。
+  顺带：<strong>(乙1) 那笔候选修复在 <code>set_loops(1)</code> 上按构造是空操作</strong>（<code>&amp;&amp; !imported</code> 碰不到
+  <code>imported=0</code> 的句柄），上面那个 <code>0x0007f08c</code> 就是<strong>没打补丁</strong>的树。</li>
+<li><strong>旁证：仪器计数三条全 0</strong>（<code>SETSOCKET-EMULATE</code> / <code>SETSOCKET-STALE-BYPASS</code> /
+  <code>SETSOCKET-NOBYPASS</code>）⇒ 整个跑动里"关联失败 ⇒ EMULATE"那一支<strong>一次都没进过</strong>，
+  因为 rig 那条腿上是关联成功的。</li>
+<li><strong>本机侧的独立证据</strong>（纯 Win32 2×2 探针，两个正对照）：对一个<strong>已关联</strong>的 socket 做
+  <code>WSADuplicateSocketW</code> + <code>WSASocketW(FROM_PROTOCOL_INFO)</code>，造出的新对象再关联报 <code>87</code>；
+  对<strong>未关联</strong>的源做同样的事，关联<strong>成功</strong>。两头都翻 ⇒ 关联跟着<strong>端点</strong>走，而
+  <code>WSADuplicateSocketW</code> 复制的是同一个端点。⇒ 这也正是 §9.5 第一条那句"关联是一次性的"
+  的依据（原写法"只在还有在途 I/O 时被拒"已改）。</li>
+</ul>
+<p><strong>归口结论</strong>：<code>#5282</code> 的暴露面在「<strong>master 裸 <code>accept()</code> + 转手</strong>」那条血统上 ——
+也就是<strong>本设计（多进程）</strong>的那条路，所以 §6 的「Windows <code>n&gt;1</code> 报错」不受影响、更站得住。
+<strong>进程内的 <code>set_loops(n&gt;1)</code> 落在另一条腿</strong>（EMULATE），它付的是那一档折扣（§9.7 三臂表里的
+<code>accept</code> 臂），<strong>不是</strong>这条内存安全缺陷；而<strong>默认那一档（<code>set_loops(1)</code> / 不调用）连转手
+这一步都没有</strong>，与 master 裸 <code>accept()</code> 同档、但不是那一族的入口（上表第 2 行）。这一条同时
+改掉了 <code>docs/multiloop-design.md</code> §2 与 <code>src/net/uvcpp_socket_handoff.h</code>、
+<code>src/net/uvcpp_tcp_server.h</code> 里"默认开 = 走进 <code>#5282</code>"的写法。</p>
+<blockquote>
+<p><strong>边界。"没有入口"是结构判断</strong>（那一族唯一的闸恒假），<strong>不是</strong>"<code>set_loops(n&gt;1)</code> 这条转手
+已经验过没有别的问题"。§9.1 的机制<strong>本身仍未定</strong> —— §9.8 那批实验是把候选一个个排除，
+没有一个是"已证实的原因"。把它写成"多循环那条路是安全的"就是又一次拿"没观察到"当"不存在"。</p>
+</blockquote>
+<p>相关文档：<a href="../webapp-guide/">webapp 应用框架开发者指南</a>、<a href="../benchmark-rig/">压测靶场</a>。</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  回到页面顶部
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="页脚" >
+        
+          
+          <a href="../expand-guide/" class="md-footer__link md-footer__link--prev" aria-label="上一页: 内存池">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                上一页
+              </span>
+              <div class="md-ellipsis">
+                内存池
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../net-guide/" class="md-footer__link md-footer__link--next" aria-label="下一页: TCP / UDP">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                下一页
+              </span>
+              <div class="md-ellipsis">
+                TCP / UDP
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.0"}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

@@ -1,0 +1,3079 @@
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Modern C++11 wrappers for libuv — networking, HTTP, WebSocket, HTTP/2, HTTP/3, QUIC, databases and WebApp.">
+      
+      
+      
+        <link rel="canonical" href="https://antruly.github.io/libuvcpp/guide/http2-status/">
+      
+      
+        <link rel="prev" href="../http2-guide/">
+      
+      
+        <link rel="next" href="../quic-guide/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/logo-black.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>HTTP/2 实际状态 - libuvcpp</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#http2-libuvcpp" class="md-skip">
+          跳转至
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href=".." title="libuvcpp" class="md-header__button md-logo" aria-label="libuvcpp" data-md-component="logo">
+      
+  <img src="../assets/logo-black.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            libuvcpp
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              HTTP/2 实际状态
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="搜索" placeholder="搜索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="查找">
+        
+        <button type="reset" class="md-search__icon md-icon" title="清空当前内容" aria-label="清空当前内容" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            正在初始化搜索引擎
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Antruly/libuvcpp" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Antruly/libuvcpp
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="标签" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  首页
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../build-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  开始使用
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../lowlevel-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  核心
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../net-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  网络
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../web-http-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Web
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../http2-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  协议
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../db-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  数据
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../api/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  API 与类型
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../testing-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  测试与运维
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="libuvcpp" class="md-nav__button md-logo" aria-label="libuvcpp" data-md-component="logo">
+      
+  <img src="../assets/logo-black.svg" alt="logo">
+
+    </a>
+    libuvcpp
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Antruly/libuvcpp" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Antruly/libuvcpp
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    首页
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+          
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../examples/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    开始使用
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    开始使用
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../build-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    构建与安装
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    平台与特性
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    核心
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    核心
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../lowlevel-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    事件循环与 handle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../multiloop-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    多循环设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../expand-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    内存池
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../worker-process-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    多进程设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    网络
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    网络
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../net-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TCP / UDP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../socks5-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SOCKS5
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ssl-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TLS / SSL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Web
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../web-http-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../web-ws-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WebSocket
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../webapp-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web 应用框架
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../webapp-support-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web 应用支撑类型
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    协议
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    协议
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http2-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/2 实际状态
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/2 实际状态
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. 真的做了
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. 真的做了">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#11-uvcpp_h2_session" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.1 会话层（uvcpp_h2_session）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#12-nghttp2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.2 边界（这些是"本层自己做的"，不是 nghttp2 给的）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#13" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.3 三个接入面
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#14" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.4 依赖与产物
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#15" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.5 测试
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. 做了但有折衷（"写死了"）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. 明确不做（非目标）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. 已知缺口
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. 已知缺口">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-ab" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.1 已修（除下面注明的一条外，都有用例钉着，且都做过变异 A/B）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.2 还没修的（只记录）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#43" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.3 盘查时判为缺陷、核下来不是的（免得下次再盘一遍）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. 怎么验证
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quic-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    QUIC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http3-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../grpc-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    gRPC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wsdl-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WSDL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../soap-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SOAP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../capi-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C ABI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    数据
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../db-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据库
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../db-driver-policy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据库驱动策略
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../orm-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ORM
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mongodb-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MongoDB
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../redis-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Redis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../json-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JSON
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../json-reflect-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JSON 反射
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../api/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API 与类型
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API 与类型
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    测试与运维
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    测试与运维
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../testing-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    测试指南
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ci-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CI 规则
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../release-process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    发布流程
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    基准
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmark-rig/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    基准靶场
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. 真的做了
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. 真的做了">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#11-uvcpp_h2_session" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.1 会话层（uvcpp_h2_session）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#12-nghttp2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.2 边界（这些是"本层自己做的"，不是 nghttp2 给的）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#13" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.3 三个接入面
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#14" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.4 依赖与产物
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#15" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.5 测试
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. 做了但有折衷（"写死了"）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. 明确不做（非目标）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. 已知缺口
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. 已知缺口">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-ab" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.1 已修（除下面注明的一条外，都有用例钉着，且都做过变异 A/B）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.2 还没修的（只记录）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#43" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.3 盘查时判为缺陷、核下来不是的（免得下次再盘一遍）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. 怎么验证
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/Antruly/libuvcpp/edit/master/docs/http2-status.md" title="编辑此页" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="http2-libuvcpp">HTTP/2 在 libuvcpp 里的实际状态<a class="headerlink" href="#http2-libuvcpp" title="Permanent link">&para;</a></h1>
+<p>这一页是<strong>盘查记录</strong>，不是路线图：把 HTTP/2 在这个库里的三向状态逐条列清 ——
+<strong>真的做了</strong> / <strong>做了但有折衷（写死了）</strong> / <strong>明确不做</strong> —— 每条带出处（<code>文件:行</code>）。
+目的是让下次读的人不用再从代码和记忆里重新推断一遍。</p>
+<p>一句话结论：协议栈本身的完整度来自 <code>nghttp2</code>，本层做的是<strong>策略与边界</strong> ——
+谁能发什么、收到什么必须当场断、失败怎么让调用方知道。所以「能跑」和「协议栈
+完整」不是一回事，第 3 节列的就是这两者之间的差。</p>
+<hr />
+<h2 id="1">1. 真的做了<a class="headerlink" href="#1" title="Permanent link">&para;</a></h2>
+<h3 id="11-uvcpp_h2_session">1.1 会话层（<code>uvcpp_h2_session</code>）<a class="headerlink" href="#11-uvcpp_h2_session" title="Permanent link">&para;</a></h3>
+<p>建在 <code>nghttp2</code> 上，<strong>不含任何 socket、不含任何 libuv 调用</strong> —— 收发就是一对
+字节流接口 <code>recv()</code> / <code>drain()</code>（<code>src/http2/uvcpp_h2_session.h:261-261</code>、<code>:278-278</code>）。
+所以这一层既不依赖 TLS 也不依赖事件循环，用例可以拿两个对象面对面地喂字节
+（<code>tests/functional/h2_session_func.cpp</code>）。</p>
+<p>提交面（<code>src/http2/uvcpp_h2_session.h</code>）：</p>
+<table>
+<thead>
+<tr>
+<th>API</th>
+<th>行</th>
+<th>干什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>submit_request</code></td>
+<td>:288</td>
+<td>客户端提请求；body 由本层持有到发完</td>
+</tr>
+<tr>
+<td><code>submit_response</code> / <code>submit_status</code></td>
+<td>:222 / :229</td>
+<td>服务端一次发完整响应 / 只发状态码的极简响应</td>
+</tr>
+<tr>
+<td><code>submit_headers</code> + <code>submit_data</code> + <code>take_completed</code></td>
+<td>:244 / :257 / :271</td>
+<td>流式响应。拆成"提交"与"取完成回调"两步，是为了让 <code>done</code> <strong>绝不在调用方栈上同步跑</strong></td>
+</tr>
+<tr>
+<td><code>submit_rst</code> / <code>submit_goaway</code></td>
+<td>:294 / :296</td>
+<td>流级 / 连接级收尾</td>
+</tr>
+</tbody>
+</table>
+<h3 id="12-nghttp2">1.2 边界（这些是"本层自己做的"，不是 nghttp2 给的）<a class="headerlink" href="#12-nghttp2" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>收方向头部列表预算</strong> <code>h2_header_budget</code>（<code>src/http2/uvcpp_h2_common.h:119</code>）。
+  已实测：nghttp2 会把我们宣告的 <code>SETTINGS_MAX_HEADER_LIST_SIZE</code> 存进
+  <code>local_settings</code>，但<strong>接收路径从不累加、也没跟它比过</strong> —— 所以本层自己按
+  <code>namelen + valuelen + 32</code> 累加，越界立刻 RST(0x0b)。<strong>这是唯一防线，不是第二道。</strong></li>
+<li><strong>发方向头部块上限</strong> <code>H2_MAX_SEND_HEADER_BLOCK</code>（<code>src/http2/uvcpp_h2_common.h:55</code>）。
+  nghttp2 送帧前会拿 <code>nghttp2_hd_deflate_bound()</code> 估一个上界，超了它 <code>return
+  NGHTTP2_ERR_FRAME_SIZE_ERROR</code>，而那个错误码是 <code>is_non_fatal</code> 的 —— 它在上层
+  被处理成"丢掉整帧、关掉这条流、继续跑"，既不通知我们、也不发 RST_STREAM。
+  本层在 <code>submit_*</code> 里按同一个公式先算一遍，换成同步的 <code>UV_EMSGSIZE</code>
+  （<code>src/http2/uvcpp_h2_session.cpp:1250-1256</code>）。</li>
+<li><strong>收到对端 GOAWAY 之后不再接受新流。</strong> <code>on_frame_recv</code> 记下 <code>last_stream_id</code> 与
+  错误码，<code>submit_request</code> 用 <code>nghttp2_session_check_request_allowed()</code> 提前拦，
+  同步返回 <code>UV_ENOTCONN</code>；<code>peer_goaway_received()</code> 等三个取值函数把它暴露出去。
+  <strong>在飞的流一条都不动</strong> —— GOAWAY 关的是"新流"，不是"连接"。</li>
+<li><strong>控制帧令牌桶</strong> <code>H2_CONTROL_BURST = 64</code> / <code>H2_CONTROL_REFILL_PER_SEC = 32</code>
+  （<code>src/http2/uvcpp_h2_session.cpp:75-76</code>）：SETTINGS/PING/RST/PRIORITY/WINDOW_UPDATE 不带
+  业务数据，所以给它们单独一个桶；泼出去的那次以 GOAWAY(0x0b) 收尾，而不是
+  NO_ERROR —— 否则对端只看到一次"正常关闭"，不知道为什么。</li>
+<li><strong>协议白名单</strong>：伪头按<strong>方向</strong>白名单（服务端收到 <code>:status</code> 即拒）、<code>:scheme</code>
+  必须与<strong>实际传输层</strong>一致（TLS ⇒ <code>https</code>，明文 h2c ⇒ <code>http</code>；钉死 <code>https</code>
+  会把明文整条腿判死，而两个都收等于给混淆代理开后门，RFC 9113 §8.1.1）、连接专属头一律拒、
+  重复且不一致的 <code>content-length</code> 即拒、多份 <code>cookie</code> 按 <code>;</code> 拼回原样、
+  收尾的 trailer 识别成"流的结束信号"（<code>src/http2/uvcpp_h2_session.cpp:597-597</code>）。</li>
+<li><strong>流关闭的错误码分三档</strong>（<code>src/web/uvcpp_http_client.cpp:2182-2182</code>，RFC 9113 §8.7）：
+  <code>NO_ERROR</code> 是我们自己收摊、<code>REFUSED_STREAM(7)</code> 是"这条请求没被处理过"、
+  <code>CANCEL(8)</code> 是"对端不要这条流了" —— 三档都报 <code>UV_ECANCELED</code>；其余一律
+  <code>UV_EPROTO</code>（协议失败）。其中<strong>只有 <code>REFUSED_STREAM</code></strong> 会把
+  <code>uvcpp_http_response::retryable</code> 置真：<code>CANCEL</code> 不保证对端没处理过（重发就是
+  重复副作用），连接断开是"结果未知"，两者都为假。判据只能是"真 ⇒ 可以重试"，
+  反过来推<strong>不成立</strong>。<code>H2_ERR_*</code> 那几个常量在 <code>uvcpp_h2_session.cpp</code> 里各有一条
+  <code>static_assert</code> 对着 nghttp2 的枚举 —— 那是 <code>uvcpp_h2_common.h</code> 里"不在这里造
+  一张平行表"那条规矩的保险丝，加了常量却不加断言就等于把它从明处搬到暗处。</li>
+<li><strong>回调栈里不冲字节。</strong> <code>uvcpp_h2_session::in_nghttp2()</code> 为真（正跑在 <code>mem_recv</code>
+  或 <code>mem_send</code> 上）时，<code>uvcpp_h2_connection::flush()</code> <strong>直接返回</strong>，把这一冲推迟
+  到 <code>recv()</code> 返回之后由 <code>on_read()</code> 做掉。理由是实测的：在回调里 <code>submit_rst</code> +
+  <code>flush()</code> 会让 nghttp2 在 <code>session_after_frame_sent1</code> 里就地关流（释放
+  <code>nghttp2_stream</code>），而它自己的 <code>mem_recv</code> 循环还在用那个指针 —— 完整页堆下必崩
+  <code>0xC0000005</code>，裸跑却<strong>全绿</strong>（页堆门禁就是为这一类存在的）。推迟是无损的：
+  <code>on_read()</code> 本来就在 <code>recv()</code> 之后冲一次，<code>on_write_done()</code> 那条路同理；<code>drain()</code>
+  自己也会置这个标记，所以"发送期的回调里再冲一次"同样被挡住。</li>
+</ul>
+<h3 id="13">1.3 三个接入面<a class="headerlink" href="#13" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>低层库</strong>：<code>uvcpp_http_client::set_http2_enabled</code>（<code>src/web/uvcpp_http_client.h:444-444</code>）
+  与 <code>uvcpp_http_server::set_http2_enabled</code>（<code>src/web/uvcpp_http_server.h:362-362</code>），
+  <strong>都默认关</strong>。</li>
+<li><strong>框架（webapp）</strong>：零配置自动协商。ALPN 名单里 <code>h2</code> 在前
+  （<code>src/webapp/uvcpp_web_app.cpp:587-587</code>，<code>kDefaultAlpn</code> 的定义），用户只能关掉它
+  （<code>set_http2_enabled(false)</code>，<code>src/webapp/uvcpp_web_app.h:429-429</code>），或者自己设
+  一份更权威的 ALPN 名单 —— 设过就不覆盖。</li>
+<li><strong>关掉 nghttp2 也能编</strong>：<code>http2/*.h</code> 不出现在任何公开头里，<code>src/web/uvcpp_http_client.h:51-53</code>
+  写明了理由（引了就把 nghttp2 的 include 路径扩散给每个使用者与测试 TU）。
+  <code>UVCPP_ENABLE_NGHTTP2</code> 默认 OFF（<code>CMakeLists.txt:316-316</code>），缺 OpenSSL 或缺 web
+  模块时还会被强制置 OFF 并告警。</li>
+</ul>
+<h3 id="14">1.4 依赖与产物<a class="headerlink" href="#14" title="Permanent link">&para;</a></h3>
+<p><code>nghttp2</code> 是<strong>唯一被强制静态</strong>的依赖：<code>uvcpp_nghttp2_configure()</code>
+（<code>CMakeLists.txt:787-787</code>，在 function 作用域里 <code>BUILD_STATIC_LIBS ON</code>）把一个
+静态 <code>nghttp2_static</code> 交给链接器。实测 <code>pe_imports()</code>：开了 h2 的 DLL 与没开的
+相比，非白名单依赖集合<strong>都是</strong> <code>llhttp.dll uv.dll zlib1.dll</code> —— 开 h2 不新增
+任何 DLL 依赖。</p>
+<h3 id="15">1.5 测试<a class="headerlink" href="#15" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>文件</th>
+<th>测什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tests/functional/h2_session_func.cpp</code></td>
+<td>会话层面对面（自定义头部往返、流式、RST、洪泛、头部预算的两个方向、GOAWAY 的两个方向…）</td>
+</tr>
+<tr>
+<td><code>tests/functional/web_ssl_h2_client_func.cpp</code></td>
+<td>客户端走真 TLS + ALPN；场景 6 是<strong>在 h2 回调里 <code>delete</code> 客户端</strong>；场景 7 里对端的 handler <strong>故意在 <code>recv()</code> 的栈上 <code>flush()</code></strong>（与 <code>uvcpp_http_server</code> 的处理函数同一形状），是"回调栈里不冲字节"那条不变式的活体判据；场景 7 用<strong>裸 h2 对端</strong>（<code>uvcpp_http_server</code> 造不出指定错误码的 RST —— 它的 <code>reject()</code> 把码写死了）按剧本发 <code>REFUSED_STREAM</code> / <code>CANCEL</code> / <code>NO_ERROR</code> / <code>PROTOCOL_ERROR</code>，八条流串行发、每条都断言"恰好回调一次 + 流号是递增奇数"，中间夹的 <code>/hello</code> 是"连接没被流级 RST 带下水"的判据；状态码那一维<strong>两头都钉</strong>：<code>/refuse</code> 那几条头没到过，必须是 <code>HTTP_STATUS_NONE</code>，<code>/part</code>（对端先发一个不结束流的头、再 RST）必须把真的 <code>200</code> 交出去 —— 少了后者，一个"永远交 <code>HTTP_STATUS_NONE</code>"的实现也能过；场景 9 钉<strong>断开时还在飞</strong>的流（<code>on_h2_disconnect</code> 那条兜底路）—— 对端收下请求之后既不回也不 RST、直接拆 TCP，交付的必须是"没收到过"配一个正的奇数流号，而同一条路上"头先到、连接后断"的那半边必须把真的 <code>200</code> 与 <code>x-mark</code> 交出去；场景 8 钉响应的拷贝构造 / 赋值（ALPN=h2 处处写成显式前置）</td>
+</tr>
+<tr>
+<td><code>tests/functional/h2_backpressure_func.cpp</code></td>
+<td>收方向背压（面对面内存装置，无 socket 无 TLS）。场景 1 用<strong>4096</strong> 的每流窗口只钉流级（暂停的流恰好收到一个窗口就停住、暂停期一个该流的 WINDOW_UPDATE 都没有、恢复后欠账<strong>恰好</strong>还 4096 且余下字节到齐）；场景 2 用 <strong>131072</strong> 的窗口只钉连接级 —— 暂停的流推进到<strong>超过 65535</strong> 而同一连接上另一条流照样收满 393216，这是"真流级背压"与"连接级误伤"唯一的区分点，<code>server_window &gt; 65535</code> 是硬要求（窗口 ≤ 65535 时"连接级也扣住"的坏实现照样绿）；场景 3 钉 <code>UV_EINVAL</code> 与幂等</td>
+</tr>
+<tr>
+<td><code>tests/functional/h2_backpressure_flush_func.cpp</code></td>
+<td>恢复必须<strong>真的把字节冲出去</strong>（真 socket，手搓帧的裸对端）。会话层的 <code>resume_stream()</code> 只排队，应用最自然的调用时机（自己的定时器里）<strong>没有任何人会替你 flush</strong> —— 漏掉它的表现是"对端永远等不到窗口、流挂死"且<strong>不报错</strong>。本用例把 <code>conn-&gt;resume_stream(1)</code> 换成 <code>conn-&gt;session().resume_stream(1)</code> 就必须变红</td>
+</tr>
+<tr>
+<td><code>tests/functional/web_ssl_h2_server_func.cpp</code></td>
+<td>服务端走真 TLS + ALPN</td>
+</tr>
+<tr>
+<td><code>tests/functional/web_http_client_selfdestroy_func.cpp</code></td>
+<td>h1：在响应回调 / connect 回调 / keep-alive 第二次请求的回调里 <code>delete</code> 客户端（三条路都不许崩）</td>
+</tr>
+<tr>
+<td><code>tests/functional/web_http_client_close_func.cpp</code></td>
+<td>h1：对端在响应收完之前断开（回调必须落地、不许重复交付、死连接上 <code>send()</code> 报 <code>UV_ENOTCONN</code>；场景 3 钉"<code>404</code> 的头到了、正文没发完就断"时交付的状态码必须是<strong>那个 404</strong>）</td>
+</tr>
+<tr>
+<td><code>tests/functional/web_ssl_app_h2_func.cpp</code></td>
+<td>框架自动协商（h2 / 退回 h1）；外加<strong>停机道别</strong>与<strong>拆连接时在途流的收尾</strong>两条路</td>
+</tr>
+</tbody>
+</table>
+<p><code>/big</code>（1 MiB 流式响应）是后两条路共用的那根杠杆：它比默认流控窗口（65535）长
+16 倍，所以服务端队列里<strong>一定</strong>还压着"没上线的块"，而客户端那边又不可能在一圈
+循环里把它读完 —— 这正是"被作废的块有没有人来收尾"能被观察到的前提。用例因此
+把"还没整条收完"也写成显式前置：少了它，一条已经跑完的流会让判据照样通过。</p>
+<hr />
+<h2 id="2">2. 做了但有折衷（"写死了"）<a class="headerlink" href="#2" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>不自实现帧层与 HPACK，直接用 <code>nghttp2</code>。</strong> 这与最初那份模块开发计划里的设想不同
+  —— 那份计划只存在于开发机上的开发文档里，不在本仓的 <code>docs/</code> 中，§1.3 已如实记了一笔。</li>
+<li><strong>流控有自己的策略，但只有</strong>协议层<strong>那一半。</strong> 会话层打开
+  <code>nghttp2_option_set_no_auto_window_update()</code> 并自己归还窗口
+  （<code>src/http2/uvcpp_h2_session.cpp</code> 的 <code>on_data_chunk</code>），对外给出
+  <code>pause_stream()</code> / <code>resume_stream()</code>（会话层、连接层各一对）、
+  <code>set_max_out_stream_bytes()</code> 那道出站上界、<code>peer_window_size()</code>。
+  <strong>框架侧一个调用点都没有</strong> —— <code>uvcpp_web_response</code> / <code>uvcpp_http_server</code>
+  全仓零命中 <code>pause_stream</code>，所以今天它只对<strong>直接用低层会话/连接</strong>的调用方可达。
+  详见 §4.2。<code>H2_DEFAULT_INITIAL_WINDOW_SIZE</code>
+  （<code>src/http2/uvcpp_h2_common.h:44</code>）<strong>仍然</strong>只有定义、别处不读它：那套策略拿
+  "已经宣告出去的窗口"当尺子记账，不改这个常量的取值。</li>
+<li><strong>流状态机只用了一半。</strong> <code>h2_stream_state</code> 有五格
+  （<code>src/http2/uvcpp_h2_common.h:166-173</code>），真正被赋过值的只有 <code>OPEN</code> / <code>HEADERS_SENT</code> /
+  <code>SENT</code>；<code>CLOSED</code> 与 <code>REJECTED</code> <strong>从没被赋值过</strong>（两个枚举值上也标了这一点）。</li>
+<li><strong><code>on_fatal</code> 实际只有两类触发者。</strong> 头注释已写明（<code>src/http2/uvcpp_h2_session.h:191-203</code>）：
+  三类里的"<code>want_read</code>/<code>want_write</code> 双双为假"那一类<strong>不可达</strong> —— 这两个是公开成员
+  （<code>src/http2/uvcpp_h2_session.h:442-442</code>、<code>:444-444</code>），但本层没有任何一处拿它们判定致命。</li>
+<li><strong>发方向上限的公式是复刻的。</strong> <code>header_block_fits()</code> 与
+  <code>nghttp2_hd_deflate_bound()</code> 逐字一致（后者 <code>(void)deflater</code>，是 nv 数组的
+  纯函数，所以复刻不会随连接状态漂），<code>+5</code> 是 <code>NGHTTP2_PRIORITY_SPECLEN</code>。
+  <strong>升级 nghttp2 时这几处要一起核。</strong></li>
+<li><strong>没有发 trailer 的 API。</strong> 收方向认 trailer，发方向只能"HEADERS 带 END_STREAM"。</li>
+<li><strong>"在回调里被析构"走的是有意泄漏。</strong> <code>~uvcpp_http_client</code> 判到 <code>loop_-&gt;is_running()</code>
+  —— 也就是本对象正压在它自己的某个回调栈上被删 —— 就<strong>一个都不拆</strong>：<code>tcp_</code> /
+  <code>loop_</code> / <code>parser_</code> / <code>h2_</code> / <code>ssl_</code> 全留给循环，只把<strong>底层</strong>读停掉、把裸句柄关掉。
+  那一摞栈帧各自还在用这些成员（<code>execute()</code> 在用 <code>parser_</code>、正在执行的读闭包就住在
+  <code>tcp_</code> 里、<code>uv_run</code> 的嵌套计数要在 <code>uv_run</code> 返回之后才减），谁来拆都是往栈上还在用的
+  内存里写。代价是<strong>每个这样被删掉的客户端漏一份</strong>（<code>uvcpp_loop</code> + <code>uvcpp_tcp_client</code></li>
+<li>解析器，h2 上再加一个 nghttp2 会话）。这与 <code>~uvcpp_tcp_client</code>
+  （<code>src/net/uvcpp_tcp_client.cpp:349-349</code>，同一句判据）、<code>~uvcpp_ws_client</code> 是同一条策略：
+  <strong>泄漏一块仍然有效的内存，换掉一个必然发生的 use-after-free</strong>。要收干净得先让
+  "析构可以从回调里被调到"这件事本身消失。</li>
+<li><strong>一处已死的成员</strong>（只报告，本批没动）：</li>
+<li><code>HTTP_CLIENT_CLOSING = 0x10</code>（<code>src/web/uvcpp_http_client.h:78</code>）全仓零引用 ——
+    这一处<strong>确实不影响行为</strong>，它只是个没接线的状态位。</li>
+<li><strong><code>keep_alive_</code> 那一处已经修掉了</strong>（原先列在上面这条清单里，因为后果是真的）。
+  当时的形状是：它只在 <code>on_response_complete()</code> 里被写、<strong>从没被读</strong>，于是调用方
+  在<strong>对端已经声明要关</strong>的连接上接着 <code>send()</code>，写进一个正在收摊的 socket，拿到的
+  是一条"连接被重置"的失败（状态码 <code>HTTP_STATUS_NONE</code>）；<code>set_keep_alive(false)</code>
+  也是空的，一个字节都不影响发出去的请求。
+  现在两个方向都兑现了：响应说 <code>close</code>（含 <code>Connection</code> 逗号列表里不在首项的
+  <code>close</code>）就在交付回调之前清掉 <code>HTTP_CLIENT_CONNECTED</code>
+  （<code>src/web/uvcpp_http_client.cpp:1203-1223</code>），第二次 <code>send()</code> 同步拒成
+  <code>UV_ENOTCONN</code> —— 与 h2 那条 <code>peer_goaway_received()</code> 的提前拦截同一形状；
+  <code>set_keep_alive(false)</code> 则让请求真的带上 <code>connection: close</code>
+  （<code>src/web/uvcpp_http_client.cpp:591-610</code>）。
+  用例：<code>tests/functional/web_http_client_keepalive_func.cpp</code>。
+  两件事都属于 h1，与本页的 h2 无关，留在这儿只为了让下次盘查的人不必再核一遍。</li>
+</ul>
+<hr />
+<h2 id="3">3. 明确不做（非目标）<a class="headerlink" href="#3" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>不做</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong><code>Upgrade: h2c</code> 协商</strong></td>
+<td><strong>不做</strong>，而且这是按标准做的：这条机制在 RFC 7540 §3.2，RFC 9113 §3.1 <strong>把它删掉了</strong>。本库也<strong>不做</strong>协议嗅探（那是猜，不是判）。</td>
+</tr>
+<tr>
+<td><strong>明文 h2（先验知识 h2c）</strong></td>
+<td><strong>做</strong>（1.6.7 起）：连接的<strong>头 24 个字节</strong>与 <code>PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n</code> 逐字节相同时按 h2 处理（RFC 9113 §3.4）。两边都由确定的字节决定，没有"猜"这一档。默认<strong>关</strong>，<code>set_h2c_enabled(true)</code> 打开；h2 层与传输层本来就不看 TLS，所以这条路与 ALPN 那条并存。</td>
+</tr>
+<tr>
+<td><strong>RFC 8441（WebSocket over HTTP/2）</strong></td>
+<td><strong>做</strong>（1.8.6 起，#58）：<code>:protocol</code> 作为伪头接收（只许配 <code>CONNECT</code>，否则 <code>RST_STREAM(PROTOCOL_ERROR)</code>），会话宣告 <code>SETTINGS_ENABLE_CONNECT_PROTOCOL=1</code>；<code>submit_request</code> 支持 extended CONNECT（发送方向保持开着，<code>submit_data</code> 接着发），活流用 <code>set_stream_sink()</code> 逐块交付、<strong>不受请求体上限约束</strong>。帧层在 <code>uvcpp_h2_ws_connection</code>（文本/二进制/PING/PONG/Close/分片，<strong>无掩码</strong>，RFC 8441 §5）。用例：<code>tests/functional/h2_ws_func.cpp</code>。</td>
+</tr>
+<tr>
+<td><strong>HTTP/3</strong></td>
+<td><strong>不在本页范围内，而且 1.4.1 起它已经落地了。</strong> 那一层在 <code>src/http3/</code>（nghttp3 解析，跑在 <code>src/quic/</code> 上，并接进了 web 层），与 h2 是两条<strong>不同的传输</strong>：本页只记 h2 的账，h3 的账记在 <a href="../http3-guide/"><code>docs/http3-guide.md</code></a>。这里删掉的那句"HTTP/3 本身一个字节都没有"在 1.4.1 里不再成立 —— 顺着 git 历史读到它的人请以新那份为准。</td>
+</tr>
+<tr>
+<td><strong>SERVER_PUSH</strong></td>
+<td>既不发也不收：<code>SETTINGS_ENABLE_PUSH = 0</code> 在 <code>init()</code> 里就宣告了。</td>
+</tr>
+<tr>
+<td><strong>h2spec</strong></td>
+<td>不引入。协议一致性靠上面 1.5 那四个用例 + 会话层用例。</td>
+</tr>
+<tr>
+<td><strong>改 <code>uvcpp_s</code> / <code>uvcpp_a_s</code> 的语义</strong></td>
+<td>不动。</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="4">4. 已知缺口<a class="headerlink" href="#4" title="Permanent link">&para;</a></h2>
+<h3 id="41-ab">4.1 已修（除下面注明的一条外，都有用例钉着，且都做过变异 A/B）<a class="headerlink" href="#41-ab" title="Permanent link">&para;</a></h3>
+<p>批 2（发方向上限与流登记）：</p>
+<table>
+<thead>
+<tr>
+<th>缺陷</th>
+<th>症状</th>
+<th>修法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>发方向超上限<strong>静默丢帧</strong></td>
+<td><code>submit_request</code> 返回一个正的流号，然后两边一个字节都不发、永远等下去</td>
+<td><code>submit_*</code> 里按同一公式先算，返回同步的 <code>UV_EMSGSIZE</code></td>
+</tr>
+<tr>
+<td>空 body 的 <code>submit_request</code> <strong>不登记流</strong></td>
+<td>对端一个 <code>RST_STREAM</code> 打过来时 <code>on_stream_close</code> 在 <code>streams.find()</code> 那步静默返回，<code>cbs.on_close</code> 一声不吭 —— 而 <code>uvcpp_http_client</code> 全靠它给挂起的请求结算（<code>on_h2_stream_close</code>）。<strong>空 body 恰恰是 GET 的常态</strong></td>
+<td>两条路都登记</td>
+</tr>
+<tr>
+<td><code>submit_response</code> / <code>submit_headers</code> <strong>先置位再失败</strong></td>
+<td>置了 <code>SENT</code>/<code>HEADERS_SENT</code> 之后才因头部超限退掉，于是流停在"说过要发、其实一个字节没发"：重试被 <code>UV_EALREADY</code> 挡，对端永远等一条不会来的响应</td>
+<td>校验挪到置位之前，失败保证<strong>流状态没被改过</strong></td>
+</tr>
+</tbody>
+</table>
+<p>批 3（收到的 GOAWAY）：</p>
+<table>
+<thead>
+<tr>
+<th>缺陷</th>
+<th>症状</th>
+<th>修法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>submit_goaway</code> 的 <code>last_stream_id</code> <strong>写死 0</strong></td>
+<td>填 0 的含义是"我一条都没处理"，对端据此把<strong>所有</strong>在飞的流当成可重试的关掉（<code>REFUSED_STREAM</code>）—— 而这些请求在我们这边的副作用可能已经跑完了，对端一重试就是重复副作用</td>
+<td>改填 <code>nghttp2_session_get_last_proc_stream_id()</code>（nghttp2 的文档原话：这个返回值可以直接当 <code>submit_goaway()</code> 的 <code>last_stream_id</code>）</td>
+</tr>
+<tr>
+<td>收到 GOAWAY 后<strong>照样发新请求</strong></td>
+<td>对端已经说"不再处理新流"，我们仍然照发，还发得出去</td>
+<td><code>on_frame_recv</code> 记下三个字段；<code>submit_request</code> 用 <code>nghttp2_session_check_request_allowed()</code> 提前拦，同步返回 <code>UV_ENOTCONN</code>（"同步拒绝、什么都没发生"，与 <code>UV_EINVAL</code>/<code>UV_EMSGSIZE</code> 同一条契约）</td>
+</tr>
+<tr>
+<td>对端发过 GOAWAY 这件事<strong>本端不可查询</strong></td>
+<td>错误码是 0 正是<strong>正常</strong>的优雅退出，跟"什么都没收到"分不开；<code>uvcpp_http_client</code> 会继续接受 <code>send()</code></td>
+<td>新增 <code>peer_goaway_received()</code> / <code>peer_goaway_error_code()</code> / <code>peer_goaway_last_stream_id()</code></td>
+</tr>
+</tbody>
+</table>
+<p>批 4（收尾：道别 + 拆连接）：</p>
+<table>
+<thead>
+<tr>
+<th>缺陷</th>
+<th>症状</th>
+<th>修法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>服务端停机<strong>不道别</strong></td>
+<td>停机时直接关连接，对端只看到连接断了，分不清"服务端在收摊"和"网络挂了"</td>
+<td>新增 <code>uvcpp_http_server::begin_h2_goaway()</code> 与 <code>uvcpp_h2_connection::begin_goaway()</code>；webapp 停机的第 0 拍只发 GOAWAY，<strong>隔一拍</strong>才关连接 —— 挤在同一拍里对端拿到的仍然是"断了"</td>
+</tr>
+<tr>
+<td><code>on_read</code> 里结算出来的 <code>done</code> <strong>没人跑</strong></td>
+<td>对端一个 <code>RST_STREAM</code> 打过来，会话会把那条流还没上线的块整体作废并塞进 <code>completed</code> —— 而一个字节都不用回，<code>flush()</code> 起不了写，<code>on_write_done</code> 就不来，那批 <code>done</code> 永远躺在队列里；等它的人（框架流式响应的 <code>pending_bytes_</code>）永远等不到 ⇒ 那条流的上下文永远不释放，停机时宽限期白等满</td>
+<td><code>on_read()</code> 收尾补一次 <code>run_completed()</code>（<code>src/http2/uvcpp_h2_connection.cpp:328-344</code>）</td>
+</tr>
+<tr>
+<td>拆连接时<strong>丢掉</strong>在飞的 <code>done</code></td>
+<td>同一条路的另一半：连接被整个丢掉（对端 <code>close()</code>、不发 RST）时 <code>remove_ctx</code> 直接 <code>delete</code> 掉 h2 层，队列里那些块一声不吭 —— 与 h1 那边"队列里的写一律以 <code>UV_ECANCELED</code> 唤醒"的既定契约不一致</td>
+<td>新增 <code>take_cancelled_dones()</code>：会话层 <code>cancel_pending_out()</code> 把待发块整体作废并<strong>取走</strong>，由 <code>remove_ctx</code> 在 <code>contexts_.erase(it)</code> <strong>之后</strong>才逐个跑 —— 跑早了 <code>write_stream()</code> 会掉进 h1 分支，把收尾时补的那笔写挂到一条根本不是 h1 的连接上（<code>stream_id</code> 被静默丢掉）</td>
+</tr>
+<tr>
+<td><code>run_completed()</code> 里两处 <strong>use-after-free</strong></td>
+<td>令牌已死那一支还去写 <code>in_dones_ = false</code>；<code>on_write_done</code> 里 <code>flush()</code> 可能同步走到 <code>finish_close()</code> → <code>c-&gt;close(cb)</code> → <code>notify_disconnect()</code>，而持有者的契约正是"在这里销毁本对象" ⇒ 之后每一句都在往释放过的内存上写</td>
+<td>令牌在每一句之前重新问一次；令牌真死了<strong>连收尾都不做</strong>（要收尾的对象已经不存在，没什么可收的）</td>
+</tr>
+<tr>
+<td>服务端析构<strong>漏掉</strong> h2 层</td>
+<td><code>~uvcpp_http_server()</code> 只 <code>delete parser</code>，而 h2 层是连接上下文 <code>new</code> 出来的、没有任何别的表登记它 ⇒ 每条还活着的 h2 连接漏一个 nghttp2 会话和它的缓冲区</td>
+<td>析构里一并 <code>delete</code>。走得到这里的只有"客户端先于服务端被释放"那条路：<code>close_all_clients()</code> 在句柄已关完时走 <code>release_client()</code>，只 <code>delete</code>、一个回调都不发 ⇒ <code>remove_ctx</code> 从没跑过</td>
+</tr>
+</tbody>
+</table>
+<p><strong>最后那条（析构漏 h2 层）没有变异覆盖，如实记一笔。</strong> 它漏的是内存，而本仓没有
+任何能数 nghttp2 对象的地方 —— <code>~uvcpp_h2_session()</code> 只做一次 <code>nghttp2_session_del</code>，
+不留任何可观察的痕迹，为它造一个计数器超出这一批的范围。所以这一条是<strong>读代码核
+出来的</strong>，不是跑出来的；别把"没有用例"读成"没有缺陷"。</p>
+<p>批 5（客户端在<strong>它自己的回调里</strong>被 <code>delete</code>）：</p>
+<table>
+<thead>
+<tr>
+<th>缺陷</th>
+<th>症状</th>
+<th>修法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>在它自己的回调里 <code>delete</code> 客户端会崩</strong></td>
+<td>"响应回来就把客户端扔了"是本类最自然的用法，而它此前<strong>必然崩</strong>。析构里那段关闭 dance 会 <code>loop_-&gt;run(UV_RUN_NOWAIT)</code> 泵若干轮，把<strong>还压在栈上</strong>的那条读路径再叫一遍。cdb 实测栈：<code>llhttp → uvcpp_http_parser::execute → on_tcp_data → ~uvcpp_http_client+0x45e → callback_read → uv_run</code>，<code>0xC0000005</code></td>
+<td>判到 <code>loop_-&gt;is_running()</code>（= 本对象正压在自己的回调栈上）就<strong>一个都不拆</strong>，只把<strong>底层</strong>读停掉、把裸句柄关掉。停的是裸句柄的 <code>read_stop()</code>，不是包装对象的 —— 后者会把 <code>read_fn_</code>/<code>read_arg_</code> 清掉，而那正是此刻压在栈上还没返回的那个闭包的家</td>
+</tr>
+<tr>
+<td>析构之后<strong>仍然挂在别人身上</strong>的闭包</td>
+<td>上一条修完，对象"死"了但内存还在（泄漏换的），而读闭包、解析器那三个回调、h2 的 <code>on_body</code>/<code>on_response_end</code>/<code>on_close</code>/<code>on_disconnect</code> 都还捕着 <code>this</code> —— 下一次被叫起来就是往释放过的内存上写</td>
+<td>一枚 <code>alive_token_</code>（<code>std::shared_ptr&lt;char&gt;</code>）：析构<strong>第一件事</strong> <code>reset()</code>，所有捕回本对象的闭包都捕它的 <code>weak_ptr</code> 并自查 <code>expired()</code>。<strong>必须是令牌而不是 <code>bool</code> 成员</strong> —— 闭包跑起来时对象内存已经还了，读任何成员都是释放后使用。<code>on_tcp_data</code> 因此多收一个形参，令牌由那条读闭包带进来</td>
+</tr>
+<tr>
+<td>两处"<strong>调完再置空</strong>"</td>
+<td><code>write</code> 失败那条与 <code>on_tcp_data</code> 里报错那条都是先 <code>user_cb_(...)</code> 再 <code>user_cb_ = nullptr</code> —— 用户回调里 <code>delete this</code> 的话，第二句就是往已释放的内存上写</td>
+<td>先把 <code>std::function</code> <strong>挪出来</strong>再调（与既有的 <code>on_response_complete</code> 同形状）</td>
+</tr>
+</tbody>
+</table>
+<p><strong>批 5 的变异覆盖要分两半说，差别很大。</strong></p>
+<p>被<strong>直接</strong>钉住的只有析构里那个重入判据：把它改成恒假（m1），新用例当场
+<code>0xC0000005</code>（rc=<code>3221225477</code>）—— 那正是它修之前的样子，所以用例<strong>不是空转</strong>。</p>
+<p>而那 11 处 <code>tok.expired()</code> 守卫<strong>单跑一个都钉不住</strong>：逐条删（m2 读闭包不查令牌、
+m3 析构不作废令牌、m4 拆掉停读与关句柄、m5 连令牌作废一起拆）两棵树都是绿的。
+裸跑看不出毛病是有原因的 —— <code>free</code> 掉的那块内存还在、内容还是旧的，读它读不出错。
+<strong>换成完整页堆就现原形</strong>：11 处全删（m6）之后裸跑<strong>依旧绿</strong>，页堆下<strong>必然</strong>
+<code>0xC0000005</code>，cdb 顶帧是 <code>uvcpp_http_client::on_tcp_data+0x63</code> ——
+<code>parser_-&gt;execute()</code> 返回之后那句 <code>parser_-&gt;has_error()</code>，它要从<strong>已释放的对象</strong>里
+读 <code>parser_</code> 这个成员。守卫都在时，同一道门禁两遍都绿。</p>
+<p>所以这两条防线性质不同：<strong>"停读 + 不拆"是裸跑就看得见的</strong>，<strong>令牌守卫是只有页堆
+看得见的</strong>，而且它防的是"在响应回调里析构"之外的路径（同一条连接上还有第二个响应
+在路上之类），今天<strong>没有用例走到那里</strong>。<code>tests/tools/run_pageheap_gate.py</code> 是这一批
+配套的判据，不是可选项。</p>
+<p>批 6（h2 流关闭的错误语义）：</p>
+<table>
+<thead>
+<tr>
+<th>缺陷</th>
+<th>症状</th>
+<th>修法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong><code>REFUSED_STREAM</code> / <code>CANCEL</code> 报成协议失败</strong></td>
+<td>判据是"<code>error_code == 0</code> 才当 <code>UV_ECANCELED</code>，其余一律 <code>UV_EPROTO</code>" ⇒ 对端的"这条请求没被处理过"（§8.7 明说可以安全重发；GOAWAY 牵连时 nghttp2 就是这么关的，见 4.3）和"我不要这条流了"这两种<strong>都不是协议失败</strong>的关闭，交付给调用方的是 <code>UV_EPROTO</code></td>
+<td><code>on_h2_stream_close</code> 按 §8.7 分三档：三码 <code>UV_ECANCELED</code>、其余 <code>UV_EPROTO</code></td>
+</tr>
+<tr>
+<td><strong>"可以重试"这个信号公开面上不存在</strong></td>
+<td>就算把三档分开，"没被处理过"和"这条流被取消了"在调用方看来仍然一模一样 —— 而 <code>CANCEL</code> 是<strong>可能已经处理过</strong>的，盲目重发就是重复副作用</td>
+<td>新增 <code>uvcpp_http_response::retryable</code>。<strong>挂在响应上而不是客户端上</strong>：h2 一条连接同时有好几条流在飞，挂在客户端上分不清是哪一条。只有 <code>REFUSED_STREAM</code> 为真</td>
+</tr>
+<tr>
+<td><strong>响应的拷贝构造 / 赋值漏字段</strong></td>
+<td>两个函数是手写的（<code>UVCPP_DEFINE_COPY_FUNC</code> 只声明），逐字段列一遍 —— <code>stream_id</code> 从加进来那天起就漏着，<code>retryable</code> 会跟着一起漏。在回调里存一份副本再据此重试是很自然的写法，副本里"这条没被处理过"就变成了"处理过了"</td>
+<td>两处都补齐；<code>scenario 8</code> 钉住</td>
+</tr>
+</tbody>
+</table>
+<p>批 6 的变异（只重编库，<code>--target uvcpp</code>）：<strong>m1</strong> 三档退回成"只认 <code>NO_ERROR</code>" ⇒
+<code>/refuse</code> 与 <code>/cancel</code> 的 <code>err</code> 两条断言同时红；<strong>m2</strong> 分类留着但不置 <code>retryable</code> ⇒
+只有 <code>/refuse</code> 的 <code>retryable</code> 红；<strong>m3</strong> 拷贝构造漏掉两个身份字段 ⇒ <code>scenario 8</code>
+的两条红。三次还原之后全绿 —— 用例不是空转。</p>
+<p>批 7（错误路径上交付的状态码<strong>是编出来的</strong>）：</p>
+<table>
+<thead>
+<tr>
+<th>缺陷</th>
+<th>症状</th>
+<th>修法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>h2：流在响应头到达<strong>之前</strong>被 RST 时，交付的是默认构造的 <code>200</code></td>
+<td><code>uvcpp_h2_stream::response</code> 的初值是 <code>uvcpp_http_response()</code>，而它的默认构造是 <code>200 OK</code>。<code>on_h2_stream_close</code> 把"已经解析出来的那部分照给"，可这种流<strong>什么都没有</strong> —— 调用方于是拿到 <code>{status: 200, retryable: true}</code> 配一个非零的 <code>err</code>：日志里就是"请求失败了，但状态码 200"，而那个 200 对端从没说过</td>
+<td>新增 <code>HTTP_STATUS_NONE</code>（0，不是任何合法状态码，<code>http_status_reason()</code> 给它 <code>"Unknown"</code>）；<code>uvcpp_h2_stream::response</code> 的初值换成 <code>h2_response_not_received()</code>。<strong>做成函数而不是在成员上写初始化</strong>：流有三条创建路径（<code>stream_of()</code> 建流、<code>on_begin_headers</code> 收到头、<code>submit_request</code> 发出去），漏掉任何一条就是一个编出来的 200 —— 第一次就是这么漏的（<code>stream_of()</code> 那条）</td>
+</tr>
+<tr>
+<td>h1：同样的编造，而且<strong>连真到过的状态码也丢</strong></td>
+<td><code>pending_resp_</code> 只在 <code>on_response_complete()</code>（整条响应收完）里填，而错误路径（<code>on_tcp_close</code> / 写失败）交付的正是它 ⇒ 对端明明回过 <code>404 Not Found</code>、正文发一半才断，调用方拿到的还是 <code>200 OK</code>。请求开始时那个 <code>pending_resp_ = uvcpp_http_response()</code> 就是 200 的来源</td>
+<td>请求起点把状态码显式置成 <code>HTTP_STATUS_NONE</code>；<code>on_headers_complete</code>（<code>extract_metadata()</code> 排在它<strong>之前</strong>，所以那时状态行与头部都已经齐了）就把<strong>真的</strong>状态码、原因短语、头部记进 <code>pending_resp_</code></td>
+</tr>
+</tbody>
+</table>
+<p>批 7 的变异（只重编一个 .cpp，不动头文件）：<strong>m1</strong> <code>stream_of()</code> 建流时把状态码摆回
+默认的 200 ⇒ 场景 7 的 <code>/refuse</code> 四条 RST 断言红；<strong>m2</strong> 流关闭路永远交付
+<code>HTTP_STATUS_NONE</code> ⇒ <code>/part</code>（头到过、流才断）那条红 —— 少了它，一个"永远交
+NONE"的实现也能全绿；<strong>m3</strong> h1 不在头完成时记状态码 ⇒ <code>web_http_client_close_func</code>
+场景 3 红（实际拿到的是 0，不是对端说过的 404）。三次还原之后全绿。</p>
+<p>批 8（批 7 漏掉的<strong>同一条路</strong>：断开时还在飞的流）：</p>
+<table>
+<thead>
+<tr>
+<th>缺陷</th>
+<th>症状</th>
+<th>修法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>h2：<code>on_h2_disconnect</code> 的兜底结算交付的是<strong>默认构造</strong>的 <code>uvcpp_http_response</code> —— 又是编出来的 <code>200</code>，而且 <code>stream_id</code> 恒为 0</td>
+<td>这条路的触发条件是"断开时 <code>h2_streams_</code> 里还有没结算的流"：对端收下请求、既不回也不 RST、直接把 TCP 拆掉。此时调用方拿到 <code>{status: 200, stream_id: 0}</code> 配 <code>UV_ECANCELED</code>。<code>stream_id</code> 在 h2 上是"这条回应的是哪次请求"的<strong>唯一</strong>凭据（h1 那条路上它恒为 0），一条连接上同时有几条流在飞时，0 等于把失败和请求的对应关系丢了。批 7 只扫了 <code>on_h2_stream_close</code> 与 h1 两条交付路，漏了这里 —— 场景 4 虽然也走断开，但它是<strong>先等 <code>/hello</code> 落地再拆</strong>的，那时 <code>h2_streams_</code> 已经空了，兜底那段一行都不跑</td>
+<td><code>delete h2_</code> <strong>之前</strong>逐条把在飞流的真响应抄进一张局部表（<code>find_stream()</code> + <code>hs-&gt;response</code>），交付时用它、并按 <code>kv.first</code> 填 <code>stream_id</code>。抄不到就退回 <code>h2_response_not_received()</code>。<code>retryable</code> 不动：连接是怎么没的、对端处理过没有都不知道，只有 <code>REFUSED_STREAM</code> 那种对端<strong>明说了</strong>"没处理过"的才敢标可重试</td>
+</tr>
+</tbody>
+</table>
+<p>批 8 的变异（只重编 <code>uvcpp_http_client.cpp</code>）：<strong>N1</strong> 抄真响应那段整个拆掉（永远交
+<code>HTTP_STATUS_NONE</code>）⇒ 场景 9 的 <code>/vanish-head</code> 那一半红（状态码 + <code>x-mark</code>）；
+<strong>N2</strong> 交付退回默认构造的 <code>uvcpp_http_response</code>（就是修之前那份代码）⇒ <code>/vanish</code>
+那一半红（编出来的 200）；<strong>N3</strong> 不填 <code>stream_id</code> ⇒ 两半的流号断言都红。三次还原
+之后全绿。</p>
+<p>场景 9 的判据是<strong>两头钉死</strong>的，理由与批 7 的 <code>/part</code> 同源：只有"头没到过必须是
+<code>HTTP_STATUS_NONE</code>"这半，一个"永远交 <code>HTTP_STATUS_NONE</code>"的实现也能全绿；只有另一半，
+"永远交默认的 200"也能全绿。而 <code>/vanish-head</code> 那半<strong>不敢把判据放在状态码上</strong> ——
+<code>200</code> 恰好就是默认值，撞上也说得通，所以钉的是一个只有对端会发的头 <code>x-mark</code>。</p>
+<h3 id="42">4.2 还没修的（<strong>只记录</strong>）<a class="headerlink" href="#42" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>收方向的框架级背压</strong>：协议层机件已落地（§2 流控那条、§1.5 的两个新用例），
+  但框架侧<strong>没有调用点</strong>。h2 上"边收边给"的流式 body 今天仍不可达：流式认领钩子
+  <code>stream_claim_</code> 全仓只有一处调用点，在 <strong>llhttp(h1)</strong> 的解析器里
+  （<code>src/web/uvcpp_http_server.cpp</code>），h2 请求走 <code>dispatch_h2_request</code> →
+  <code>find_handler</code>，从不碰它。</li>
+</ul>
+<p><strong>此处更正（<code>1.2.25-dev</code>）—— 本文件此前在这里写过两条判断，都撤回。</strong></p>
+<ol>
+<li>「这个开关是<strong>全局</strong>的（<code>NO_AUTO_WINDOW_UPDATE</code>）：打开之后每一条消费路径都得
+   自己 <code>consume_window</code>，漏掉任何一条都会让上传在 64 KiB 处<strong>永久停住</strong> ——
+   半套比现状更危险。」<strong>方向说反了。</strong> 凡到不了我们回调的字节，nghttp2 自己会把
+   连接窗口还掉：被忽略的 DATA 走 <code>nghttp2:nghttp2_session.c:6948-6950</code>、messaging
+   判违规的走 <code>:6854-6857</code>、Pad Length / Padding 走 <code>:6726</code> / <code>:6837</code>。要我们负责的
+   只有<strong>从 <code>on_data_chunk</code> 进来的那些字节</strong> —— 一条路径，不是一套。而"漏掉"的真实
+   后果也不是停住：<code>adjust_recv_window_size</code> 一旦失败就
+   <code>nghttp2_session_terminate_session(FLOW_CONTROL_ERROR)</code>（<code>:5092</code> / <code>:5121</code>），
+   <strong>整条连接当场死</strong>。比停住更响，也更好判。</li>
+<li>「要给单条流减速，框架层现成的连接级 <code>read_pause()</code> 是眼下更合适的粒度。」
+   <strong>两者不是一个粒度。</strong> 连接窗口是全连接共享的 65535，连接级暂停会连带停掉同一条
+   连接上<strong>别的流</strong>；这不是理论问题 —— 本笔为此专门把连接级归还做成无条件的，并在
+   §1.5 那个场景 2 里把它钉死（窗口取 131072 &gt; 65535 正是为了让"连接级也扣住"的坏
+   实现没法蒙混过去）。</li>
+</ol>
+<h3 id="43">4.3 盘查时判为缺陷、<strong>核下来不是</strong>的（免得下次再盘一遍）<a class="headerlink" href="#43" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>"本层可能提交超过对端 <code>SETTINGS_MAX_CONCURRENT_STREAMS</code> 的并发流"—— 不成立，
+  此处更正。</strong> <code>peer_max_concurrent_streams()</code>（<code>src/http2/uvcpp_h2_session.cpp:1739-1739</code>）确实
+  零生产调用方，但 nghttp2 自己就按这个上限<strong>排队</strong>而不是拒绝：超出的请求 HEADERS
+  留在 <code>ob_syn</code>（<code>nghttp2:nghttp2_session.c:2315,2346</code> 上的
+  <code>session_is_outgoing_concurrent_streams_max()</code> 闸门），流一关
+  <code>num_outgoing_streams</code> 下降，下一次 <code>flush()</code> 就把它放出来 ——
+  而 <code>uvcpp_h2_connection::on_read</code> 每收下一批字节就 <code>flush()</code>。
+  所以这里缺的是"多一层保险"，不是协议违规。</li>
+<li><strong>收到 GOAWAY 时在飞的流不会挂住。</strong> nghttp2 的 <code>session_close_stream_on_goaway()</code>
+  把 <code>last_stream_id</code> 以外、非 idle 非 closed 的<strong>本端</strong>流逐条以
+  <code>REFUSED_STREAM(7)</code> 关掉（<code>nghttp2:nghttp2_session.c:2392-2446</code>），每条都走到本层的
+  <code>on_stream_close</code> → <code>cbs.on_close</code>，调用方拿到的是"可以重试"而不是干等。
+  <strong>这件事依赖批 2 那条"空 body 也登记流"的修复</strong> —— 修之前，一条被 GOAWAY
+  波及的 GET 在业务层是一声不吭的。</li>
+</ul>
+<hr />
+<h2 id="5">5. 怎么验证<a class="headerlink" href="#5" title="Permanent link">&para;</a></h2>
+<p>两棵树都要过（<code>--parallel 4</code>，MSVC 并行高了会撞堆上限）：</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>cmake -S . -B build-h2      -DUVCPP_ENABLE_OPENSSL=ON -DUVCPP_ENABLE_NGHTTP2=ON
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>cmake --build build-h2 --config Release --parallel 4
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>ctest --test-dir build-h2 -C Release --timeout 60
+</span></code></pre></div>
+<p><strong>本机陷阱</strong>（踩过不止一次）：构建成功与否要看构建日志里有没有 <code>error C</code> /
+<code>error LNK</code>，不能只看退出码；而 <code>--target test_xxx</code> <strong>不会</strong>刷新测试目录里那份
+<code>uvcpp.dll</code>（见下面第 5 条），拿旧 dll 跑出来的绿/红都不算数 —— 比
+<code>build-h2/Release/uvcpp.dll</code> 与 <code>build-h2/tests/functional/Release/uvcpp.dll</code> 的
+时间戳（数值 <code>mtime</code>；<code>cp</code> 不保留 <code>mtime</code>，所以判据是"目标不早于源"，比 md5 更省），
+刷新了再跑。</p>
+<p>批 5 又补了三条，性质一样（都是<strong>产物或环境的问题冒充代码的问题</strong>）：</p>
+<ol>
+<li><strong>动过任何头文件就必须不带 <code>--target</code> 全量构建。</strong> 往 <code>uvcpp_http_client</code> 里加
+   一个私有成员之后，那批<strong>按值</strong>在栈上持有它的测试 exe（旧 <code>sizeof</code>）会在 <code>main</code>
+   之前 <code>0xC0000409</code> 死掉、<strong>一个字节都不输出</strong>；用 <code>new</code> 的用例和刚重链过的用例
+   全绿 —— "一部分红一部分绿"正是它的指纹。只建 <code>--target uvcpp</code> 不重链任何 exe。
+   纯 <code>.cpp</code> 变异不受影响。</li>
+<li><strong>自毁那条路要量重复率，单跑一次绿不算数。</strong> 它是不是崩取决于释放掉的内存有没有
+   被复用 —— 同一份代码两棵树可以一次绿一次红。这一批修完是两棵树各 60 次全绿。</li>
+<li><strong>页堆门禁是这一批的必要判据</strong>，不是"有空再跑"：
+   <code>python -u tests/tools/run_pageheap_gate.py --tree build-h2 --exe test_web_http_client_selfdestroy_func</code>
+   —— 令牌守卫那一层的效力<strong>只有它看得见</strong>（删掉守卫后裸跑照样绿，页堆下必然违例）。</li>
+</ol>
+<p>批 6 再补一条，还是环境冒充代码：</p>
+<ol>
+<li>
+<p><strong><code>--parallel</code> 高了会以两种面目失败，两种都与代码无关。</strong> 并行度高时是 MSBuild
+   自己的托管节点 <code>System.OutOfMemoryException</code>（<code>error MSB4018</code> / <code>MSB4166</code>），
+   日志里一个 <code>error C</code> 都没有；降到 <code>--parallel 1</code> 之后换 <code>cl.exe</code> 自己报
+   <code>fatal error C1002</code>（第 2 遍编译器的堆空间不足）。两者都会<strong>留下一个没生成的
+   exe 而其余目标照常绿</strong> —— "一部分红一部分绿"正是它的指纹。判据始终是
+   <code>grep -c "error C[0-9]\|error LNK\|error MSB"</code>（注意 <code>MSB40</code> 这种收窄的写法会
+   漏掉 <code>MSB8071</code>），<strong>不能只看退出码</strong>；把失败的那个目标单独重跑一次通常就过了
+   —— 内存压力是瞬时的，不是那份代码编不出来。</p>
+</li>
+<li>
+<p><strong>"<code>copy_test_dlls</code> 因为本机没有 <code>pwsh.exe</code> 所以静默不跑"—— 这条以前写在这里，
+   是错的，批 8 更正。</strong> 两半都不对：</p>
+</li>
+<li>
+<p><code>copy_test_dlls</code> 是 <code>add_custom_target(... ALL ...)</code>，命令全是
+     <code>${CMAKE_COMMAND} -E copy_if_different</code>，<strong>一个 <code>pwsh</code> 都不沾</strong>，构建日志里
+     "Copy uvcpp/libuv DLLs into test folders" 那行就是它。它确实会跑。真正
+     <code>0xc0000135</code> 满屏的根因是这张目标<strong>曾经没带 <code>ALL</code></strong>（见 <code>CMakeLists.txt:4226-4226</code>
+     的注释），与 <code>pwsh</code> 无关。</p>
+</li>
+<li>日志里那句 <code>'pwsh.exe' 不是内部或外部命令</code> 来自 <strong>vcpkg 的
+     <code>scripts/buildsystems/msbuild/vcpkg.targets</code></strong>（<code>applocal.ps1</code>），而且它自己
+     就写了 "falling back to system PowerShell" —— 只是一条降级提示，不影响退出码。
+     它拷的是 vcpkg 侧那些 DLL（如 <code>zlib1.dll</code>），与 <code>uvcpp.dll</code> / <code>uv.dll</code> /
+     <code>llhttp.dll</code> 无关。</li>
+</ol>
+<p>所以 <code>--target test_xxx</code> 之后要手工刷新的<strong>只是那一份 <code>uvcpp.dll</code></strong>（目标目录里
+   那份是上一次全量构建的），判据是数值 <code>mtime</code>：目标目录里那份不早于
+   <code>&lt;tree&gt;/Release/uvcpp.dll</code> 即可。升级本机 <code>pwsh</code> 也好、把它加进 <code>PATH</code> 也好，
+   都不会改变这条。</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  回到页面顶部
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="页脚" >
+        
+          
+          <a href="../http2-guide/" class="md-footer__link md-footer__link--prev" aria-label="上一页: HTTP/2">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                上一页
+              </span>
+              <div class="md-ellipsis">
+                HTTP/2
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../quic-guide/" class="md-footer__link md-footer__link--next" aria-label="下一页: QUIC">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                下一页
+              </span>
+              <div class="md-ellipsis">
+                QUIC
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.0"}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

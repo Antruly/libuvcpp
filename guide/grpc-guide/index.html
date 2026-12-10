@@ -1,0 +1,2909 @@
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Modern C++11 wrappers for libuv — networking, HTTP, WebSocket, HTTP/2, HTTP/3, QUIC, databases and WebApp.">
+      
+      
+      
+        <link rel="canonical" href="https://antruly.github.io/libuvcpp/guide/grpc-guide/">
+      
+      
+        <link rel="prev" href="../http3-guide/">
+      
+      
+        <link rel="next" href="../wsdl-guide/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/logo-black.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>gRPC - libuvcpp</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#grpc" class="md-skip">
+          跳转至
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href=".." title="libuvcpp" class="md-header__button md-logo" aria-label="libuvcpp" data-md-component="logo">
+      
+  <img src="../assets/logo-black.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            libuvcpp
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              gRPC
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="搜索" placeholder="搜索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="查找">
+        
+        <button type="reset" class="md-search__icon md-icon" title="清空当前内容" aria-label="清空当前内容" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            正在初始化搜索引擎
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Antruly/libuvcpp" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Antruly/libuvcpp
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="标签" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  首页
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../build-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  开始使用
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../lowlevel-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  核心
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../net-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  网络
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../web-http-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Web
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../http2-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  协议
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../db-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  数据
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../api/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  API 与类型
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../testing-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  测试与运维
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="libuvcpp" class="md-nav__button md-logo" aria-label="libuvcpp" data-md-component="logo">
+      
+  <img src="../assets/logo-black.svg" alt="logo">
+
+    </a>
+    libuvcpp
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Antruly/libuvcpp" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Antruly/libuvcpp
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    首页
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+          
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../examples/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    开始使用
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    开始使用
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../build-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    构建与安装
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    平台与特性
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    核心
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    核心
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../lowlevel-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    事件循环与 handle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../multiloop-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    多循环设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../expand-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    内存池
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../worker-process-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    多进程设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    网络
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    网络
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../net-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TCP / UDP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../socks5-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SOCKS5
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ssl-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TLS / SSL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Web
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../web-http-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../web-ws-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WebSocket
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../webapp-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web 应用框架
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../webapp-support-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web 应用支撑类型
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    协议
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    协议
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http2-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http2-status/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/2 实际状态
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quic-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    QUIC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http3-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    gRPC
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    gRPC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        目录
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1-grpc-http2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. gRPC 在 HTTP/2 上长什么样
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. 编解码那半：帧
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-varint" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. 编解码那半：varint 与字段
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. 服务端那半：三段应答
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. 服务端那半：三段应答">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#web" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        web 框架那一侧：声明，而不是发送
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        尾随头的内容
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. 服务端那半：收一条请求
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. 错误码对照
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. 三个典型坑
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. 为什么放进库里，而不是在调用方手写
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. 没做的（如实列出）
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wsdl-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WSDL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../soap-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SOAP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../capi-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C ABI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    数据
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../db-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据库
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../db-driver-policy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据库驱动策略
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../orm-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ORM
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mongodb-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MongoDB
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../redis-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Redis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../json-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JSON
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../json-reflect-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JSON 反射
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../api/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API 与类型
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API 与类型
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    测试与运维
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    测试与运维
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../testing-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    测试指南
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ci-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CI 规则
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../release-process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    发布流程
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    基准
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmark-rig/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    基准靶场
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        目录
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1-grpc-http2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. gRPC 在 HTTP/2 上长什么样
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. 编解码那半：帧
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-varint" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. 编解码那半：varint 与字段
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. 服务端那半：三段应答
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. 服务端那半：三段应答">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#web" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        web 框架那一侧：声明，而不是发送
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        尾随头的内容
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. 服务端那半：收一条请求
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. 错误码对照
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. 三个典型坑
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. 为什么放进库里，而不是在调用方手写
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. 没做的（如实列出）
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/Antruly/libuvcpp/edit/master/docs/grpc-guide.md" title="编辑此页" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="grpc">gRPC 指南<a class="headerlink" href="#grpc" title="Permanent link">&para;</a></h1>
+<p><code>src/grpc/</code> 只有两半，<strong>边界切在"要不要 web 层"上</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>半</th>
+<th>文件</th>
+<th>里面是什么</th>
+<th>需要 <code>UVCPP_BUILD_WEB</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>编解码</td>
+<td><code>uvcpp_grpc.h</code> / <code>.cpp</code></td>
+<td>5 字节长度前缀帧 + 一小撮 protobuf wire format（varint 字段）。<strong>只跟字节说话</strong>，不认识连接、不认识响应</td>
+<td>不要</td>
+</tr>
+<tr>
+<td>服务端</td>
+<td><code>uvcpp_grpc_server.h</code> / <code>.cpp</code></td>
+<td>把上面那半接到 <code>uvcpp_http_server</code> 上：三段应答的顺序、尾随头、百分号编码</td>
+<td><strong>要</strong></td>
+</tr>
+</tbody>
+</table>
+<p>这个分法不是洁癖，是<strong>依赖事实</strong>：编解码那半的每一个参数都是 <code>std::string</code> / <code>uint32_t</code>
+（<code>src/grpc/uvcpp_grpc.h:122-216</code>），而服务端那半的每个参数都是 web 层的类型
+（<code>src/grpc/uvcpp_grpc_server.h:116-132</code>）。所以关掉 web 模块时前者照编照装、后者
+<strong>从构建与安装里都摘掉</strong>（<code>CMakeLists.txt:2532-2534</code>、<code>CMakeLists.txt:3780-3785</code>）——
+装在 <code>include/grpc/</code> 下，而不是 <code>include/web/</code> 下。</p>
+<ul>
+<li>打开方式：<strong>没有开关</strong>。编解码那半任何配置下都在；服务端那半跟着 <code>UVCPP_BUILD_WEB</code>
+  走（<code>CMakeLists.txt:2532-2532</code>）。加一个 <code>UVCPP_ENABLE_GRPC</code> 只会多一个能与
+  <code>UVCPP_BUILD_WEB</code> 打架的旋钮，而两半的依赖是死的、不需要调用方表态。</li>
+<li>包含方式：<code>&lt;grpc/uvcpp_grpc.h&gt;</code>、<code>&lt;grpc/uvcpp_grpc_server.h&gt;</code>。</li>
+<li>依赖：帧与 varint 那半<strong>只依赖 <code>&lt;cstdint&gt;</code> 与 <code>libuv</code> 的错误码</strong>（
+  <code>src/grpc/uvcpp_grpc.h:42</code>）；服务端那半额外依赖 <code>web/uvcpp_http_common.h</code>
+  与 <code>uvcpp_http_server::send_trailers()</code>（<code>src/web/uvcpp_http_server.h:868-868</code>）。</li>
+</ul>
+<blockquote>
+<p>本页讲<strong>怎么用</strong>，以及<strong>为什么这么切</strong>。与本页配对的两份用例是
+<code>tests/functional/grpc_codec_func.cpp</code>（编解码，任何配置下都跑）与
+<code>tests/functional/web_h2_grpc_func.cpp</code>（真 socket + 真路由的往返，web/nghttp2
+关掉时<strong>整个文件不参与构建</strong> —— 于是"没测"表现为"用例不存在"，而不是一个假装
+通过的 SKIP）。</p>
+<p>签名、默认值、行为都对着当前源码核过，非显然的结论后面都跟了 <code>文件:行号</code>。</p>
+</blockquote>
+<hr />
+<h2 id="_1">目录<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h2>
+<ol>
+<li><a href="#1-grpc-在-http2-上长什么样">gRPC 在 HTTP/2 上长什么样</a></li>
+<li><a href="#2-编解码那半帧">编解码那半：帧</a></li>
+<li><a href="#3-编解码那半varint-与字段">编解码那半：varint 与字段</a></li>
+<li><a href="#4-服务端那半三段应答">服务端那半：三段应答</a></li>
+<li><a href="#5-服务端那半收一条请求">服务端那半：收一条请求</a></li>
+<li><a href="#6-错误码对照">错误码对照</a></li>
+<li><a href="#7-三个典型坑">三个典型坑</a></li>
+<li><a href="#8-为什么放进库里而不是在调用方手写">为什么放进库里，而不是在调用方手写</a></li>
+<li><a href="#9-没做的如实列出">没做的（如实列出）</a></li>
+</ol>
+<hr />
+<h2 id="1-grpc-http2">1. gRPC 在 HTTP/2 上长什么样<a class="headerlink" href="#1-grpc-http2" title="Permanent link">&para;</a></h2>
+<p>一条 <strong>unary</strong>（一问一答）的 gRPC 应答在线上是<strong>三段</strong>，顺序是硬约束：</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>HEADERS   :status: 200  +  content-type: application/grpc
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>DATA      帧（5 字节前缀 + 消息）
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>HEADERS   尾随头 grpc-status: 0（自带 END_STREAM）
+</span></code></pre></div>
+<p>第三段就是 gRPC 与普通 HTTP 的分界，也是这一层最容易误解的一处：</p>
+<ul>
+<li><strong>HTTP 层的状态码永远是 200。</strong> 一条"查无此项"在 HTTP 层是 <code>200 OK</code>；真正的成败在
+  <code>grpc-status</code> 上。所以<strong>只看 HTTP 状态码的客户端永远看不出失败</strong> —— 它会把一条
+  Trailers-Only 的失败应答读成"200，body 是空的"。</li>
+<li><strong><code>grpc-status</code> 按规范必须走尾随头</strong>，不走首部（gRPC 的 <code>PROTOCOL-HTTP2.md</code> 定在
+  那里；RFC 9113 §8.1 提供了"首部之后还能有一个头块"这条机制）。本库为此在 1.6.9 补了
+  <code>uvcpp_http_server::send_trailers()</code>（<code>src/web/uvcpp_http_server.h:868-868</code>）。</li>
+<li>失败应答可以<strong>只有第三段</strong>（没有 DATA）—— gRPC 里叫 <strong>Trailers-Only</strong>。本模块的
+  两条失败路径都是这个形状（<code>src/grpc/uvcpp_grpc_server.cpp:117-133</code>）。</li>
+</ul>
+<p><strong>gRPC 只存在于能承载多条流的协议上</strong>，也就是 h2 / h3。h1 上调用本模块会拿到
+<code>UV_EINVAL</code>（判据是 <code>resp.stream_id == 0</code>，<code>src/grpc/uvcpp_grpc_server.cpp:73-83</code>）——
+gRPC 的线上协议定死 HTTP/2，客户端不会到 h1 那条腿上收 <code>grpc-status</code>。
+（HTTP 层的 <code>set_trailers()</code> 从 1.9.0 起<strong>能</strong>在 h1 上发 chunked 尾随头，
+那是给普通 HTTP 响应用的，不改变 gRPC 只接 h2/h3 这条边界。）</p>
+<hr />
+<h2 id="2">2. 编解码那半：帧<a class="headerlink" href="#2" title="Permanent link">&para;</a></h2>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1">// doc-snippet: fragment — 对着头文件抄的接口清单，不是完整翻译单元</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">GRPC_FRAME_HEADER_SIZE</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5u</span><span class="p">;</span><span class="w">                      </span><span class="c1">// src/grpc/uvcpp_grpc.h:73</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">GRPC_FRAME_MAX_MESSAGE_BYTES</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4u</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">1024u</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">1024u</span><span class="p">;</span><span class="w"> </span><span class="c1">// src/grpc/uvcpp_grpc.h:76</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="kt">int</span><span class="w"> </span><span class="nf">grpc_frame_encode</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">message</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">out</span><span class="p">,</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">                      </span><span class="kt">size_t</span><span class="w"> </span><span class="n">max_message_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">GRPC_FRAME_MAX_MESSAGE_BYTES</span><span class="p">);</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">                                                                   </span><span class="c1">// src/grpc/uvcpp_grpc.h:122</span>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="kt">int</span><span class="w"> </span><span class="nf">grpc_frame_decode</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">len</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">message</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="o">&amp;</span><span class="w"> </span><span class="n">consumed</span><span class="p">,</span>
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">                      </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">*</span><span class="w"> </span><span class="n">err</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">,</span>
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">                      </span><span class="kt">size_t</span><span class="w"> </span><span class="n">max_message_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">GRPC_FRAME_MAX_MESSAGE_BYTES</span><span class="p">);</span>
+</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">                                                                   </span><span class="c1">// src/grpc/uvcpp_grpc.h:141</span>
+</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="kt">int</span><span class="w"> </span><span class="nf">grpc_frame_decode_exact</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">len</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">message</span><span class="p">,</span>
+</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">                            </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">*</span><span class="w"> </span><span class="n">err</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">,</span>
+</span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w">                            </span><span class="kt">size_t</span><span class="w"> </span><span class="n">max_message_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">GRPC_FRAME_MAX_MESSAGE_BYTES</span><span class="p">);</span>
+</span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w">                                                                   </span><span class="c1">// src/grpc/uvcpp_grpc.h:155</span>
+</span></code></pre></div>
+<p>前缀是 <strong>1 字节压缩标志 + 4 字节大端长度</strong>（<code>src/grpc/uvcpp_grpc.cpp:34</code> 手工按字节
+拼，不用 <code>ntohl</code> —— 这个格式的字节序是协议规定的，不是主机序）。载荷是消息本身，
+<strong>不带任何长度之外的包装</strong>。</p>
+<p>拿 HttpArena 那条 grpc-sum 请求当例子，<code>a=1, b=2</code> 的请求体逐字节是：</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>00  00 00 00 04  08 01 10 02
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>│   └────┬────┘  └────┬────┘
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>│        │            载荷 4 字节：字段1=1、字段2=2
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>│        └─ 大端长度 = 4
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>└─ 压缩标志 0（没压）
+</span></code></pre></div>
+<p>五行全是手算的，<code>tests/functional/web_h2_grpc_func.cpp</code> 里钉的就是这 9 个字节。</p>
+<p><strong><code>encode</code> 是追加语义</strong>（<code>out +=</code>），不是覆盖：流式那条路上调用方要的是"往同一个
+缓冲区里接着放一帧"，覆盖语义会让每帧都白拷一次。<code>UV_EMSGSIZE</code> 时它<strong>一个字节都不动</strong>
+（<code>src/grpc/uvcpp_grpc.cpp:205-221</code>）。</p>
+<p><strong><code>decode</code> 与 <code>decode_exact</code> 的差别只在结尾</strong>：</p>
+<ul>
+<li><code>decode</code> 是流式的 —— 成功时写回 <code>consumed</code>（这一帧占用的总字节数），调用方据此
+  推进游标接着解下一帧；字节不够时回 <code>UV_ENODATA</code>，<strong>这不是格式错误，是"再读一段"</strong>，
+  流式解码器就是靠这个码决定要不要等。</li>
+<li><code>decode_exact</code> 要求<strong>整段刚好是一帧</strong>，多一个字节、少一个字节都算错
+  （<code>src/grpc/uvcpp_grpc.cpp:259-273</code>）。unary 按定义只有一帧，所以服务端这一侧用
+  "恰好"比"至少"更严：多出来的字节只可能是对端把两条请求拼在了一起，或者一条<strong>流式</strong>
+  请求打到了 unary 方法上 —— 两种都不该被当成正常请求照跑（照跑的后果是第二条消息被
+  静默丢弃，而调用方认为它成功了）。</li>
+</ul>
+<hr />
+<h2 id="3-varint">3. 编解码那半：varint 与字段<a class="headerlink" href="#3-varint" title="Permanent link">&para;</a></h2>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1">// doc-snippet: fragment — 对着头文件抄的接口清单，不是完整翻译单元</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kt">int</span><span class="w"> </span><span class="nf">grpc_varint_encode</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">value</span><span class="p">);</span><span class="w">          </span><span class="c1">// src/grpc/uvcpp_grpc.h:172</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="kt">int</span><span class="w"> </span><span class="nf">grpc_varint_decode</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">len</span><span class="p">,</span><span class="w"> </span><span class="kt">uint64_t</span><span class="o">&amp;</span><span class="w"> </span><span class="n">value</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="o">&amp;</span><span class="w"> </span><span class="n">consumed</span><span class="p">,</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">                       </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">*</span><span class="w"> </span><span class="n">err</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">);</span><span class="w">                </span><span class="c1">// src/grpc/uvcpp_grpc.h:186</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="kt">int</span><span class="w"> </span><span class="nf">grpc_field_put_int32</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">field</span><span class="p">,</span><span class="w"> </span><span class="kt">int32_t</span><span class="w"> </span><span class="n">value</span><span class="p">);</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">                                                                   </span><span class="c1">// src/grpc/uvcpp_grpc.h:200</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="kt">int</span><span class="w"> </span><span class="nf">grpc_field_get_int32</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">len</span><span class="p">,</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">field</span><span class="p">,</span><span class="w"> </span><span class="kt">int32_t</span><span class="o">&amp;</span><span class="w"> </span><span class="n">value</span><span class="p">,</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">                         </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">*</span><span class="w"> </span><span class="n">err</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">);</span><span class="w">              </span><span class="c1">// src/grpc/uvcpp_grpc.h:215</span>
+</span></code></pre></div>
+<p>varint 是 protobuf 的 base-128：每字节 7 位，最高位是"后面还有"的续位，<strong>小端组</strong>
+（先出的那组是低位）。合法 varint 最长 <strong>10 字节</strong> —— 64 位按 7 位一组要 10 组，第 10 个
+字节只带最高那一位，所以它要么 <code>0x00</code>、要么 <code>0x01</code>，<strong>而且不能再挂续位</strong>
+（<code>src/grpc/uvcpp_grpc.cpp:74-96</code>）。超了是格式错（<code>UV_EINVAL</code>），不是"读不完"。</p>
+<p>字段 = <code>(字段号 &lt;&lt; 3) | wire type</code> 的 tag，后跟值。本模块<strong>只编解 wire type 0
+（varint）字段</strong>，其余 wire type 一律<strong>跳过</strong>（0 = varint，1 = 8 字节，2 = 长度前缀 + 载荷，
+5 = 4 字节；3/4 是已废弃的 group、6/7 保留，都判非法，
+<code>src/grpc/uvcpp_grpc.cpp:192</code>）。字段号范围是 <code>1..(2^29-1)</code>
+（<code>src/grpc/uvcpp_grpc.cpp:23</code>）—— <strong>字段号 0 不存在</strong>。</p>
+<p>两个 <code>int32</code> 的例子：</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>int32 1       → 08 01
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>int32 127     → 08 7f
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>int32 128     → 08 80 01
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>int32 -1      → 08 ff ff ff ff ff ff ff ff ff 01
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>int32 100000  → 08 a0 8d 06
+</span></code></pre></div>
+<p><strong>最后那一行是这一层的重点。</strong> protobuf 把负的 <code>int32</code> <strong>按 64 位 varint 发</strong>（符号
+扩展），所以 <code>-1</code> 是 10 字节的 <code>ff×9 01</code>，不是 1 字节的 <code>01</code>。少这一步不是"编码得难看
+一点"，而是<strong>对端会解出一个正数</strong>、且这条路径上没有任何东西会报错
+（<code>src/grpc/uvcpp_grpc.cpp:105-111</code>）。</p>
+<p><strong>同一个字段号出现多次时取最后那个</strong>（<code>src/grpc/uvcpp_grpc.cpp:113-199</code>）—— protobuf
+对奇异标量字段就是这么定的（后者覆盖前者）。走"取第一个"会在对端重发字段时解出一个
+过时的值。</p>
+<hr />
+<h2 id="4">4. 服务端那半：三段应答<a class="headerlink" href="#4" title="Permanent link">&para;</a></h2>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="c1">// doc-snippet: fragment — 对着头文件抄的接口清单，不是完整翻译单元</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="nf">grpc_content_type</span><span class="p">();</span><span class="w">                                   </span><span class="c1">// src/grpc/uvcpp_grpc_server.h:64</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="n">http_headers</span><span class="w"> </span><span class="nf">grpc_ok_trailers</span><span class="p">();</span><span class="w">                                   </span><span class="c1">// src/grpc/uvcpp_grpc_server.h:74</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="n">http_headers</span><span class="w"> </span><span class="nf">grpc_status_trailers</span><span class="p">(</span><span class="n">grpc_status</span><span class="w"> </span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">message</span><span class="p">);</span>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">                                                                   </span><span class="c1">// src/grpc/uvcpp_grpc_server.h:82</span>
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="nf">grpc_percent_encode</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">s</span><span class="p">);</span><span class="w">             </span><span class="c1">// src/grpc/uvcpp_grpc_server.h:92</span>
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>
+</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="kt">int</span><span class="w"> </span><span class="nf">grpc_send_unary</span><span class="p">(</span><span class="n">uvcpp_http_server</span><span class="o">&amp;</span><span class="w"> </span><span class="n">server</span><span class="p">,</span><span class="w"> </span><span class="n">uvcpp_tcp_client</span><span class="o">*</span><span class="w"> </span><span class="n">client</span><span class="p">,</span>
+</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">                    </span><span class="n">uvcpp_http_response</span><span class="o">&amp;</span><span class="w"> </span><span class="n">resp</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">message</span><span class="p">);</span>
+</span><span id="__span-5-10"><a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w">                                                                   </span><span class="c1">// src/grpc/uvcpp_grpc_server.h:116</span>
+</span><span id="__span-5-11"><a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="kt">int</span><span class="w"> </span><span class="nf">grpc_send_status</span><span class="p">(</span><span class="n">uvcpp_http_server</span><span class="o">&amp;</span><span class="w"> </span><span class="n">server</span><span class="p">,</span><span class="w"> </span><span class="n">uvcpp_tcp_client</span><span class="o">*</span><span class="w"> </span><span class="n">client</span><span class="p">,</span>
+</span><span id="__span-5-12"><a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="w">                     </span><span class="n">uvcpp_http_response</span><span class="o">&amp;</span><span class="w"> </span><span class="n">resp</span><span class="p">,</span><span class="w"> </span><span class="n">grpc_status</span><span class="w"> </span><span class="n">status</span><span class="p">,</span>
+</span><span id="__span-5-13"><a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="w">                     </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">message</span><span class="p">);</span><span class="w">                  </span><span class="c1">// src/grpc/uvcpp_grpc_server.h:130</span>
+</span></code></pre></div>
+<p>一条成功应答就这样出去 —— 顺序<strong>全部由这一个函数包办</strong>：</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="c1">// 完整翻译单元：一条 unary 的 grpc-sum 路由（真往返的那条用例就是这么写的）</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;grpc/uvcpp_grpc.h&gt;</span>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;grpc/uvcpp_grpc_server.h&gt;</span>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;web/uvcpp_http_server.h&gt;</span>
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="k">using</span><span class="w"> </span><span class="k">namespace</span><span class="w"> </span><span class="nn">uvcpp</span><span class="p">;</span>
+</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>
+</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="c1">// 处理函数拿到的那份 resp 里，只有 stream_id 会被本模块读。其余一概不看 ——</span>
+</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="c1">// 状态码与 content-type 由 grpc_send_unary() 定（gRPC 就是这么定的），</span>
+</span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="c1">// body 由 message 编码得来。所以在这里写别的都不会生效，这是有意的：</span>
+</span><span id="__span-6-11"><a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="c1">// 一条 gRPC 应答的形状不该有第二种。</span>
+</span><span id="__span-6-12"><a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="kt">void</span><span class="w"> </span><span class="nf">handle_grpc_sum</span><span class="p">(</span><span class="n">uvcpp_http_server</span><span class="o">&amp;</span><span class="w">                </span><span class="n">server</span><span class="p">,</span>
+</span><span id="__span-6-13"><a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="w">                     </span><span class="n">uvcpp_tcp_client</span><span class="o">*</span><span class="w">                 </span><span class="n">client</span><span class="p">,</span>
+</span><span id="__span-6-14"><a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a><span class="w">                     </span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp_http_request</span><span class="o">&amp;</span><span class="w">         </span><span class="n">req</span><span class="p">,</span>
+</span><span id="__span-6-15"><a id="__codelineno-6-15" name="__codelineno-6-15" href="#__codelineno-6-15"></a><span class="w">                     </span><span class="n">uvcpp_http_response</span><span class="o">&amp;</span><span class="w">              </span><span class="n">resp</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-6-16"><a id="__codelineno-6-16" name="__codelineno-6-16" href="#__codelineno-6-16"></a><span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w">   </span><span class="n">message</span><span class="p">;</span>
+</span><span id="__span-6-17"><a id="__codelineno-6-17" name="__codelineno-6-17" href="#__codelineno-6-17"></a><span class="w">  </span><span class="n">grpc_status</span><span class="w">   </span><span class="n">fail_status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">grpc_status</span><span class="o">::</span><span class="n">INVALID_ARGUMENT</span><span class="p">;</span>
+</span><span id="__span-6-18"><a id="__codelineno-6-18" name="__codelineno-6-18" href="#__codelineno-6-18"></a><span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w">   </span><span class="n">err</span><span class="p">;</span>
+</span><span id="__span-6-19"><a id="__codelineno-6-19" name="__codelineno-6-19" href="#__codelineno-6-19"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">grpc_parse_unary_body</span><span class="p">(</span><span class="n">req</span><span class="p">.</span><span class="n">body</span><span class="p">,</span><span class="w"> </span><span class="n">message</span><span class="p">,</span><span class="w"> </span><span class="n">fail_status</span><span class="p">,</span><span class="w"> </span><span class="n">err</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-6-20"><a id="__codelineno-6-20" name="__codelineno-6-20" href="#__codelineno-6-20"></a><span class="w">    </span><span class="c1">// 失败：只有尾随头的 Trailers-Only。`grpc-message` 里放的就是那句人话。</span>
+</span><span id="__span-6-21"><a id="__codelineno-6-21" name="__codelineno-6-21" href="#__codelineno-6-21"></a><span class="w">    </span><span class="n">grpc_send_status</span><span class="p">(</span><span class="n">server</span><span class="p">,</span><span class="w"> </span><span class="n">client</span><span class="p">,</span><span class="w"> </span><span class="n">resp</span><span class="p">,</span><span class="w"> </span><span class="n">fail_status</span><span class="p">,</span><span class="w"> </span><span class="n">err</span><span class="p">);</span>
+</span><span id="__span-6-22"><a id="__codelineno-6-22" name="__codelineno-6-22" href="#__codelineno-6-22"></a><span class="w">    </span><span class="k">return</span><span class="p">;</span>
+</span><span id="__span-6-23"><a id="__codelineno-6-23" name="__codelineno-6-23" href="#__codelineno-6-23"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-6-24"><a id="__codelineno-6-24" name="__codelineno-6-24" href="#__codelineno-6-24"></a>
+</span><span id="__span-6-25"><a id="__codelineno-6-25" name="__codelineno-6-25" href="#__codelineno-6-25"></a><span class="w">  </span><span class="kt">int32_t</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span id="__span-6-26"><a id="__codelineno-6-26" name="__codelineno-6-26" href="#__codelineno-6-26"></a><span class="w">  </span><span class="kt">int32_t</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span id="__span-6-27"><a id="__codelineno-6-27" name="__codelineno-6-27" href="#__codelineno-6-27"></a><span class="w">  </span><span class="c1">// 缺省值是调用方的事：字段没给就回 UV_ENOENT，那是"用默认值"而不是"报错"。</span>
+</span><span id="__span-6-28"><a id="__codelineno-6-28" name="__codelineno-6-28" href="#__codelineno-6-28"></a><span class="w">  </span><span class="n">grpc_field_get_int32</span><span class="p">(</span><span class="n">message</span><span class="p">.</span><span class="n">data</span><span class="p">(),</span><span class="w"> </span><span class="n">message</span><span class="p">.</span><span class="n">size</span><span class="p">(),</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">);</span>
+</span><span id="__span-6-29"><a id="__codelineno-6-29" name="__codelineno-6-29" href="#__codelineno-6-29"></a><span class="w">  </span><span class="n">grpc_field_get_int32</span><span class="p">(</span><span class="n">message</span><span class="p">.</span><span class="n">data</span><span class="p">(),</span><span class="w"> </span><span class="n">message</span><span class="p">.</span><span class="n">size</span><span class="p">(),</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">,</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">);</span>
+</span><span id="__span-6-30"><a id="__codelineno-6-30" name="__codelineno-6-30" href="#__codelineno-6-30"></a>
+</span><span id="__span-6-31"><a id="__codelineno-6-31" name="__codelineno-6-31" href="#__codelineno-6-31"></a><span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">reply</span><span class="p">;</span>
+</span><span id="__span-6-32"><a id="__codelineno-6-32" name="__codelineno-6-32" href="#__codelineno-6-32"></a><span class="w">  </span><span class="n">grpc_field_put_int32</span><span class="p">(</span><span class="n">reply</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">b</span><span class="p">);</span>
+</span><span id="__span-6-33"><a id="__codelineno-6-33" name="__codelineno-6-33" href="#__codelineno-6-33"></a>
+</span><span id="__span-6-34"><a id="__codelineno-6-34" name="__codelineno-6-34" href="#__codelineno-6-34"></a><span class="w">  </span><span class="c1">// 0 = 已入队，尾随头会在字节写完时自动发出。非 0 = 这条流已经没了，</span>
+</span><span id="__span-6-35"><a id="__codelineno-6-35" name="__codelineno-6-35" href="#__codelineno-6-35"></a><span class="w">  </span><span class="c1">// 尾随头**不会**发（write_stream() 非 0 时不调 done，不能指望它兜底）。</span>
+</span><span id="__span-6-36"><a id="__codelineno-6-36" name="__codelineno-6-36" href="#__codelineno-6-36"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">grpc_send_unary</span><span class="p">(</span><span class="n">server</span><span class="p">,</span><span class="w"> </span><span class="n">client</span><span class="p">,</span><span class="w"> </span><span class="n">resp</span><span class="p">,</span><span class="w"> </span><span class="n">reply</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-6-37"><a id="__codelineno-6-37" name="__codelineno-6-37" href="#__codelineno-6-37"></a><span class="w">    </span><span class="c1">// 这里已经没有"回一个错"的机会了 —— 流没了。记日志即可。</span>
+</span><span id="__span-6-38"><a id="__codelineno-6-38" name="__codelineno-6-38" href="#__codelineno-6-38"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-6-39"><a id="__codelineno-6-39" name="__codelineno-6-39" href="#__codelineno-6-39"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>为什么顺序不留给调用方拼：第二段 <code>write_stream()</code> 的 <code>done</code> 回调是"<strong>那批字节真的写完了</strong>
+的唯一信号"，尾随头必须在它里面发 —— 早一步就是"END_STREAM 在前、字节在后"的协议违例，
+对端把这条流判成残缺。把这套顺序留给调用方，等于让每个写 gRPC 路由的人各踩一次同一个坑，
+而<strong>踩错时没有任何本地症状</strong>（对端只是解包失败或者干脆超时）。</p>
+<p><code>grpc_send_unary()</code> 因此只动 <code>resp</code> 的两个字段：它置 <code>deferred = true</code>（这条应答由处理
+函数自己发，框架别再回一条），然后读只读的 <code>stream_id</code>
+（<code>src/grpc/uvcpp_grpc_server.cpp:73-115</code>）。</p>
+<p><strong>Tailers-Only 为什么可以两句背靠背</strong>：失败那条走
+<code>begin_stream()</code> → <code>send_trailers()</code>，中间<strong>没有任何数据在飞</strong>，所以
+<code>send_trailers()</code> 那条"body 一个字节都不欠"的前置条件当场成立 —— 它的判据只看 <strong>DATA
+队列空不空</strong>（<code>chunks.empty()</code>），与发过几段头无关；而 <code>begin_stream()</code> 里的
+<code>submit_headers()</code> 是<strong>同步</strong>把会话置成 <code>HEADERS_SENT</code> 的，所以紧接着的
+<code>send_trailers()</code> 不会撞上 <code>UV_EALREADY</code>（<code>src/grpc/uvcpp_grpc_server.cpp:117-133</code>）。</p>
+<h3 id="web">web 框架那一侧：声明，而不是发送<a class="headerlink" href="#web" title="Permanent link">&para;</a></h3>
+<p><code>uvcpp_web_app</code> 的路由签名里既没有 <code>uvcpp_http_server&amp;</code> 也没有 <code>uvcpp_tcp_client*</code>
+—— 它拿到的是 <code>uvcpp_web_request&amp;</code> / <code>uvcpp_web_response&amp;</code>，<strong>发送者是框架</strong>。所以框架
+那一侧是另外两个入口（它们在 <code>UVCPP_BUILD_WEBAPP=ON</code> 才在库里，webapp 是可选模块且
+<strong>默认关</strong>）：</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="c1">// doc-snippet: fragment — 对着头文件抄的接口清单，不是完整翻译单元</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="kt">int</span><span class="w"> </span><span class="nf">grpc_web_send_unary</span><span class="p">(</span><span class="n">uvcpp_web_response</span><span class="o">&amp;</span><span class="w"> </span><span class="n">resp</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">message</span><span class="p">);</span>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="kt">int</span><span class="w"> </span><span class="nf">grpc_web_send_status</span><span class="p">(</span><span class="n">uvcpp_web_response</span><span class="o">&amp;</span><span class="w"> </span><span class="n">resp</span><span class="p">,</span><span class="w"> </span><span class="n">grpc_status</span><span class="w"> </span><span class="n">status</span><span class="p">,</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">                         </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">message</span><span class="p">);</span>
+</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="kt">int</span><span class="w"> </span><span class="nf">grpc_parse_unary_body</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">body</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">message</span><span class="p">,</span>
+</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="w">                          </span><span class="n">grpc_status</span><span class="o">&amp;</span><span class="w"> </span><span class="n">fail_status</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">err</span><span class="p">);</span>
+</span></code></pre></div>
+<p>两个发送版本的差别只有一个，而且是被框架结构定死的：<strong>谁负责把三段的顺序排对</strong>。</p>
+<ul>
+<li>底层版面对的是裸 <code>uvcpp_http_server</code>，处理函数之后没有人替它发送，所以它自己
+  <code>begin_stream</code> → <code>write_stream</code> →（在 <code>done</code> 里）<code>send_trailers</code>。它的 0 是"<strong>已入队</strong>"。</li>
+<li>web 版面对的是 <code>uvcpp_web_response</code>，它的发送者是 <code>uvcpp_web_app</code>：框架在处理函数
+  返回后统一发。所以它只<strong>声明</strong>这条应答长什么样（<code>status</code> / <code>content-type</code> / body /
+  <code>set_trailers()</code>），三段顺序由 <code>uvcpp_web_app::send_response()</code> 包办 —— 那是整个框架
+  里唯一同时看得见 <code>write_stream()</code> 的 <code>done</code> 与 <code>send_trailers()</code> 的地方。
+  它的 0 是"<strong>已声明</strong>"，字节还没上线。</li>
+</ul>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="c1">// 完整翻译单元：同一件事，写在一个 uvcpp_web_app 路由里</span>
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;grpc/uvcpp_grpc.h&gt;</span>
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;grpc/uvcpp_grpc_server.h&gt;</span>
+</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;webapp/uvcpp_web_app.h&gt;</span>
+</span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>
+</span><span id="__span-8-6"><a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="k">using</span><span class="w"> </span><span class="k">namespace</span><span class="w"> </span><span class="nn">uvcpp</span><span class="p">;</span>
+</span><span id="__span-8-7"><a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a>
+</span><span id="__span-8-8"><a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a><span class="c1">// 处理函数只声明形状；三段顺序由框架排，尾随头由框架在 DATA 写完时发。</span>
+</span><span id="__span-8-9"><a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a><span class="kt">void</span><span class="w"> </span><span class="nf">handle_grpc_sum</span><span class="p">(</span><span class="n">uvcpp_web_request</span><span class="o">&amp;</span><span class="w">  </span><span class="n">req</span><span class="p">,</span>
+</span><span id="__span-8-10"><a id="__codelineno-8-10" name="__codelineno-8-10" href="#__codelineno-8-10"></a><span class="w">                     </span><span class="n">uvcpp_web_response</span><span class="o">&amp;</span><span class="w"> </span><span class="n">resp</span><span class="p">,</span>
+</span><span id="__span-8-11"><a id="__codelineno-8-11" name="__codelineno-8-11" href="#__codelineno-8-11"></a><span class="w">                     </span><span class="n">uvcpp_web_next</span><span class="w">      </span><span class="n">next</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-8-12"><a id="__codelineno-8-12" name="__codelineno-8-12" href="#__codelineno-8-12"></a><span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">message</span><span class="p">;</span>
+</span><span id="__span-8-13"><a id="__codelineno-8-13" name="__codelineno-8-13" href="#__codelineno-8-13"></a><span class="w">  </span><span class="n">grpc_status</span><span class="w"> </span><span class="n">fail_status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">grpc_status</span><span class="o">::</span><span class="n">INVALID_ARGUMENT</span><span class="p">;</span>
+</span><span id="__span-8-14"><a id="__codelineno-8-14" name="__codelineno-8-14" href="#__codelineno-8-14"></a><span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">err</span><span class="p">;</span>
+</span><span id="__span-8-15"><a id="__codelineno-8-15" name="__codelineno-8-15" href="#__codelineno-8-15"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">grpc_parse_unary_body</span><span class="p">(</span><span class="n">req</span><span class="p">.</span><span class="n">body_str</span><span class="p">(),</span><span class="w"> </span><span class="n">message</span><span class="p">,</span><span class="w"> </span><span class="n">fail_status</span><span class="p">,</span><span class="w"> </span><span class="n">err</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-8-16"><a id="__codelineno-8-16" name="__codelineno-8-16" href="#__codelineno-8-16"></a><span class="w">    </span><span class="c1">// 失败：只有尾随头的 Trailers-Only（框架看到空 body + 有尾随头，就只发两段）。</span>
+</span><span id="__span-8-17"><a id="__codelineno-8-17" name="__codelineno-8-17" href="#__codelineno-8-17"></a><span class="w">    </span><span class="n">grpc_web_send_status</span><span class="p">(</span><span class="n">resp</span><span class="p">,</span><span class="w"> </span><span class="n">fail_status</span><span class="p">,</span><span class="w"> </span><span class="n">err</span><span class="p">);</span>
+</span><span id="__span-8-18"><a id="__codelineno-8-18" name="__codelineno-8-18" href="#__codelineno-8-18"></a><span class="w">    </span><span class="n">resp</span><span class="p">.</span><span class="n">end</span><span class="p">();</span>
+</span><span id="__span-8-19"><a id="__codelineno-8-19" name="__codelineno-8-19" href="#__codelineno-8-19"></a><span class="w">    </span><span class="k">return</span><span class="p">;</span>
+</span><span id="__span-8-20"><a id="__codelineno-8-20" name="__codelineno-8-20" href="#__codelineno-8-20"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-8-21"><a id="__codelineno-8-21" name="__codelineno-8-21" href="#__codelineno-8-21"></a>
+</span><span id="__span-8-22"><a id="__codelineno-8-22" name="__codelineno-8-22" href="#__codelineno-8-22"></a><span class="w">  </span><span class="kt">int32_t</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span id="__span-8-23"><a id="__codelineno-8-23" name="__codelineno-8-23" href="#__codelineno-8-23"></a><span class="w">  </span><span class="kt">int32_t</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span id="__span-8-24"><a id="__codelineno-8-24" name="__codelineno-8-24" href="#__codelineno-8-24"></a><span class="w">  </span><span class="n">grpc_field_get_int32</span><span class="p">(</span><span class="n">message</span><span class="p">.</span><span class="n">data</span><span class="p">(),</span><span class="w"> </span><span class="n">message</span><span class="p">.</span><span class="n">size</span><span class="p">(),</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">);</span>
+</span><span id="__span-8-25"><a id="__codelineno-8-25" name="__codelineno-8-25" href="#__codelineno-8-25"></a><span class="w">  </span><span class="n">grpc_field_get_int32</span><span class="p">(</span><span class="n">message</span><span class="p">.</span><span class="n">data</span><span class="p">(),</span><span class="w"> </span><span class="n">message</span><span class="p">.</span><span class="n">size</span><span class="p">(),</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">,</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">);</span>
+</span><span id="__span-8-26"><a id="__codelineno-8-26" name="__codelineno-8-26" href="#__codelineno-8-26"></a>
+</span><span id="__span-8-27"><a id="__codelineno-8-27" name="__codelineno-8-27" href="#__codelineno-8-27"></a><span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">reply</span><span class="p">;</span>
+</span><span id="__span-8-28"><a id="__codelineno-8-28" name="__codelineno-8-28" href="#__codelineno-8-28"></a><span class="w">  </span><span class="n">grpc_field_put_int32</span><span class="p">(</span><span class="n">reply</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">b</span><span class="p">);</span>
+</span><span id="__span-8-29"><a id="__codelineno-8-29" name="__codelineno-8-29" href="#__codelineno-8-29"></a><span class="w">  </span><span class="n">grpc_web_send_unary</span><span class="p">(</span><span class="n">resp</span><span class="p">,</span><span class="w"> </span><span class="n">reply</span><span class="p">);</span>
+</span><span id="__span-8-30"><a id="__codelineno-8-30" name="__codelineno-8-30" href="#__codelineno-8-30"></a><span class="w">  </span><span class="n">resp</span><span class="p">.</span><span class="n">end</span><span class="p">();</span>
+</span><span id="__span-8-31"><a id="__codelineno-8-31" name="__codelineno-8-31" href="#__codelineno-8-31"></a>
+</span><span id="__span-8-32"><a id="__codelineno-8-32" name="__codelineno-8-32" href="#__codelineno-8-32"></a><span class="w">  </span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="n">next</span><span class="p">;</span><span class="w">  </span><span class="c1">// 不调 next() = 链停在这里，由框架收尾</span>
+</span><span id="__span-8-33"><a id="__codelineno-8-33" name="__codelineno-8-33" href="#__codelineno-8-33"></a><span class="p">}</span>
+</span></code></pre></div>
+<p><strong><code>grpc_parse_unary_body()</code> 为什么有 <code>std::string</code> 那个重载</strong>：<code>uvcpp_web_request</code>
+暴露的是 <code>body_str()</code>（<code>std::string</code>），而底层那版收 <code>uvcpp_buf</code> —— 这两样<strong>不是
+"同一份字节的两个入口"</strong>：<code>uvcpp_web_request::take_from()</code> 把 body <strong>搬</strong>进了自己的
+<code>body_</code>，源请求的 <code>src_.body</code> 那之后就空了（<code>src/webapp/uvcpp_web_request.h:120</code> 明写
+"调用之后不得再使用 <code>src.body</code>"）。所以 <code>req.raw().body</code> 既不该被碰、也拿不到东西。
+让每个写 gRPC 路由的人自己把 <code>std::string</code> 包回 <code>uvcpp_buf</code> 只为了喂这一句，是把库内
+的类型选择漏到了使用者面前。两个重载<strong>同一个实现</strong>，语义逐字相同。</p>
+<p><strong>头表：摘三个，留其余。</strong> <code>grpc_web_send_unary()</code> / <code>grpc_web_send_status()</code> 会把
+<code>content-length</code> / <code>transfer-encoding</code> / <code>content-encoding</code> 摘掉，<strong>其余的头原地保留</strong>。
+两半的理由不同：</p>
+<ul>
+<li>摘的那三个是<strong>线上错帧</strong>的来源，不是"头表里多个字段"。<code>uvcpp_web_response::sync_meta()</code>
+  的规则是"<strong>已存在</strong> <code>Content-Length</code> 或 <code>Transfer-Encoding: chunked</code> 时不动它"
+  （那条规则对普通响应是对的：使用者在做分块/流式时不能被覆盖），但对这两个函数是致命的
+  —— 处理函数先设过一个 <code>content-length: 999</code> 再调本函数，这条应答就会带着"999 字节"的
+  声明上线，而实际只发得出去 7 个：<strong>对端会一直等剩下 992 个字节</strong>。
+  <code>content-encoding</code> 同理，gRPC 自己的压缩走 <code>grpc-encoding</code>。</li>
+<li>留的那些就是 gRPC 的 <strong>initial metadata</strong>（<code>:status</code> 之后、DATA 之前那一段头块）。
+  服务端给客户端捎带应答元数据是规范内的用法，而这一段头块正是由 <code>set_header()</code> 攒出来的。
+  底层版<strong>做不到</strong>这件事（它另起一份干净的 <code>uvcpp_http_response head</code>），web 版做得到
+  —— 这是两个版本<strong>有意</strong>留下来的唯一一处行为差异。</li>
+</ul>
+<p><strong>h1 能发（chunked），流式上会被丢弃。</strong> <code>set_trailers()</code> 的前提是"非流式"：</p>
+<ul>
+<li><strong>h1</strong>（<code>stream_id == 0</code>）：框架把响应头改成 <code>transfer-encoding: chunked</code>，body
+  按 chunk 发出，尾随头挂在终止块之后（RFC 9112 §7.1.2）。<strong>HEAD 与
+  1xx/204/304 除外</strong> —— 那几种响应没有末块可挂，字段被丢弃并打一条 WARN
+  （gRPC 的应答恒是 200，碰不到这条边界）。</li>
+<li><strong>流式</strong>（<code>begin_chunked()</code> 之后）：那条路的收尾是 <code>end_stream()</code>，没有第二段头块的
+  位置，同样丢弃。</li>
+</ul>
+<p>丢弃时只记一句 WARN 而不改行为 —— "以为发了、其实没发"是尾随头最容易发生的失败，
+而它对本端完全静默（对端只是拿不到状态码，多半表现为超时）。</p>
+<h3 id="_2">尾随头的内容<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>grpc_ok_trailers()</code> 成功时<strong>只有</strong> <code>grpc-status: 0</code>。不带空的 <code>grpc-message</code> ——
+  那个字段按规范是"对失败的说明"，成功时它没有内容可说，而一个空值字段是"声明了一件
+  没发生的事"（<code>src/grpc/uvcpp_grpc_server.cpp:48-55</code>）。</li>
+<li><code>grpc_status_trailers()</code> 带 <code>grpc-status</code> + <code>grpc-message</code>，后者已<strong>百分号编码</strong>
+  （<code>src/grpc/uvcpp_grpc_server.cpp:57-67</code>）。规范只允许 <code>0x20..0x7E</code> 里<strong>除 <code>%</code> 外的</strong>
+  字符原样出现，其余一律 <code>%XX</code>（<strong>大写</strong>十六进制，<code>src/grpc/uvcpp_grpc_server.cpp:25</code>）。
+  所以一句中文的失败说明到了对端手里是一串 <code>%E4%B8%AD...</code>；空串仍然是空串。</li>
+<li>本函数<strong>不校验</strong> <code>status</code> 的取值范围：对端认不出的码按 <code>UNKNOWN</code> 处置，这是规范说的。</li>
+</ul>
+<hr />
+<h2 id="5">5. 服务端那半：收一条请求<a class="headerlink" href="#5" title="Permanent link">&para;</a></h2>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="c1">// doc-snippet: fragment — 对着头文件抄的接口清单，不是完整翻译单元</span>
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="kt">int</span><span class="w"> </span><span class="nf">grpc_parse_unary_body</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp_buf</span><span class="o">&amp;</span><span class="w"> </span><span class="n">body</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">message</span><span class="p">,</span>
+</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="w">                          </span><span class="n">grpc_status</span><span class="o">&amp;</span><span class="w"> </span><span class="n">fail_status</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">err</span><span class="p">);</span>
+</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="w">                                                                   </span><span class="c1">// src/grpc/uvcpp_grpc_server.h:229</span>
+</span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>
+</span><span id="__span-9-6"><a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="c1">// web 框架那一侧（UVCPP_BUILD_WEBAPP=ON）：入参是 std::string，</span>
+</span><span id="__span-9-7"><a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a><span class="c1">// 因为 uvcpp_web_request 暴露的就是 body_str()。实现与上面那条完全相同。</span>
+</span><span id="__span-9-8"><a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a><span class="kt">int</span><span class="w"> </span><span class="nf">grpc_parse_unary_body</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">body</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">message</span><span class="p">,</span>
+</span><span id="__span-9-9"><a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a><span class="w">                          </span><span class="n">grpc_status</span><span class="o">&amp;</span><span class="w"> </span><span class="n">fail_status</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">err</span><span class="p">);</span>
+</span></code></pre></div>
+<p>两个出参都是必填的，因为它们就是这个函数存在的理由：失败时要回的那条 Trailers-Only
+需要<strong>同时</strong>拿到一句人话和一个 gRPC 状态码，分两次调用去凑只会让每条路由各写一遍那张
+对照表（<code>src/grpc/uvcpp_grpc_server.cpp:209-226</code>）。</p>
+<p>出参语义：成功时 <code>message</code> 是解出来的消息字节；失败时它被清空、<code>fail_status</code> 是
+该用的状态码、<code>err</code> 是那句该放进 <code>grpc-message</code> 的话。返回值非 0 时<strong>就是编解码层那个
+错误码</strong>（不另行翻译），方便调用方自己判 <code>UV_EMSGSIZE</code> 这类具体情形。</p>
+<hr />
+<h2 id="6">6. 错误码对照<a class="headerlink" href="#6" title="Permanent link">&para;</a></h2>
+<p>编解码层的错误码 → gRPC 状态码（<code>src/grpc/uvcpp_grpc_server.cpp:209-226</code> 那张表）：</p>
+<table>
+<thead>
+<tr>
+<th>编解码层</th>
+<th>gRPC</th>
+<th>为什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>—— （成功）</td>
+<td></td>
+</tr>
+<tr>
+<td><code>UV_EMSGSIZE</code></td>
+<td><code>RESOURCE_EXHAUSTED</code> (8)</td>
+<td>对端说"这条消息很大"，是<strong>容量</strong>问题，与"字节坏了"的处置完全不同</td>
+</tr>
+<tr>
+<td><code>UV_EINVAL</code></td>
+<td><code>INVALID_ARGUMENT</code> (3)</td>
+<td>前缀坏、压缩标志非 0、帧后还有字节、varint 越界、字段号 0、wire type 认不出</td>
+</tr>
+<tr>
+<td><code>UV_ENODATA</code></td>
+<td><code>INVALID_ARGUMENT</code> (3)</td>
+<td>截断 —— <strong>在流式解码里这只是"再读一段"，但到了这里已经收完整个请求体，所以它是错的</strong></td>
+</tr>
+<tr>
+<td>空请求体</td>
+<td><code>INVALID_ARGUMENT</code> (3)</td>
+<td>至少该有一个 5 字节的帧前缀</td>
+</tr>
+</tbody>
+</table>
+<p>最后那一行值得单说：<strong>空请求体必须回失败</strong>。把它答成"两个字段都没给，和为 0"是一次
+成功应答 —— 那就把一条非法请求答成了成功。这条用例在
+<code>tests/functional/web_h2_grpc_func.cpp</code> 第 3 轮里单列了一条。</p>
+<h2 id="7">7. 三个典型坑<a class="headerlink" href="#7" title="Permanent link">&para;</a></h2>
+<p><strong>① 长度前缀是 4 字节，不是 3。</strong> 5 个字节的前缀写起来少一个 <code>\x00</code> 太自然了
+（<code>00 00 00 04</code> 看着就像"标志 + 长度"）。后果很隐蔽：长度从 4 变成 1032，解码器报
+<code>UV_ENODATA</code>（"载荷还没收全"），落到同一个 <code>INVALID_ARGUMENT</code> 上 —— <strong>判据照样绿，
+而一个字节都没钉住</strong>。写这种用例时，每个手写的 fixture 都该先过一道"它是不是我以为的
+那份字节"的自检（<code>tests/functional/web_h2_grpc_func.cpp:350-373</code> 那个 <code>fixture_is_sum_frame</code>
+就是干这个的，而它的第一版正是栽在这里）。</p>
+<p><strong>② 负的 <code>int32</code> 要符号扩展到 64 位。</strong> 见 §3 —— <code>-1</code> 是 10 字节，不是 1 字节。
+只做"编了再解"的往返断言<strong>抓不住这个错</strong>：解码器把值截回 32 位，一个按 <code>uint32_t</code>
+编的实现也能往返。真正的锚是<strong>逐字节</strong>的期望值。</p>
+<p><strong>③ "只断言 END_STREAM"是假绿。</strong> <code>send_trailers()</code> 与
+<code>end_stream(client, sid, false)</code> 都在末段带 <code>END_STREAM</code> —— 把前者换成后者，
+"整条响应收完"那条判据<strong>照样绿</strong>。真正的判据是"<code>on_response_end</code> 那一刻的头列表里有
+<code>grpc-status</code>"（web 层第 ⑧ 轮的实测，见 <code>CHANGELOG.md</code> 里 1.6.9 那条）。</p>
+<hr />
+<h2 id="8">8. 为什么放进库里，而不是在调用方手写<a class="headerlink" href="#8" title="Permanent link">&para;</a></h2>
+<p>帧格式与 varint 是<strong>协议事实</strong>，不是应用代码：帧定在 gRPC 的 <code>PROTOCOL-HTTP2.md</code> 里，
+varint 定在 protobuf 的编码规范里，两边都不随调用方变化。放进库里的直接好处是这条路
+<strong>有头注释、有用例、有门禁</strong>；散在路由里则是每个用它的人各写一遍、各错一遍 ——
+上面那三个坑就是"各错一遍"的清单。</p>
+<p>这一条也有对外的分量。把 gRPC 做成一等模块之后，用它的人满足的是"<strong>用框架的文档化
+高层 API</strong>"这条要求：帧、varint、尾随头的顺序都由库提供，调用方写的是路由逻辑。
+反过来，把编解码抄进应用里（哪怕抄得一样快）就是"绕过框架手搓"。</p>
+<p><strong>为什么不上 <code>libprotobuf</code></strong>：本库的依赖就是 libuv 加可选的那几个协议库，为两个
+<code>int32</code> 拉进一整套描述符运行时不成比例。需要完整 protobuf 的场合请照常生成代码，
+把编码好的字节交给 <code>grpc_frame_encode()</code> —— 这一层只认"一段字节"，与它怎么来的无关，
+两件事的边界正好切在这里（<code>src/grpc/uvcpp_grpc.h:16-25</code>）。</p>
+<hr />
+<h2 id="9">9. 没做的（如实列出）<a class="headerlink" href="#9" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>编解码只做 varint 字段 + 跳过别的 wire type。</strong> 不做嵌套消息、不做 <code>map</code>、
+  不做 packed repeated、不做 group（wire type 3/4 直接判非法）、不做反射与描述符。
+  要这些的场合走 §8 最后那条（自带生成代码 + <code>grpc_frame_encode()</code>）。</li>
+<li><strong>不做消息压缩</strong>（<code>grpc-encoding</code> 那条路）。帧前缀里的压缩标志恒写 0，读到非 0 回
+  <code>UV_EINVAL</code>（<code>src/grpc/uvcpp_grpc.cpp:240</code>）。标志位本身留在那里，将来要加看得见往哪加。</li>
+<li><strong>不做流式 RPC。</strong> 本模块只有 unary：<code>grpc_frame_decode_exact()</code> 的存在就是为了让
+  "一条流式请求打到 unary 方法上"这件事<strong>被拒</strong>而不是被当成两条 unary。</li>
+<li><strong>不做 h1 上的 gRPC</strong>（线上协议定死 HTTP/2；h1 的 chunked 尾随头是给普通 HTTP
+  响应用的），也不做 WebSocket 上的。web 框架那一侧对 h1 的普通响应现在<strong>会</strong>发
+  chunked 尾随头；HEAD 与 1xx/204/304 上丢弃并打一句 WARN —— 见 §4 那条子节。</li>
+<li><strong>不做客户端 stub。</strong> 这一层给的是"发一条 gRPC 应答"和"解一条 gRPC 请求"，
+  客户端那一侧请照 §1 的三段形状自己收（<code>uvcpp_h2_session</code> 的收尾随头那条路本来就在，
+  尾随头块 category 是 <code>HCAT_HEADERS</code>、字段折进同一个 <code>response.headers</code>）。</li>
+<li><strong>不做 <code>grpc-timeout</code> / 取消 / 重试</strong>这些调用侧语义 —— 它们是应用的事，
+  而且超时在 h2 上要靠 <code>RST_STREAM</code>，与"这一层只管信封"的边界不符。</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  回到页面顶部
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="页脚" >
+        
+          
+          <a href="../http3-guide/" class="md-footer__link md-footer__link--prev" aria-label="上一页: HTTP/3">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                上一页
+              </span>
+              <div class="md-ellipsis">
+                HTTP/3
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../wsdl-guide/" class="md-footer__link md-footer__link--next" aria-label="下一页: WSDL">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                下一页
+              </span>
+              <div class="md-ellipsis">
+                WSDL
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.0"}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

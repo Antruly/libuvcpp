@@ -1,0 +1,3071 @@
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Modern C++11 wrappers for libuv — networking, HTTP, WebSocket, HTTP/2, HTTP/3, QUIC, databases and WebApp.">
+      
+      
+      
+        <link rel="canonical" href="https://antruly.github.io/libuvcpp/guide/compatibility/">
+      
+      
+        <link rel="prev" href="../build-guide/">
+      
+      
+        <link rel="next" href="../examples/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/logo-black.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>平台与特性 - libuvcpp</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#compatibility-and-feature-profiles" class="md-skip">
+          跳转至
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href=".." title="libuvcpp" class="md-header__button md-logo" aria-label="libuvcpp" data-md-component="logo">
+      
+  <img src="../assets/logo-black.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            libuvcpp
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              平台与特性
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="搜索" placeholder="搜索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="查找">
+        
+        <button type="reset" class="md-search__icon md-icon" title="清空当前内容" aria-label="清空当前内容" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            正在初始化搜索引擎
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Antruly/libuvcpp" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Antruly/libuvcpp
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="标签" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  首页
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../build-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  开始使用
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../lowlevel-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  核心
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../net-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  网络
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../web-http-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Web
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../http2-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  协议
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../db-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  数据
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../api/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  API 与类型
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../testing-guide/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  测试与运维
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="libuvcpp" class="md-nav__button md-logo" aria-label="libuvcpp" data-md-component="logo">
+      
+  <img src="../assets/logo-black.svg" alt="logo">
+
+    </a>
+    libuvcpp
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Antruly/libuvcpp" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Antruly/libuvcpp
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    首页
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+          
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../examples/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    开始使用
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    开始使用
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../build-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    构建与安装
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    平台与特性
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    平台与特性
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-official-windows-7-binaries-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Official Windows 7 binaries (4)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. Official Windows 7 binaries (4)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#mingw-toolchain-pin-important" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MinGW toolchain pin (important)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#portable-build-kits-vs2013-frozen-at-185" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Portable build kits (VS2013: frozen at 1.8.5)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#building-the-mingw-artifacts-natively" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Building the MinGW artifacts natively
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-source-build-profiles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Source-build profiles
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-libuv-version-and-windows-support" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. libuv version and Windows support
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-feature-requirements" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Feature requirements
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-profiles-and-macros" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Profiles and macros
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-automatic-disabling" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Automatic disabling
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-abi-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. ABI rules
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-windows-7-validation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Windows 7 validation
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="8. Windows 7 validation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#builds-and-measurement-1131-line" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Builds and measurement (1.13.1 line)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#measured-on-windows-7-sp1-x86-2026-10-24" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Measured on Windows 7 SP1 x86 (2026-10-24)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-known-limitations-and-security-notes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Known limitations and security notes
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    核心
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    核心
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../lowlevel-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    事件循环与 handle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../multiloop-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    多循环设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../expand-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    内存池
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../worker-process-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    多进程设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    网络
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    网络
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../net-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TCP / UDP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../socks5-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SOCKS5
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ssl-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TLS / SSL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Web
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../web-http-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../web-ws-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WebSocket
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../webapp-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web 应用框架
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../webapp-support-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web 应用支撑类型
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    协议
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    协议
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http2-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http2-status/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/2 实际状态
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quic-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    QUIC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http3-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP/3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../grpc-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    gRPC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wsdl-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WSDL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../soap-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SOAP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../capi-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C ABI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    数据
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../db-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据库
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../db-driver-policy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    数据库驱动策略
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../orm-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ORM
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mongodb-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MongoDB
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../redis-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Redis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../json-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JSON
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../json-reflect-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JSON 反射
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../api/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API 与类型
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API 与类型
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    测试与运维
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    测试与运维
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../testing-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    测试指南
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ci-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CI 规则
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../release-process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    发布流程
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    基准
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmark-rig/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    基准靶场
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-official-windows-7-binaries-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Official Windows 7 binaries (4)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. Official Windows 7 binaries (4)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#mingw-toolchain-pin-important" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MinGW toolchain pin (important)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#portable-build-kits-vs2013-frozen-at-185" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Portable build kits (VS2013: frozen at 1.8.5)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#building-the-mingw-artifacts-natively" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Building the MinGW artifacts natively
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-source-build-profiles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Source-build profiles
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-libuv-version-and-windows-support" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. libuv version and Windows support
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-feature-requirements" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Feature requirements
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-profiles-and-macros" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Profiles and macros
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-automatic-disabling" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Automatic disabling
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-abi-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. ABI rules
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-windows-7-validation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Windows 7 validation
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="8. Windows 7 validation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#builds-and-measurement-1131-line" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Builds and measurement (1.13.1 line)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#measured-on-windows-7-sp1-x86-2026-10-24" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Measured on Windows 7 SP1 x86 (2026-10-24)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-known-limitations-and-security-notes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Known limitations and security notes
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/Antruly/libuvcpp/edit/master/docs/compatibility.md" title="编辑此页" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="compatibility-and-feature-profiles">Compatibility and feature profiles<a class="headerlink" href="#compatibility-and-feature-profiles" title="Permanent link">&para;</a></h1>
+<p>This page is the authoritative matrix for <strong>toolchain / libuv / Windows</strong> support and for
+the <code>UVCPP_FEATURES</code> profiles. The generated <code>include/uvcpp/uvcpp_config.h</code> is the
+authoritative answer for <em>one built artifact</em>: it tells a consumer exactly which modules and
+sub-features are inside that binary. Do not hand-define those macros; the generated header
+turns a mismatch into a compile-time <code>#error</code>.</p>
+<h2 id="1-official-windows-7-binaries-4">1. Official Windows 7 binaries (4)<a class="headerlink" href="#1-official-windows-7-binaries-4" title="Permanent link">&para;</a></h2>
+<p>These are the four artifacts the current official CI (AppVeyor, <code>.appveyor.yml</code>) builds for
+1.13.1. They all target <strong>Windows 7 SP1 or later</strong>, use <strong>OpenSSL 1.1.1w</strong>, <strong>libuv 1.40.0</strong>
+and <strong>zlib</strong>, and expose the <code>full</code> feature set (<code>web</code> plus webapp).</p>
+<table>
+<thead>
+<tr>
+<th>Artifact</th>
+<th>Compiler</th>
+<th>Arch</th>
+<th>ABI</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>win7-x86-msvc2015</code></td>
+<td>VS2015 Update 3 (v140)</td>
+<td>x86</td>
+<td>MSVC v140; consumable by VS2015–VS2022</td>
+</tr>
+<tr>
+<td><code>win7-x64-msvc2015</code></td>
+<td>VS2015 Update 3 (v140)</td>
+<td>x64</td>
+<td>MSVC v140; consumable by VS2015–VS2022</td>
+</tr>
+<tr>
+<td><code>win7-x86-mingw</code></td>
+<td>GCC 8.1 (i686, posix-dwarf)</td>
+<td>x86</td>
+<td>GCC 5+ C++11 ABI (new ABI)</td>
+</tr>
+<tr>
+<td><code>win7-x64-mingw</code></td>
+<td>GCC 8.1 (x86_64)</td>
+<td>x64</td>
+<td>GCC 5+ C++11 ABI (new ABI)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>VS2013 is frozen at v1.8.5.</strong> The v120 artifact was last shipped in 1.8.5 and is
+deliberately not rebuilt by the 1.13.x CI: v120 and v140+ are not ABI-compatible, and the
+1.13.x source line is not validated against VS2013. Keep using the 1.8.5 package if the
+consumer is a VS2013 application; do not expect a 1.13.1 <code>msvc2013</code> artifact.</p>
+<p>Common configuration:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>UVCPP_FEATURES=full
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>UVCPP_REQUIRE_FEATURES=net;ssl;web-server;web-client;web-ws;web-static;http-compress;webapp
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>UVCPP_WINVER=0x0601
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>LIBUV_VERSION=v1.40.0
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>UVCPP_BUILD_LIBUV_FROM_SOURCE=ON
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>UVCPP_BUILD_TESTS=OFF
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>BUILD_SHARED_LIBS=OFF          # libuv is linked statically into uvcpp
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>UVCPP_BUILD_SHARED=ON          # the product is a DLL + import library
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>UVCPP_BUILD_STATIC=OFF
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>OPENSSL_ROOT_DIR=&lt;OpenSSL 1.1.1w prefix&gt;
+</span></code></pre></div>
+<ul>
+<li><code>web</code> = HTTP/1.1 server and client, WebSocket, static-file server, gzip. All four current
+  legs build <strong><code>full</code></strong> (<code>web</code> + webapp).</li>
+<li><strong>Not included:</strong> HTTP/2, QUIC, HTTP/3, database, yyjson, C ABI, compile-time expand.
+  The 1.8.5 VS2013 artifact was <code>web</code> only; it is frozen and not part of the current matrix.</li>
+<li>MSVC: <code>/MT</code> is recommended (<code>-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded</code>), and the OpenSSL
+  static libraries must use the same runtime.</li>
+<li>MinGW: <code>UVCPP_STATIC_RUNTIME=ON</code> and the <code>mingw{32,64}-win7.cmake</code> toolchains add
+  <code>-static -static-libgcc -static-libstdc++</code> plus <code>_WIN32_WINNT=0x0601</code> for third-party C
+  sources.</li>
+<li>The generated <code>uvcpp_config.h</code> is the contract: a consumer that sees
+  <code>UVCPP_WEB_WS_ENABLE 0</code> must not include <code>web/uvcpp_ws_*.h</code>.</li>
+</ul>
+<h3 id="mingw-toolchain-pin-important">MinGW toolchain pin (important)<a class="headerlink" href="#mingw-toolchain-pin-important" title="Permanent link">&para;</a></h3>
+<p>The official MinGW binaries are built with <strong>GCC 8.1 and its matching
+mingw-w64 headers</strong>. A modern mingw-w64 cross toolchain (GCC 11/13) does not
+compile libuv 1.40 for Windows 7:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>libuv:src/win/winapi.h:4730: error: redefinition of 'struct _TCP_INITIAL_RTO_PARAMETERS'
+</span></code></pre></div>
+<p>libuv 1.40 defines <code>_TCP_INITIAL_RTO_PARAMETERS</code> itself when targeting
+Windows 7; newer mingw-w64 headers already define the same struct. Raising
+<code>_WIN32_WINNT</code> to silence it would make the binary require Windows 8, which
+defeats the purpose. Use the pinned GCC 8.1 toolchain (or backport a guard
+into libuv's <code>winapi.h</code>) for the Win7 MinGW artifacts. The Linux-only
+<code>legacy-profiles.yml</code> workflow does not attempt the MinGW cross build for
+this reason.</p>
+<h3 id="portable-build-kits-vs2013-frozen-at-185">Portable build kits (VS2013: frozen at 1.8.5)<a class="headerlink" href="#portable-build-kits-vs2013-frozen-at-185" title="Permanent link">&para;</a></h3>
+<p>A kit zip carries the source tree plus a <strong>prebuilt dependency prefix</strong>
+(OpenSSL 1.1.1w, libuv 1.33/1.40 with the CVE patch, zlib, llhttp) and a
+<code>build-kit\build.cmd</code> that knows the target paths. The <strong>1.8.5</strong> VS2013 kit is
+the last one that supports <code>vs2013-x86</code>; there is no 1.13.1 VS2013 kit. The
+current 1.13.1 kits cover VS2015 x86/x64 and MinGW32/64 only. The MSVC compiler
+itself is not in a kit (it is not redistributable), so the matching Visual Studio
+must be installed.</p>
+<p>Current and historical kits are produced by the AppVeyor jobs (<code>.appveyor.yml</code>)
+and assembled with <code>packaging/make_build_kit.py</code>; see
+<a href="https://github.com/Antruly/libuvcpp/blob/master/build-kit/README.md"><code>build-kit/README.md</code></a> for the layout and the maintainer
+recipe.</p>
+<h3 id="building-the-mingw-artifacts-natively">Building the MinGW artifacts natively<a class="headerlink" href="#building-the-mingw-artifacts-natively" title="Permanent link">&para;</a></h3>
+<p>With the pinned GCC 8.1 toolchain on <code>PATH</code> (32-bit <code>mingw32\bin</code> or 64-bit
+<code>mingw64\bin</code>), use CMake's native MinGW Makefiles generator rather than the
+Linux cross toolchain files:</p>
+<div class="language-bat highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">set</span> <span class="nv">PATH</span><span class="p">=</span>C:\mingw32\bin;<span class="nv">%PATH%</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>cmake -S . -B build-mingw32 -G <span class="s2">"MinGW Makefiles"</span> <span class="se">^</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="se"> </span> -DUVCPP_FEATURES=web <span class="se">^</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="se"> </span> -DUVCPP_REQUIRE_FEATURES=net;ssl;web-server;web-client;web-ws;web-static;http-compress <span class="se">^</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="se"> </span> -DUVCPP_WINVER=0x0601 <span class="se">^</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="se"> </span> -DUVCPP_BUILD_TESTS=OFF <span class="se">^</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="se"> </span> -DUVCPP_STATIC_RUNTIME=ON <span class="se">^</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="se"> </span> -DBUILD_SHARED_LIBS=OFF -DUVCPP_BUILD_SHARED=ON -DUVCPP_BUILD_STATIC=OFF <span class="se">^</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="se"> </span> -DUVCPP_BUILD_LIBUV_FROM_SOURCE=ON -DLIBUV_VERSION=v1.40.0 <span class="se">^</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="se"> </span> -DOPENSSL_ROOT_DIR=C:/deps/openssl-1.1.1w-mingw32 <span class="se">^</span>
+</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="se"> </span> -DOPENSSL_USE_STATIC_LIBS=ON
+</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>cmake --build build-mingw32 --parallel 4
+</span></code></pre></div>
+<p>Build OpenSSL 1.1.1w with <code>perl Configure mingw no-shared no-asm</code> (32-bit) or
+<code>mingw64</code> (64-bit), using the same GCC 8.1 toolchain. The x64 artifact uses the
+<code>mingw64</code> target and <code>mingw64\bin</code>.</p>
+<h2 id="2-source-build-profiles">2. Source-build profiles<a class="headerlink" href="#2-source-build-profiles" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Level</th>
+<th>Toolchain</th>
+<th>libuv</th>
+<th>Modules</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>L0</strong></td>
+<td>VS2013 Update 5, x86</td>
+<td>1.33.0</td>
+<td>net + ssl</td>
+<td>historical 1.8.5 only; not supported by 1.13.x</td>
+</tr>
+<tr>
+<td><strong>L1</strong></td>
+<td>VS2013 Update 5, x86</td>
+<td>1.33.0</td>
+<td>net + ssl + web-lite (HTTP server/client)</td>
+<td>historical 1.8.5 only; no WS/static/gzip/webapp</td>
+</tr>
+<tr>
+<td><strong>L2</strong></td>
+<td>VS2015 Update 3+, GCC 5.3+</td>
+<td>1.40.0 for Win7</td>
+<td>net + ssl + web (+ webapp optional)</td>
+<td>the current official binary configuration</td>
+</tr>
+<tr>
+<td><strong>L3</strong></td>
+<td>VS2019 16.5+, GCC 11+</td>
+<td>1.51.0</td>
+<td>modern line; HTTP/2 / QUIC / HTTP/3 available</td>
+<td>Windows 10+ for QUIC</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>GCC 4.8 is not supported</strong>, from source or as a binary. GCC 5 changed the libstdc++
+  <code>std::string</code> ABI; a library built with 4.8 cannot be linked into a GCC 5+ consumer without
+  <code>-D_GLIBCXX_USE_CXX11_ABI=0</code> for the entire program. The minimum GCC is <strong>5.3</strong>; official
+  MinGW binaries use <strong>GCC 8.1</strong>.</li>
+<li><strong>VS2013 is frozen at 1.8.5.</strong> MSVC v120 and v140 are not binary compatible for C++.
+  The last official VS2013 package is <code>v1.8.5</code>; 1.13.x does not build or validate a v120
+  binary. A VS2015-built C++ DLL is not a substitute. (A C-ABI DLL built with
+  <code>UVCPP_ENABLE_CAPI=ON</code> is the only possible bridge, and it is not part of the default
+  Win7 feature set.)</li>
+<li><strong><code>UVCPP_JSON_FIELDS</code> / <code>uvcpp_from_json&lt;T&gt;</code></strong> needs a conforming MSVC preprocessor:
+  <code>_MSC_VER &gt;= 1925</code> (VS2019 16.5) or clang-cl. The webapp <em>library</em> builds on VS2015, but a
+  consumer translation unit that expands the reflection macro does not.</li>
+</ul>
+<h2 id="3-libuv-version-and-windows-support">3. libuv version and Windows support<a class="headerlink" href="#3-libuv-version-and-windows-support" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>libuv</th>
+<th>Minimum Windows</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1.33.0</td>
+<td>Windows 7</td>
+<td>last version VS2013 can build; used by L0/L1 only</td>
+</tr>
+<tr>
+<td>1.40.0</td>
+<td>Windows 7</td>
+<td>last libuv whose <code>SUPPORTED_PLATFORMS.md</code> says Windows 7; used by the official Win7 binaries</td>
+</tr>
+<tr>
+<td>1.41.0 – 1.49.0</td>
+<td>Windows 8</td>
+<td></td>
+</tr>
+<tr>
+<td>1.50.0 – 1.51.0</td>
+<td>Windows 10</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>The public headers no longer test <code>UV_VERSION_MINOR</code>. They test the capability macros
+derived from the exact libuv this build used:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>UVCPP_LIBUV_HEX              /* e.g. 0x012800 for 1.40.0 */
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>UVCPP_HAVE_FS_MKSTEMP        /* 1.34 */
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>UVCPP_HAVE_FS_LUTIME         /* 1.36 */
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>UVCPP_HAVE_FS_SYSTEM_ERROR   /* 1.38 */
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>UVCPP_HAVE_UDP_RECVMMSG      /* 1.39 */
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>UVCPP_HAVE_TRY_WRITE2        /* 1.42 */
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>UVCPP_HAVE_AVAILABLE_PARALLELISM /* 1.44; the fallback is used when 0 */
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>UVCPP_HAVE_METRICS           /* 1.45 */
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>UVCPP_HAVE_OS_GROUP          /* 1.45 */
+</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>UVCPP_HAVE_PASSWD2           /* 1.45 */
+</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>UVCPP_HAVE_TCP_REUSEPORT     /* 1.49 */
+</span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a>UVCPP_HAVE_UDP_REUSEPORT     /* 1.50 */
+</span></code></pre></div>
+<p>This is what keeps a DLL and its headers in agreement even when the consumer has a different
+<code>uv.h</code> on its include path.</p>
+<p><strong>Security note:</strong> libuv 1.40 is from 2021 and is affected by <strong>CVE-2024-24806</strong>
+(<code>uv_getaddrinfo</code> hostname truncation, fixed in 1.48.0). The Win7 line must carry a backport
+of that fix. Review the 1.41–1.51 changelog for other security-relevant fixes before shipping.</p>
+<h2 id="4-feature-requirements">4. Feature requirements<a class="headerlink" href="#4-feature-requirements" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Minimum compiler</th>
+<th>Minimum libuv</th>
+<th>Other</th>
+<th>Windows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>core / net</td>
+<td>MSVC 1800, GCC 5.3</td>
+<td>1.33.0</td>
+<td>—</td>
+<td>Win7</td>
+</tr>
+<tr>
+<td>ssl</td>
+<td>MSVC 1800, GCC 5.3</td>
+<td>1.33.0</td>
+<td>OpenSSL 1.1.1</td>
+<td>Win7</td>
+</tr>
+<tr>
+<td>HTTP server</td>
+<td>MSVC 1800, GCC 5.3</td>
+<td>1.33.0</td>
+<td>llhttp</td>
+<td>Win7</td>
+</tr>
+<tr>
+<td>HTTP client</td>
+<td>MSVC 1800, GCC 5.3</td>
+<td>1.33.0</td>
+<td>llhttp</td>
+<td>Win7</td>
+</tr>
+<tr>
+<td>static file server</td>
+<td>MSVC 1800, GCC 5.3</td>
+<td>1.33.0</td>
+<td>HTTP server</td>
+<td>Win7</td>
+</tr>
+<tr>
+<td>WebSocket</td>
+<td>MSVC 1900, GCC 5.3</td>
+<td>1.33.0</td>
+<td>non-trivial TLS</td>
+<td>Win7</td>
+</tr>
+<tr>
+<td>gzip / brotli</td>
+<td>MSVC 1900, GCC 5.3</td>
+<td>1.33.0</td>
+<td>zlib / brotli</td>
+<td>Win7</td>
+</tr>
+<tr>
+<td>webapp</td>
+<td>MSVC 1900, GCC 5.3</td>
+<td>1.33.0</td>
+<td>nlohmann/json</td>
+<td>Win7</td>
+</tr>
+<tr>
+<td><code>UVCPP_JSON_FIELDS</code></td>
+<td>MSVC 1925, GCC 5.3</td>
+<td>1.33.0</td>
+<td>conforming preprocessor</td>
+<td>Win7</td>
+</tr>
+<tr>
+<td>HTTP/2</td>
+<td>MSVC 1900, GCC 5.3</td>
+<td>1.33.0</td>
+<td>nghttp2 ≤ 1.66 on MSVC</td>
+<td>Win7</td>
+</tr>
+<tr>
+<td>QUIC</td>
+<td>MSVC 1920, GCC 5.3</td>
+<td>1.34.0</td>
+<td>OpenSSL ≥ 3.2, ngtcp2</td>
+<td>Win10</td>
+</tr>
+<tr>
+<td>HTTP/3</td>
+<td>MSVC 1920, GCC 5.3</td>
+<td>1.34.0</td>
+<td>QUIC + nghttp3</td>
+<td>Win10</td>
+</tr>
+<tr>
+<td>yyjson backend</td>
+<td>MSVC 1900, GCC 5.3</td>
+<td>1.33.0</td>
+<td>—</td>
+<td>Win7</td>
+</tr>
+<tr>
+<td>database</td>
+<td>MSVC 1900, GCC 5.3</td>
+<td>—</td>
+<td>client libraries</td>
+<td>Win7</td>
+</tr>
+<tr>
+<td>expand / C ABI</td>
+<td>MSVC 1900, GCC 5.3</td>
+<td>1.33.0</td>
+<td>—</td>
+<td>Win7</td>
+</tr>
+</tbody>
+</table>
+<p>The table is encoded in <code>cmake/uvcpp_compat.cmake</code>. A feature that does not meet its
+requirement is switched <strong>off automatically</strong> with a <code>uvcpp: disabling ...</code> line; the build
+then either succeeds with the remaining features or fails at <code>UVCPP_REQUIRE_FEATURES</code>.</p>
+<h2 id="5-profiles-and-macros">5. Profiles and macros<a class="headerlink" href="#5-profiles-and-macros" title="Permanent link">&para;</a></h2>
+<p><code>UVCPP_FEATURES</code> is a convenience that sets the individual options:</p>
+<table>
+<thead>
+<tr>
+<th>Profile</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>net</code></td>
+<td>net only</td>
+</tr>
+<tr>
+<td><code>net-ssl</code></td>
+<td>net + OpenSSL</td>
+</tr>
+<tr>
+<td><code>web-lite</code></td>
+<td>net + ssl + HTTP server/client (no WS, static, gzip, webapp)</td>
+</tr>
+<tr>
+<td><code>web</code></td>
+<td>net + ssl + HTTP server/client + WS + static + gzip</td>
+</tr>
+<tr>
+<td><code>full</code></td>
+<td><code>web</code> + webapp</td>
+</tr>
+</tbody>
+</table>
+<p>Leaving it empty keeps the historical behaviour: each <code>UVCPP_*</code> option is used as written.</p>
+<p>Examples:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1"># VS2013 source build, net + ssl only</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build-vs2013-net<span class="w"> </span>-G<span class="w"> </span><span class="s2">"Visual Studio 12 2013"</span><span class="w"> </span>-A<span class="w"> </span>Win32<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">  </span>-DUVCPP_FEATURES<span class="o">=</span>net-ssl<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">  </span>-DUVCPP_REQUIRE_FEATURES<span class="o">=</span>net<span class="p">;</span>ssl<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">  </span>-DUVCPP_WINVER<span class="o">=</span>0x0601<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">  </span>-DUVCPP_BUILD_TESTS<span class="o">=</span>OFF<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">  </span>-DUVCPP_BUILD_LIBUV_FROM_SOURCE<span class="o">=</span>ON<span class="w"> </span>-DLIBUV_VERSION<span class="o">=</span>v1.33.0<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">  </span>-DOPENSSL_ROOT_DIR<span class="o">=</span>D:/deps/openssl-1.1.1w-x86
+</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>
+</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="c1"># VS2013 web-lite</span>
+</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a>cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build-vs2013-web<span class="w"> </span>-G<span class="w"> </span><span class="s2">"Visual Studio 12 2013"</span><span class="w"> </span>-A<span class="w"> </span>Win32<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="w">  </span>-DUVCPP_FEATURES<span class="o">=</span>web-lite<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="w">  </span>-DUVCPP_REQUIRE_FEATURES<span class="o">=</span>net<span class="p">;</span>ssl<span class="p">;</span>web-server<span class="p">;</span>web-client<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="w">  </span>-DUVCPP_WINVER<span class="o">=</span>0x0601<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-4-15"><a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="w">  </span>-DUVCPP_BUILD_TESTS<span class="o">=</span>OFF<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-4-16"><a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="w">  </span>-DUVCPP_BUILD_LIBUV_FROM_SOURCE<span class="o">=</span>ON<span class="w"> </span>-DLIBUV_VERSION<span class="o">=</span>v1.33.0<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-4-17"><a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a><span class="w">  </span>-DOPENSSL_ROOT_DIR<span class="o">=</span>D:/deps/openssl-1.1.1w-x86
+</span><span id="__span-4-18"><a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a>
+</span><span id="__span-4-19"><a id="__codelineno-4-19" name="__codelineno-4-19" href="#__codelineno-4-19"></a><span class="c1"># Official Win7 web profile (VS2015 x86)</span>
+</span><span id="__span-4-20"><a id="__codelineno-4-20" name="__codelineno-4-20" href="#__codelineno-4-20"></a>cmake<span class="w"> </span>--preset<span class="w"> </span>win7-vs2015-x86<span class="w"> </span>-DOPENSSL_ROOT_DIR<span class="o">=</span>D:/deps/openssl-1.1.1w-x86
+</span><span id="__span-4-21"><a id="__codelineno-4-21" name="__codelineno-4-21" href="#__codelineno-4-21"></a>
+</span><span id="__span-4-22"><a id="__codelineno-4-22" name="__codelineno-4-22" href="#__codelineno-4-22"></a><span class="c1"># Official Win7 web profile (MinGW32 cross-compile on Linux)</span>
+</span><span id="__span-4-23"><a id="__codelineno-4-23" name="__codelineno-4-23" href="#__codelineno-4-23"></a>cmake<span class="w"> </span>--preset<span class="w"> </span>win7-mingw32<span class="w"> </span>-DOPENSSL_ROOT_DIR<span class="o">=</span>/opt/openssl-1.1.1w-mingw32
+</span></code></pre></div>
+<p><code>UVCPP_REQUIRE_FEATURES</code> is a semicolon-separated list. If any listed feature is not enabled
+after all dependency discovery, configure fails. Known names:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>net, ssl, web, web-server, web-client, web-ws, web-static, http-compress,
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>webapp, http2, quic, http3, yyjson, capi, db, redis
+</span></code></pre></div>
+<p>The generated <code>uvcpp_config.h</code> contains the final 0/1 values:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>#define UVCPP_NET_ENABLE            1
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>#define UVCPP_WEB_ENABLE            1
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>#define UVCPP_WEB_SERVER_ENABLE     1
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>#define UVCPP_WEB_CLIENT_ENABLE     1
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>#define UVCPP_WEB_WS_ENABLE         1
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>#define UVCPP_WEB_STATIC_ENABLE     1
+</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>#define UVCPP_HTTP_COMPRESS_ENABLE  1
+</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a>#define UVCPP_WEBAPP_ENABLE         0
+</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a>#define UVCPP_NGHTTP2_ENABLE        0
+</span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a>#define UVCPP_QUIC_ENABLE           0
+</span><span id="__span-6-11"><a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a>#define UVCPP_LIBUV_HEX             0x012800
+</span><span id="__span-6-12"><a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a>#define UVCPP_TARGET_WINVER         0x0601
+</span></code></pre></div>
+<p><strong>Do not define these yourself.</strong> For a prebuilt package the header compares your definition
+with the build's value and emits <code>#error</code> on a mismatch. Feature selection for a source build
+is done through CMake, not by editing the generated header.</p>
+<h2 id="6-automatic-disabling">6. Automatic disabling<a class="headerlink" href="#6-automatic-disabling" title="Permanent link">&para;</a></h2>
+<p><code>cmake/uvcpp_compat.cmake</code> applies these rules before the module sources are compiled:</p>
+<ul>
+<li><strong>MSVC 2013</strong> disables webapp, brotli, HTTP/2, QUIC, HTTP/3, yyjson, WSDL, database and the
+  expand module. The <code>web</code> profile (HTTP server/client, WebSocket, static files, gzip) and the
+  smaller <code>net-ssl</code> / <code>web-lite</code> profiles are supported; <strong>webapp needs VS2015+</strong> because
+  nlohmann/json has required MSVC 2015 since its first release.</li>
+<li><strong>GCC &lt; 5.3</strong> is a hard configure error (old libstdc++ ABI).</li>
+<li><strong>libuv &lt; 1.34</strong> disables QUIC (the QUIC code uses <code>uv_sleep</code>).</li>
+<li><strong>Web off</strong> disables all web sub-features, webapp, HTTP/2 and HTTP/3.</li>
+<li><strong>HTTP server off</strong> disables the static server.</li>
+<li><strong>OpenSSL off</strong> disables QUIC; <strong>QUIC off</strong> disables HTTP/3.</li>
+<li><strong>webapp off</strong> disables WSDL.</li>
+</ul>
+<p>Every automatic disable appends a <code>name: reason</code> line to the end-of-configure summary.</p>
+<h2 id="7-abi-rules">7. ABI rules<a class="headerlink" href="#7-abi-rules" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>MSVC</strong>: v140 (VS2015), v141 (VS2017), v142 (VS2019) and v143 (VS2022) are mutually
+  binary compatible. v120 (VS2013) is <strong>not</strong> compatible with v140+.</li>
+<li><strong>MinGW</strong>: GCC 5 introduced the C++11 ABI (<code>_GLIBCXX_USE_CXX11_ABI=1</code>). The official
+  MinGW binaries are built with GCC 8.1 and the new ABI. GCC 4.8/4.9 consumers must define
+  <code>-D_GLIBCXX_USE_CXX11_ABI=0</code> <strong>and</strong> the library must have been built that way; this tree
+  does not ship such a binary.</li>
+<li><strong>libuv headers</strong>: the Win7 binaries statically link libuv 1.40.0. Consumers must compile
+  against the matching libuv 1.40 headers; do not mix in a 1.51 <code>uv.h</code>. The generated
+  <code>UVCPP_LIBUV_HEX</code> / <code>UVCPP_HAVE_*</code> macros describe the build's surface, but the libuv
+  handle layout itself still belongs to 1.40.</li>
+</ul>
+<h2 id="8-windows-7-validation">8. Windows 7 validation<a class="headerlink" href="#8-windows-7-validation" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Build with <code>_WIN32_WINNT=0x0601</code> and <code>WINVER=0x0601</code>; the CMake target exports both.</li>
+<li>Scan the DLL import table for Win8+/Win10 APIs (<code>GetSystemTimePreciseAsFileTime</code>,
+  <code>SetThreadDescription</code>, <code>GetDpiForWindow</code>, …) before shipping.</li>
+<li>Run the functional smoke tests (HTTP, HTTPS, WebSocket, static, gzip) on a <strong>Windows 7 SP1
+  x86/x64 VM</strong>. Wine is useful for CI smoke tests but is not a substitute for Win7.</li>
+<li>32-bit processes have a smaller address space; test with realistic concurrency and
+  <code>--large-address-aware</code> (MinGW) / <code>/LARGEADDRESSAWARE</code> (MSVC).</li>
+</ul>
+<h3 id="builds-and-measurement-1131-line">Builds and measurement (1.13.1 line)<a class="headerlink" href="#builds-and-measurement-1131-line" title="Permanent link">&para;</a></h3>
+<p>AppVeyor produces the four current artifacts on every push (<code>.appveyor.yml</code>): the two
+VS2015 legs build OpenSSL 1.1.1w with <code>nmake</code>, the MinGW legs use a prebuilt GCC 8.1
+toolchain and OpenSSL prefix hosted as release assets
+(<code>mingw{32,64}-gcc8.1.0-toolchain.7z</code>, <code>openssl-1.1.1w-mingw{32,64}.7z</code>) because
+OpenSSL's <code>Configure</code> on a Windows host only accepts nmake/dmake. The import-table check
+rejects any Win8+/Win10 API in <code>uvcpp.dll</code> / <code>libuvcpp.dll</code>. VS2013 is not part of this
+pipeline; its last build was 1.8.5.</p>
+<h3 id="measured-on-windows-7-sp1-x86-2026-10-24">Measured on Windows 7 SP1 x86 (2026-10-24)<a class="headerlink" href="#measured-on-windows-7-sp1-x86-2026-10-24" title="Permanent link">&para;</a></h3>
+<p>A real Windows 7 SP1 x86 host (6.1.7601) ran the kit prebuilts against the functional
+suites. No Win8+/Win10 API is imported — loading the DLL on Win7 is the import-table
+check — and the suites that touch the network pass:</p>
+<table>
+<thead>
+<tr>
+<th>Artifact</th>
+<th>Consumer</th>
+<th>Functional suites</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>vs2015-x86</code> kit <code>prebuilt/bin/uvcpp.dll</code> (v140, <code>/MT</code>)</td>
+<td><code>version_string()</code> → <code>1.8.2</code></td>
+<td>compress (12), http_server (28), ssl_client, ssl_server, static_server, ws — <code>ALL PASS</code></td>
+</tr>
+<tr>
+<td><code>mingw32</code> kit <code>prebuilt/bin/libuvcpp.dll</code> (GCC 8.1)</td>
+<td><code>1.8.2</code></td>
+<td>compress (13), http_server (28) — <code>ALL PASS</code></td>
+</tr>
+<tr>
+<td><code>mingw64</code> kit <code>prebuilt/bin/libuvcpp.dll</code> (GCC 8.1)</td>
+<td><code>1.8.2</code></td>
+<td>http_server — <code>ALL PASS</code> (run under Wine; no 64-bit Win7 host)</td>
+</tr>
+<tr>
+<td>AppVeyor <code>uvcpp-win7-x86-msvc2013.zip</code> (v120, <code>web</code> profile)</td>
+<td>built + import-checked in CI</td>
+<td><code>uvcpp-win7-*</code> packages share the <code>web</code> profile; v120 adds WebSocket/static/gzip in 1.8.4</td>
+</tr>
+</tbody>
+</table>
+<p>That run also produced the <code>thread_local</code> rule now written into
+<code>src/web/uvcpp_http_compress.cpp</code>: on 32-bit MinGW a <code>thread_local</code> object <strong>with a
+non-trivial destructor</strong> inside the DLL is destroyed through a stale pointer when the
+owning thread exits (<code>deflate_slot::~deflate_slot()</code> faulted, and the joining thread
+waited forever). Thread-local caches in this library must stay trivially destructible;
+the full analysis is in <code>src/expand/uvcpp_page_heap.cpp:558-576</code>.</p>
+<h2 id="9-known-limitations-and-security-notes">9. Known limitations and security notes<a class="headerlink" href="#9-known-limitations-and-security-notes" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Windows 7 is end-of-life</strong> (2020-01); this line is a compatibility product, not a
+  security-supported platform.</li>
+<li><strong>OpenSSL 1.1.1 is end-of-life</strong> (2023-09). The Win7 line uses 1.1.1w. If the service is
+  exposed to untrusted networks, terminate TLS in a maintained proxy or plan an OpenSSL 3.x
+  migration.</li>
+<li><strong>libuv 1.40</strong> is affected by CVE-2024-24806. FetchContent builds of libuv 1.33–1.47
+  apply <code>cmake/patches/libuv-idna-cve-2024-24806.patch</code> automatically (the Win7 presets
+  use FetchContent); a system libuv older than 1.48 must be patched by whoever built it.
+  The 2021-era code should also be reviewed against later security fixes.</li>
+<li><strong>VS2015 CI</strong>: GitHub-hosted runners do not ship the v140 toolset. <code>.appveyor.yml</code>
+  builds the two VS2015 Win7 artifacts on AppVeyor's "Visual Studio 2015" image; connect
+  the repository to AppVeyor to run it. The same file builds the MinGW32/MinGW64 GCC 8.1
+  legs. The VS2013 leg was removed for 1.13.x — its last artifact is 1.8.5.</li>
+<li><strong>HTTP/2 is not part of the Win7 line.</strong> It would require pinning nghttp2 ≤ 1.66 for MSVC
+  (1.68+ uses C99 designated initializers that MSVC 2015 cannot compile).</li>
+<li><strong>QUIC/HTTP/3 are not part of the Win7 line.</strong> They need a C11 toolchain, OpenSSL ≥ 3.2 and
+  libuv ≥ 1.34; MSVC has no C11 mode before VS2019 16.7.</li>
+<li><strong>webapp on VS2013</strong> is not supported: nlohmann/json has required MSVC 2015 since its first
+  release (v1.0.0's README lists "Microsoft Visual C++ 14.0 RC"), and v120 lacks the
+  <code>noexcept</code> / <code>constexpr</code> keywords the header uses. The rest of the <code>web</code> profile
+  (HTTP server/client, WebSocket, static files, gzip) builds on v120 since 1.8.4.</li>
+<li><strong>Reflection macros</strong> (<code>UVCPP_JSON_FIELDS</code>) need VS2019 16.5+ or clang-cl, even when the
+  rest of the webapp library builds with VS2015.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  回到页面顶部
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="页脚" >
+        
+          
+          <a href="../build-guide/" class="md-footer__link md-footer__link--prev" aria-label="上一页: 构建与安装">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                上一页
+              </span>
+              <div class="md-ellipsis">
+                构建与安装
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../examples/" class="md-footer__link md-footer__link--next" aria-label="下一页: 示例">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                下一页
+              </span>
+              <div class="md-ellipsis">
+                示例
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.0"}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
