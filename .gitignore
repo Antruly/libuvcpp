@@ -38,6 +38,7 @@ uvcpp_rt_outside_uploads/
 # Generated documentation site / temp
 site/
 *.txt
+!docs/requirements.txt
 # `*.txt` 会连 CMakeLists.txt 一起吃掉。已经跟踪的那些不受影响（ignore 只作用于
 # 未跟踪文件），所以症状很隐蔽：新加的目录里那个 CMakeLists.txt 提交不上去，
 # 而本地构建一切正常（文件就在磁盘上）—— examples/CMakeLists.txt 就是这么漏掉
