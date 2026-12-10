@@ -2,7 +2,7 @@ name: Legacy source profiles
 
 # The official Windows 7 binaries (VS2015 x86/x64, MinGW32/MinGW64) are built
 # by the release pipeline on the pinned toolchains described in
-# doc/compatibility.md. They need VS2015 (not available on GitHub-hosted
+# docs/compatibility.md. They need VS2015 (not available on GitHub-hosted
 # runners) and, for MinGW, GCC 8.1 with its matching mingw-w64 headers.
 #
 # In particular, do not "fix" a modern mingw-w64 cross build by loosening
@@ -17,7 +17,10 @@ name: Legacy source profiles
 
 on:
   push:
-  pull_request:
+    tags: ['v*']
+  workflow_dispatch:
+  schedule:
+    - cron: '0 4 1 * *'
 
 jobs:
   linux-profiles:

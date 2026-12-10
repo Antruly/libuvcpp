@@ -1,0 +1,94 @@
+name: CI · Development
+
+# The fast gate for every pull request and push to main/master.
+#
+# The platform matrix (Linux, macOS, MSVC, MinGW) and the legacy toolchains are
+# deliberately NOT triggered here: they run on a weekly schedule, by hand, and
+# on a v* tag. This job is one complete Linux build with the optional modules
+# enabled and the functional test suite running against it.
+#
+# Release and platform coverage lives in the four ci-*.yml files. The tag
+# pipelines and release.yml remain the source of the shipping matrix.
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-dev-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  linux-full:
+    name: CI · Development / linux-full
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libssl-dev zlib1g-dev ninja-build pkg-config
+
+      - name: Configure
+        run: |
+          cmake -S . -B build-dev -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DUVCPP_BUILD_TESTS=ON \
+            -DUVCPP_BUILD_SHARED=ON \
+            -DUVCPP_BUILD_STATIC=OFF \
+            -DUVCPP_BUILD_LIBUV_FROM_SOURCE=ON \
+            -DUVCPP_BUILD_WEB=ON \
+            -DUVCPP_BUILD_WEBAPP=ON \
+            -DUVCPP_BUILD_EXPAND=ON \
+            -DUVCPP_BUILD_ORM=ON \
+            -DUVCPP_ENABLE_OPENSSL=ON \
+            -DUVCPP_ENABLE_ZLIB=ON \
+            -DUVCPP_ENABLE_NGHTTP2=ON \
+            -DUVCPP_ENABLE_WSDL=ON \
+            -DUVCPP_ENABLE_CAPI=ON \
+            -DUVCPP_ENABLE_YYJSON=ON \
+            -DUVCPP_ENABLE_BROTLI=ON \
+            -DUVCPP_BROTLI_FROM_SOURCE=ON \
+            -DUVCPP_ENABLE_DB=ON \
+            -DUVCPP_ENABLE_DB_SQLITE=ON \
+            -DUVCPP_DB_SQLITE_FROM_SOURCE=ON \
+            -DUVCPP_ENABLE_DB_MYSQL=OFF \
+            -DUVCPP_ENABLE_DB_PGSQL=OFF \
+            -DUVCPP_ENABLE_QUIC=OFF \
+            -DUVCPP_ENABLE_HTTP3=OFF
+
+      - name: Build
+        run: cmake --build build-dev --parallel 4
+
+      - name: Test
+        run: |
+          ctest --test-dir build-dev --output-on-failure \
+            --timeout 30 --exclude-regex "test_shutdown_func"
+
+  docs:
+    name: CI · Development / docs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install documentation dependencies
+        run: python3 -m pip install -r docs/requirements.txt
+      - name: Documentation checks
+        run: |
+          python3 tests/tools/check_docs.py
+          python3 tests/tools/check_doc_versions.py
+          python3 tests/tools/check_doc_lines.py
+          python3 tests/tools/check_ci_layout.py
+      - name: Build the static site
+        run: mkdocs build --strict

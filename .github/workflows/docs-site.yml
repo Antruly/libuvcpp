@@ -1,0 +1,68 @@
+name: Documentation Site
+
+# The site is built from the tagged release commit, not from master. That is
+# what makes the online guide match the version people downloaded.
+#
+# It is published under /guide/ on gh-pages so the existing apt/ and rpm/
+# package repositories at the branch root keep working unchanged.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: docs-site-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Build and publish /guide
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install documentation dependencies
+        run: python3 -m pip install -r docs/requirements.txt
+
+      - name: Pin the site version to the release header
+        run: |
+          MAJOR=$(sed -n 's/^#define UVCPP_VERSION_MAJOR \([0-9]*\)$/\1/p' src/uvcpp/uvcpp_version.h)
+          MINOR=$(sed -n 's/^#define UVCPP_VERSION_MINOR \([0-9]*\)$/\1/p' src/uvcpp/uvcpp_version.h)
+          PATCH=$(sed -n 's/^#define UVCPP_VERSION_PATCH \([0-9]*\)$/\1/p' src/uvcpp/uvcpp_version.h)
+          VERSION="${MAJOR}.${MINOR}.${PATCH}"
+          test -n "$MAJOR" -a -n "$MINOR" -a -n "$PATCH"
+          sed -i "s/version: v1.15.0/version: v${VERSION}/" mkdocs.yml
+          sed -i "s/v1.15.0/v${VERSION}/g" docs/index.md
+          echo "DOCS_VERSION=${VERSION}" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: mkdocs build --strict
+
+      - name: Publish under /guide/ without touching apt and rpm
+        run: |
+          set -euo pipefail
+          git fetch origin gh-pages
+          git worktree add -B gh-pages /tmp/libuvcpp-gh-pages origin/gh-pages
+          rm -rf /tmp/libuvcpp-gh-pages/guide
+          cp -a site /tmp/libuvcpp-gh-pages/guide
+          git -C /tmp/libuvcpp-gh-pages add -A guide
+          if git -C /tmp/libuvcpp-gh-pages diff --cached --quiet; then
+            echo "documentation output is unchanged"
+            exit 0
+          fi
+          git -C /tmp/libuvcpp-gh-pages \
+            -c user.name="zhuweiye" \
+            -c user.email="61441059+Antruly@users.noreply.github.com" \
+            commit -m "docs: publish ${DOCS_VERSION} guide"
+          git -C /tmp/libuvcpp-gh-pages push origin HEAD:gh-pages

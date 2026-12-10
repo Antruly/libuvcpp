@@ -8,15 +8,16 @@ name: CI · macOS
 #
 # 不设 `concurrency:`：取消一次正在跑的 run 等于**丢一组门禁**。
 #
-# 布局规范（含**未覆盖的格**和为什么）在 doc/ci-guide.md §1。这一条腿**跑不了**
+# 布局规范（含**未覆盖的格**和为什么）在 docs/ci-guide.md §1。这一条腿**跑不了**
 # 使能宏契约那条链（`package_release.py` 的 PLATFORMS 里没有 macOS 的 key），
-# 那是已知缺口而不是遗漏 —— 见 doc/ci-guide.md §5。
+# 那是已知缺口而不是遗漏 —— 见 docs/ci-guide.md §5。
 
 on:
   push:
-    branches: [ main, master ]
-  pull_request:
-    branches: [ main, master ]
+    tags: ['v*']
+  workflow_dispatch:
+  schedule:
+    - cron: '0 3 * * 6'
 
 jobs:
   macos:
@@ -63,7 +64,7 @@ jobs:
           # yyjson 走 FetchContent（根 `CMakeLists.txt:2134`，`GIT_TAG` 钉在
           # `YYJSON_VERSION`），**不需要新包**；装包表与 `web` 逐字相同 —— 这样两边
           # 红绿不同只可能归因到那个开关。
-          # 四个门禁串见 doc/ci-guide.md §5。
+          # 四个门禁串见 docs/ci-guide.md §5。
           - feature: yyjson
             flags:
               - -DUVCPP_BUILD_TESTS=ON
@@ -88,7 +89,7 @@ jobs:
           # 支路此前在 generate 阶段就因 `install(EXPORT uvcppTargets)` 失败
           # （见 CHANGELOG「性能」那一节的第二条）。这一格是它在 CI 里的唯一一次
           # 运行，也是**唯一用 libc++ 编它**的一次。
-          # 四个门禁串见 doc/ci-guide.md §5。
+          # 四个门禁串见 docs/ci-guide.md §5。
           - feature: brotli
             flags:
               - -DUVCPP_BUILD_TESTS=ON
@@ -116,7 +117,7 @@ jobs:
             # openssl@3，并把 keg-only 的 root 交给 find_package。
             openssl_root: $(brew --prefix openssl@3)
 
-          # h2：门禁的四个串见 doc/ci-guide.md §5。
+          # h2：门禁的四个串见 docs/ci-guide.md §5。
           # ★ 批 3a（1.4.3）给这一格加了一行 `-DUVCPP_ENABLE_CAPI=ON`：h2 是
           #   **唯一**带 NGHTTP2 的一格，而 `src/capi/uvcpp_c_http2.cpp` 跟着那个
           #   开关走（顶层那张 `UVCPP_CAPI_DISABLED` 表）—— 不加这一行，
@@ -227,7 +228,7 @@ jobs:
           # 符号面锁（`check_capi_symbols.py`）**只在 ubuntu 那一格跑**：它按 GNU
           # nm 的方言解析那条腿的动态符号表，而 Mach-O 与 PE 各是另一套方言
           # （脚本里那三条分支写得很清楚）。那两条腿守的是"编得出、链得上"，
-          # 见 doc/ci-guide.md §5 —— db 那一片在它们上面同样**判不了**，所以
+          # 见 docs/ci-guide.md §5 —— db 那一片在它们上面同样**判不了**，所以
           # 这一格的 db 开关不是为了锁，而是为了"这层在 Apple clang 下真的编、
           # 真的跑"。
           - feature: capi
@@ -264,7 +265,7 @@ jobs:
           # MySQL / PostgreSQL 两个远程后端在这里**显式 OFF**：这一档没有服务端，
           # 开了只会拿到两条退 3（未判定）的用例，而"未判定"在 job 结论里是**非红**
           # —— 那不是覆盖，是假覆盖。两个远程后端由 Ubuntu 那个单开的 `db-servers`
-          # job 用服务容器量（见 doc/ci-guide.md §5）。
+          # job 用服务容器量（见 docs/ci-guide.md §5）。
           - feature: db
             flags:
               - -DUVCPP_BUILD_TESTS=ON
@@ -408,7 +409,7 @@ jobs:
             if [ "$cfg" != "0" ]; then exit "$cfg"; fi
 
             # 门禁 1：这一格开的模块**真的**被集成了。三条判据缺一不可（理由见
-            # doc/ci-guide.md §5）：缓存里开关是 ON、配置消息里出现了
+            # docs/ci-guide.md §5）：缓存里开关是 ON、配置消息里出现了
             # `<dep> integrated`、`src/<module>/` 真的进了源列表。
             if [ -n "${{ matrix.gate_switch }}" ]; then
               grep -q '${{ matrix.gate_switch }}' "$tree/CMakeCache.txt" || {
@@ -529,7 +530,7 @@ jobs:
             fi
           fi
           # Only test_shutdown_func is excluded (flaky ~1%, not hanging) — see
-          # doc/ci-guide.md §4.
+          # docs/ci-guide.md §4.
           rc=0
           out=$(ctest --test-dir "$tree" --output-on-failure -C Release \
             --timeout 30 --exclude-regex "test_shutdown_func" 2>&1) || rc=$?
