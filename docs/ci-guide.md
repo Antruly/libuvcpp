@@ -8,10 +8,18 @@ This document defines the rules and best practices for maintaining CI in this pr
 
 ## 1. One platform per file, one feature per entry
 
-CI is **four workflow files, one per platform/toolchain**, each with its own `push` and
-`pull_request` triggers. There is no aggregate file and no aggregate badge. The layout is
-machine-checked by `tests/tools/check_ci_layout.py`, which reads the table below between the
-two HTML comments — if you add a feature entry or a platform, that table is part of the change.
+CI has **one development gate and four platform workflows**. `ci-dev.yml` runs on every
+`push` and `pull_request`: one complete Linux build with the optional modules and the
+functional suite, plus the documentation checks and `mkdocs build --strict`. It is the
+required check for ordinary development.
+
+The four `ci-*.yml` platform files below are the **release and nightly matrix**. They run on
+`v*` tags, by `workflow_dispatch`, and on the weekly schedule; they are deliberately not
+started for every PR. This keeps the fast feedback loop short while preserving the full
+cross-platform matrix for release. There is no aggregate platform file and no aggregate badge.
+The layout is machine-checked by `tests/tools/check_ci_layout.py`, which reads the table below
+between the two HTML comments — if you add a feature entry or a platform, that table is part of
+the change.
 
 <!-- ci-layout:start -->
 | Workflow file | `job` | Features (matrix entries) | Workflow `name:` | Check names | Runner |
@@ -110,7 +118,7 @@ layout did not cover them either.
 | macOS + WSDL | No entry, and macOS never compiles `src/wsdl/`. Lower risk than the MinGW gap above: macOS is not a release platform, so there is no path on which it reaches a user unbuilt. |
 | MySQL / PostgreSQL / MongoDB / Redis on macOS, MSVC and MinGW | Those runners have no database server, and `services:` is **job-level** — it is only available on Ubuntu. The remote backends are measured in the single Ubuntu `db-servers` job (MySQL 8.0 + PostgreSQL 16 + MongoDB 7 + Redis 7 service containers). The other three `db` entries set both SQL backends **explicitly `OFF`** rather than leaving them on: with no server the tests exit 3 (not judged), which ctest prints as `***Skipped` — "not tested" and "tested" are different words but **neither is red**, so leaving them on buys nothing. `redis_real_func` uses the same 3-vs-REQUIRE contract; on the non-Ubuntu legs it simply takes the skip path. |
 | `UVCPP_DB_SQLITE_FROM_SOURCE` on Linux | On Linux and macOS the `db` entries use the **default** path (`find_package(SQLite3)` against the system/SDK library); the from-source path is exercised on MSVC and MinGW. What is platform-specific about it is TLS and extraction — `file(DOWNLOAD)` over Schannel on Windows, MSYS2's libcurl + `ca-certificates` on MinGW — and both of those are covered. The Linux release legs run it on every tag. The cost of this entry, and it is a real one: MSVC and MinGW now need the network **at configure time** (hash-pinned zip from sqlite.org). An offline machine can pre-place it, see §5. |
-| **The Linux `UVCPP_STATIC_RUNTIME=ON` shared library is built but never *run*** | The only Linux cell that passes the switch is `config-contract`, and that tree is `UVCPP_BUILD_TESTS=OFF`; `check_doc_snippets.py` compiles its snippets with `-c` and never links or runs them, so that shape is only ever *compiled* on push/PR. Measured 2026-10-14 (and it is why this row exists): with the switch on, a shared `libuvcpp.so` and a consumer linked against the system `libstdc++.so.6` each instantiate the same COMDAT templates (`std::once_flag`'s `__once_proxy`, `std::__future_base::_State_baseV2`) and ELF resolves them "executable first", so one side jumps into the other's frame — nine functional tests crash (five SEGV, four SIGABRT), and relinking a *single consumer* that way reproduces it, so it is not a test artefact. `release.yml`'s two Linux legs therefore stopped passing the flag in 1.7.0, and the verdict on the shipped Linux `.so` comes from the release dry run's `Test` step — **not from any push/PR gate**. MinGW keeps the flag (PE has no global symbol scope). See `doc/build-guide.md` §Runtime behaviour. |
+| **The Linux `UVCPP_STATIC_RUNTIME=ON` shared library is built but never *run*** | The only Linux cell that passes the switch is `config-contract`, and that tree is `UVCPP_BUILD_TESTS=OFF`; `check_doc_snippets.py` compiles its snippets with `-c` and never links or runs them, so that shape is only ever *compiled* on push/PR. Measured 2026-10-14 (and it is why this row exists): with the switch on, a shared `libuvcpp.so` and a consumer linked against the system `libstdc++.so.6` each instantiate the same COMDAT templates (`std::once_flag`'s `__once_proxy`, `std::__future_base::_State_baseV2`) and ELF resolves them "executable first", so one side jumps into the other's frame — nine functional tests crash (five SEGV, four SIGABRT), and relinking a *single consumer* that way reproduces it, so it is not a test artefact. `release.yml`'s two Linux legs therefore stopped passing the flag in 1.7.0, and the verdict on the shipped Linux `.so` comes from the release dry run's `Test` step — **not from any push/PR gate**. MinGW keeps the flag (PE has no global symbol scope). See `docs/build-guide.md` §Runtime behaviour. |
 | **base build with `UVCPP_BUILD_NET=OFF`** | `tests/functional/CMakeLists.txt` filters web/webapp/ssl/h2/wsdl/quic and **not** net, so `NET=OFF` would compile net test files against a library with `src/net/` filtered out — red by construction. Opening this cell needs that filter first. Today "base" therefore means net at its default (on) with `WEB=OFF`, i.e. the two `basic-*` entries. |
 | MinGW + ORM | The single MinGW job is untouched by the `orm` entries. It keeps its one configure and its package→consumer tail; adding ORM there is deferred to the same batch as splitting that job by feature. The ORM is still **compiled and run** on Ubuntu (`g++`), macOS (Apple clang) and MSVC, which is what the issue asks for in this phase. |
 | ORM + ODBC | **Real MySQL, PostgreSQL and ODBC(SQLite) ORM CRUD are covered.** `test_orm_sql_func` covers SQL generation, placeholders and identifier escaping for SQLite/MySQL/PostgreSQL without a server; `test_orm_sqlite_func` and `test_orm_tx_async_func` exercise mapping/CRUD/transactions/async on a real SQLite database; `test_orm_mysql_func`, `test_orm_pgsql_func` and `test_orm_odbc_func` do the same synchronous CRUD contract against the MySQL 8 / PostgreSQL 16 services and the SQLite ODBC driver in the Ubuntu `db-servers` job; the ODBC test is also rerun against psqlODBC (a non-SQLite data source) and covers auto-increment retrieval. `test_orm_remote_async_func` exercises the callback CRUD on the first configured remote URL. The ODBC case runs against both `libsqlite3odbc` and `psqlodbc`; both paths exercise auto-increment retrieval. A missing test stays "target absent" (or, for a compiled but serverless run, `Skipped` via exit 3), never a green pass. |
@@ -411,7 +419,7 @@ It runs on **three legs** — Ubuntu, macOS and Windows MSVC. MinGW is the gap (
   QUIC test files (`quic_api_func.cpp`, `quic_handshake_func.cpp`, `quic_stream_func.cpp`)
   compile their `#else` branch, whose `main()` prints an error and **returns 2** — so a test
   that failed to register is a **failure**, not a silent pass. (This is also why those files
-  are excluded rather than merely skipped; see `doc/testing-guide.md`.) The gate string in the
+  are excluded rather than merely skipped; see `docs/testing-guide.md`.) The gate string in the
   matrix entry names one of the three (`test_quic_api_func`) as a sentinel; the other two ride
   the same `ctest` invocation.
 - On Ubuntu, a second, **configure-only** step turns on `nghttp2` and `quic` in one tree. That
@@ -630,7 +638,7 @@ What is specific to this entry:
   `-DUVCPP_ENABLE_DB=ON -DUVCPP_ENABLE_DB_SQLITE=ON` (with both remote backends explicitly
   `OFF`), and the Ubuntu one is the only leg in the whole matrix that has CAPI and DB open at
   the same time. Three Ubuntu legs between them judge all eight slices (5 + 5 + 6, with db
-  judged only on the first and webapp only on the first two); see `doc/capi-guide.md` §3.5
+  judged only on the first and webapp only on the first two); see `docs/capi-guide.md` §3.5
   for the table.
 - **The db slice is the one slice whose judgment can silently evaporate, so the Ubuntu `capi`
   entry gained a step for it.** If `UVCPP_ENABLE_DB` is force-disabled (no backend found) the
@@ -688,7 +696,7 @@ The four entries, and what each one measures:
   (`-DUVCPP_DB_SQLITE_FROM_SOURCE=ON`), which is the path the six release legs use. Windows has no
   system sqlite3, so this is also the only way to cover the module there. It compiles one static
   `sqlite3.c` with `POSITION_INDEPENDENT_CODE ON` (the system `.a` on Ubuntu 24.04 is not PIC, and
-  the system `.so` would add a `DT_NEEDED` that release's `ldd` assertion bans — see `doc/db-guide.md`).
+  the system `.so` would add a `DT_NEEDED` that release's `ldd` assertion bans — see `docs/db-guide.md`).
   On MinGW it also avoids `libsqlite3.dll.a`: linking that would put `sqlite3.dll` into the DLL's
   imports and trip the self-containment assertion in that file. Configure-time network is required;
   an offline machine can drop the hash-pinned zip into `${build}/_deps/uvcpp-sqlite/`.
@@ -827,7 +835,7 @@ the member-layout shift being guarded against (`ssl_ctx_` is declared before
 asserts that value in the generated header *before* building: with it off, criterion 1
 silently degrades into a no-op. The same is asserted for `UVCPP_WSDL_ENABLE`, because
 `check_doc_snippets.py` treats "module really on" as the premise for the `wsdl/` snippets —
-and for `UVCPP_DB_ENABLE`, for the same reason: `doc/db-guide.md` carries five snippets that
+and for `UVCPP_DB_ENABLE`, for the same reason: `docs/db-guide.md` carries five snippets that
 need `db/uvcpp_db.h`, and with the module off this gate exits **3**, which makes both
 `config-contract` jobs red. That is not hypothetical — it is what the 2026-10-10 run of
 `c130406` did, and the fix was to give that tree the release configuration's four database
@@ -997,7 +1005,7 @@ same four directories the DLL-copy step uses, falls back to `choco install opens
 --yes` with three backoff retries, and re-checks — `::error` plus exit 1 if there is still
 nothing, naming the directories it searched and quoting choco. It is shared with
 `release.yml`'s `msvc-x64`, which has the same problem and the same requirement (see
-`doc/release-process.md`). `check_ci_layout.py`'s criterion 7 pins both directions: the call site
+`docs/release-process.md`). `check_ci_layout.py`'s criterion 7 pins both directions: the call site
 must be in `ci-windows-msvc.yml`, and the bare `choco install openssl --no-progress` line must
 appear in **no** platform file.
 

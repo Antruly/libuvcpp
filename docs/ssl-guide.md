@@ -420,7 +420,7 @@ read/write(): > 0 = 处理的字节数，0 = 需要更多 I/O，< 0 = 真出错
 ---
 
 相关文档：[net 网络层指南](./net-guide.md)、[低层指南](./lowlevel-guide.md)、
-[webapp 应用框架开发者指南](./webapp-guide.md)、[项目 README](../README.zh.md)。
+[webapp 应用框架开发者指南](./webapp-guide.md)、[项目 README](https://github.com/Antruly/libuvcpp/blob/master/README.zh.md)。
 
 本页用到的头文件：`<ssl/uvcpp_ssl_context.h>`、`<ssl/uvcpp_ssl.h>`、
 `<ssl/uvcpp_ssl_common.h>`、`<net/uvcpp_tcp_server.h>`、`<net/uvcpp_tcp_client.h>`、

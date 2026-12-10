@@ -16,7 +16,7 @@
 
 **这一页按类型清单界定范围。** 框架行为（怎么注册路由、怎么发响应、什么时候回滚）
 **一律以 `webapp-guide.md` 为准**；这里只写这七个类型自己的契约。判定入选用的实测：
-`grep -c` 这七个名字在 `doc/webapp-guide.md` 里的命中行数是 0、0、0、0、0、0、1。
+`grep -c` 这七个名字在 `docs/webapp-guide.md` 里的命中行数是 0、0、0、0、0、0、1。
 
 - 打开方式：`-DUVCPP_BUILD_WEBAPP=ON`（与 web 层一起，见 `web-http-guide.md`）
 - 包含方式：全部是 `<webapp/…>`。注意 `web_multipart_boundary()` 虽然名字像

@@ -46,8 +46,8 @@
  *    `mongo-c-driver`（Debian/Ubuntu 上是 `libmongoc-1.0-0` + `libbson-1.0-0`，
  *    或者发行版给的 `libmongoc-1.0-0`），或者用环境变量
  *    `UVCPP_DB_MONGOC_LIBRARY` / `UVCPP_DB_BSON_LIBRARY` 指到完整路径。
- *    **政策原文**见 [`doc/db-driver-policy.md`](../../doc/db-driver-policy.md)
- *    与 [`doc/mongodb-guide.md`](../../doc/mongodb-guide.md)。
+ *    **政策原文**见 [`docs/db-driver-policy.md`](../../docs/db-driver-policy.md)
+ *    与 [`docs/mongodb-guide.md`](../../docs/mongodb-guide.md)。
  *
  * 于是「这台机器没装 mongoc」与「这个库没编 MongoDB 后端」是**两件事**，
  * 错误串把它们分开说 —— 前者装个包就好，后者要换一份构建。

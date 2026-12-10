@@ -89,7 +89,7 @@ namespace uvcpp {
  */
 class UVCPP_API uvcpp_handle {
 public:
-    // 构造/析构/拷贝/赋值（拷贝 **删除** —— 理由见 doc/lowlevel-guide.md §10）
+    // 构造/析构/拷贝/赋值（拷贝 **删除** —— 理由见 docs/lowlevel-guide.md §10）
     UVCPP_DEFINE_FUNC(uvcpp_handle)
     UVCPP_DEFINE_COPY_FUNC_DELETE(uvcpp_handle)
 

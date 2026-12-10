@@ -6,7 +6,7 @@
 本库只做事件循环、缓冲、生命周期，以及**接进 web 层**那一段接线。它自己**不是**
 一条链路协议 —— 加密、流控、丢包恢复全在 QUIC 那一层，本层不认识那些东西。
 
-它也是 1.4.1 之前 `doc/quic-guide.md` 收尾那句"下一步只剩 HTTP/3"指的那一步。
+它也是 1.4.1 之前 `docs/quic-guide.md` 收尾那句"下一步只剩 HTTP/3"指的那一步。
 
 > ## 1.4.1 起它是一条真能端到端跑一次请求的传输
 >
@@ -93,7 +93,7 @@
 
 nghttp3 的几个回调直接对应 QUIC 的几个事件，而 1.4.1 的 QUIC 公开面里它们要么
 折在一起、要么干脆没接。本批把三样都接了出来（QUIC 那一侧的完整说明见
-`doc/quic-guide.md`）—— 它们不是"顺手加的 API"，每一个都有一个写不出 h3 的调用方：
+`docs/quic-guide.md`）—— 它们不是"顺手加的 API"，每一个都有一个写不出 h3 的调用方：
 
 **(a) FIN 与 RESET 必须能分开。** `nghttp3_conn_read_stream2()` 的 `fin` 参数必须
 是真的。给 `net_read_result` 加了一格（`src/net/uvcpp_net_read.h:100`）：
@@ -335,7 +335,7 @@ void connect_over_http3(uvcpp_http_client& cli, int udp_port) {
 | **h3-only 的 `stop()` 让 `run()` 回来** | **真实现** | `http3_web_func.cpp` 的 `test_h3_only_stop_returns_from_run()`（带看门狗） |
 | 压缩（`accept-encoding` 按**每条流**取，h1/h3 共用同一份实现） | **真实现** | `http3_web_func.cpp`（h3 与 h1 两条腿各验一次往返） |
 | HEAD（报 GET 会有的 `content-length`、不发体、之后同一条连接还能用） | **真实现** | `http3_web_func.cpp` |
-| **STOP_SENDING / 流额度事件 / FIN 与 RESET 分开** | **真实现**（在 QUIC 那一层） | `quic_api_func.cpp`（详见 `doc/quic-guide.md`） |
+| **STOP_SENDING / 流额度事件 / FIN 与 RESET 分开** | **真实现**（在 QUIC 那一层） | `quic_api_func.cpp`（详见 `docs/quic-guide.md`） |
 | POST 请求体 | **真实现**（在内存里攒满整个体，上限 64 MiB） | `http3_request_func.cpp` |
 | trailers、GOAWAY | **真实现** | `http3_trailers_func.cpp` / `http3_goaway_func.cpp` |
 | extended CONNECT、WebSocket over h3 | **真实现**（`1.8.3-dev` 起） | `http3_ext_connect_func.cpp` / `http3_ws_func.cpp` |
@@ -353,7 +353,7 @@ void connect_over_http3(uvcpp_http_client& cli, int udp_port) {
 - **重新入纪律（"nghttp3 的写函数不能在它的回调里调"）功能用例抓不到。** 它只会在
   sanitizer 或 nghttp3 自己的断言上现形。本层的处置是 `in_callback_` 深度计数 +
   `want_write_` 标志（与 `uvcpp_h2_session` 同形），算"照模板评审覆盖"，不算量过。
-- **丢包重传仍然没有被量过。** 那是 QUIC 那一层的事，照 `doc/quic-guide.md` §4 里
+- **丢包重传仍然没有被量过。** 那是 QUIC 那一层的事，照 `docs/quic-guide.md` §4 里
   那条如实记录办。
 - **`add_ack_offset` 记错流，三个用例都看不出来。** 这条不是猜的：
   `tests/tools/http3_mutation.py` 的 M1 把 `on_write` 里那句 `add_ack_offset` 的
@@ -449,12 +449,12 @@ void connect_over_http3(uvcpp_http_client& cli, int udp_port) {
    ```
    cmake --install <HTTP3=ON 的构建树> --prefix /tmp/h3-inst
    python3 tests/tools/check_doc_snippets.py --pkg /tmp/h3-inst \
-       --docs doc/http3-guide.md
+       --docs docs/http3-guide.md
    ```
 
    顺带：CI 那个包（h3 关着、webapp/wsdl 全开）上跑**全量**的实测是
    `全过（97 条片段都编过）`、退出 0、其中 7 条是 `[跳·默认关]`（本文 3 条 +
-   `doc/quic-guide.md` 4 条）—— 这就是"加了 `DEFAULT_OFF` 之后那条
+   `docs/quic-guide.md` 4 条）—— 这就是"加了 `DEFAULT_OFF` 之后那条
    `exit "$rc"` 不再永久红"的物证。
 
 ---
@@ -641,12 +641,12 @@ h1 写泵、TCP 的 ALPN 列表与分支 —— **全部不改**。唯一的例�
   而不是异常** —— 平台给不出 `SO_REUSEPORT` 的分流语义时（Windows / macOS /
   libuv < 1.50）就只有 0 号一个端点，功能与单循环逐字相同。判据一律按
   `quic_fanout()` 分叉，别按平台名分叉。本机量到的 A/B 在
-  [`doc/benchmark-rig.md`](./benchmark-rig.md)「扇出 A/B」那一节。
+  [`docs/benchmark-rig.md`](./benchmark-rig.md)「扇出 A/B」那一节。
 - **请求体/响应体只在内存里攒**（上限 `H3_DEFAULT_MAX_BODY_BYTES`，64 MiB），
   没有边收边交给使用者的那一档。
 - **MinGW 的 CI 腿没有开 HTTP/3**（quic 在那边也没开）。macOS 与 Windows MSVC
   各有一格 `http3`，只有 MSYS2 那条腿没有 —— 它是单个 job，按功能拆它和加 h3 格
-  是同一件事，`doc/ci-guide.md` §1 的"未覆盖的格"里有理由。
+  是同一件事，`docs/ci-guide.md` §1 的"未覆盖的格"里有理由。
 - **预编译包（`1.5.0` 起）里这个头是活的**（`UVCPP_HTTP3_ENABLE 1`）：六条腿的发布档
   与调试档都开了 HTTP/3（连带 QUIC）。**在 1.5.0 之前这条不成立**：那时候的发布包不带
   HTTP/3，这个头是惰性的（与 `quic` / `http2` 头在非该模块的包里的行为一致）。**从源码

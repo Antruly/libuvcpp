@@ -56,14 +56,14 @@ C 门的五条承重规矩（甲、不透明句柄 + 活句柄表；乙、异常
 就是判据**，脚本会照实写明"没有 checks= 那一行"，免得读的人以为它是一句 FAIL。
 
 对**预期活下来**的变异，除三个用例照常跑之外**再跑一次整棵树**的 ctest；全绿才
-算那条判定站得住（`doc/testing-guide.md` 的规矩，与 `run_idle_mutation.py` M1、
+算那条判定站得住（`docs/testing-guide.md` 的规矩，与 `run_idle_mutation.py` M1、
 `http3_mutation.py` 同一条）。
 
 用法
 ----
     python3 tests/tools/capi_mutation.py [--tree build-capi] [--jobs 8]
 
-要的是一棵 **CAPI=ON** 的树（本机怎么配见 `doc/capi-guide.md` §怎么开）。
+要的是一棵 **CAPI=ON** 的树（本机怎么配见 `docs/capi-guide.md` §怎么开）。
 每一段变异还各自要一棵**开着它那个模块**的树：M13~M16（h2 那四条）要
 `UVCPP_ENABLE_NGHTTP2`，M17~M20（quic + h3 那四条）要 `UVCPP_ENABLE_HTTP3`
 —— 那两个用例各自跟着这两个开关走。选了某个变异而这棵树没编它要的那个 exe 时，
@@ -125,7 +125,7 @@ H3_TARGET = "test_capi_quic_h3_func"
 #   退 3。本机与 CI 的 `capi` 腿都开着 SQLite，所以正常情形下它是真跑的；
 #   万一落到"没后端"那一档，`run_targets()` 会看到 rc=3 → 记成红，也就是
 #   **判不了就报红**，不会假装抓住/没抓住。（要跑这棵树的 db 变异，务必让
-#   SQLite 开着 —— 配树命令见 doc/capi-guide.md。）
+#   SQLite 开着 —— 配树命令见 docs/capi-guide.md。）
 DB_TARGET = "test_capi_db_func"
 
 # 卸掉守卫的两句原文（`unregister_head()` 的函数体），M1~M3 共用。
@@ -240,7 +240,7 @@ MUTATIONS = [
     #
     # 那两条断言量的是**契约**（"回调之外问它必须给 `E_STALE`，且不许是 UB"），
     # 这条变异量得出来的是**机制**（登记表到底有没有摘干净）—— 两者都该有，错在
-    # 拿前者当后者的证据。完整经过见 doc/capi-guide.md §6 的"第二次假绿"。
+    # 拿前者当后者的证据。完整经过见 docs/capi-guide.md §6 的"第二次假绿"。
     ("M8 回调期句柄不摘表（FrameScope 拆掉）",
      True,
      [(WEBAPP,
@@ -603,7 +603,7 @@ def main():
 
     tree = os.path.join(ROOT, args.tree)
     if not os.path.isdir(tree):
-        print("没有这棵树：%s —— 先按 doc/capi-guide.md 配一棵 CAPI=ON 的。" % tree)
+        print("没有这棵树：%s —— 先按 docs/capi-guide.md 配一棵 CAPI=ON 的。" % tree)
         return 3
 
     selected = MUTATIONS
@@ -650,14 +650,14 @@ def main():
             print("这棵树里没有 %s：\n  %s\n"
                   "这趟选中的变异里有 %s 要靠它判，而这条用例跟着 %s 走"
                   "（判据在 tests/capi/CMakeLists.txt）。\n"
-                  "配一棵编了它的树（本机那三棵与命令见 doc/capi-guide.md）。\n"
+                  "配一棵编了它的树（本机那三棵与命令见 docs/capi-guide.md）。\n"
                   "★ 这一趟什么都没判 —— 退 3 是「没判」，不是「通过」。"
                   % (name, exe, "、".join(h.split()[0] for h in hit), switch))
             return 3
         print("这棵树没编 %s（%s 关着）：这趟不跑它，碰它的那几条变异不在"
               "判据里。" % (name, switch))
     if not targets:
-        print("这棵树里一个 capi 用例都没有 —— 先按 doc/capi-guide.md 配一棵。")
+        print("这棵树里一个 capi 用例都没有 —— 先按 docs/capi-guide.md 配一棵。")
         return 3
 
     files = sorted({e[0] for _l, _x, edits in selected for e in edits})

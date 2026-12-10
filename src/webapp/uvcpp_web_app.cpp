@@ -961,7 +961,7 @@ bool uvcpp_web_app::enqueue_inflight(
   // 在这里再套一层默认 8，只会把合规的流打成 503 + 关连接。而 `connection:
   // close` 在 h2 上还是个非法头（RFC 9113 §8.2.2），连接级的东西不该由一条
   // 流来定。判据与 `finish()` 那处跳过排队闸门的写法同源：`stream_id() == 0`
-  // 即 h1。文档 `doc/webapp-guide.md` 早就这么写了，代码一直没跟上。
+  // 即 h1。文档 `docs/webapp-guide.md` 早就这么写了，代码一直没跟上。
   const bool h1 = (ctx->response().stream_id() == 0);
   // 0 = 不限（与超时、长度上限一处口径）。
   const bool over = (h1 && cap != 0 && q.size() >= cap);

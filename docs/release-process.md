@@ -3,9 +3,9 @@
 How a release is cut: what triggers it, what each of the six build legs produces, how the
 packages are verified, and what the process still does **not** check.
 
-[`RELEASE.md`](../RELEASE.md) is the *history* of what shipped, not the procedure — and since
+[`RELEASE.md`](https://github.com/Antruly/libuvcpp/blob/master/RELEASE.md) is the *history* of what shipped, not the procedure — and since
 1.6.0 it is also **not** the body of any Release. `publish` slices that file by tag through
-[`tests/tools/release_notes.py`](../tests/tools/release_notes.py), which emits a six-platform
+[`tests/tools/release_notes.py`](https://github.com/Antruly/libuvcpp/blob/master/tests/tools/release_notes.py), which emits a six-platform
 download table, the `## vX.Y.Z` section for that tag, and a pointer to `CHANGELOG.md`. This page
 is the procedure.
 
@@ -97,7 +97,7 @@ Beyond the import whitelist, each leg asserts what only it can see:
   tests and packages cleanly. `.github/scripts/win-openssl-deps.sh` runs first specifically so
   the leg does not proceed without an OpenSSL: it either *finds* one (the image's own copy counts,
   and it names the path and version it found) or exits 1. A bare `choco install openssl` used to
-  stand in for that, but it stopped working on both Windows images — see `doc/ci-guide.md` §6.
+  stand in for that, but it stopped working on both Windows images — see `docs/ci-guide.md` §6.
 - **The ABI assertions use `sed -n`, not `grep`.** GitHub's `shell: bash` runs under `-eo
   pipefail`, so a `grep` with no match returns non-zero, `-e` aborts the whole step, and the
   `echo` / `::error` lines never execute — leaving a bare "exit code 1" with no explanation.
@@ -287,7 +287,7 @@ One-time setup before the first release that uses these channels:
 
 1. Create the repository signing key and put the **private** key and fingerprint in
    the repository secrets `GPG_PRIVATE_KEY` and `GPG_KEY_ID`. The export commands are
-   in [`packaging/README.md`](../packaging/README.md) (the "首次发布前的一次性准备"
+   in [`packaging/README.md`](https://github.com/Antruly/libuvcpp/blob/master/packaging/README.md) (the "首次发布前的一次性准备"
    section).
 2. Convert the Windows code-signing PFX to base64 and store it plus its password as
    `WINDOWS_CERT_PFX_BASE64` / `WINDOWS_CERT_PASSWORD`.
@@ -350,10 +350,10 @@ controls.
 
 ## See also
 
-- [`RELEASE.md`](../RELEASE.md) — the release history, and the source each Release body is sliced from
-- [`tests/tools/release_notes.py`](../tests/tools/release_notes.py) — the slicer; `--self-test` is its shape table
+- [`RELEASE.md`](https://github.com/Antruly/libuvcpp/blob/master/RELEASE.md) — the release history, and the source each Release body is sliced from
+- [`tests/tools/release_notes.py`](https://github.com/Antruly/libuvcpp/blob/master/tests/tools/release_notes.py) — the slicer; `--self-test` is its shape table
 - [`build-guide.md`](build-guide.md) — the switches, including the static-build recipe
 - [`testing-guide.md`](testing-guide.md) — what the legs' test steps actually run
 - [`ci-guide.md`](ci-guide.md) — the CI job matrix for ordinary pushes
-- [`packaging/README.md`](../packaging/README.md) — how the `.deb`/`.rpm`, the Windows
+- [`packaging/README.md`](https://github.com/Antruly/libuvcpp/blob/master/packaging/README.md) — how the `.deb`/`.rpm`, the Windows
   installer and the two signed repositories are built, and why they link the system libuv

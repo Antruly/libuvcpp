@@ -4,7 +4,7 @@
 
 ## 为什么需要它
 
-写使用者向文档时实测：`doc/` 下有 700 多处 `文件:行号` 引用，其中一百多处整条落在
+写使用者向文档时实测：`docs/` 下有 700 多处 `文件:行号` 引用，其中一百多处整条落在
 注释行上。而**今天没有任何工具校验行号那半** —— `check_docs.py` 判据 2 的
 `LINE_SUFFIX_RE` 是**先把 `:NNN` 剥掉再判文件存在**，行号被刻意丢弃。于是
 
@@ -142,7 +142,7 @@
   * 退出码 `0` 全过 / `1` 判红 / `3` 前提不满足（**没判**）。`1` 优先于 `3`。
   * 只用标准库，**绝不调 `git` 或别的外部命令**：CI 的 mingw64 档在 MSYS2 的 PATH
     上没有 git，曾导致整个脚本一条判据都没跑就退 3。
-  * 扫的范围（根 `*.md` + `doc/*.md`，另加 `SCRIPT_GLOBS` 那批只判
+  * 扫的范围（根 `*.md` + `docs/*.md`，另加 `SCRIPT_GLOBS` 那批只判
     `CMakeLists.txt` 的非 md 文件）逐个印出来，让边界可见。
   * **扫围栏代码块**，与 `check_docs.py` 相反：那边跳过围栏是因为 C++ 的
     `[](auto& x)` 看起来像 markdown 链接；这边引用恰恰大量写在示例的
@@ -218,7 +218,7 @@ CITE_RE = re.compile(
 # **为什么必须单开一条**：`SRC_EXTS` 只收源码扩展名，`.txt` 不在里面 —— 于是
 # 这个形状从来没被 `CITE_RE` 匹配过，判据 6 的简写正则（同一张扩展名表）也不
 # 管它。**结果是这一类引用在本仓完全无门禁**，而且真的烂了：
-# 实测 2026-09-29 全仓 39 处（`RELEASE.md`、8 篇 `doc/*.md`、`tests/tools/` 下
+# 实测 2026-09-29 全仓 39 处（`RELEASE.md`、8 篇 `docs/*.md`、`tests/tools/` 下
 # 三个脚本、两个 workflow），其中 **34 处早在 QUIC 那一批改动之前就已经指错**
 # ——根 `CMakeLists.txt` 从 1.4.0 的 1465 行长到 1820 行，没有任何一道门禁出声。
 # 这条正则补的就是这一格，补上之后判据 1/2/3/5 与 `--update` 的平移检测全都
@@ -934,8 +934,8 @@ def print_update_report(root, rep):
 
 def collect_docs(root):
     docs = sorted(os.path.basename(p) for p in glob.glob(os.path.join(root, "*.md")))
-    docs += sorted("doc/" + os.path.basename(p)
-                   for p in glob.glob(os.path.join(root, "doc", "*.md")))
+    docs += sorted("docs/" + os.path.basename(p)
+                   for p in glob.glob(os.path.join(root, "docs", "*.md")))
     return docs
 
 

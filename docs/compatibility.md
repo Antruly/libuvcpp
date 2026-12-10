@@ -81,7 +81,7 @@ must be installed.
 
 Current and historical kits are produced by the AppVeyor jobs (`.appveyor.yml`)
 and assembled with `packaging/make_build_kit.py`; see
-[`build-kit/README.md`](../build-kit/README.md) for the layout and the maintainer
+[`build-kit/README.md`](https://github.com/Antruly/libuvcpp/blob/master/build-kit/README.md) for the layout and the maintainer
 recipe.
 
 ### Building the MinGW artifacts natively

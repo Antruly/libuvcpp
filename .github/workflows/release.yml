@@ -264,7 +264,7 @@ jobs:
           #    MySQL/PG 也显式 ON，1.7.2 起 ODBC 同样）：
           #    "发布包带数据库模块"是这一版的一条**发布判据**，而 SQLite 走**自编
           #    amalgamation**。四条理由全是本机实测出来的，
-          #    完整版写在 CMakeLists.txt 那段 SQLite 发现上面与 doc/db-guide.md
+          #    完整版写在 CMakeLists.txt 那段 SQLite 发现上面与 docs/db-guide.md
           #    「预编译包里的 SQLite 是从源码编的」：
           #      · 链系统 `libsqlite3.so` ⇒ 产物多一条 DT_NEEDED，正是下面那条 ldd
           #        断言在拦的形状（名单原先**没有** sqlite3，已一并补上）；
@@ -459,7 +459,7 @@ jobs:
 
       # **出包之前必须全绿**。发布一个测试挂掉的库比不发更坏。
       # 排除项与四个平台文件一致：test_shutdown_func 是 ~1% 的既有间歇性失败
-      # （doc/ci-guide.md §4），拿它卡发布只会卡住发布本身。
+      # （docs/ci-guide.md §4），拿它卡发布只会卡住发布本身。
       - name: Test
         run: |
           # 续行必须写在块标量里。`run: cmd \` 是 YAML 普通标量，普通标量把换行

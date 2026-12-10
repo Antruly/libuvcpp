@@ -55,7 +55,7 @@ int main(int argc, char** argv) {
 - **不需要用户自己声明全局变量**：库内部持有那份全局实例。用户声明会多一处可以写错的地方，
   而"必须在 `main()` 第一条语句"这条纪律已经够容易违反了。
 - **`set_worker_processes()` 返 `int`（0 成功，非 0 是错误码），所以不能链式。** 与
-  `set_loops(n)` 同形状（`doc/multiloop-design.md:58-59` 已为同名 setter 定过这条）。
+  `set_loops(n)` 同形状（`docs/multiloop-design.md:58-59` 已为同名 setter 定过这条）。
   §6 那条"Windows 上 `n>1` 返回错误"**要有地方报** —— 链起来写就没有地方接错误码，
   两处自相矛盾时以 §6 为准。
 
@@ -183,7 +183,7 @@ Windows 要真正能用，得走 **master 自己 `accept()` + 每连接 `WSADupl
   n=1 语义。`uvcpp_http_server` 的 `contexts_`（`src/web/uvcpp_http_server.h:1875-1875`）、
   `uvcpp_web_app` 的 `upgraded` / `inflight`（`src/webapp/uvcpp_web_app.h:2305-2305` /
   `src/webapp/uvcpp_web_app.h:2246-2246`；这两个容器后来在多循环那条路上被搬进了
-  `loop_slot`，见 `doc/multiloop-design.md` §4.1）、
+  `loop_slot`，见 `docs/multiloop-design.md` §4.1）、
   `uvcpp_tcp_server` 的 `clients_`（`src/net/uvcpp_tcp_server.h:967-967`）都不需要切成 per-loop。
   这是选这条路**白拿**的最大一块。
 - **日志那条闸门在进程内照样存在。** 1.4.0 之后 `src/webapp/uvcpp_log.cpp:416-436` 的
@@ -661,7 +661,7 @@ IOCP），最小跨进程形状是 **0/1×10⁶** ⇒ "跨进程"跟"血统"、"
 **进程内的 `set_loops(n>1)` 落在另一条腿**（EMULATE），它付的是那一档折扣（§9.7 三臂表里的
 `accept` 臂），**不是**这条内存安全缺陷；而**默认那一档（`set_loops(1)` / 不调用）连转手
 这一步都没有**，与 master 裸 `accept()` 同档、但不是那一族的入口（上表第 2 行）。这一条同时
-改掉了 `doc/multiloop-design.md` §2 与 `src/net/uvcpp_socket_handoff.h`、
+改掉了 `docs/multiloop-design.md` §2 与 `src/net/uvcpp_socket_handoff.h`、
 `src/net/uvcpp_tcp_server.h` 里"默认开 = 走进 `#5282`"的写法。
 
 > **边界。"没有入口"是结构判断**（那一族唯一的闸恒假），**不是**"`set_loops(n>1)` 这条转手

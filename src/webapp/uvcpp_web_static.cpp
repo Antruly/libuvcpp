@@ -527,7 +527,7 @@ bool lstat_exists(uvcpp_loop* loop, const std::string& path) {
  * inode 没变，快路径会继续供这份文件，而完整解析会判 `TRAVERSAL` ⇒ 403。
  * 供出去的字节仍然只是那次已经授权过的那一份，所以不是越权读取，是「管理员
  * 移走它」这个意图没被立刻执行 —— 删掉（而不是移走）就会立刻生效。详见
- * `doc/web-http-guide.md`。
+ * `docs/web-http-guide.md`。
  */
 probe_status probe_leaf(uvcpp_loop* loop, const static_config& cfg,
                         const std::string& url, probe_result& out,

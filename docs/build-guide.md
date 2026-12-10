@@ -5,12 +5,12 @@ interact, how to lay out several build trees, and what a release build looks lik
 a development one.
 
 **The authoritative list of switch names and their defaults is the CMake Options table in
-[`README.md`](../README.md#cmake-options) / [`README.zh.md`](../README.zh.md#cmake-选项)** — that
+[`README.md`](https://github.com/Antruly/libuvcpp/blob/master/README.md#cmake-options) / [`README.zh.md`](https://github.com/Antruly/libuvcpp/blob/master/README.zh.md#cmake-选项)** — that
 table is the one a gate checks against `CMakeLists.txt`, so it cannot silently rot. This page
 does not repeat it; it explains what the switches *mean* and how they combine.
 
 For the shortest path from a fresh clone to a green test run, see
-[`CONTRIBUTING.md`](../CONTRIBUTING.md).
+[`CONTRIBUTING.md`](https://github.com/Antruly/libuvcpp/blob/master/CONTRIBUTING.md).
 
 ## Toolchain requirements
 
@@ -62,7 +62,7 @@ corruption rather than a crash: a translation unit that does not see `UVCPP_ENAB
 calls `std::malloc` where the library calls the pool, and the pool then frees a `malloc`
 pointer. The generated header is what stops that from depending on whether someone remembered a
 `-D`. For the history — the MinGW-w64 crash that produced this default, and its emutls root
-cause — see [`RELEASE.md`](../RELEASE.md).
+cause — see [`RELEASE.md`](https://github.com/Antruly/libuvcpp/blob/master/RELEASE.md).
 
 ### Dependency switches
 
@@ -282,7 +282,7 @@ preset and pass the flags you want to a plain `cmake -S . -B <tree>`.
 **`--preset quic` fails on a fresh clone for a stronger reason**, and it is worth knowing
 before you try it: besides the two `_local_deps/` source checkouts it needs a **built** OpenSSL
 ≥ 3.2 at `_local_deps/openssl-3.5-inst`, which is the expensive part (~5 minutes with a
-parallel make). [`doc/quic-guide.md`](quic-guide.md) has the configure-and-build recipe. The
+parallel make). [`docs/quic-guide.md`](quic-guide.md) has the configure-and-build recipe. The
 preset exists so that once that prefix is in place the whole thing is one command; it is not a
 one-command setup.
 
@@ -375,7 +375,7 @@ libuvcpp/
 ├── examples/      # Runnable examples (webapp_demo, orm_crud)
 ├── bench/         # The benchmark rig
 ├── bindings/      # C# binding for the C ABI
-├── doc/           # Every guide — the index is the Documentation table in README.md
+├── docs/           # Every guide — the index is the Documentation table in README.md
 ├── cmake/         # CMake config templates
 ├── .github/       # Workflows, runner-side scripts, issue and PR templates
 ├── CMakeLists.txt
@@ -410,7 +410,7 @@ in `CMakeLists.txt`, and the two lists have to be changed together.
 
 ## See also
 
-- [`CONTRIBUTING.md`](../CONTRIBUTING.md) — the shortest path to a green build, and the
+- [`CONTRIBUTING.md`](https://github.com/Antruly/libuvcpp/blob/master/CONTRIBUTING.md) — the shortest path to a green build, and the
   repository's conventions
 - [`testing-guide.md`](testing-guide.md) — the test layers, the naming conventions, and the
   `tests/tools/` index

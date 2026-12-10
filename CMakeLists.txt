@@ -142,7 +142,7 @@ option(UVCPP_ENABLE_YYJSON
 #
 # 默认 OFF。**1.4.1 里它是一条真能通信的链路协议**：握手、开流、双向收发、连接
 # 关闭与空闲超时都通了，`tests/functional/quic_*_func.cpp` 在跑真实的两端点。
-# 哪几件事**没做**（0-RTT、迁移、版本协商、无状态重置……）见 doc/quic-guide.md 的
+# 哪几件事**没做**（0-RTT、迁移、版本协商、无状态重置……）见 docs/quic-guide.md 的
 # "§4 真实现"那张表 —— 那张表是这一节唯一的权威，别的地方不要重复它。
 #
 # 它**不属于 web 层**，所以刻意不放在下面那组"Web 子开关"里：那组的标题写着
@@ -169,7 +169,7 @@ option(UVCPP_ENABLE_QUIC
 # 默认 OFF，而且**关掉时产出的二进制与不开这一项时逐字节相同** —— `src/http3/`
 # 整个不参与编译，web 层里那些 h3 块全在 `#if UVCPP_HTTP3_ENABLE` 里。h1/h2 跑
 # TCP、h3 跑 UDP，两条 socket 不相交，所以"接进 web 层"不等于"往 h1 的路上加
-# 东西"；那张逐函数的对照表在 doc/http3-guide.md 里。
+# 东西"；那张逐函数的对照表在 docs/http3-guide.md 里。
 option(UVCPP_ENABLE_HTTP3
   "Enable HTTP/3 via nghttp3 (web layer, over the QUIC transport). Needs UVCPP_ENABLE_QUIC=ON and UVCPP_BUILD_WEB=ON" OFF)
 
@@ -292,7 +292,7 @@ option(UVCPP_ENABLE_REDIS
 option(UVCPP_BUILD_EXAMPLES "Build the examples in examples/" OFF)
 
 # 压测靶场（bench/）。默认关，且**不进库、不进 CI**：它是量具，不是功能。
-# 单开它的理由见 doc/benchmark-rig.md —— 简言之，样例里的服务每个请求都写访问日志，
+# 单开它的理由见 docs/benchmark-rig.md —— 简言之，样例里的服务每个请求都写访问日志，
 # 拿它当靶场量到的是日志的价钱；这个靶场默认一个中间件都不装。
 option(UVCPP_BUILD_BENCH "Build the benchmark range (bench/)" OFF)
 
@@ -388,7 +388,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # 所以判的是**编译器的完整版本**，不是 MSVC_VERSION（那三个 Update 都是 1900）。
 #
 # VS2013 这条腿靠的是：所有含非 ASCII 的源文件带 UTF-8 BOM（见
-# doc/compatibility.md）。带 BOM 的文件不需要这个开关。
+# docs/compatibility.md）。带 BOM 的文件不需要这个开关。
 if(MSVC AND NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND
    CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL "19.0.23918")
   add_compile_options(/utf-8)
@@ -750,7 +750,7 @@ endif()
 # nghttp2 —— HTTP/2 后端
 # =========================================================================
 # 本库的 HTTP/2 有两条腿:TLS 上经 ALPN 协商,明文上经先验知识判前言(两者都见
-# doc/http2-status.md)。**明文那条腿本身不需要 OpenSSL**,但整块 h2 模块与 TLS
+# docs/http2-status.md)。**明文那条腿本身不需要 OpenSSL**,但整块 h2 模块与 TLS
 # 那条腿是同一份代码、同一个开关,所以这里仍然按"没有 OpenSSL 就没有 h2"处理:
 # 强制关掉并出声,而不是留一个链得上、跑不起来的配置。
 if(UVCPP_ENABLE_NGHTTP2 AND NOT UVCPP_ENABLE_OPENSSL)
@@ -1044,7 +1044,7 @@ if(UVCPP_ENABLE_QUIC)
       # **复制**进构建目录，只动副本，也从副本构建。
       #
       # 复制只在第一次做 —— 副本在就跳过，重复 configure 不再付这份开销。
-      # 代价是**改了 `_local_deps/ngtcp2` 之后要删掉副本**（见 doc/quic-guide.md）。
+      # 代价是**改了 `_local_deps/ngtcp2` 之后要删掉副本**（见 docs/quic-guide.md）。
       set(_uvcpp_ngtcp2_src "${CMAKE_BINARY_DIR}/_deps/uvcpp-ngtcp2-src")
       set(_uvcpp_ngtcp2_bin "${CMAKE_BINARY_DIR}/_deps/uvcpp-ngtcp2-build")
       if(NOT EXISTS "${_uvcpp_ngtcp2_src}/CMakeLists.txt")
@@ -1217,7 +1217,7 @@ if(UVCPP_ENABLE_DB)
       #     release.yml 那条 `ldd` 断言在拦的形状（"这几个在用户机器上不一定有"）；
       #   * 链 `libsqlite3.a` ⇒ Ubuntu 24.04 上那份**不是 PIC 的**，塞进 .so 当场
       #     `relocation R_X86_64_PC32 against symbol 'sqlite3CtypeMap' can not be
-      #     used when making a shared object`（本机实测，见 doc/db-guide.md）。
+      #     used when making a shared object`（本机实测，见 docs/db-guide.md）。
       #
       # 与 `UVCPP_BUILD_LIBUV_FROM_SOURCE` 同一条纪律：**不猜机器上有什么**，所以
       # 这条路**不调用** find_package —— 只做"优先源码、找不到再看系统"是不够的：
@@ -2919,7 +2919,7 @@ endif()
 # 就一个字节都收不到。
 # `/Zc:preprocessor` 是 VS2019 16.5（cl 19.25）才有的。VS2015/2017 的 cl
 # 同样会 `D8021`，所以版本必须判在这里；VS2013/2015/2017 上 `UVCPP_JSON_FIELDS`
-# 反射宏不可用（webapp 本身仍可编，见 doc/compatibility.md）。
+# 反射宏不可用（webapp 本身仍可编，见 docs/compatibility.md）。
 if(MSVC AND NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND
    CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL "19.25")
   foreach(_uvcpp_tgt uvcpp uvcpp_a uvcpp_s uvcpp_a_s)
@@ -3534,7 +3534,7 @@ endif()
 #   `uvcpp_a_s`）的使用者要自己把 libsqlite3/libmysqlclient/libpq 链上 ——
 #   导出集里没有这三样。这是**故意**的取舍：把绝对路径写进导出集比缺一条
 #   target_link_libraries 更难查（后者是链接期一条 undefined reference，
-#   前者是搬到别的机器才断）。`doc/db-guide.md` 里写了该怎么办。
+#   前者是搬到别的机器才断）。`docs/db-guide.md` 里写了该怎么办。
 if(UVCPP_ENABLE_DB)
   foreach(_tgt uvcpp uvcpp_s uvcpp_a uvcpp_a_s)
     if(TARGET ${_tgt})

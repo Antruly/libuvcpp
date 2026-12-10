@@ -81,7 +81,7 @@
  *   - `req.upload()` / `uvcpp_web_upload_result`：结果里全是
  *     `std::vector<uvcpp_web_upload_file>`，要再造一族句柄才装得下。上传这一批
  *     只给"配好目录 + 挂路由"（`uvcpp_c_app_set_upload_dir()` /
- *     `uvcpp_c_app_post_upload()`），**不给读结果** —— 这与 `doc/webapp-guide.md`
+ *     `uvcpp_c_app_post_upload()`），**不给读结果** —— 这与 `docs/webapp-guide.md`
  *     里"上传的 C 面还没做"那一句是同一件事，不假装能做。
  *   - `resp.set_stream_sink()` / `resp.set_file_chunk_gate()`：参数是
  *     `uvcpp_web_stream_sink*`（纯虚基类）与 `uvcpp_web_work_limit*`。流式出口
@@ -100,7 +100,7 @@
  *     （`uvcpp_c_app_connection_count()` / `_inflight_count()`）。
  *   - **WebSocket 广播 / 服务端主动推送**：需要一枚活得比回调久的连接句柄，
  *     理由见上面「两条能力边界」第二条。C++ 侧要做这件事是自己维护一张
- *     `uvcpp_ws_connection*` 表（`doc/webapp-guide.md` 的聊天室例子就是），
+ *     `uvcpp_ws_connection*` 表（`docs/webapp-guide.md` 的聊天室例子就是），
  *     而"会话什么时候死"在那边同样没有通知 —— 它是靠自己的业务状态（进房 /
  *     退房）追的。C 面不给这条路的**一半**（一枚会悬垂的句柄），因为给一半比
  *     不给坏。
@@ -793,7 +793,7 @@ UVCPP_C_API int uvcpp_c_next_run(uvcpp_c_next* next);
  * 盒子（另加两个指针，见第 3 条）。
  *
  * 1. **不要**指望 `uvcpp_web_response::set_deferred(true)`：它在框架里**没有任何
- *    读取点**（`doc/webapp-guide.md` 也是这么写的），置它不改变任何行为。真正
+ *    读取点**（`docs/webapp-guide.md` 也是这么写的），置它不改变任何行为。真正
  *    决定"框架替不替你发"的是上面说的"留没留 next"。
  * 2. **`uvcpp_c_deferred_resume()` 可以从任何线程调**：不在循环线程上时，
  *    框架会把续跑投回**正确的那条循环**（`next_resume_chain()` 里那两行）。

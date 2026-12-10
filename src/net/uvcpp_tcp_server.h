@@ -303,11 +303,11 @@ class UVCPP_API uvcpp_tcp_server {
    *
    * **代价是真的，只是落在别处**：EMULATE 意味着这条连接上每一笔 I/O 都走事件句柄
    * 那条模拟路。实测**库侧**约 **25~27%**（单循环 / 8 连接），端到端台架上只值
-   * 约 2.5% —— 两个数**量程不同，别单独引**，见 `doc/net-guide.md` §4.2/§4.3。
+   * 约 2.5% —— 两个数**量程不同，别单独引**，见 `docs/net-guide.md` §4.2/§4.3。
    *
    * 上面那句"没有入口"是**结构**判断（那一族唯一的闸恒假），**不是**"这条路已经
    * 验过没有别的问题"。机制本身仍未定，证据包与复现装置见
-   * `doc/worker-process-design.md` §9。
+   * `docs/worker-process-design.md` §9。
    *
    * @param n 循环总数，取 1..64。
    * @return 0 成功；`UV_EINVAL` n 越界；`UV_EBUSY` 已经 `listen()` 过，或者
@@ -413,7 +413,7 @@ class UVCPP_API uvcpp_tcp_server {
    * 形状）。装晚了会被忽略并打一条 stderr 诊断。
    *
    * @note 这是**测试用的口子**，不是生产用的性能开关 —— 它把内核分流换成用户态
-   * 转手，代价更高（见 `doc/multiloop-design.md` §1）。
+   * 转手，代价更高（见 `docs/multiloop-design.md` §1）。
    */
   void set_handoff_forced(bool on);
 

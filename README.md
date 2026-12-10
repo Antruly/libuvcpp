@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./doc/assets/logo-horizontal-color-dark.png">
-    <img src="./doc/assets/logo-horizontal-color.png" alt="libuvcpp — Modern C++11 wrapper for libuv" width="760" height="292">
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/logo-horizontal-color-dark.png">
+    <img src="./docs/assets/logo-horizontal-color.png" alt="libuvcpp — Modern C++11 wrapper for libuv" width="760" height="292">
   </picture>
 </p>
 
@@ -134,15 +134,15 @@ Every earlier release is on the [Releases page](https://github.com/Antruly/libuv
 
 ## Documentation
 
-Every guide lives in [`doc/`](doc/); examples in the guides are compiled by CI.
+Every guide lives in [`docs/`](docs/). The generated developer site is at **<https://antruly.github.io/libuvcpp/guide/>**; examples in the guides are compiled by CI.
 
-**Get started** — [Low-level event loop](doc/lowlevel-guide.md) · [TCP/UDP](doc/net-guide.md) · [HTTP](doc/web-http-guide.md) · [WebSocket](doc/web-ws-guide.md) · [Web app](doc/webapp-guide.md) · [Web app support](doc/webapp-support-guide.md) · [TLS](doc/ssl-guide.md)
+**Get started** — [Low-level event loop](docs/lowlevel-guide.md) · [TCP/UDP](docs/net-guide.md) · [HTTP](docs/web-http-guide.md) · [WebSocket](docs/web-ws-guide.md) · [Web app](docs/webapp-guide.md) · [Web app support](docs/webapp-support-guide.md) · [TLS](docs/ssl-guide.md)
 
-**Protocols & interop** — [HTTP/2](doc/http2-guide.md) · [HTTP/2 status](doc/http2-status.md) · [QUIC](doc/quic-guide.md) · [HTTP/3](doc/http3-guide.md) · [gRPC](doc/grpc-guide.md) · [WSDL](doc/wsdl-guide.md) · [SOAP](doc/soap-guide.md) · [SOCKS5](doc/socks5-guide.md) · [C ABI](doc/capi-guide.md)
+**Protocols & interop** — [HTTP/2](docs/http2-guide.md) · [HTTP/2 status](docs/http2-status.md) · [QUIC](docs/quic-guide.md) · [HTTP/3](docs/http3-guide.md) · [gRPC](docs/grpc-guide.md) · [WSDL](docs/wsdl-guide.md) · [SOAP](docs/soap-guide.md) · [SOCKS5](docs/socks5-guide.md) · [C ABI](docs/capi-guide.md)
 
-**Data** — [Database](doc/db-guide.md) · [Driver policy](doc/db-driver-policy.md) · [ORM](doc/orm-guide.md) · [MongoDB](doc/mongodb-guide.md) · [Redis](doc/redis-guide.md) · [JSON](doc/json-guide.md) · [JSON reflection](doc/json-reflect-guide.md) · [Memory pool](doc/expand-guide.md)
+**Data** — [Database](docs/db-guide.md) · [Driver policy](docs/db-driver-policy.md) · [ORM](docs/orm-guide.md) · [MongoDB](docs/mongodb-guide.md) · [Redis](docs/redis-guide.md) · [JSON](docs/json-guide.md) · [JSON reflection](docs/json-reflect-guide.md) · [Memory pool](docs/expand-guide.md)
 
-**Build & operations** — [Build](doc/build-guide.md) · [Compatibility](doc/compatibility.md) · [Testing](doc/testing-guide.md) · [CI](doc/ci-guide.md) · [Release process](doc/release-process.md) · [Benchmarks](doc/benchmark.md) · [Benchmark rig](doc/benchmark-rig.md) · [Multi-loop design](doc/multiloop-design.md) · [Worker processes](doc/worker-process-design.md)
+**Build & operations** — [Build](docs/build-guide.md) · [Compatibility](docs/compatibility.md) · [Testing](docs/testing-guide.md) · [CI](docs/ci-guide.md) · [Release process](docs/release-process.md) · [Benchmarks](docs/benchmark.md) · [Benchmark rig](docs/benchmark-rig.md) · [Multi-loop design](docs/multiloop-design.md) · [Worker processes](docs/worker-process-design.md)
 
 ## Requirements
 
@@ -171,7 +171,7 @@ Common opt-ins:
 | Web app | `-DUVCPP_BUILD_WEB=ON -DUVCPP_BUILD_WEBAPP=ON` |
 | SQL + ORM | `-DUVCPP_ENABLE_DB=ON -DUVCPP_BUILD_ORM=ON` |
 
-The build guide has the full dependency matrix and the QUIC/OpenSSL 3.2 requirement: [`doc/build-guide.md`](doc/build-guide.md).
+The build guide has the full dependency matrix and the QUIC/OpenSSL 3.2 requirement: [`docs/build-guide.md`](docs/build-guide.md).
 
 ### CMake Options
 
@@ -225,7 +225,7 @@ The build guide has the full dependency matrix and the QUIC/OpenSSL 3.2 requirem
 | `UVCPP_TRY_WRITE_MIN_BYTES` | `32768` | Smallest payload for uv_try_write |
 | `UVCPP_ENABLE_UDP_GSO` | `ON on Windows + QUIC` | Windows UDP segmentation offload |
 
-All options below are valid for the v1.15.0 tree. Full descriptions and interactions are in [`doc/build-guide.md`](doc/build-guide.md).
+All options below are valid for the v1.15.0 tree. Full descriptions and interactions are in [`docs/build-guide.md`](docs/build-guide.md).
 
 ## Testing
 
@@ -236,7 +236,7 @@ ctest --test-dir build --output-on-failure
 ctest --test-dir build -R 'web_|db_|orm' --output-on-failure
 ```
 
-A skipped module is not a passed module. The exit-code convention, harness details and the optional PageHeap gate are in [`doc/testing-guide.md`](doc/testing-guide.md).
+A skipped module is not a passed module. The exit-code convention, harness details and the optional PageHeap gate are in [`docs/testing-guide.md`](docs/testing-guide.md).
 
 ## Contributing
 

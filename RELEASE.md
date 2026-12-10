@@ -617,7 +617,7 @@ CONNECT 代理接口；打开代理后目标主机**不在本地做 DNS**（与 
 
 ### 驱动随包：仓里有代码 ≠ 随包发库
 
-新增的 [驱动随包策略](https://github.com/Antruly/libuvcpp/blob/master/doc/db-driver-policy.md)
+新增的 [驱动随包策略](https://github.com/Antruly/libuvcpp/blob/master/docs/db-driver-policy.md)
 把三件事分开写：仓里有没有后端代码、产物里带不带客户端库、缺库时是什么现象。
 MySQL / PostgreSQL 编进库但**不链也不带**它们的客户端库（运行时加载）；SQL Server /
 Oracle / 达梦等只保留 ODBC 接入面，驱动由使用者自己装。MongoDB 同样只保留运行时
@@ -640,7 +640,7 @@ Oracle / 达梦等只保留 ODBC 接入面，驱动由使用者自己装。Mongo
 - MongoDB 头仍然只在**编进后端**时需要；产物运行时不要求机器上有它。
 - SOCKS5 服务端的**默认配置是开放代理**（no-auth、不限目标）。生产上要用
   `authenticator` / `allow_target` 收紧，并绑回环地址；见
-  [SOCKS5 指南](https://github.com/Antruly/libuvcpp/blob/master/doc/socks5-guide.md)。
+  [SOCKS5 指南](https://github.com/Antruly/libuvcpp/blob/master/docs/socks5-guide.md)。
 
 ## v1.7.4 重点 (Highlights)
 
@@ -677,7 +677,7 @@ libuv"的机器，装完可以 `find_package(uvcpp CONFIG)` 或 `pkg-config uvcp
 ### 这一版快了多少
 
 下面都是**本机量具**的读数（不是平台那套装置），逐条账与判据在
-[`doc/benchmark.md`](https://github.com/Antruly/libuvcpp/blob/master/doc/benchmark.md)：
+[`docs/benchmark.md`](https://github.com/Antruly/libuvcpp/blob/master/docs/benchmark.md)：
 
 | 测点 | 改前 | **1.7.4** |
 |---|---:|---:|
@@ -704,14 +704,14 @@ libuv"的机器，装完可以 `find_package(uvcpp CONFIG)` 或 `pkg-config uvcp
 `msodbcsql18` 本身就是 ODBC 驱动。它与 MySQL / PG 走同一条 `UVCPP_DB_RUNTIME_LOAD`
 （1.7.2 起）：链上的是**驱动管理器**，具体驱动仍由管理器按需加载，所以没装驱动管理器的
 机器照样能加载这个库，只是真去连时拿到 `NO_DRIVER`。各家驱动**随不随包**的完整口径见
-[`doc/db-driver-policy.md`](https://github.com/Antruly/libuvcpp/blob/master/doc/db-driver-policy.md)。
+[`docs/db-driver-policy.md`](https://github.com/Antruly/libuvcpp/blob/master/docs/db-driver-policy.md)。
 
 **PostgreSQL 的异步查询**不再把阻塞查询丢进 libuv 线程池，改走驱动自带的非阻塞协议
 （`PQsendQueryParams` + `PQflush`，`uv_poll` 盯 `PQsocket()`）。回调的形状、线程、
 返回码都不变。**新契约**：别带着在飞的查询 `loop.stop()` —— I/O 由那条循环驱动，
 停了查询就永远落不了地，池子析构会一直等。这一条写进了 `uvcpp_db_pool.h` 的类注释，
 两个跑法在
-[`doc/db-guide.md`](https://github.com/Antruly/libuvcpp/blob/master/doc/db-guide.md)。
+[`docs/db-guide.md`](https://github.com/Antruly/libuvcpp/blob/master/docs/db-guide.md)。
 
 ### 换包之前
 
@@ -749,7 +749,7 @@ libuv"的机器，装完可以 `find_package(uvcpp CONFIG)` 或 `pkg-config uvcp
 
 那一轮 42 档的 `5xx` **全是 0**。全套读数、逐档对照、以及"哪几档**一格没涨**"
 （`latency-*`、`8gbit`、`async-db` 这些被外部因子钉住的档）都写在
-[`doc/benchmark.md`](https://github.com/Antruly/libuvcpp/blob/master/doc/benchmark.md) 的 §4.5，
+[`docs/benchmark.md`](https://github.com/Antruly/libuvcpp/blob/master/docs/benchmark.md) 的 §4.5，
 含每个数的出处（平台把原始读数提交回条目分支，可复核）与逐条归因 ——
 其中 h1/h2 那一组高吞吐档的提升只归到"库侧、1.6.23–1.6.51"，**没有**逐提交归因。
 
@@ -1073,7 +1073,7 @@ QUIC 传输上四处性能与正确性改动、以及发布包的两轮扩容。
 - **占位符是方言差异，不换算。** 写 `$1` 是 PostgreSQL 的语法，写 `?` 是另外两家的；
   本库**原样透传**给你选的那个后端，不做 `?` → `$n` 的改写。这一条实测过六种组合。
 - **事务里不重试。** 失败后的重试会把语句挪出那个事务本身，所以门面不替你重试。
-- **`DECIMAL` 有代价**：它既到不了浮点也到不了整型，代价写在 `doc/db-guide.md` 里。
+- **`DECIMAL` 有代价**：它既到不了浮点也到不了整型，代价写在 `docs/db-guide.md` 里。
 - **异步门面 `uvcpp_db_async`**（回调 + `future`）**不写 `uv_queue_work`** —— 要跑在
   工作线程池上的样板它替你收掉了。
 - **连接池**建在同一条连接类型上，把并发从 1 抬到 N；借出的 client 不许 `free`、池子
@@ -1169,9 +1169,9 @@ db 那次的两个 `OFF`（MySQL / PostgreSQL）是**显式**关的，不是"找
   （默认三个后端都开）。
 
 逐条的「这一版没做什么」在
-[`doc/db-guide.md`](https://github.com/Antruly/libuvcpp/blob/master/doc/db-guide.md)、
-[`doc/quic-guide.md`](https://github.com/Antruly/libuvcpp/blob/master/doc/quic-guide.md)、
-[`doc/http3-guide.md`](https://github.com/Antruly/libuvcpp/blob/master/doc/http3-guide.md)。
+[`docs/db-guide.md`](https://github.com/Antruly/libuvcpp/blob/master/docs/db-guide.md)、
+[`docs/quic-guide.md`](https://github.com/Antruly/libuvcpp/blob/master/docs/quic-guide.md)、
+[`docs/http3-guide.md`](https://github.com/Antruly/libuvcpp/blob/master/docs/http3-guide.md)。
 
 ## v1.5.0 重点 (Highlights)
 
@@ -1375,8 +1375,8 @@ partial 类的两半）+ 一个能跑的 **QUIC 回显例子**（`dotnet run` �
 
 | 新增 | 说明 |
 |---|---|
-| **多循环横向扩展** | `uvcpp_tcp_server::set_loops(n)`（`1.2.21`）与 `uvcpp_web_app::set_loops(n)`（`1.2.23`）：**一个接受者 + n−1 条专用线程的工作循环**，配套两个新公开头（`net/uvcpp_loop_worker.h`、`net/uvcpp_socket_handoff.h`）与 socket 转手机制。**新连接落哪条循环分两种形状**（运行时探测，`is_fanout()` 可问）：Linux 侧自 `1.3.5-dev` 起 n 条循环**各自绑同一端口、内核分流**（0 号自己也承载连接），Windows 上没有 `SO_REUSEPORT`，走的是「单接受者 + 无锁转手」，**默认开着**（只有 `set_loops(1)` 例外）；那条路上有一笔量过的吞吐代价，口径与数字见 [`doc/multiloop-design.md`](doc/multiloop-design.md)。 |
-| **HTTP/2 流级背压** | 收方向的 `pause_stream()` / `resume_stream()`、发方向单流待发队列的上界（默认 4 MiB）、以及 `peer_window_size()`（`1.2.25`）。**这是协议层机件，仓内没有应用层调用方** —— 框架侧不驱动它，所以 h2 上「边收边给」的流式请求体**仍不可达**，见 [`doc/http2-status.md`](doc/http2-status.md)。 |
+| **多循环横向扩展** | `uvcpp_tcp_server::set_loops(n)`（`1.2.21`）与 `uvcpp_web_app::set_loops(n)`（`1.2.23`）：**一个接受者 + n−1 条专用线程的工作循环**，配套两个新公开头（`net/uvcpp_loop_worker.h`、`net/uvcpp_socket_handoff.h`）与 socket 转手机制。**新连接落哪条循环分两种形状**（运行时探测，`is_fanout()` 可问）：Linux 侧自 `1.3.5-dev` 起 n 条循环**各自绑同一端口、内核分流**（0 号自己也承载连接），Windows 上没有 `SO_REUSEPORT`，走的是「单接受者 + 无锁转手」，**默认开着**（只有 `set_loops(1)` 例外）；那条路上有一笔量过的吞吐代价，口径与数字见 [`docs/multiloop-design.md`](docs/multiloop-design.md)。 |
+| **HTTP/2 流级背压** | 收方向的 `pause_stream()` / `resume_stream()`、发方向单流待发队列的上界（默认 4 MiB）、以及 `peer_window_size()`（`1.2.25`）。**这是协议层机件，仓内没有应用层调用方** —— 框架侧不驱动它，所以 h2 上「边收边给」的流式请求体**仍不可达**，见 [`docs/http2-status.md`](docs/http2-status.md)。 |
 | **TLS 主机名校验** | `uvcpp_ssl::set_verify_hostname()`（`1.2.24`）—— 见下面「修复」的第一条。 |
 
 ### 修复
@@ -1400,7 +1400,7 @@ partial 类的两半）+ 一个能跑的 **QUIC 回显例子**（`dotnet run` �
 ### 实测数据
 
 `1.2.x` 期间有三笔性能改动，各自带读数。**三组来自不同装置与不同轮次，不能互相加减，
-也不能与 [`doc/benchmark.md`](doc/benchmark.md) 那页的 75 k 单循环口径混引**：
+也不能与 [`docs/benchmark.md`](docs/benchmark.md) 那页的 75 k 单循环口径混引**：
 
 - 队列里攒着的响应**合成一次写** —— 段/请求从 **3.43 降到 2.0**，同装置配对跑
   **RPS +46%**（对照 38 839 RPS / 服务端 23.57 µs 每请求，其中约 74% 花在内核）；
@@ -1412,7 +1412,7 @@ partial 类的两半）+ 一个能跑的 **QUIC 回显例子**（`dotnet run` �
 相对上一次发布（`v1.2.0`），这一版动过的东西分两类。
 
 **一、导出符号被删除 —— 旧代码会编不过**（删的理由见
-[`doc/lowlevel-guide.md`](doc/lowlevel-guide.md) §10；删的两个 `clone()` 全仓零调用点，
+[`docs/lowlevel-guide.md`](docs/lowlevel-guide.md) §10；删的两个 `clone()` 全仓零调用点，
 而拷贝句柄本来就是泄漏或破坏活句柄）
 
 | 删掉的符号 | 档 |
@@ -1461,7 +1461,7 @@ partial 类的两半）+ 一个能跑的 **QUIC 回显例子**（`dotnet run` �
 
 ### 实测数据
 
-[`doc/benchmark.md`](doc/benchmark.md) 是在**用本库构建出的一个真实 webapp**（静态文件 +
+[`docs/benchmark.md`](docs/benchmark.md) 是在**用本库构建出的一个真实 webapp**（静态文件 +
 动态路由 + 上传下载 + WebSocket + TLS）上跑出来的读数，不是估算：
 
 - **每条空闲连接 4.62 KiB**（4 734 B）—— 八档最小二乘、**R² = 0.9999869**、除原点外每点
@@ -1556,7 +1556,7 @@ OpenSSL（TLS；QUIC 与 HTTP/3 还要 ≥ 3.2）、zlib（压缩）、brotli（
 自动获取）、yyjson（可选的第二个 JSON 解析后端）、pugixml（WSDL/SOAP）、ngtcp2 与
 nghttp3（QUIC / HTTP/3）、libsqlite3 / libmysqlclient / libpq（数据库，至少一个 ——
 预编译包三个后端都在，其中 MySQL/PG 的客户端库是**运行时**才加载的）。
-各平台依赖与全部开关在 [doc/build-guide.md](doc/build-guide.md)。
+各平台依赖与全部开关在 [docs/build-guide.md](docs/build-guide.md)。
 
 ## 使用示例 (Example)
 
@@ -1573,8 +1573,8 @@ nghttp3（QUIC / HTTP/3）、libsqlite3 / libmysqlclient / libpq（数据库，�
 开发版线是怎么折叠的：`1.1.1` → `1.1.35` 收进 `v1.2.0`，`1.2.1` → `1.2.25` 收进
 `v1.3.0`，`1.3.1` → `1.3.33` 收进 `v1.4.0`，`1.4.1` → `1.4.4` 收进 `v1.5.0`，
 `1.5.1` → `1.5.3` 收进 `v1.6.0`。逐条的「这一版没做什么」在
-[`doc/db-guide.md`](doc/db-guide.md)、[`doc/quic-guide.md`](doc/quic-guide.md) 与
-[`doc/http3-guide.md`](doc/http3-guide.md)。
+[`docs/db-guide.md`](docs/db-guide.md)、[`docs/quic-guide.md`](docs/quic-guide.md) 与
+[`docs/http3-guide.md`](docs/http3-guide.md)。
 
 ---
 
@@ -1616,7 +1616,7 @@ nghttp3（QUIC / HTTP/3）、libsqlite3 / libmysqlclient / libpq（数据库，�
 SQLite 那一份仍**不链系统的**：`UVCPP_DB_SQLITE_FROM_SOURCE=ON` 让配置期下一份
 **钉死哈希**的 amalgamation、编成静态且带 PIC 的 `uvcpp_sqlite3` 链进去 —— 链系统的
 `libsqlite3.so` 会多一条 `DT_NEEDED`，而 Ubuntu 24.04 上系统的 `libsqlite3.a` 不是 PIC。
-两条理由的实测数据在 [`doc/db-guide.md`](doc/db-guide.md)。
+两条理由的实测数据在 [`docs/db-guide.md`](docs/db-guide.md)。
 
 **这就是"自包含"这句话在 1.7.0 的准确写法**：Linux 上 `ldd libuvcpp.so` 除 libc 与 C++
 运行时（`libstdc++.so.6` / `libgcc_s.so.1`，见下）之外仍然什么都不多（brotli 走

@@ -35,8 +35,8 @@ bench/orm/results/
 uvcpp_upload_test_dir/
 uvcpp_rt_outside_uploads/
 
-# Development docs / temp
-docs/
+# Generated documentation site / temp
+site/
 *.txt
 # `*.txt` 会连 CMakeLists.txt 一起吃掉。已经跟踪的那些不受影响（ignore 只作用于
 # 未跟踪文件），所以症状很隐蔽：新加的目录里那个 CMakeLists.txt 提交不上去，

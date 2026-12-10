@@ -55,7 +55,7 @@ int uvcpp_handoff_extract(uvcpp_tcp* accepted, uv_os_sock_t& out_sock) {
   // （`:102-108`）并**跳过** `SetFileCompletionNotificationModes`（`:119-124` 的
   // `if (!EMULATE_IOCP && ...)`）⇒ 这条句柄上 `UV_HANDLE_SYNC_BYPASS_IOCP`
   // **不会**置位，完成走事件 + APC 合成回本循环（两台装置的读数见
-  // `doc/net-guide.md` §4.2/§4.3）。
+  // `docs/net-guide.md` §4.2/§4.3）。
   SOCKET s = ::WSASocketW(FROM_PROTOCOL_INFO, FROM_PROTOCOL_INFO,
                           FROM_PROTOCOL_INFO, &info, 0, WSA_FLAG_OVERLAPPED);
   if (s == INVALID_SOCKET) {

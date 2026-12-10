@@ -720,7 +720,7 @@ void transfer(uvcpp::uvcpp_db_pool* pool, int64_t from, int64_t to, int64_t amou
 | 谁来等 | 连接自己的套接字挂在你的循环上（`uv_poll`），**不占线程** | `uv_queue_work`，每条在途查询占一条 libuv 池线程 |
 | 谁能用 | 后端得自带异步协议 —— 现在只有 PostgreSQL | 所有后端 |
 | 线程池要开多大 | 不用开 | 至少等于在途条数（`UV_THREADPOOL_SIZE`） |
-| 每请求 CPU | 低（`doc/benchmark.md` §4.24：中位 −35%） | 高（每请求两次跨线程交接） |
+| 每请求 CPU | 低（`docs/benchmark.md` §4.24：中位 −35%） | 高（每请求两次跨线程交接） |
 | 连接增长（`open`）在哪跑 | **循环线程上**，会卡住循环约 2 ms | 池线程上，不卡循环 |
 | `insert` | 仍走线程池 | 同左 |
 
@@ -832,7 +832,7 @@ C 面，一格一格对着：
 `uvcpp_c_db.h`，一个函数都不导出）；**后端那一级开关与它无关** —— 关掉 MySQL 只是让
 `uvcpp_c_db_drivers()` 不再报出那个名字、让 `mysql://…` 报 `NO_DRIVER`，符号面一个
 不多一个不少。C 面的完整清单与所有权规则在
-[`doc/capi-guide.md` §4](capi-guide.md#4-提供什么明确不提供什么) 那张表里。
+[`docs/capi-guide.md` §4](capi-guide.md#4-提供什么明确不提供什么) 那张表里。
 
 C 这一侧有四条与 C++ 不同、**必须**知道的：
 
@@ -932,7 +932,7 @@ uvcpp::uvcpp_db_status find_by_id(uvcpp::uvcpp_db_client& db,
 **SQLite 把 `$1` 当命名参数收下**（能跑通），所以**只测 SQLite 永远发现不了写法
 错**：同一段 SQL 在 PG 上必红。跨后端的代码请走共用套件的 `dialect::ph(n)`，别
 自己写死 —— 那是方言必须暴露的差异，也是
-[`tests/functional/db_suite.h`](../tests/functional/db_suite.h) 里的
+[`tests/functional/db_suite.h`](https://github.com/Antruly/libuvcpp/blob/master/tests/functional/db_suite.h) 里的
 `dialect::ph()` 与 `test_placeholder_dialect()` 钉住的。
 
 **为什么驱动不做换算**：PostgreSQL 里 `?` 本身就是合法的**操作符**（jsonb / hstore

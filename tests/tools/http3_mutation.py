@@ -5,7 +5,7 @@
 为什么要有这个文件
 ------------------
 1.4.1 的 HTTP/3 那一批（`fe35eca`…`ec0d77f`）做过一整张变异表，红几条都数过，
-但那些脚本当时写在一个临时目录里，**没有被提交**。于是 `doc/testing-guide.md`
+但那些脚本当时写在一个临时目录里，**没有被提交**。于是 `docs/testing-guide.md`
 的「Mutation drivers」那张表里 `quic` / `http3` 一格都没有，任何人 grep 这个目录
 都找不到一条能重跑的 h3 变异驱动 —— 覆盖是真的，可重跑性不是。这个脚本补的就是
 后半句：把当时量过的几条重新写成可执行的驱动，谁都能再跑一遍。
@@ -60,7 +60,7 @@
     要有"多条流并发 + 用到 QPACK 动态表"的用例才可能观测到。这一条如实记下来，
     不许写"等价"。
 
-按 `doc/testing-guide.md`「Mutation drivers」那条规矩，活下来不许直接写等价：
+按 `docs/testing-guide.md`「Mutation drivers」那条规矩，活下来不许直接写等价：
 本脚本对每一条**预期活下来**的变异，除三个用例照常跑之外**再跑一次整棵树的
 ctest**，全绿才算这条判定站得住（与 `run_idle_mutation.py` 的 M1 同一个做法）。
 M6 的不可达是**读 `uvcpp_h3_connection.cpp` 的写侧**得到的论证，不是跑出来的，
@@ -83,7 +83,7 @@ M6 的不可达是**读 `uvcpp_h3_connection.cpp` 的写侧**得到的论证，�
     python3 tests/tools/http3_mutation.py [--tree build-h3] [--jobs 4]
 
 要的是一棵 **HTTP3=ON** 的树（`-DUVCPP_ENABLE_HTTP3=ON -DUVCPP_ENABLE_QUIC=ON`，
-本机怎么配见 `doc/http3-guide.md` §CMake）。脚本改源码、重编、再按字节还原，
+本机怎么配见 `docs/http3-guide.md` §CMake）。脚本改源码、重编、再按字节还原，
 结束时核对 md5 并再跑一次确认全绿；任一步不对就非 0 退出。
 """
 
@@ -244,7 +244,7 @@ def main():
 
     tree = os.path.join(ROOT, args.tree)
     if not os.path.isdir(tree):
-        print("没有这棵树：%s —— 先按 doc/http3-guide.md 配一棵 HTTP3=ON 的。"
+        print("没有这棵树：%s —— 先按 docs/http3-guide.md 配一棵 HTTP3=ON 的。"
               % tree)
         return 3
 

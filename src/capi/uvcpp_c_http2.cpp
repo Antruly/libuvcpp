@@ -132,7 +132,7 @@ using uvcpp_c_detail::copy_out;
  *   本层的登记表**已经摘干净了**，所以拿到的一定是 `UVCPP_C_E_STALE`（先查表，
  *   表里没有再读魔数，见 `uvcpp_c_internal.h`），但**别拿"魔数没了"当这条
  *   承诺的机制证据**（`tests/tools/capi_mutation.py` 的 M8 就是这条的代价，
- *   记在 `doc/capi-guide.md` §6）。
+ *   记在 `docs/capi-guide.md` §6）。
  */
 class FrameScope {
  public:

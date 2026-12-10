@@ -5,7 +5,7 @@
 ```c 片段也判（`1.4.2` 起）—— C ABI 那一层（`include/capi/`）的用法只能用 C 写，
 而"编得过"这件事对它比对别的模块更要紧：这些片段正是 P/Invoke 调用方要照抄的
 东西，**C 编译器的判据与 C++ 编译器的不是一条**（`tests/capi/` 那两个用例就
-编不过 C++，见 `doc/testing-guide.md`）。C 片段用 `--cc`（默认由 `--cxx` 推：
+编不过 C++，见 `docs/testing-guide.md`）。C 片段用 `--cc`（默认由 `--cxx` 推：
 `g++`→`gcc`、`clang++`→`clang`、`cl`→`cl`）编，`-std=c99` / MSVC 的 `/TC`。
 `capi/` 那几份头**没有模块守卫**，所以 C 片段不登记模块需求（登记了会在
 `UVCPP_CAPI_ENABLE=0` 的包上造出一个假 `[跳]`）。
@@ -63,7 +63,7 @@
 `exit "$rc"` 会永久红，而那是发布配置的事实、不是文档腐烂。**代价也记在那张表旁边**：
 这些片段在 CI 里**不会被编**，要一份开了那个模块的包才判得到
 （quic 本地验过 4/4 绿；http3 本地验过一次 3/3 绿，命令与两个包的实测都记在
-`doc/http3-guide.md` §5 第 8 条）。
+`docs/http3-guide.md` §5 第 8 条）。
 
 防真空转：预期缺席要是把候选**全**吸收了（`n_compiled == 0`），照样退 3 ——
 只靠"预期缺席"过关时，"全过"与"什么都没判"长得一模一样。
@@ -86,7 +86,7 @@
 
 用法：
     python tests/tools/check_doc_snippets.py --pkg <package dir> --cxx g++
-    python tests/tools/check_doc_snippets.py --toc doc/net-guide.md
+    python tests/tools/check_doc_snippets.py --toc docs/net-guide.md
 """
 
 import argparse
@@ -143,11 +143,11 @@ REASON_SEP_RE = re.compile(r"^[\s—–\-:：,，]+")
 
 
 def scan_docs(root):
-    """要扫的文档：仓库根这一层的 `*.md` + `doc/` 下的 `*.md`。
+    """要扫的文档：仓库根这一层的 `*.md` + `docs/` 下的 `*.md`。
 
     与 `check_docs.py` 的 `collect_docs()` **逐字同规则、非递归**：两个门禁必须对
     "什么算一篇文档"有同一个定义，否则会出现"链接门禁看得见、示例门禁看不见"的
-    文档 —— 那种文档里的片段永远不会被编。往 `doc/` 下开子目录就是这种情形。
+    文档 —— 那种文档里的片段永远不会被编。往 `docs/` 下开子目录就是这种情形。
 
     `RELEASE.md` **在范围内，这是有意的**：变更历史里的代码片段确实"当时编得过"，
     但本仓的 changelog 是当用法示例读的，一段停在过去的示例比没有更坏。真到了
@@ -158,11 +158,11 @@ def scan_docs(root):
     for name in sorted(os.listdir(root)):
         if name.lower().endswith(".md"):
             docs.append(name)
-    docdir = os.path.join(root, "doc")
+    docdir = os.path.join(root, "docs")
     if os.path.isdir(docdir):
         for name in sorted(os.listdir(docdir)):
             if name.lower().endswith(".md"):
-                docs.append("doc/" + name)
+                docs.append("docs/" + name)
     return docs
 
 
@@ -268,7 +268,7 @@ NOT_BUNDLED = ("openssl/", "nghttp2/", "ngtcp2/", "nghttp3/")
 # 上面第二档说的那种失真。
 #
 # **实测过**（2026-09-30）：拿本机一棵 `CAPI=ON` 的树 `cmake --install` 出一个包，
-# 先用它判一遍 `doc/capi-guide.md`（结论记在那篇文档的 §6）；再把包里生成头的
+# 先用它判一遍 `docs/capi-guide.md`（结论记在那篇文档的 §6）；再把包里生成头的
 # `UVCPP_CAPI_ENABLE` 改成 0，**同一条命令重跑**，那几条片段仍然一路判绿、退出码 0
 # —— 这就是"它们不靠这个开关"的实测依据，也是不登记它的理由。
 #
@@ -300,7 +300,7 @@ NOT_BUNDLED = ("openssl/", "nghttp2/", "ngtcp2/", "nghttp3/")
 # **默认 OFF** —— 也就是说"没登记的包"恰好是最常见的那个包，这条记录也就恰好
 # 一直在承重，不是一道只在边角配置上才生效的防线。
 #
-# `http3/` 与 `quic/` 逐条同形，而且**比 quic 更早就咬到人**：`doc/http3-guide.md`
+# `http3/` 与 `quic/` 逐条同形，而且**比 quic 更早就咬到人**：`docs/http3-guide.md`
 # 的三条片段里有一条（§3.3 "经 web 层"）只 include `<ssl/…>` 与 `<web/…>`，
 # 两个模块在 `build-cfg` 里都是开的 —— 不登记的话它会被**编**，而它调的
 # `set_http3_enabled()` / `listen_quic()` 整段套在 `#if UVCPP_HTTP3_ENABLE` 里
@@ -351,7 +351,7 @@ MODULE_REQ = {
 # 为什么非有这张表不可：CI 的 config-contract job 拿 `package_release.py` 出的包判片段，
 # 而那个包**所有模块全开**（`build-cfg` 的开关表就是照这个选的）。`quic` 是**第一个**
 # "发布配置里关着、文档里却有片段"的模块 —— `UVCPP_ENABLE_QUIC` 默认 OFF，`release.yml`
-# 六条腿也都不开它。于是在那个包里 `doc/quic-guide.md` 的 4 条片段必然 `[跳]`，
+# 六条腿也都不开它。于是在那个包里 `docs/quic-guide.md` 的 4 条片段必然 `[跳]`，
 # n_skip>0 ⇒ 退 3 ⇒ CI 那一步 `exit "$rc"` **直接红**。那不是文档腐烂，
 # 是这条门禁的**前提**与发布配置的**事实**不一致，而后者不会变。
 #
@@ -360,7 +360,7 @@ MODULE_REQ = {
 #   里唯一开 QUIC 的是 `quic` job，那棵树 web 关着，拿它判就会让 web/ssl/http2 的片段
 #   全部 `[跳]`（还是退 3）。所以这是"CI 里没有可判的包"，不是"不用判"。
 #   **手工验过一次**（2026-09-29）：`cmake --install build-quic --prefix …` 出的 QUIC=ON 包
-#   判出 `[绿] doc/quic-guide.md 编过 4/4 条`。哪天发布包开了 QUIC，这些 `[跳·默认关]`
+#   判出 `[绿] docs/quic-guide.md 编过 4/4 条`。哪天发布包开了 QUIC，这些 `[跳·默认关]`
 #   自己就没了，4 条片段**自动**回到被判集合里 —— 不用回来改这里，也没有"记得取消豁免"
 #   这种要靠人记的事。
 #
@@ -368,7 +368,7 @@ MODULE_REQ = {
 # 默认 OFF、`release.yml` 六条腿一条都不开它），所以它在发布包里缺席同样是**结构性**
 # 的。但它的**入口**和 quic 不一样，这里如实记下来：quic 那 4 条是 `<quic/…>` 片段
 # 自己撞上来的，而 h3 这一条是本批**明知会撞还选了这条路** ——
-# `doc/http3-guide.md` 是一篇新文档，理论上可以标成 `fragments-default` 把三条片段
+# `docs/http3-guide.md` 是一篇新文档，理论上可以标成 `fragments-default` 把三条片段
 # 一揽子豁免掉。没这么做：那样连"哪天发布包开了 h3"也回不来，而这张表**自己会回**。
 #
 # 判据不是"这个模块现在关着"，而是**"发布配置里结构性地关着"**。每加一条，
@@ -384,14 +384,14 @@ MODULE_REQ = {
 # **删这一行不是可选的，也不是能分开做的**：这张表只在宏为 0 时救场，宏变成 1 之后
 # 它就没用了；而三个 config-contract 档（Linux / MSVC / MinGW）拿的都是
 # `package_release.py` 出的包 —— 它们必须**同时**传 `-DUVCPP_ENABLE_YYJSON=ON`，
-# 否则那三档会在 `doc/json-guide.md` 上退 3（症状像"文档腐烂"，其实是拿错了包）。
+# 否则那三档会在 `docs/json-guide.md` 上退 3（症状像"文档腐烂"，其实是拿错了包）。
 # 同一批改的还有三处断言，都在那三个 CI 文件里。
 #
 # 判据（2026-10-14 本机实测，比原来那次"`cmake --install` 到临时前缀"更接近发布形状）：
 # `build-vfy-yy`（`web` + `webapp` + `openssl` + `zlib` + `nghttp2` + `wsdl` + `capi` +
 # `yyjson` + `db`(SQLite 源码) + `--exclude-libs,ALL` 的那棵发布形树）经
 # `package_release.py --platform linux-x64` 出包，包内 `UVCPP_YYJSON_ENABLE` 是 1，
-# 拿它跑 `check_doc_snippets.py --pkg …` ⇒ **`[绿] doc/json-guide.md 编过 8/8 条`**，
+# 拿它跑 `check_doc_snippets.py --pkg …` ⇒ **`[绿] docs/json-guide.md 编过 8/8 条`**，
 # 全库 `候选 202 条：编过 102 条`、`rc=0`。
 #
 # 仍然留在这张表里的两条（quic / http3）与 yyjson 的差别只有一句：**发布腿到现在
@@ -481,13 +481,13 @@ def compile_cmd(cxx, pkg, src, obj, lang="cpp"):
         （见 `src/uvcpp/uvcpp_json_reflect.h` 里那个宏上面那段），而本门的判断轴
         是"签名/名字/枚举/头路径有没有漂移"，不是"MSVC 默认是哪个预处理器"。
         MSVC 那条硬要求由三处各自兜住：头里那句 `static_assert`（说人话）、
-        `CMakeLists.txt` 给导出目标挂的 INTERFACE 选项、以及 `doc/json-reflect-
+        `CMakeLists.txt` 给导出目标挂的 INTERFACE 选项、以及 `docs/json-reflect-
         guide.md` 里那段说明。要测"默认消费条件"是 `check_config_contract.py` 的事。
     """
     inc = os.path.join(pkg, "include")
     if lang == "c":
         # C 那一支：`-std=c99` 而不是 `-std=c11` —— 头里承诺的是 C99
-        # （见 `doc/capi-guide.md` §1），拿更高的标准编会把"其实只用了 C99"这件事
+        # （见 `docs/capi-guide.md` §1），拿更高的标准编会把"其实只用了 C99"这件事
         # 悄悄放宽。MSVC 侧加 `/TC`：`.c` 后缀本身已经会走 C 编译器，显式写死是
         # 为了"文件名规则与语言规则不一致"时也不会静默换成 C++。
         # 不加 `/Zc:preprocessor`：那是给 `UVCPP_JSON_FIELDS` 那批 C++ 宏用的。
