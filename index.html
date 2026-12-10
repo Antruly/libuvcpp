@@ -13,10 +13,10 @@
   <meta property="og:url" content="https://antruly.github.io/libuvcpp/">
   <meta property="og:image" content="https://antruly.github.io/libuvcpp/media/logo-color.png">
   <link rel="icon" href="media/logo-black.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="site.css?v=20261210c">
-  <script src="code-samples.js?v=20261210c" defer></script>
-  <script src="code-widget.js?v=20261210c" defer></script>
-  <script src="site.js?v=20261210c" defer></script>
+  <link rel="stylesheet" href="site.css?v=20261210d">
+  <script src="code-samples.js?v=20261210d" defer></script>
+  <script src="code-widget.js?v=20261210d" defer></script>
+  <script src="site.js?v=20261210d" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
@@ -117,6 +117,8 @@
               </div>
             </article>
           </div>
+          <button class="carousel-arrow carousel-arrow--prev" type="button" id="prev-page" aria-label="上一个示例">‹</button>
+          <button class="carousel-arrow carousel-arrow--next" type="button" id="next-page" aria-label="下一个示例">›</button>
         </div>
 
         <div class="sample-tabs-wrap">
@@ -135,12 +137,6 @@
         </div>
 
         <div class="code-hud">
-          <div class="code-hud-meta">
-            <span class="terminal-status"><i></i> <span id="sample-index">06 / 10</span></span>
-            <span class="terminal-doc" id="sample-source-label">docs / web-http-guide</span>
-            <span class="terminal-file" id="sample-file">hello_server.cpp</span>
-            <span class="terminal-hint">5s 自动切换 · 悬停暂停 · 双击放大</span>
-          </div>
           <div class="terminal-tools">
             <button class="tool-button" type="button" id="copy-code" aria-label="复制代码">
               <svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg><span>复制</span>
@@ -153,7 +149,6 @@
             </button>
           </div>
         </div>
-        <div class="cycle-track" aria-hidden="true"><span id="cycle-progress"></span></div>
 
         <div class="float-chip float-chip--http2">HTTP/2 <b>#3</b></div>
         <div class="float-chip float-chip--h3">HTTP/3 <b>#5</b></div>
