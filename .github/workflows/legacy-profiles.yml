@@ -81,3 +81,55 @@ jobs:
             -DCMAKE_POSITION_INDEPENDENT_CODE=ON
       - name: Build
         run: cmake --build build-legacy-web-gcc8 --parallel 4
+
+  # The Win7 libuv pin is a build-system invariant, not just documentation.
+  # This runs on Linux so it is cheap and does not need a Windows runner: the
+  # guard fires before FetchContent, and the default-tag case stops at the
+  # disconnected fetch.
+  win7-libuv-guard:
+    name: Windows 7 · libuv guard
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install cross compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build gcc-mingw-w64-i686 g++-mingw-w64-i686
+      - name: Reject an explicit libuv >= 1.45
+        run: |
+          set +e
+          cmake -S . -B build-win7-guard -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/mingw32-win7.cmake \
+            -DUVCPP_WINVER=0x0601 \
+            -DUVCPP_FEATURES=net \
+            -DUVCPP_BUILD_TESTS=OFF \
+            -DUVCPP_BUILD_LIBUV_FROM_SOURCE=ON \
+            -DLIBUV_VERSION=v1.51.0 \
+            > guard-explicit.log 2>&1
+          status=$?
+          set -e
+          cat guard-explicit.log
+          if [ "$status" -eq 0 ]; then
+            echo "::error::Win7 configure accepted libuv 1.51.0"
+            exit 1
+          fi
+          grep -F 'cannot use LIBUV_VERSION=v1.51.0' guard-explicit.log
+      - name: Select libuv 1.40 when no tag is supplied
+        run: |
+          set +e
+          cmake -S . -B build-win7-default -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/mingw32-win7.cmake \
+            -DUVCPP_WINVER=0x0601 \
+            -DUVCPP_FEATURES=net \
+            -DUVCPP_BUILD_TESTS=OFF \
+            -DUVCPP_BUILD_LIBUV_FROM_SOURCE=ON \
+            -DFETCHCONTENT_FULLY_DISCONNECTED=ON \
+            > guard-default.log 2>&1
+          status=$?
+          set -e
+          cat guard-default.log
+          if [ "$status" -eq 0 ]; then
+            echo "::error::disconnected Win7 configure unexpectedly succeeded"
+            exit 1
+          fi
+          grep -F 'Fetching libuv via FetchContent (tag=v1.40.0)' guard-default.log

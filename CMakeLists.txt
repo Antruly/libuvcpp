@@ -400,12 +400,80 @@ message(STATUS "UVCPP version (from header will be printed at configure)")
 find_path(LIBUV_INCLUDE_DIR uv.h)
 find_library(LIBUV_LIB NAMES uv libuv)
 
+# Windows 7 is the compatibility floor for the official legacy packages.  The
+# target version is either explicit (UVCPP_WINVER) or comes from the Win7
+# cross-toolchain's CMAKE_SYSTEM_VERSION=6.1.  Detect it before choosing a
+# libuv tag: libuv 1.45+ uses GetSystemTimePreciseAsFileTime unconditionally,
+# and a DLL that imports it cannot even be loaded on Windows 7.
+set(_uvcpp_target_win7 FALSE)
+if(WIN32)
+  if(UVCPP_WINVER MATCHES "^0x[0-9A-Fa-f]+$")
+    math(EXPR _uvcpp_winver_num "${UVCPP_WINVER}")
+    if(_uvcpp_winver_num LESS_EQUAL 1537) # 0x0601 = Windows 7
+      set(_uvcpp_target_win7 TRUE)
+    endif()
+  elseif(UVCPP_WINVER STREQUAL "0x000000" AND
+         CMAKE_SYSTEM_VERSION AND CMAKE_SYSTEM_VERSION VERSION_LESS "6.2")
+    # A Win7 toolchain can set the platform version without forwarding the
+    # cache variable; do not silently fetch the modern libuv in that case.
+    set(_uvcpp_target_win7 TRUE)
+  endif()
+endif()
+
 include(FetchContent)
 # Option to build libuv from source (via FetchContent). Default OFF.
 option(UVCPP_BUILD_LIBUV_FROM_SOURCE "Fetch and build libuv from source via FetchContent" OFF)
-# Default libuv git tag/branch to fetch when building from source.
-# Limit default to v1.51.0 (highest supported by this wrapper). Users may override.
-set(LIBUV_VERSION "v1.51.0" CACHE STRING "libuv git tag/branch to fetch when using FetchContent")
+
+set(_uvcpp_fetch_libuv FALSE)
+if(UVCPP_BUILD_LIBUV_FROM_SOURCE OR NOT LIBUV_INCLUDE_DIR OR NOT LIBUV_LIB OR NOT UVCPP_USE_SYSTEM_LIBUV)
+  set(_uvcpp_fetch_libuv TRUE)
+endif()
+
+# Parse a libuv tag such as v1.40.0.  A non-version tag (a branch or a local
+# FETCHCONTENT_SOURCE_DIR override) is deliberately left at -1: for Win7 we
+# must not pretend that "master" is a safe version.
+function(_uvcpp_libuv_version_number _version _out)
+  set(${_out} -1 PARENT_SCOPE)
+  if(_version MATCHES "^v?([0-9]+)[.]([0-9]+)([.]([0-9]+))?")
+    set(_major ${CMAKE_MATCH_1})
+    set(_minor ${CMAKE_MATCH_2})
+    set(_patch 0)
+    if(CMAKE_MATCH_4)
+      set(_patch ${CMAKE_MATCH_4})
+    endif()
+    math(EXPR _num "${_major} * 10000 + ${_minor} * 100 + ${_patch}")
+    set(${_out} ${_num} PARENT_SCOPE)
+  endif()
+endfunction()
+
+# Default libuv git tag/branch to fetch when building from source.  Keep the
+# modern default for modern targets, but make the Win7 choice automatic when
+# the caller did not explicitly select a tag.  An explicit incompatible tag is
+# rejected above rather than producing a DLL that fails on the target machine.
+set(_uvcpp_libuv_default "v1.51.0")
+if(_uvcpp_target_win7 AND NOT DEFINED LIBUV_VERSION)
+  set(_uvcpp_libuv_default "v1.40.0")
+endif()
+set(LIBUV_VERSION "${_uvcpp_libuv_default}" CACHE STRING "libuv git tag/branch to fetch when using FetchContent")
+
+if(_uvcpp_target_win7)
+  if(_uvcpp_fetch_libuv)
+    _uvcpp_libuv_version_number("${LIBUV_VERSION}" _uvcpp_libuv_num)
+    if(_uvcpp_libuv_num EQUAL -1)
+      message(FATAL_ERROR
+        "Windows 7 target requires a numbered libuv tag. "
+        "LIBUV_VERSION=${LIBUV_VERSION} cannot be checked; use -DLIBUV_VERSION=v1.40.0.")
+    endif()
+    if(_uvcpp_libuv_num GREATER_EQUAL 14500) # libuv 1.45.0
+      message(FATAL_ERROR
+        "Windows 7 target (UVCPP_WINVER=${UVCPP_WINVER}, CMAKE_SYSTEM_VERSION=${CMAKE_SYSTEM_VERSION}) "
+        "cannot use LIBUV_VERSION=${LIBUV_VERSION}: libuv 1.45+ imports "
+        "GetSystemTimePreciseAsFileTime, which Windows 7 does not provide. "
+        "Use -DLIBUV_VERSION=v1.40.0 (the last release that supports Windows 7).")
+    endif()
+  endif()
+endif()
+
 
 # JSON 后端版本（仅 webapp 需要）。v3.11.x 是支持 C++11 的最后一条线，
 # 上游从 v3.12 起要求 C++11 之外的特性。
@@ -421,7 +489,7 @@ set(YYJSON_VERSION "0.13.0" CACHE STRING "yyjson tag to fetch when building the 
 set(PUGIXML_VERSION "v1.14" CACHE STRING "pugixml tag to fetch when building the wsdl module")
 
 # If user requests building libuv from source, or system libuv not found and user didn't opt to use system
-if (UVCPP_BUILD_LIBUV_FROM_SOURCE OR NOT LIBUV_INCLUDE_DIR OR NOT LIBUV_LIB OR NOT UVCPP_USE_SYSTEM_LIBUV)
+if (_uvcpp_fetch_libuv)
   message(STATUS "Fetching libuv via FetchContent (tag=${LIBUV_VERSION})")
   FetchContent_Declare(
     libuv
@@ -429,6 +497,45 @@ if (UVCPP_BUILD_LIBUV_FROM_SOURCE OR NOT LIBUV_INCLUDE_DIR OR NOT LIBUV_LIB OR N
     GIT_TAG ${LIBUV_VERSION}
   )
   FetchContent_MakeAvailable(libuv)
+  # The tag is only a request; verify the source tree that actually arrived.
+  # This catches FETCHCONTENT_SOURCE_DIR_LIBUV overrides and moving branches.
+  if(_uvcpp_target_win7)
+    set(_uvcpp_libuv_version_header "${libuv_SOURCE_DIR}/include/uv/version.h")
+    if(EXISTS "${_uvcpp_libuv_version_header}")
+      file(READ "${_uvcpp_libuv_version_header}" _uvcpp_libuv_version_text)
+      set(_uvcpp_libuv_actual -1)
+      set(_uvcpp_libuv_actual_major "")
+      set(_uvcpp_libuv_actual_minor "")
+      set(_uvcpp_libuv_actual_patch "")
+      if(_uvcpp_libuv_version_text MATCHES "UV_VERSION_MAJOR[ \t]+([0-9]+)")
+        set(_uvcpp_libuv_actual_major ${CMAKE_MATCH_1})
+      endif()
+      if(_uvcpp_libuv_version_text MATCHES "UV_VERSION_MINOR[ \t]+([0-9]+)")
+        set(_uvcpp_libuv_actual_minor ${CMAKE_MATCH_1})
+      endif()
+      if(_uvcpp_libuv_version_text MATCHES "UV_VERSION_PATCH[ \t]+([0-9]+)")
+        set(_uvcpp_libuv_actual_patch ${CMAKE_MATCH_1})
+      endif()
+      if(_uvcpp_libuv_actual_major MATCHES "^[0-9]+$" AND
+         _uvcpp_libuv_actual_minor MATCHES "^[0-9]+$")
+        if(NOT _uvcpp_libuv_actual_patch MATCHES "^[0-9]+$")
+          set(_uvcpp_libuv_actual_patch 0)
+        endif()
+        math(EXPR _uvcpp_libuv_actual "${_uvcpp_libuv_actual_major} * 10000 + ${_uvcpp_libuv_actual_minor} * 100 + ${_uvcpp_libuv_actual_patch}")
+      endif()
+      if(_uvcpp_libuv_actual EQUAL -1)
+        message(FATAL_ERROR "Cannot read the fetched libuv version from ${_uvcpp_libuv_version_header}.")
+      elseif(_uvcpp_libuv_actual GREATER_EQUAL 14500)
+        message(FATAL_ERROR
+          "Fetched libuv is ${_uvcpp_libuv_actual_major}.${_uvcpp_libuv_actual_minor}.${_uvcpp_libuv_actual_patch}, "
+          "but this is a Windows 7 target. Use -DLIBUV_VERSION=v1.40.0 and remove any "
+          "FETCHCONTENT_SOURCE_DIR_LIBUV override pointing at a newer checkout.")
+      endif()
+    else()
+      message(FATAL_ERROR
+        "Windows 7 target has no ${_uvcpp_libuv_version_header}; cannot verify the libuv version.")
+    endif()
+  endif()
   # When fetched, prefer building/using the libuv target provided by libuv CMake
   set(LIBUV_INCLUDE_DIR ${libuv_SOURCE_DIR}/include)
   set(LIBUV_LIB uv)
@@ -440,6 +547,33 @@ else()
   # 这条分支的 libuv 是系统的：`uvcpp.pc` 的 `Requires: libuv` 只在它成立时才写
   # （见下面 pkg-config 那一段）。FetchContent 那条没有对应的 .pc 可依赖。
   set(UVCPP_LIBUV_FROM_SOURCE FALSE)
+  if(_uvcpp_target_win7 AND LIBUV_INCLUDE_DIR)
+    set(_uvcpp_system_uv_version "${LIBUV_INCLUDE_DIR}/uv/version.h")
+    if(EXISTS "${_uvcpp_system_uv_version}")
+      file(READ "${_uvcpp_system_uv_version}" _uvcpp_system_uv_text)
+      set(_uvcpp_system_uv_major "")
+      set(_uvcpp_system_uv_minor "")
+      if(_uvcpp_system_uv_text MATCHES "UV_VERSION_MAJOR[ \t]+([0-9]+)")
+        set(_uvcpp_system_uv_major ${CMAKE_MATCH_1})
+      endif()
+      if(_uvcpp_system_uv_text MATCHES "UV_VERSION_MINOR[ \t]+([0-9]+)")
+        set(_uvcpp_system_uv_minor ${CMAKE_MATCH_1})
+      endif()
+      if(_uvcpp_system_uv_major MATCHES "^[0-9]+$" AND _uvcpp_system_uv_minor MATCHES "^[0-9]+$")
+        math(EXPR _uvcpp_system_uv_num "${_uvcpp_system_uv_major} * 10000 + ${_uvcpp_system_uv_minor} * 100")
+        if(_uvcpp_system_uv_num GREATER_EQUAL 14500)
+          message(FATAL_ERROR
+            "Windows 7 target is using system libuv ${_uvcpp_system_uv_major}.${_uvcpp_system_uv_minor}, "
+            "which requires Windows 8+ for uv_clock_gettime. Use a libuv 1.40 build or "
+            "-DUVCPP_BUILD_LIBUV_FROM_SOURCE=ON -DLIBUV_VERSION=v1.40.0.")
+        endif()
+      endif()
+    else()
+      message(WARNING
+        "Windows 7 target: cannot read system libuv version from ${_uvcpp_system_uv_version}; "
+        "the post-build import check will still reject Win8+ imports.")
+    endif()
+  endif()
 endif()
 
 # =========================================================================
@@ -2815,6 +2949,38 @@ if(UVCPP_BUILD_STATIC)
     if (WIN32)
       target_link_libraries(uvcpp_a_s PRIVATE ws2_32 iphlpapi psapi userenv)
     endif()
+  endif()
+endif()
+
+# Windows 7 build-time import check.  The configure-time version guard above
+# catches the known libuv 1.45+ mistake before a long build; this catches a
+# dependency that slipped in through another link path.  It is intentionally a
+# post-build check: the failure is about the bytes that were actually linked.
+if(WIN32 AND _uvcpp_target_win7)
+  if(NOT CMAKE_OBJDUMP)
+    find_program(_uvcpp_win7_objdump NAMES objdump llvm-objdump)
+  else()
+    set(_uvcpp_win7_objdump "${CMAKE_OBJDUMP}")
+  endif()
+  if(NOT _uvcpp_win7_objdump)
+    message(WARNING
+      "Windows 7 target: no objdump found; the Win8+ import check is skipped. "
+      "The AppVeyor package job still checks the final DLL.")
+  else()
+    foreach(_uvcpp_win7_tgt uvcpp uvcpp_s)
+      if(TARGET ${_uvcpp_win7_tgt})
+        get_target_property(_uvcpp_win7_type ${_uvcpp_win7_tgt} TYPE)
+        if(_uvcpp_win7_type STREQUAL "SHARED_LIBRARY")
+          add_custom_command(TARGET ${_uvcpp_win7_tgt} POST_BUILD
+            COMMAND "${CMAKE_COMMAND}"
+              "-DOBJDUMP=${_uvcpp_win7_objdump}"
+              "-DARTIFACT=$<TARGET_FILE:${_uvcpp_win7_tgt}>"
+              -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/check_win7_imports.cmake"
+            COMMENT "Checking ${_uvcpp_win7_tgt} for Win8+ imports"
+            VERBATIM)
+        endif()
+      endif()
+    endforeach()
   endif()
 endif()
 
