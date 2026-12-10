@@ -37,7 +37,7 @@ extra:
   generator: false
 
 extra_css:
-  - stylesheets/extra.css
+  - stylesheets/extra-dark.css
 
 markdown_extensions:
   - admonition
