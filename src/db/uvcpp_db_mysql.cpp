@@ -321,6 +321,26 @@ bool is_zero_time(const MYSQL_TIME& t) {
          t.minute == 0 && t.second == 0;
 }
 
+
+/// 丢弃当前语句之后剩余的**所有**结果集。
+///
+/// `CLIENT_MULTI_STATEMENTS` 打开后，一次 `mysql_query()` 里的分号后面的语句
+/// 会各自产生结果集。协议要求客户端把每一个都读完（`mysql_store_result` +
+/// `mysql_free_result`），再用 `mysql_next_result()` 前进；否则连接停在
+/// "Commands out of sync" 状态，**下一条查询必定失败**。
+///
+/// 返回值：读完的额外结果集个数（含无结果集的语句，每个也算一次 next）。
+static int drain_remaining_results(MYSQL* conn) {
+  int extra = 0;
+  while (api().mysql_more_results(conn) > 0) {
+    if (api().mysql_next_result(conn) != 0) break;
+    MYSQL_RES* r = api().mysql_store_result(conn);
+    if (r) api().mysql_free_result(r);
+    ++extra;
+  }
+  return extra;
+}
+
 /// 文本协议（`mysql_store_result`）回来的是**字符串**，按列的声明类型还原。
 /// 这是 MySQL 文本协议与二进制协议的区别：二进制协议里 `MYSQL_TIME` 是结构体、
 /// 整数是字节，文本协议里一律是十进制/日期字符串。
@@ -927,10 +947,13 @@ class mysql_driver : public uvcpp_db_driver {
         return uvcpp_db_status::EXEC_FAILED;
       }
       // DDL / 无结果集：有效的空结果。
+      drain_remaining_results(conn_);
       *out = db_detail::raw_empty_result();
       return uvcpp_db_status::OK;
     }
-    return fill_raw_from_text_result(conn_, res, out, err);
+    uvcpp_db_status st = fill_raw_from_text_result(conn_, res, out, err);
+    drain_remaining_results(conn_);
+    return st;
   }
 
   /// 原始模式的预处理通道。参数绑定与表那条路共用 `bind_params()`；
@@ -1037,6 +1060,7 @@ class mysql_driver : public uvcpp_db_driver {
       ++rows;
     }
     api().mysql_free_result(res);
+    drain_remaining_results(conn_);
     out->set_affected_rows(rows);
     return uvcpp_db_status::OK;
   }
@@ -1092,6 +1116,8 @@ class mysql_driver : public uvcpp_db_driver {
       *err = std::string("MySQL 取结果失败：") + api().mysql_error(conn_);
       return uvcpp_db_status::EXEC_FAILED;
     }
+    // 多语句：把剩余结果集也消费掉，否则连接进入 out-of-sync。
+    drain_remaining_results(conn_);
     return uvcpp_db_status::OK;
   }
 
