@@ -2462,10 +2462,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # 正文由 `release_notes.py` 从工作区里的 `RELEASE.md` 现切 —— 切的是
-          # **那份文件里的段落**，不是 git 历史，所以 depth 1 就够（这里曾经写着
-          # "需要完整历史"，与实际的 1 自相矛盾）。
-          fetch-depth: 1
+          ref: ${{ inputs.tag || github.ref }}
+          # 版本策略门禁要读上一版 tag 与两版之间的提交，所以 publish 需要完整历史。
+          fetch-depth: 0
 
       - uses: actions/download-artifact@v4
         with:
@@ -2474,6 +2473,17 @@ jobs:
 
       - name: Show assets
         run: ls -la dist/
+
+      - name: Verify the version bump policy
+        run: |
+          set -euo pipefail
+          TAG="${{ inputs.tag || github.ref_name }}"
+          BASE="$(git describe --tags --abbrev=0 --match 'v[0-9]*' "${TAG}^" || true)"
+          if [ -z "$BASE" ]; then
+            echo "::warning title=version-policy-not-judged::no previous v* tag is reachable"
+          else
+            python3 tests/tools/check_version_bump.py --tag "$TAG" --base-tag "$BASE"
+          fi
 
       # 这条是**跨腿**判据，打包器自己给不了：某条腿漏传 `--debug-tree` 时，
       # 打包器只会打一行"本次包不含调试档"然后**照常成功** —— 于是发布出去的是

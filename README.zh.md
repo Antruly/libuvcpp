@@ -10,11 +10,11 @@
   <a href="https://github.com/Antruly/libuvcpp/actions/workflows/ci-windows-msvc.yml"><img src="https://github.com/Antruly/libuvcpp/actions/workflows/ci-windows-msvc.yml/badge.svg" alt="CI · Windows · MSVC"></a>
   <a href="https://github.com/Antruly/libuvcpp/actions/workflows/ci-mingw64.yml"><img src="https://github.com/Antruly/libuvcpp/actions/workflows/ci-mingw64.yml/badge.svg" alt="CI · Windows · MinGW-w64"></a>
   <a href="https://github.com/Antruly/libuvcpp/actions/workflows/ci-macos.yml"><img src="https://github.com/Antruly/libuvcpp/actions/workflows/ci-macos.yml/badge.svg" alt="CI · macOS"></a>
-  <a href="./RELEASE.md"><img src="https://img.shields.io/badge/version-1.15.0-blue.svg" alt="版本"></a>
+  <a href="./RELEASE.md"><img src="https://img.shields.io/badge/version-1.15.1-blue.svg" alt="版本"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="许可证：MIT"></a>
 </p>
 
-**版本**：`1.15.0` · **作者**：`zhuweiye` · **许可证**：MIT
+**版本**：`1.15.1` · **作者**：`zhuweiye` · **许可证**：MIT
 
 <p align="center">
   <a href="./README.md">English</a> · <strong>中文</strong>
@@ -33,14 +33,13 @@
 - **需要时再开启生产模块。** SQLite/MySQL/PostgreSQL/ODBC、单表 ORM、Redis、JSON、gRPC、SOAP/WSDL，以及给 FFI 用的 C ABI。
 - **核心小，能力按需开启。** 只跑事件循环也可以；Web、TLS、HTTP/3 或数据库层各用一个 CMake 开关打开。
 
-## v1.15.0 新增
+## v1.15.1 新增
 
-- **原始结果查询：** `query_raw` 返回 `uvcpp_db_raw_result`，列信息只存一份，单元格只给指针和长度。
-- **PostgreSQL 真零拷贝：** 结果视图直接持有 `PGresult`，通过 `PQgetvalue` 读取；MySQL 和 SQLite 在取行时一次性拷入连续缓冲。
-- **四种执行路径：** 同步 client、连接池、线程池异步和 PostgreSQL 原生异步都提供同一套原始查询 API。
-- **更快的 JSON 构建：** `uvcpp_json_builder::add_string_view` 不构造中间 `std::string`；`add_raw_json` 接受已校验的 JSON。
+本版是 Windows 7 兼容性补丁；1.15.0 的公开 API 与 ABI 不变。
 
-原有表式 DB API 保持不变，两种模式可以按查询混用。
+- **Win7 构建自动钉 libuv 1.40.0**：`UVCPP_WINVER=0x0601` 或 Win7 工具链下不再使用默认的 1.51；显式选择 1.45+ 会在 configure 阶段失败。
+- **实际源码和系统 libuv 头文件都会复核**，`FETCHCONTENT_SOURCE_DIR_LIBUV` 不能绕过。
+- **Win7 DLL 增加导入表门禁**：`GetSystemTimePreciseAsFileTime` 等 Win8+ 符号一旦出现就构建失败，而不是等到客户机上才发现。
 
 ## 快速开始
 
@@ -93,20 +92,20 @@ int main() {
 
 ### 发布包
 
-当前版本是 **v1.15.0**。每个 zip 都包含 Release 与 Debug 两档库、公开头文件、`uvcpp.pc` 与 CMake 包配置。
+当前版本是 **v1.15.1**。每个 zip 都包含 Release 与 Debug 两档库、公开头文件、`uvcpp.pc` 与 CMake 包配置。
 
 <!-- downloads:start -->
 | 平台 | 包 |
 |---|---|
-| Linux x64 | [libuvcpp-1.15.0-linux-x64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.15.0/libuvcpp-1.15.0-linux-x64.zip) |
-| Linux arm64 | [libuvcpp-1.15.0-linux-arm64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.15.0/libuvcpp-1.15.0-linux-arm64.zip) |
-| Windows x64 · MSVC | [libuvcpp-1.15.0-msvc-x64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.15.0/libuvcpp-1.15.0-msvc-x64.zip) |
-| Windows arm64 · MSVC | [libuvcpp-1.15.0-msvc-arm64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.15.0/libuvcpp-1.15.0-msvc-arm64.zip) |
-| Windows x64 · MinGW | [libuvcpp-1.15.0-mingw-x64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.15.0/libuvcpp-1.15.0-mingw-x64.zip) |
-| Windows arm64 · MinGW | [libuvcpp-1.15.0-mingw-arm64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.15.0/libuvcpp-1.15.0-mingw-arm64.zip) |
+| Linux x64 | [libuvcpp-1.15.1-linux-x64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.15.1/libuvcpp-1.15.1-linux-x64.zip) |
+| Linux arm64 | [libuvcpp-1.15.1-linux-arm64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.15.1/libuvcpp-1.15.1-linux-arm64.zip) |
+| Windows x64 · MSVC | [libuvcpp-1.15.1-msvc-x64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.15.1/libuvcpp-1.15.1-msvc-x64.zip) |
+| Windows arm64 · MSVC | [libuvcpp-1.15.1-msvc-arm64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.15.1/libuvcpp-1.15.1-msvc-arm64.zip) |
+| Windows x64 · MinGW | [libuvcpp-1.15.1-mingw-x64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.15.1/libuvcpp-1.15.1-mingw-x64.zip) |
+| Windows arm64 · MinGW | [libuvcpp-1.15.1-mingw-arm64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.15.1/libuvcpp-1.15.1-mingw-arm64.zip) |
 <!-- downloads:end -->
 
-Windows 安装包：[x64](https://github.com/Antruly/libuvcpp/releases/download/v1.15.0/libuvcpp-1.15.0-msvc-x64-setup.exe) · [arm64](https://github.com/Antruly/libuvcpp/releases/download/v1.15.0/libuvcpp-1.15.0-msvc-arm64-setup.exe)。安装包使用自签名证书，首次运行 SmartScreen 可能提示未知发布者。
+Windows 安装包：[x64](https://github.com/Antruly/libuvcpp/releases/download/v1.15.1/libuvcpp-1.15.1-msvc-x64-setup.exe) · [arm64](https://github.com/Antruly/libuvcpp/releases/download/v1.15.1/libuvcpp-1.15.1-msvc-arm64-setup.exe)。安装包使用自签名证书，首次运行 SmartScreen 可能提示未知发布者。
 
 Debian/Ubuntu 与 Fedora 的 `.deb` / `.rpm` 也附在 Release 里，GitHub Pages 上另有签名的软件源。zip 包是自包含的；发行版包链接系统的 `libuv` 与 `zlib`。
 
@@ -225,7 +224,7 @@ ctest --test-dir build --output-on-failure
 | `UVCPP_TRY_WRITE_MIN_BYTES` | `32768` | 尝试 uv_try_write 的最小负载 |
 | `UVCPP_ENABLE_UDP_GSO` | `Windows + QUIC 时 ON` | Windows UDP 分段卸载 |
 
-以上选项适用于 v1.15.0；完整说明与相互依赖见 [`docs/build-guide.md`](docs/build-guide.md)。
+以上选项适用于 v1.15.1；完整说明与相互依赖见 [`docs/build-guide.md`](docs/build-guide.md)。
 
 ## 测试
 

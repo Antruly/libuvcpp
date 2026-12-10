@@ -42,8 +42,8 @@ jobs:
           PATCH=$(sed -n 's/^#define UVCPP_VERSION_PATCH \([0-9]*\)$/\1/p' src/uvcpp/uvcpp_version.h)
           VERSION="${MAJOR}.${MINOR}.${PATCH}"
           test -n "$MAJOR" -a -n "$MINOR" -a -n "$PATCH"
-          sed -i "s/version: v1.15.0/version: v${VERSION}/" mkdocs.yml
-          sed -i "s/v1.15.0/v${VERSION}/g" docs/index.md
+          sed -i "s/version: v1.15.1/version: v${VERSION}/" mkdocs.yml
+          sed -i "s/v1.15.1/v${VERSION}/g" docs/index.md
           echo "DOCS_VERSION=${VERSION}" >> "$GITHUB_ENV"
 
       - name: Build
