@@ -6,7 +6,7 @@ hide:
 
 <div class="hero" markdown>
 
-<img src="assets/logo-horizontal-color.png" alt="libuvcpp" class="hero-logo">
+<img src="assets/logo-horizontal-white.svg" alt="libuvcpp" class="hero-logo">
 
 # Developer documentation
 
