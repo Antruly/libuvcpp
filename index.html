@@ -13,10 +13,10 @@
   <meta property="og:url" content="https://antruly.github.io/libuvcpp/">
   <meta property="og:image" content="https://antruly.github.io/libuvcpp/media/logo-color.png">
   <link rel="icon" href="media/logo-black.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="site.css?v=20261210b">
-  <script src="code-samples.js?v=20261210b" defer></script>
-  <script src="code-widget.js?v=20261210b" defer></script>
-  <script src="site.js?v=20261210b" defer></script>
+  <link rel="stylesheet" href="site.css?v=20261210c">
+  <script src="code-samples.js?v=20261210c" defer></script>
+  <script src="code-widget.js?v=20261210c" defer></script>
+  <script src="site.js?v=20261210c" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
@@ -89,9 +89,8 @@
         <div class="code-orbit code-orbit--one" aria-hidden="true"></div>
         <div class="code-orbit code-orbit--two" aria-hidden="true"></div>
         <div class="code-stage" id="code-stage">
-          <div class="code-node-orbit" id="code-node-orbit" aria-label="示例轨道"></div>
-          <div class="code-frame" id="code-frame">
-            <article class="code-card">
+          <div class="code-ring" id="code-ring">
+            <article class="code-slide is-active" data-sample="http" data-label="HTTP" style="--i:5; --step:36deg" aria-hidden="false">
               <div class="terminal-card" data-label="HTTP">
                 <div class="terminal-top">
                   <div class="window-dots" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -100,19 +99,21 @@
                 </div>
                 <pre class="code"><code><span class="ln">1</span><span class="kw">#include</span> <span class="str">&lt;web/uvcpp_http_server.h&gt;</span>
 <span class="ln">2</span><span class="kw">#include</span> <span class="str">&lt;web/uvcpp_http_response.h&gt;</span>
-<span class="ln">3</span>
-<span class="ln">4</span><span class="type">int</span> <span class="fn">main</span>() {
-<span class="ln">5</span>  uvcpp::<span class="type">uvcpp_http_server</span> server;
-<span class="ln">6</span>  server.<span class="fn">get</span>(<span class="str">"/hello"</span>, [](<span class="type">uvcpp_http_request</span>&amp; req,
-<span class="ln">7</span>                         <span class="type">uvcpp_http_response</span>&amp; resp,
-<span class="ln">8</span>                         <span class="type">uvcpp_tcp_client</span>* client) {
-<span class="ln">9</span>    resp = uvcpp::<span class="type">uvcpp_http_response</span>::<span class="fn">ok</span>(
-<span class="ln">10</span>      <span class="str">"Hello, C++!"</span>, <span class="num">11</span>);
-<span class="ln">11</span>  });
-<span class="ln">12</span>  server.<span class="fn">bind</span>(<span class="str">"0.0.0.0"</span>, <span class="num">8080</span>);
-<span class="ln">13</span>  server.<span class="fn">listen</span>();
-<span class="ln">14</span>  server.<span class="fn">run</span>();
-<span class="ln">15</span>}</code></pre>
+<span class="ln">3</span><span class="kw">#include</span> <span class="str">&lt;web/uvcpp_http_request.h&gt;</span>
+<span class="ln">4</span><span class="kw">#include</span> <span class="str">&lt;net/uvcpp_tcp_client.h&gt;</span>
+<span class="ln">5</span>
+<span class="ln">6</span><span class="type">int</span> <span class="fn">main</span>() {
+<span class="ln">7</span>  uvcpp::<span class="type">uvcpp_http_server</span> server;
+<span class="ln">8</span>  server.<span class="fn">get</span>(<span class="str">"/hello"</span>, [](<span class="type">uvcpp_http_request</span>&amp; req,
+<span class="ln">9</span>                          <span class="type">uvcpp_http_response</span>&amp; resp,
+<span class="ln">10</span>                          <span class="type">uvcpp_tcp_client</span>* client) {
+<span class="ln">11</span>    (void)req; (void)client;
+<span class="ln">12</span>    resp = uvcpp::<span class="type">uvcpp_http_response</span>::<span class="fn">ok</span>(<span class="str">"Hello, C++!"</span>, <span class="num">11</span>);
+<span class="ln">13</span>  });
+<span class="ln">14</span>  server.<span class="fn">bind</span>(<span class="str">"0.0.0.0"</span>, <span class="num">8080</span>);
+<span class="ln">15</span>  server.<span class="fn">listen</span>();
+<span class="ln">16</span>  server.<span class="fn">run</span>();
+<span class="ln">17</span>}</code></pre>
               </div>
             </article>
           </div>
@@ -137,6 +138,8 @@
           <div class="code-hud-meta">
             <span class="terminal-status"><i></i> <span id="sample-index">06 / 10</span></span>
             <span class="terminal-doc" id="sample-source-label">docs / web-http-guide</span>
+            <span class="terminal-file" id="sample-file">hello_server.cpp</span>
+            <span class="terminal-hint">5s 自动切换 · 悬停暂停 · 双击放大</span>
           </div>
           <div class="terminal-tools">
             <button class="tool-button" type="button" id="copy-code" aria-label="复制代码">
@@ -416,7 +419,12 @@
     <pre class="source-dialog-code"><code id="source-code"></code></pre>
     <div class="source-dialog-foot">
       <span id="source-file-label"></span>
-      <a id="source-link" href="https://github.com/Antruly/libuvcpp" target="_blank" rel="noopener">在 GitHub 查看指南 <svg aria-hidden="true"><use href="#i-external"></use></svg></a>
+      <div class="dialog-actions">
+        <button class="tool-button" type="button" id="copy-source" aria-label="复制完整示例">
+          <svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg><span>复制</span>
+        </button>
+        <a id="source-link" href="https://github.com/Antruly/libuvcpp" target="_blank" rel="noopener">在 GitHub 查看指南 <svg aria-hidden="true"><use href="#i-external"></use></svg></a>
+      </div>
     </div>
   </dialog>
 
