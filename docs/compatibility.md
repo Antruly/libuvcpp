@@ -51,6 +51,18 @@ newer checkout past the tag check. After linking, a Win7 build runs an
 `GetDpiForWindow`, and `CreateFile2`; AppVeyor still performs the final package
 check on the produced executable and DLL.
 
+`LIBUV_VERSION=v1.40.0` is no longer something a Win7 build has to remember:
+when `UVCPP_WINVER` (or the Win7 toolchain's `CMAKE_SYSTEM_VERSION=6.1`) selects
+the Win7 floor and the caller did not set `LIBUV_VERSION`, CMake now chooses
+`v1.40.0` automatically. An explicit `v1.45.0` or newer is a configure-time
+error, because libuv 1.45+ calls `GetSystemTimePreciseAsFileTime` and the DLL
+cannot even be loaded on Windows 7. The same check reads the version from a
+fetched source tree, so a `FETCHCONTENT_SOURCE_DIR_LIBUV` override cannot slip a
+newer checkout past the tag check. After linking, a Win7 build runs an
+`objdump -p` check for `GetSystemTimePreciseAsFileTime`, `SetThreadDescription`,
+`GetDpiForWindow`, and `CreateFile2`; AppVeyor still performs the final package
+check on the produced executable and DLL.
+
 - `web` = HTTP/1.1 server and client, WebSocket, static-file server, gzip. All four current
   legs build **`full`** (`web` + webapp).
 - **Not included:** HTTP/2, QUIC, HTTP/3, database, yyjson, C ABI, compile-time expand.
