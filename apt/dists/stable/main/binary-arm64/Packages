@@ -1,22 +1,5 @@
 Package: libuvcpp-dev
 Architecture: arm64
-Version: 1.13.0-1
-Priority: optional
-Section: libdevel
-Maintainer: Antruly <antruly@users.noreply.github.com>
-Installed-Size: 2240
-Depends: libuvcpp1 (= 1.13.0-1), libuv1-dev, zlib1g-dev, nlohmann-json3-dev
-Filename: pool/main/l/libuvcpp/libuvcpp-dev_1.13.0-1_arm64.deb
-Size: 744070
-MD5sum: 2741e2e2d62002562efc5e5dd5e1927e
-SHA1: a7bdca457220d967768ef9f56cdf0398286e1f11
-SHA256: 8c16bb067a562c73bde72feab263e9263c649d03d84ee45bff06a1921c71e15f
-SHA512: 716b9cc8d86db1bb7a3b21421051a7ed676e3d292e43841edd07a78e44ffb0809d5914bd84602f3f3b7364db57005dbd66c45482759ba67921470ce01f240605
-Homepage: https://github.com/Antruly/libuvcpp
-Description: Modern C++ wrapper for libuv
-
-Package: libuvcpp-dev
-Architecture: arm64
 Version: 1.13.1-1
 Priority: optional
 Section: libdevel
@@ -83,20 +66,20 @@ SHA512: d7856c2620b2cc1c70497a3b4c8f86bf1991720ea69eb7c4eff3727ae79cff91bd414cc9
 Homepage: https://github.com/Antruly/libuvcpp
 Description: Modern C++ wrapper for libuv
 
-Package: libuvcpp1
+Package: libuvcpp-dev
 Architecture: arm64
-Version: 1.13.0-1
+Version: 1.15.1-1
 Priority: optional
-Section: libs
+Section: libdevel
 Maintainer: Antruly <antruly@users.noreply.github.com>
-Installed-Size: 15154
-Depends: libc6 (>= 2.34), libstdc++6 (>= 11), libgcc-s1, libuv1 (>= 1.43.0), zlib1g
-Filename: pool/main/l/libuvcpp/libuvcpp1_1.13.0-1_arm64.deb
-Size: 6639594
-MD5sum: b56f6b6688395a365e08287dcff9d4ff
-SHA1: 3be9f42dca1224c6fa6f54e4da2bececbde796bb
-SHA256: 1ecca01b257e0b0633a25599f9646f16636ce0bcd96e3affce9184e0f339bf35
-SHA512: db7d6e4208119652e39c53aa0df73fd372af7745321b1c0ed775cec058d1db91614e38a3d041a6d016db77646255cfeabdbea11de4010f57a581ba41a2156378
+Installed-Size: 2270
+Depends: libuvcpp1 (= 1.15.1-1), libuv1-dev, zlib1g-dev, nlohmann-json3-dev
+Filename: pool/main/l/libuvcpp/libuvcpp-dev_1.15.1-1_arm64.deb
+Size: 754862
+MD5sum: 61f4f01ff96ce773968cfb9b1d3c0c54
+SHA1: e1e1b8acb227d2c7133d4ce463b36c8f32a88cc2
+SHA256: 23541de758ca3edcef39ee910c2d68d51183bdb9551dc49b7326a62fce47f1d0
+SHA512: c89ba12266766e7060b4265375513578d6016cbccbd1fc20663adc42a916e974958dafa28a62dab3c2284eb9b6af56040c84136b0da5c01c41dfaafe85c4d38a
 Homepage: https://github.com/Antruly/libuvcpp
 Description: Modern C++ wrapper for libuv
 
@@ -165,6 +148,23 @@ MD5sum: 5d27a694a7e151587a09f4d1b624e3cc
 SHA1: 65680c0ff6b94461f17fdd22d04662eb9df27cf9
 SHA256: 13add9479ba6328ef05a4b13622afd2f4cf01386bdc853983a2a3461f76b400e
 SHA512: f77a61f0789768bf892626402936132bf231934b87be667a5ffa9249195032217f4a379fa050ae52f27b02da5269a13371929d04fe6433e1c5c45f77f10048fa
+Homepage: https://github.com/Antruly/libuvcpp
+Description: Modern C++ wrapper for libuv
+
+Package: libuvcpp1
+Architecture: arm64
+Version: 1.15.1-1
+Priority: optional
+Section: libs
+Maintainer: Antruly <antruly@users.noreply.github.com>
+Installed-Size: 15327
+Depends: libc6 (>= 2.34), libstdc++6 (>= 11), libgcc-s1, libuv1 (>= 1.43.0), zlib1g
+Filename: pool/main/l/libuvcpp/libuvcpp1_1.15.1-1_arm64.deb
+Size: 6699694
+MD5sum: 9f86ea64af2bf2d703229c3e3e48b260
+SHA1: 0e1fe9b3e8a8ae7bb9791c5203cf379670a2c460
+SHA256: a60939bf33f21d4d258ccc341e6805214359ed7f4ead3dd94290fb1cf8aac0ee
+SHA512: 8c63e93e78e0e3fadc527d7e18080b7d691dd629c93d958e7907595485539c1118266120dc303bfe7e76d70d0ec5859b1fc0bb8e7b97c8fa8d4636549617e66f
 Homepage: https://github.com/Antruly/libuvcpp
 Description: Modern C++ wrapper for libuv
 
