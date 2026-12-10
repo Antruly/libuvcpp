@@ -12,7 +12,7 @@ strict: false
 theme:
   name: material
   language: zh
-  logo: assets/logo-black.svg
+  logo: assets/logo-white.svg
   favicon: assets/logo-black.svg
   features:
     - navigation.tabs
@@ -28,20 +28,9 @@ theme:
     - content.action.edit
     - toc.follow
   palette:
-    - media: "(prefers-color-scheme: light)"
-      scheme: default
-      primary: indigo
+    - scheme: slate
+      primary: black
       accent: indigo
-      toggle:
-        icon: material/brightness-7
-        name: Switch to dark mode
-    - media: "(prefers-color-scheme: dark)"
-      scheme: slate
-      primary: indigo
-      accent: indigo
-      toggle:
-        icon: material/brightness-4
-        name: Switch to light mode
 
 extra:
   version: v1.15.0
@@ -75,6 +64,7 @@ markdown_extensions:
 
 nav:
   - 首页: index.md
+  - 官网: https://antruly.github.io/libuvcpp/
   - 开始使用:
       - 构建与安装: build-guide.md
       - 平台与特性: compatibility.md
