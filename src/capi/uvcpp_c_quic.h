@@ -70,7 +70,7 @@
  * 不提供（刻意）
  * --------------
  *   - **0-RTT / 连接迁移 / datagram（RFC 9221）/ multipath**：C++ 侧的
- *     0-RTT、迁移与 datagram 从 1.8.2 起就有了（见 `doc/quic-guide.md`），
+ *     0-RTT、迁移与 datagram 从 1.8.2 起就有了（见 `docs/quic-guide.md`），
  *     但这几样**没有进 C ABI** —— 它们的参数与生命周期（会话票据、路径、回调
  *     里的原始指针）都是 C++ 面才承担得起的形状。C 面要用就先在 C++ 侧包一层。
  *   - `uvcpp_loop*` 的那两个构造函数（`uvcpp_quic_client(uvcpp_loop*)`）：本层

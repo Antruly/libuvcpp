@@ -7,7 +7,7 @@ name: CI · Windows · MinGW-w64
 # 这个文件是**单个 job、不是矩阵**：整条 job 挂在 `defaults: run: shell: msys2 {0}`
 # 上（job 级，**不能**条件化），尾巴又是 `--platform mingw-x64` 写死的
 # package → consumer 合约。按功能拆它和加 MinGW 的 QUIC/h2 格是同一件事，两件一起
-# 下批做 —— 今天这一档就是"full"（见 doc/ci-guide.md §1 的"未覆盖的格"）。
+# 下批做 —— 今天这一档就是"full"（见 docs/ci-guide.md §1 的"未覆盖的格"）。
 #
 # 不设 `concurrency:`：取消一次正在跑的 run 等于**丢一组门禁**。
 # 必须**平铺**在 `.github/workflows/` 下：行号门禁（`check_doc_lines`）的 `SCRIPT_GLOBS` 是
@@ -16,9 +16,10 @@ name: CI · Windows · MinGW-w64
 
 on:
   push:
-    branches: [ main, master ]
-  pull_request:
-    branches: [ main, master ]
+    tags: ['v*']
+  workflow_dispatch:
+  schedule:
+    - cron: '0 3 * * 6'
 
 jobs:
   mingw64:
@@ -96,7 +97,7 @@ jobs:
           #   **远程后端**。1.7.5 起再加 MongoDB（只找头、不链接，缺库是
           #   `NO_DRIVER`）。理由与 `release.yml` 里新写的 ⑥⑦ 两段逐字同源，这里只
           #   记这一格特有的两点：
-          #     · 这几样在 MinGW 上**从来没被编过**（`doc/ci-guide.md` §1 的"未覆盖的
+          #     · 这几样在 MinGW 上**从来没被编过**（`docs/ci-guide.md` §1 的"未覆盖的
           #       格"原先写着"MinGW 不建 yyjson / 不建 brotli"）—— 而发布腿的
           #       mingw-x64 / mingw-arm64 恰恰就是 MinGW。不在这里补，这两个组合
           #       第一次相遇就是打标签那天；

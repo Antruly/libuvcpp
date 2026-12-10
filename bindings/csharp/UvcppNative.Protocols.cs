@@ -10,7 +10,7 @@
  * 回调（头是纯 C99，实现是 `.cpp`）。本文件把其中 **http2 / quic / http3 三片**
  * 的头（`src/capi/uvcpp_c_http2.h` / `uvcpp_c_quic.h` / `uvcpp_c_http3.h`）逐条
  * 镜像成 C# 的 `DllImport`，不增不减：C# 方法名就是 C 里的名字，参数与返回值按
- * `doc/capi-guide.md` §5 那几条映射（句柄 = `IntPtr` 别名；`char* buf` + `size_t
+ * `docs/capi-guide.md` §5 那几条映射（句柄 = `IntPtr` 别名；`char* buf` + `size_t
  * cap` = `byte[]` + `nuint`；`const char*` = UTF-8 字符串；`size_t` = `nuint`；
  * 函数指针 = `[UnmanagedFunctionPointer(Cdecl)]` 委托）。
  *

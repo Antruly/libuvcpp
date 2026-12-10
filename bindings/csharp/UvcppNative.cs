@@ -277,7 +277,7 @@ public static partial class UvcppNative
 
     /// <summary>装事件表；<paramref name="table"/> 是 <c>uvcpp_c_tcp_client_events</c> 的指针（用 <c>Marshal.StructureToPtr</c> 造），传 <see cref="IntPtr.Zero"/> 把这一组回调全部摘掉。</summary>
     /// <returns>0 或负数错误码。</returns>
-    /// <remarks>被包装的委托要自己保活（见 <c>doc/capi-guide.md</c> §5）；回调里不许 free 任何句柄。</remarks>
+    /// <remarks>被包装的委托要自己保活（见 <c>docs/capi-guide.md</c> §5）；回调里不许 free 任何句柄。</remarks>
     [DllImport(Lib, EntryPoint = "uvcpp_c_tcp_client_set_events", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
     public static extern int uvcpp_c_tcp_client_set_events(uvcpp_c_tcp_client client, IntPtr table);
 

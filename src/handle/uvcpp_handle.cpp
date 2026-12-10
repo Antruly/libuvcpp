@@ -205,7 +205,7 @@ int uvcpp_handle::is_closing() {
 //     静默摘掉（从此没有回调、`uv_loop_close()` 也关不掉那个循环）。
 //
 // 泄漏是有界的、安静的；后者是破坏一个活句柄。所以处置不是"补上漏掉的那次赋值"，
-// 而是让这个操作不存在。完整推理见 doc/lowlevel-guide.md §10。
+// 而是让这个操作不存在。完整推理见 docs/lowlevel-guide.md §10。
 
 
 // static overloads removed during rename

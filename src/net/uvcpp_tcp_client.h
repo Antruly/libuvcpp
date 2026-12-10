@@ -511,7 +511,7 @@ class UVCPP_API uvcpp_tcp_client {
    *       `UV_EALREADY`，而且**这一笔的字节不会被发出、也不会有回调** ——
    *       它不是排队，是拒收。要连着写就在回调里续投（`cb` 是在标志清掉
    *       **之后**才调的，所以回调里直接再写是合法的）。这一层不做写队列，
-   *       见 `doc/net-guide.md` §9、§14。
+   *       见 `docs/net-guide.md` §9、§14。
    */
   int write(const char* data, size_t len,
             std::function<void(int)> cb = nullptr);

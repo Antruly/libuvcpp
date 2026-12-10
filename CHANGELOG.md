@@ -82,7 +82,7 @@
 - **`uvcpp_c_abi_version()` 让 P/Invoke 最常见的故障当场响** —— 头与 `.so` / `.dll`
   不是一次编出来的。它与库版本号**刻意是两条线**，用例断言它等于头里的宏（`1.4.2`）
 - **1.4.2 交付的是地基 + net**：35 个入口（common 5、`tcp_client` 17、`tcp_server` 13）。
-  web / webapp / HTTP/2 / QUIC / HTTP3 的 C 面**还没做**，`doc/capi-guide.md` 的 §7
+  web / webapp / HTTP/2 / QUIC / HTTP3 的 C 面**还没做**，`docs/capi-guide.md` 的 §7
   如实列出缺什么而不是暗示全量；具体到这一批，没有 TLS **参数**入口、没有 UDP、
   没有 DNS（`1.4.2`）
 - **变异表第一次跑就挖出一处假绿**，这是最值得记的那件事。七条故意弄坏，预期先写下
@@ -341,14 +341,14 @@
   多循环支持。这条里原先另外两条都在 1.4.1 关掉了：HTTP/3 现在架在这条传输上
   （下一节），对端的 `STOP_SENDING` 也已经送到应用面前（`on_stop_sending`）。
   传输层自己仍然**不**回一个 —— 这是刻意的（拍板的是上面那层协议），所以
-  `doc/quic-guide.md` §8 的措辞是"契约改了"，不是"缺口补了"（`1.4.1`）
+  `docs/quic-guide.md` §8 的措辞是"契约改了"，不是"缺口补了"（`1.4.1`）
 - **那一对私有头。** `uvcpp_quic_session.h` 里是 `ngtcp2_conn*`、`SSL*` 与
   `ngtcp2_path_storage`，字段布局跟着 ngtcp2 的版本走 —— 它是第二个私有头，与
   `uvcpp_quic_ngtcp2.h` 并列。两个都不安装（`CMakeLists.txt:3888-3888`）、打包也排除
   （`tests/tools/package_release.py` 的 `PRIVATE_HEADERS`）；量过：
   `cmake --install build-quic --prefix /tmp/inst` 落进 `include/quic/` 的正好是那
   四个公开头（`1.4.1`）
-- 顺带补上一条**门禁**的洞：`doc/quic-guide.md` 新加的 4 条片段让
+- 顺带补上一条**门禁**的洞：`docs/quic-guide.md` 新加的 4 条片段让
   `tests/tools/check_doc_snippets.py` 在**发布包**上永远退 3（那个包里 QUIC 是
   结构性关着的，片段必然 `[跳]`），而 CI 那一步是 `exit "$rc"` —— 于是不管代码多
   正确，config-contract job 都会永久红。现在那个工具的 `DEFAULT_OFF` 表把这类
@@ -648,13 +648,13 @@
   在另一条 socket 上照旧答一次 h1 请求）（`1.4.1`）
 - **变异表里有两行红 0 条，如实记着**：在 nghttp3 自己的回调里重入它的写函数，只有
   评审或 sanitizer 抓得到；另一条 `add_write_offset()` 的变异**设计上就不可达**
-  （本层永远把 EOF 与最后一块数据一起置上）。两条都写进 `doc/http3-guide.md`，没有
+  （本层永远把 EOF 与最后一块数据一起置上）。两条都写进 `docs/http3-guide.md`，没有
   算成"已覆盖"（`1.4.1`）
 - 哪些真、哪些不真：`POST` 请求体可以，但请求/响应 trailers、GOAWAY、Server Push、
   extended CONNECT、h3 上的流式路由、多循环 h3 都**没做** —— 逐条列在
-  `doc/http3-guide.md` §4 与 §8，而且不支持的路径是**显式拒绝**，不是静默路由错
+  `docs/http3-guide.md` §4 与 §8，而且不支持的路径是**显式拒绝**，不是静默路由错
   （`1.4.1`）
-- QUIC 那批片段捅出来的门禁洞现在有了第二条：`doc/http3-guide.md` 的 3 条片段对着
+- QUIC 那批片段捅出来的门禁洞现在有了第二条：`docs/http3-guide.md` 的 3 条片段对着
   一份开了 h3 的包判（3/3 编过），而在发布包上它们打 `[跳·默认关]`、不抬
   `check_doc_snippets.py` 的退出码 —— 那张表和代价写在工具里、也写在指南 §5
   （`1.4.1`）
@@ -667,7 +667,7 @@
 ### HTTP/2
 
 实现现状 —— 强制了什么、默认值是什么、哪些是刻意不支持的 —— 见
-[`doc/http2-status.md`](doc/http2-status.md)。
+[`docs/http2-status.md`](docs/http2-status.md)。
 
 - **HTTP/2 线级合规收口**（`1.13.2-dev`）：已关闭流的帧不再被 nghttp2 静默丢弃，
   原始字节层先看帧头再交给会话 —— DATA 回 `RST_STREAM(STREAM_CLOSED)`，
@@ -828,7 +828,7 @@
 协议事实、不随调用方变化** —— 5 字节长度前缀帧与 protobuf 的 varint —— 剩下的都是
 应用逻辑。本模块收的正是那两样。
 
-用法与边界见 [`doc/grpc-guide.md`](doc/grpc-guide.md)。
+用法与边界见 [`docs/grpc-guide.md`](docs/grpc-guide.md)。
 
 - **`src/grpc/` 是一个模块，而且按依赖面切成两半**（`1.6.10-dev`）。
   `uvcpp_grpc.{h,cpp}` 是编解码：帧（1 字节压缩标志 + 4 字节**大端**长度）、varint、
@@ -975,12 +975,12 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
 怎么修的 warning，而不是留一个"能配置、链不上"的组合（`1.5.3`）
 
 - **驱动随包策略单独成文**（`1.7.5-dev`）：新增
-  [`doc/db-driver-policy.md`](doc/db-driver-policy.md)，把「仓里有没有后端代码」、
+  [`docs/db-driver-policy.md`](docs/db-driver-policy.md)，把「仓里有没有后端代码」、
   「产物里带不带客户端库」、「缺库时是什么现象」三件事分开写。口径是：**「支持直接
   项目集成」说的是仓里有后端代码，不是随包分发 `.so` / `.dll`** —— MySQL / PostgreSQL
   编进库但不链、不带它们的客户端库；MongoDB、SQL Server、Oracle、达梦等只走运行时
   接入，缺库时 `open()` 返回 `NO_DRIVER`，进程照常。同时修正了 `RELEASE.md` 里
-  「ODBC 没有运行时加载那条路」与 `doc/ci-guide.md` 里「包里只有 SQLite」两处旧结论。
+  「ODBC 没有运行时加载那条路」与 `docs/ci-guide.md` 里「包里只有 SQLite」两处旧结论。
 
 - **MongoDB 后端：只要头、运行时加载 `libmongoc` / `libbson`，产物里没有它们**
   （`1.7.5-dev`）。新增 `<db/uvcpp_mongo.h>` 的 `uvcpp_mongo_client`：JSON 进、JSON 出，
@@ -994,7 +994,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   "这份构建没编后端"。它**不在** `uvcpp_db_drivers()` 的清单里 —— 它不是
   `uvcpp_db_client` 的后端。用例 `db_mongodb_nodrv_func`（两种构建都跑）与
   `db_mongodb_func`（要真 mongod，没有就退 3）。见
-  [`doc/mongodb-guide.md`](doc/mongodb-guide.md)。
+  [`docs/mongodb-guide.md`](docs/mongodb-guide.md)。
 
 - **PostgreSQL 的异步查询走真异步：查询挂在调用方自己的循环上，不占线程**
   （`1.7.2-dev`）。`uvcpp_db_pool` 的异步接口（`query(loop, …)` / `execute(loop, …)`）
@@ -1011,7 +1011,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   同并发（8 条在飞）下真异步只比"阻塞在循环里"多 6.6 µs，多出来的 12.8 µs 是
   "在途从 8 条涨到 1024 条"买来的（而 rps 没涨）。逐项账（3 次 `epoll_ctl`、其中 2 次
   是 libuv `uv_poll_init` 的探针、+8.8 次 malloc、+5 次取锁）、坑与复现写在
-  `doc/benchmark.md` §4.24。
+  `docs/benchmark.md` §4.24。
 
   **一条必须写进契约的约束**：真异步这条路上查询的 I/O 由那条循环驱动，所以**别带着
   在飞的查询 `loop.stop()`**（或在回调都还没到时就析构循环）—— 那几条永远不会落地，
@@ -1283,7 +1283,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   主键、代码生成器、MongoDB ORM、C ABI 暴露或 C++20 协程。跨后端异步
   用例每次选择一组 URL；CI 的 `db-servers` 跑 MySQL 组，本机另跑
   PostgreSQL/ODBC 组。固定性能机上的 #95 门禁、全平台 CI 与失败注入/
-  隔离/超时覆盖仍未完成，详见 [`doc/orm-guide.md`](doc/orm-guide.md) §14。
+  隔离/超时覆盖仍未完成，详见 [`docs/orm-guide.md`](docs/orm-guide.md) §14。
 
 ### Redis（`src/redis/`）
 
@@ -1306,8 +1306,8 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   它是 `***Skipped`（`SKIP_RETURN_CODE 3`），CI 的腿设
   `UVCPP_REDIS_TEST_REQUIRE=1` 把缺服务器变成失败。
 - **一句话的边界**：Cluster / Sentinel / 连接池 / hiredis 兼容层都不做；
-  `EVAL` 这类靠通用 `command()` 发。见 [`doc/redis-guide.md`](doc/redis-guide.md)
-  与 [`doc/db-driver-policy.md`](doc/db-driver-policy.md)。
+  `EVAL` 这类靠通用 `command()` 发。见 [`docs/redis-guide.md`](docs/redis-guide.md)
+  与 [`docs/db-driver-policy.md`](docs/db-driver-policy.md)。
 
 ### SOCKS5（`src/net/`）
 
@@ -1360,7 +1360,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   no-auth / 用户名密码、域名与 IPv6 目标）、`socks5_server_func`（REP 映射、
   白名单、握手超时、会话上限）、`socks5_udp_func`（中继、首包锁定、FRAG 丢弃、
   控制连接关闭后的释放）、`socks5_http_func`（`uvcpp_http_client` 经代理访问本仓
-  服务端，含 SOCKS 之后接 TLS 的顺序）。见 [`doc/socks5-guide.md`](doc/socks5-guide.md)。
+  服务端，含 SOCKS 之后接 TLS 的顺序）。见 [`docs/socks5-guide.md`](docs/socks5-guide.md)。
 
 ### 横向扩展（多事件循环）
 
@@ -1424,7 +1424,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   记在用例注释与变异脚本的文件头里。
   **③ 真实负载** —— h2c on 8082 × 12 轮、8080 明文前言分流 × 8 轮、h2 走 TLS × 8 轮，
   **全 0 崩溃**、每轮 43–66 万 2xx（改前同一条路子 12 轮里 11 轮当场死、其余轮次 2xx 全 0）。
-  `doc/multiloop-design.md` 里那段"让这些写离开请求路径的是两件事叠起来"的论证已按本次
+  `docs/multiloop-design.md` 里那段"让这些写离开请求路径的是两件事叠起来"的论证已按本次
   落地改写。
 - **第四端：UDP / QUIC 也扇出了，形状与上面三层不同**（`1.6.6-dev`）。
   `uvcpp_quic_server::set_reuseport()` + `uvcpp_http_server::set_loops(n)`：UDP 没有
@@ -1436,7 +1436,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   判据：本机 h2load-h3 打同一条目，`h3.set_loops(1)` 88 738–91 433 req/s（0.89 核，
   **单核就是它的天花板**）→ `set_loops(8)` 388 024–437 385 req/s（5.62 核），每连接
   响应数 6 933–7 143 → 30 314–34 171；`n=1` 与改动前逐字节相同。A/B 与生成器侧
-  共同瓶颈的读数在 [`doc/benchmark-rig.md`](doc/benchmark-rig.md)「扇出 A/B」。
+  共同瓶颈的读数在 [`docs/benchmark-rig.md`](docs/benchmark-rig.md)「扇出 A/B」。
 - **这条判据一开始是错的，改的是用例不是脚本**（`1.6.6-dev`）：第一版变异表里
   「端点循环写死 1 条」与「无条件丢掉标志」两种坏实现**全绿活了下来**——因为两条用例的
   判据全部读的是库自己报的数（`quic_fanout()` / `is_reuseport()`），而它们的形状与
@@ -1448,7 +1448,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   不调用它、或 `set_loops(1)`，与旧行为逐字节相同（`1.2.21`）
 - socket 转手有自己的一套原语（`net/uvcpp_socket_handoff.h`）：Windows 走
   `WSADuplicateSocketW` + `WSASocketW`，其余走 `dup()`。**Windows 上这条腿压着一个
-  已知的 libuv 缺陷** —— 开之前先读 [doc/net-guide.md](doc/net-guide.md) §4 与
+  已知的 libuv 缺陷** —— 开之前先读 [docs/net-guide.md](docs/net-guide.md) §4 与
   [RELEASE.md](./RELEASE.md)
 - `set_handoff_forced(true)`（`1.3.15`）强制走「接受者 + 转手」，好让 POSIX 那条
   `dup()` 腿在 Linux 上也能被跑到（**测试口子**；生产别用）
@@ -2228,13 +2228,13 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
 - 空闲连接上的响应不再绕写队列（`1.2.10`）；普通响应不再为完成回调付两次堆分配
   （`1.2.6`）；路由命中路径不再算 `allow`（`1.2.12`）
 
-**实测数据（不是估算）** —— 见 [doc/benchmark.md](doc/benchmark.md)：每条空闲连接
+**实测数据（不是估算）** —— 见 [docs/benchmark.md](docs/benchmark.md)：每条空闲连接
 **4.62 KiB**（4 734 B，八档最小二乘，R² = 0.999987，外推 100 万连接 ≈ 4.42 GiB）、单事件循环
 75 k RPS、10 分钟长跑 3 840 万请求 0 错误。那一页还把每连接这个数与
 [Hical](https://github.com/Hical61/Hical) 自己的报告做了对照，并写明了该对照带的口径问题。
 上面 `1.2.x` 那几笔读数来自**别的装置、别的轮次**，不能与这些相加。本仓另有一套压测靶场，
 在 `bench/` 下、由 `UVCPP_BUILD_BENCH` 开关控制（默认 OFF，不进 CI），说明见
-[doc/benchmark-rig.md](doc/benchmark-rig.md)。
+[docs/benchmark-rig.md](docs/benchmark-rig.md)。
 
 
 - **压缩不再每请求新建一个 deflate 内核**。level 6 / windowBits 15 的内核要一大块内存
@@ -2263,7 +2263,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   上一轮遗留的一个 `server_fastfs` 还绑着 8443 时，curl 的每次新连接被随机分给两个
   进程中的任一个，看上去就是"孪生文件时好时坏"。**库里没有这个缺陷**，是量具里多了一个
   进程。此后所有脚本起停之间都断言"端口上恰好一个监听地址、恰好一个持有进程"。方法与
-  读数记在 [`doc/benchmark-rig.md`](doc/benchmark-rig.md)。
+  读数记在 [`docs/benchmark-rig.md`](docs/benchmark-rig.md)。
 
 - **`font/woff` / `font/woff2` 不再被 deflate**（`1.6.16-dev`）—— 排除表里补两条
   **精确匹配**。这两个容器里装的本来就是压缩流（WOFF 是 gzip 过的 sfnt、WOFF2 是
@@ -2309,7 +2309,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   `os.path.basename(ob)` 归一 —— callgrind 在某些 dump 里用绝对路径拼对象名，两臂的目录名
   不同，不归一的话同一个函数会以「−X / +X」**成对**出现，看着像每个函数都被改到了。
   量法与这次一并被**证伪**的假设（`uv_write` 每条响应多一次 `epoll_ctl`；`baseline` 每请求
-  多于 1 次 `write`）记在 [`doc/benchmark-rig.md`](doc/benchmark-rig.md)。
+  多于 1 次 `write`）记在 [`docs/benchmark-rig.md`](docs/benchmark-rig.md)。
   ★ **试过并退回的**：把 `web_url_decode` / `web_collapse_slashes` 改写成原地版本（外加
   `take_from` 少一次拷贝）这一整包在同量具上是 **+328.6 条/请求**（`web_url_decode` 每请求
   被调 5.03 次，其中 4 次是 1 字节的查询键/值，原地版省下的那点拷贝抵不过多出来的一趟扫描），
@@ -2333,7 +2333,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   是"发的是盘上同一批孪生"的旁证。**一条口径**：关那一臂发出去的**不是原文件**，是实时
   deflate 出来的 gzip（每轮 426 KB，比盘上那套 `.gz` 孪生还大）—— 所以这张表是"现场压
   vs 发盘上那份"，不是"发原文件 vs 发压缩件"。
-  ★ **这一轮量具踩的两个坑都记在 [`doc/benchmark-rig.md`](doc/benchmark-rig.md)**：其一，
+  ★ **这一轮量具踩的两个坑都记在 [`docs/benchmark-rig.md`](docs/benchmark-rig.md)**：其一，
   语料的原路径挂在 **ntfs-3g（FUSE）**上，一次 `stat` **45.9 µs**，同一批文件拷到 ext4 上
   是 **1.35 µs（34 倍）** —— 两条静态腿都每请求 stat、开孪生还要多 stat 一次，于是只在
   原路径上量会得到**反的**结论（`app` 腿看似慢 2.4 倍，其实是卡在 stat 上）；其二，
@@ -2410,7 +2410,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   `stat`（池往返 + 池锁争用 18 ~ 36 µs）。新增选项 `uvcpp_web_revalidate { POOL,
   LOOP_STAT }`，**默认 `POOL`**（1.6.24 之前唯一的行为，一行没变）；`LOOP_STAT` 把探路径
   与缓存比对提前到 `serve()` 里、在循环线程上同步做完，命中路径**零池往返**。两条判据都
-  记在 [`doc/benchmark.md`](doc/benchmark.md) §4.7：**确定性**的 `strace -f -c`（同一份
+  记在 [`docs/benchmark.md`](docs/benchmark.md) §4.7：**确定性**的 `strace -f -c`（同一份
   4000 请求）`futex`/req 4.51 → **0.23**、`statx`/req 1.00 → **1.00（一个不少 —— 校验
   照样做，只是换了条线程）**、总系统调用/req 7.40 → **1.86**；**性能**的平台形状
   （`-c 256 -m 32 -D 5s`，三次取中位数）`us_per_req` h2tls 84.571 → **64.671**（−23.5%）、
@@ -2428,7 +2428,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   把校验那次 `stat` 就地做在循环线程上 —— 目录 index 与 SPA 回退那两跳递归也一起
   （`stat_dispatch()` 在栈上拷一份 task 走完），命中与 404 直接写回调用方的 `resp`，
   **只有缓存未命中**（要读盘）才照旧落到 deferred 那条路。**判据都记在
-  [`doc/benchmark.md`](doc/benchmark.md) §4.8**：确定性的 `strace -f -c`（同一份
+  [`docs/benchmark.md`](docs/benchmark.md) §4.8**：确定性的 `strace -f -c`（同一份
   3000 请求）`futex`/req 6.28 → **0.66**、`statx`/req 2.24 → **2.24（一个不少）**、
   总系统调用/req 28.81 → **22.62**；平台形状（`-c 64 -m 64 -t 8 -D 5s`，三次取中位数）
   `us_per_req` 125.733 → **117.361**（−6.7%）、rps 60 743 → **68 148**（+12.2%）——
@@ -2455,7 +2455,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   标定过了，callgrind 把 glibc 的 `rep movsb` 记成**每字节一条 Ir**（16 483 B → 16 515 条），
   而真机上同一段只要 **73 ~ 80 ns**（215 GB/s）⇒ 这一格真实值是 **~0.2 µs/请求（~0.2%）**，
   平台形状的 µs 腿（轮内散度 6.8%、被测效应是它的 1/40）**分辨不出来**，那张表照实记在
-  [`doc/benchmark.md`](doc/benchmark.md) §4.9 里但**不作为证据**。附带记下两条机制：
+  [`docs/benchmark.md`](docs/benchmark.md) §4.9 里但**不作为证据**。附带记下两条机制：
   `uvcpp_buf` 的拷贝构造是**深拷贝且丢共享态**，而 `uvcpp_http_response` 手写了拷贝构造 /
   拷贝赋值 / 析构 ⇒ **没有隐式移动**，`std::move(resp)` 在类型上就退化成一次深拷贝（这正是
   那两次拷贝的来源）；所以 `get_data()` / `get_udata()` 会 `materialize()`，写一个共享视图
@@ -2968,10 +2968,10 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
     那次 `stat` 搬到循环线程、省掉每请求一次提交 + 唤醒 + `after_work` 三次跨线程
     往返，代价是阻塞 `stat`（ext4 微秒级、FUSE 46 µs 那条读数）。**结尾写死一句
     "两种档的语义逐字相同"** —— 这是两档都合规的那个依据，不能靠读者自己推。
-  - `doc/webapp-guide.md` 的"工作池名额"一条补上 `1.6.42-dev` 的记账位置，并把
+  - `docs/webapp-guide.md` 的"工作池名额"一条补上 `1.6.42-dev` 的记账位置，并把
     "唤醒回调在 `release()` 的调用栈上"扩成"**或 `dispatch_wakeups()`**，
-    也就是**注册它的那根线程**"；`doc/benchmark.md` 新增 §4.15（第十套装置）。
-  - `doc/webapp-support-guide.md` 里"库内两处**归还点**都在循环线程上（`after_work`
+    也就是**注册它的那根线程**"；`docs/benchmark.md` 新增 §4.15（第十套装置）。
+  - `docs/webapp-support-guide.md` 里"库内两处**归还点**都在循环线程上（`after_work`
     的整读路径、`on_read_done` 的块级路径）"这句在本版**变成错的** —— 整读那条的
     **记账**已经搬到 worker。改成"两处**派发点**都在循环线程上"，并把 `1.6.42-dev`
     那半句注在括号里。这一条不是措辞问题：`set_chunk_gate()` 那段论证全靠"回调会和
@@ -3013,7 +3013,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   改回即绿 —— 也就是说这套断言是承重的，不是"跟着实现写一遍"。
 
 - **静态腿的池规模不是杠杆（量测结论，`1.6.45-dev`）**。纯文档，**零行为改动**。
-  `doc/web-http-guide.md` §9 那节写着「一次池往返十几微秒」，很容易被读成「那就把池开小」。
+  `docs/web-http-guide.md` §9 那节写着「一次池往返十几微秒」，很容易被读成「那就把池开小」。
   本机拿同一份 `.so`、同一份 `main.cc`（只差 `UV_THREADPOOL_SIZE` 一个环境变量）做过一次
   2×2，`static-h2` 形状（20 个 URI、`-c 256 -m 32 -D 5s`、ext4 语料、每格 3 次取中位数，
   单位 µs/req）：
@@ -3388,7 +3388,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   那 ~0.05 µs；而这条腿在本机是**系统调用占优**的（`PIPE=1` 上 sys 5.7~6.1 µs 对 user
   1.8~2.1 µs），`PIPE=1` 那一格的 µs **根本分辨不出来**（11.3 次分配的税约 0.08 µs，压在
   7.7 µs 的总量上）⇒ **验收走上面那两张计数表，µs 只当"方向一致"的旁证，本机 µs 不许拿去
-  预测平台那一格。** 读数、计数器自己的税与复现写在 `doc/benchmark.md` §4.19。（`1.7.2-dev`）
+  预测平台那一格。** 读数、计数器自己的税与复现写在 `docs/benchmark.md` §4.19。（`1.7.2-dev`）
 - **h1/h2 每条读事件那一次 64 KiB 分配**：`alloc_cb` 的读缓冲改从**每线程两张精确尺寸的槽**
   里发。这条腿与 §4.19 那族小分配**正交** —— 它是**每读事件一次 64 KiB 的 `malloc` + `free`**
   （libuv 给 TCP 流的 `suggested_size` 恒为 65536），`pipeline = 1` 时一个读事件就是一个请求。
@@ -3424,7 +3424,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   ★ **已证伪、不再考虑**：把读缓冲**封顶到 16 KiB**（压在那个 65536 阈值之下）确实确定性生效
   （分配计数器看每请求字节数 65 920 → 16 796），但 **callgrind 指令数一格没动**、
   `malloc_consolidate` 也照旧 ⇒ 贵的不是"块有多大"，是每请求那一次 large-bin 分配/释放**本身**。
-  读数、自耗表与复现写在 `doc/benchmark.md` §4.20。（`1.7.2-dev`）
+  读数、自耗表与复现写在 `docs/benchmark.md` §4.20。（`1.7.2-dev`）
 - **h1 动态热路上的三处白拷**：路由查找不再拷 `path`、状态行与响应头一次 `resize` 直写、
   查询串整串只扫一遍。三处**输出一个字节都不动**（18 种请求形状逐字节比对）。真实工作点
   （8 条循环、`h2load -c 1024 -m 1`）上**每请求的用户态指令数 22 836.1 → 20 317.6 = −11.03%**：
@@ -3450,7 +3450,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   ★ **如实记**：三处合起来只是把指令数那条曲线压低；这也说明 h1 这一层已经到本仓能碰的
   边界 —— 逐函数归因里**没有单一支配项**（每请求 ~20.3 k 指令，头 40 个函数约占 45%），
   剩下还能收的三池（路由匹配 ≈860、头部搬运 ≈1 000、分配器 ≈1 300 指令/请求）加起来
-  ~14%，够不到所需的 −39%/−48%。逐函数表、判据与复现写在 `doc/benchmark.md` §4.22。（`1.7.2-dev`）
+  ~14%，够不到所需的 −39%/−48%。逐函数表、判据与复现写在 `docs/benchmark.md` §4.22。（`1.7.2-dev`）
 - **h1 动态热路再收一轮：每请求用户态指令 19 153.0 → 17 952.0 = −6.27%**（`1.7.2-dev`）。
   七处，合计**不改一个字节的应答**（18 种请求形状对着上一版 `.so` 逐字节比对，只掩 `date`）：
   - `uvcpp_web_request::take_from()`：关心的四个头（`host` / `content-type` /
@@ -3474,7 +3474,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   ★ **与 §4.22 同一把尺子**：`cg8.sh`（8 循环、`taskset 10-17`、`c=1024`、`m=1`、
   `/baseline11?a=13&b=42`），五臂的顺序读数 19 153.0 → 19 036.1 → 18 613.0 → 17 985.2 →
   17 952.0 ⇒ **−6.27%**。指令数只算用户态，折到端到端的换算与"这一档为什么仍然不是
-  `latency-500k-8cpu` 的杠杆"见 §4.22 与 `doc/benchmark.md` §4.23。
+  `latency-500k-8cpu` 的杠杆"见 §4.22 与 `docs/benchmark.md` §4.23。
 
 ### JSON
 
@@ -3543,7 +3543,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
 
   另外四处**刻意的**行为不同（成员按文档顺序而非键排序、重复键取第一个而非最后一个、
   `1.0` 写成 `1`、`uvcpp_json_write` 递归而由 `max_depth` 兜住）逐条写在
-  `doc/json-guide.md` §13.3 与模块头里，不是待修的差异。**这一份"四处"在第 1.7.2 缩成
+  `docs/json-guide.md` §13.3 与模块头里，不是待修的差异。**这一份"四处"在第 1.7.2 缩成
   三处**：写回换成 yyjson 自己的序列化器之后，`1.0` 两边一致了、写回也不再递归 ——
   见下面那条。
 
@@ -3613,13 +3613,13 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   **用例**：`tests/functional/yyjson_doc_func.cpp` 按新形态重推（第 5/6/7/8 组；
   `1e+300` 那一份从"逐字节"里**拿出来**单列成"值相同、字节在第 3 处不同"的见证，另加
   两侧都不递归的那一条）；新增 `tests/functional/yyjson_build_func.cpp`（九组，见
-  `doc/json-guide.md` §13.5/§13.8）。文件名含 `yyjson` ⇒ `tests/functional/CMakeLists.txt`
+  `docs/json-guide.md` §13.5/§13.8）。文件名含 `yyjson` ⇒ `tests/functional/CMakeLists.txt`
   那条 glob 过滤器自动覆盖，`YYJSON=OFF` 的树上用例数**不变**。
 
   **文档重新定位**：此前本仓自己把它叫"第二个后端、默认 OFF"（`tuned.md` 的调优清单里
   也列着 alternative serializer）。现在两侧合起来是"**官方并列后端**：解析与写入都出自
-  本库 bundle 的这一份库，一行手搓序列化都没有"。`doc/json-guide.md` §13（含新增 §13.8）、
-  `doc/ci-guide.md` 的 `yyjson` 那一节、两张 README 的表格格都按这个改。**CMake 默认值
+  本库 bundle 的这一份库，一行手搓序列化都没有"。`docs/json-guide.md` §13（含新增 §13.8）、
+  `docs/ci-guide.md` 的 `yyjson` 那一节、两张 README 的表格格都按这个改。**CMake 默认值
   不动**（仍是 `OFF`，它面对的是最小源码构建）；"开箱即用"由六条发布腿满足。
 
 ### 配置、打包与 CI
@@ -3659,7 +3659,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   补 VS2013 缺的 C++11 设施（web 档在 VS2013 上自动退到 `web-lite`）。官方 Win7 二进制
   四条：VS2015 x86/x64（v140、`/MT`）与 MinGW32/64（GCC 8.1），libuv 1.40 +
   OpenSSL 1.1.1w，`web` = HTTP server/client + WebSocket + 静态文件 + gzip；VS2013 只发
-  源码档（`net-ssl` / `web-lite`，libuv 1.33）。矩阵见 `doc/compatibility.md`。
+  源码档（`net-ssl` / `web-lite`，libuv 1.33）。矩阵见 `docs/compatibility.md`。
 
 - **便携构建 kit**（`1.8.3`）。`build-kit/` 的入口加 `packaging/make_build_kit.py`，把
   源码树与预编译依赖（OpenSSL / libuv / zlib / llhttp，MinGW 还带 GCC 8.1）打成一个
@@ -3678,7 +3678,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
 - **Win7 实测**（`1.8.3`）。四条官方产物在真实 Windows 7 SP1 x86 上跑过：MSVC2015 x86
   的六套功能用例（compress / http_server / ssl_client / ssl_server / static_server /
   ws）与 MinGW32 的 compress / http_server 全部 `ALL PASS`，DLL 只导入 Win7 自带的系统
-  DLL。记录在 `doc/compatibility.md` §8。
+  DLL。记录在 `docs/compatibility.md` §8。
 
 - **`cmake --install` 产出的前缀是一份可用 SDK**（`1.8.1`）。三处缺口：自编译依赖的
   共享目标（`llhttp_shared` / `zlib`）不一定被装（Linux 一启动 `not found`，MinGW 是
@@ -3735,7 +3735,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
     照发，apt/dnf 这两个通道在密钥就位前不存在，配上后下一次真发布自己长出来。
     仓库增量维护，每包每架构留最近 5 版（Pages 站点上限 1 GB）。
 
-  一次性准备（GPG 密钥、PFX、开启 Pages）写在 [`doc/release-process.md`](doc/release-process.md)，
+  一次性准备（GPG 密钥、PFX、开启 Pages）写在 [`docs/release-process.md`](docs/release-process.md)，
   打包细节在 [`packaging/README.md`](packaging/README.md)。
 - **`package_release.py` 的"Windows 自带模块"表补上 `odbc32.dll`**（`1.7.2-dev`）。
   这张表只用来判断"要不要打进包里"，漏一个的代价不是静默坏包而是**打不出包**：db 的
@@ -3865,7 +3865,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   棵树 `UVCPP_BUILD_TESTS=OFF`（`check_doc_snippets.py` 只 `-c` 编译片段、不链接也不
   执行），所以这个形状在 push/PR 上**只被编过、从没被跑过**；发布腿那边 `Test` 一步
   自 `v1.6.4`（`faf1e50`）起就没绿过 —— 前面取头那步先红了，轮不到它。
-  `doc/ci-guide.md` 的"已知缺口"表、`doc/build-guide.md` 的 Runtime behaviour 一节与
+  `docs/ci-guide.md` 的"已知缺口"表、`docs/build-guide.md` 的 Runtime behaviour 一节与
   两条 Linux 腿的 configure 上方现在都记着这条。
 
 - **两条 Linux 发布腿的客户端头取不到：`apt-get download` 以 100 退出**（`1.6.57-dev`）。
@@ -3956,8 +3956,8 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   （`1.6.55-dev`）。那张表只在宏为 0 时救场；发布腿开了 yyjson 之后它就变成了
   "结构性关着"里的例外。删掉它**必须**与三个 config-contract 档（Linux / MSVC /
   MinGW）同时传 `-DUVCPP_ENABLE_YYJSON=ON` 一起做 —— 否则那三档会在
-  `doc/json-guide.md` 上退 3，而症状看起来像文档腐烂。本机实测两条方向都验过：
-  yyjson 开着的包 `[绿] doc/json-guide.md 编过 8/8 条`、全库 102/202、`rc=0`；
+  `docs/json-guide.md` 上退 3，而症状看起来像文档腐烂。本机实测两条方向都验过：
+  yyjson 开着的包 `[绿] docs/json-guide.md 编过 8/8 条`、全库 102/202、`rc=0`；
   换一棵 yyjson 关着的旧包，同一条片段变 `[跳]`、整条**退 3**。
 
 - **新增开关 `UVCPP_DB_RUNTIME_LOAD`（默认 `OFF`）：db 的 MySQL/PG 后端不再把
@@ -3971,7 +3971,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   `_uvcpp_literal01(UVCPP_DB_RUNTIME_LOAD UVCPP_DB_RUNTIME_LOAD)` 这一句统一。
   打包侧：三个新私有头进了 `package_release.py` 的 `PRIVATE_HEADERS`
   与 `CMakeLists.txt` 的 `install(FILES)` 排除（两处是一对，只改一处不报错）。
-  README 两版与 `doc/build-guide.md` 的开关表、`doc/db-guide.md` 新增的
+  README 两版与 `docs/build-guide.md` 的开关表、`docs/db-guide.md` 新增的
   「客户端库运行时加载」一节一起改
 - **静态链接进来的依赖，符号一并导出去了 ⇒ ELF 上给共享目标加
   `--exclude-libs,ALL`，yyjson 那半另修**（`1.6.53-dev`）。本仓在非 Windows 上 `UVCPP_API` 是**空的**
@@ -4308,7 +4308,7 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
   1369 行 `ci.yml`。README 顶上从一枚汇总徽章换成四枚按平台的，红的那条腿自己说得出是哪个
   平台红了。QUIC 补上 **macOS 与 Windows MSVC** 两格（只有 ubuntu 那格自建 OpenSSL 3.5，
   另两格用包管理器给的；macOS 那边因为 `openssl@3` 是 keg-only，必须显式钉
-  `-DOPENSSL_ROOT_DIR`）。新门禁 `check_ci_layout.py` 让四个文件与 `doc/ci-guide.md` 的
+  `-DOPENSSL_ROOT_DIR`）。新门禁 `check_ci_layout.py` 让四个文件与 `docs/ci-guide.md` 的
   布局表**双向**相等：悄悄删掉一格、改掉一格的名字（挂在 `if: matrix.feature == …` 上的
   步骤会跟着无声消失）、或者徽章指向一个已删文件，都会红而不是没人发现（`1.4.1`）
 - HTTP/3 补上**同样三格** —— Linux、macOS 与 Windows MSVC（MinGW 那条腿没有：它既没有
@@ -4685,7 +4685,7 @@ VS2013 源码档）与便携构建 kit；顺带修掉 32 位 MinGW 压缩线程�
 - `UVCPP_FEATURES` / `UVCPP_REQUIRE_FEATURES` / `UVCPP_WINVER` 与 web 四个子开关；
   `uvcpp_compat.h` 兜住 VS2013。
 - 四条官方 Win7 二进制、两个 MinGW kit 与 VS2013 源码档；`.appveyor.yml`、
-  `build-kit/`、`packaging/make_build_kit.py`、`doc/compatibility.md`。
+  `build-kit/`、`packaging/make_build_kit.py`、`docs/compatibility.md`。
 
 **兼容性**：公开 API 未变；新增的宏只在 `UVCPP_FEATURES` 非空或显式传开关时生效，
 默认构建等价。
@@ -4771,7 +4771,7 @@ SOCKS5 客户端与服务端；同时把「第三方数据库驱动随不随包�
   CONNECT 代理接口，目标域名交给代理解析，TLS 固定为「先协商、后握手」；
   h3 与代理互斥，返回 `UV_ENOTSUP` 而**不静默直连**。UDP 分片不重组（`FRAG ≠ 0`
   丢弃），GSSAPI 与 SOCKS4/SOCKS4a 不做。
-- **驱动随包政策**：新增 [`doc/db-driver-policy.md`](doc/db-driver-policy.md)，
+- **驱动随包政策**：新增 [`docs/db-driver-policy.md`](docs/db-driver-policy.md)，
   把「仓里有后端代码」「产物带不带客户端库」「缺库时什么现象」分开写清。
   MySQL / PostgreSQL 编进库但运行时加载；MSSQL / Oracle / 达梦等只走 ODBC。
 - **发布与 CI**：发布腿带上 MongoDB 头并断言 `ldd` / `nm` 里没有 mongoc / bson
@@ -4805,7 +4805,7 @@ libuv，使用者照系统头编译就是同进程两份实例。zip 仍是自�
 PostgreSQL 的异步查询改走驱动自己的非阻塞协议（`PQsendQueryParams` + `uv_poll`），
 回调的形状、线程、返回码都不变。
 
-**性能**（本机量具，逐条账在 [doc/benchmark.md](doc/benchmark.md)）：h1 动态热路两轮
+**性能**（本机量具，逐条账在 [docs/benchmark.md](docs/benchmark.md)）：h1 动态热路两轮
 callgrind 指令数 **−11.03%**（三处白拷）与 **−6.27%**（一趟扫表 / 复用语义 / 路由
 字面量表）；静态腿每请求取锁 **2.03 → 0.03 次**、持有 3.7~4.2 µs → 1.0~1.3 µs（平台
 那一档此前封在 ~23.5 万 rps，量到的瓶颈正是那把跨循环的锁）；WS 回声每消息分配
@@ -4857,7 +4857,7 @@ nfpm 按版本 + sha256 钉死。逐条理由与一次性准备见
 里两个 `inflate` 循环用 `Z_FINISH` 收尾（`1.6.32`）；413 那个响应体此前每次多读 2 字节
 （`1.6.19`）；h2 的 `content-length` 会漏出去（`1.6.11`）。
 
-**性能**：这一段的量具与逐条读数都在 [doc/benchmark.md](doc/benchmark.md)，从 §4.5
+**性能**：这一段的量具与逐条读数都在 [docs/benchmark.md](docs/benchmark.md)，从 §4.5
 起是**平台自己那一套装置**的读数。挑几条确定性最强的：静态热路径上的取锁次数
 每请求 9 次 → 1 次（`1.6.36`/`1.6.37`）、`realpath` 每请求 2.734 次 → 0.001 次
 （`1.6.38`）、命中路径每请求分配 98.6 次 → per-loop 回收站（`1.6.39`/`1.6.40`）、
@@ -4994,7 +4994,7 @@ h1 的在途上限 8 被套在 h2 流上（合规的流被打成 503）、QUIC �
   一个连接一个 `uvcpp_db_client`，同一套接口盖住三个后端，结果行按表取（列名或列号）。
   占位符**按方言原样透传**、事务里**不重试**、异步门面不写 `uv_queue_work`、连接池把
   并发从 1 抬到 N。逐条与实测见本文件上面的「[数据库](#数据库srcdb)」主题节与
-  [`doc/db-guide.md`](doc/db-guide.md)。
+  [`docs/db-guide.md`](docs/db-guide.md)。
 - **C ABI 第八片 db**：`uvcpp_c_db.h` **81 个入口**，到此 **402 个函数 / 八片**。
   `UVCPP_C_ABI_VERSION` **仍是 `1`** —— `git diff --stat` 在 `src/capi/` 上只有伞头多了
   一段 `#if UVCPP_DB_ENABLE` 的 include，既有七份头与七份 `.cpp` 一个字节没动。C# 绑定

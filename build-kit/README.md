@@ -15,7 +15,7 @@ toolchain itself can be carried under `deps\mingw32` / `deps\mingw64`.
 ```text
 libuvcpp-<version>-<target>/
   CMakeLists.txt
-  src/ cmake/ tests/ doc/ ...
+  src/ cmake/ tests/ docs/ ...
   build-kit/
     build.cmd
     build.ps1
@@ -130,5 +130,5 @@ prebuilt for v120, plus the VS2013 compatibility layer in
 `src/uvcpp/uvcpp_compat.h`. A VS2013 user extracts the zip, runs
 `build-kit\build.cmd vs2013-x86`, and gets the net+ssl or web-lite library.
 
-See [`doc/compatibility.md`](../doc/compatibility.md) for the exact
+See [`docs/compatibility.md`](../docs/compatibility.md) for the exact
 feature/toolchain matrix and the MinGW GCC 8.1 pin.

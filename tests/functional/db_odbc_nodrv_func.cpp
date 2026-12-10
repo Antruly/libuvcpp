@@ -149,7 +149,7 @@ int main() {
   h.check(!odbc_again.is_open(), "第二次也没打开");
 
   // 其他后端照常 —— 这才是"一份二进制带全部功能、要 ODBC 的只多带一份动态库"的后半句。
-  // 用 `sqlite::memory:`（`doc/db-guide.md` 里记的写法）：不落文件、不用临时目录，
+  // 用 `sqlite::memory:`（`docs/db-guide.md` 里记的写法）：不落文件、不用临时目录，
   // 也就没有"上一轮跑剩下的库文件"这种偶发。
   std::cout << "-- 同一进程里 SQLite 照常可用 --" << std::endl;
   uvcpp_db_client lite;

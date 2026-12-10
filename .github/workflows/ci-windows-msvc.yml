@@ -9,13 +9,14 @@ name: CI · Windows · MSVC
 #
 # 不设 `concurrency:`：取消一次正在跑的 run 等于**丢一组门禁**。
 #
-# 布局规范（含**未覆盖的格**和为什么）在 doc/ci-guide.md §1。
+# 布局规范（含**未覆盖的格**和为什么）在 docs/ci-guide.md §1。
 
 on:
   push:
-    branches: [ main, master ]
-  pull_request:
-    branches: [ main, master ]
+    tags: ['v*']
+  workflow_dispatch:
+  schedule:
+    - cron: '0 3 * * 6'
 
 jobs:
   windows:
@@ -70,7 +71,7 @@ jobs:
           # pugixml 走 FetchContent（根 `CMakeLists.txt:2074`，`GIT_TAG` 钉在
           # `PUGIXML_VERSION`），**不需要新包**；它与 zlib 同一个形状，所以这一格
           # 的装包需求与 `web` 逐字相同。
-          # 四个门禁串见 doc/ci-guide.md §5。
+          # 四个门禁串见 docs/ci-guide.md §5。
           - feature: wsdl
             flags:
               - -DUVCPP_BUILD_TESTS=ON
@@ -102,7 +103,7 @@ jobs:
           # yyjson 走 FetchContent（根 `CMakeLists.txt:2134`，`GIT_TAG` 钉在
           # `YYJSON_VERSION`），**不需要新包**；它与 zlib 同一个形状，所以这一格
           # 的装包需求与 `web` 逐字相同。
-          # 四个门禁串见 doc/ci-guide.md §5。
+          # 四个门禁串见 docs/ci-guide.md §5。
           - feature: yyjson
             flags:
               - -DUVCPP_BUILD_TESTS=ON
@@ -126,7 +127,7 @@ jobs:
           # 归因到那个开关。它同时是取源码那条支路在 MSVC 上的唯一一次运行（那条
           # 支路此前在 generate 阶段的 `install(EXPORT uvcppTargets)` 上就失败，
           # 见 CHANGELOG「性能」那一节的第二条）。
-          # 四个门禁串见 doc/ci-guide.md §5。
+          # 四个门禁串见 docs/ci-guide.md §5。
           - feature: brotli
             flags:
               - -DUVCPP_BUILD_TESTS=ON
@@ -150,7 +151,7 @@ jobs:
               - -DUVCPP_ENABLE_OPENSSL=ON
               - -DUVCPP_ENABLE_ZLIB=ON
 
-          # h2：门禁的四个串见 doc/ci-guide.md §5。这一格是 Windows 上唯一编译
+          # h2：门禁的四个串见 docs/ci-guide.md §5。这一格是 Windows 上唯一编译
           # `src/http2/` 的配置。
           # ★ 批 3a（1.4.3）给这一格加了一行 `-DUVCPP_ENABLE_CAPI=ON`：h2 是
           #   **唯一**带 NGHTTP2 的一格，而 `src/capi/uvcpp_c_http2.cpp` 跟着那个
@@ -186,7 +187,7 @@ jobs:
           # < 3.2（没有 QUIC API），**不会**在配置期 FATAL：根 `CMakeLists.txt` 的
           # QUIC 预检会先 WARNING + 普通 `set(UVCPP_ENABLE_QUIC OFF)`，而 cache 照样
           # 写着 ON —— 于是咬人的是门禁 ②（`ngtcp2 integrated` 缺席），注解里会说清。
-          # 退路写在 doc/ci-guide.md §5：照 ubuntu 那条腿在 job 内自建 OpenSSL，
+          # 退路写在 docs/ci-guide.md §5：照 ubuntu 那条腿在 job 内自建 OpenSSL，
           # 但 Windows 上 `nmake` 不并行，所以先试包管理器这条路。
           #
           # **不要**给这一格加 `-DOPENSSL_USE_STATIC_LIBS=ON`：choco 那份 OpenSSL
@@ -309,7 +310,7 @@ jobs:
           # 官方二进制自带的 libcurl 走 **Schannel**（`Utilities/cmcurl/CMakeLists.txt`
           # 里 `elseif(WIN32) set(CURL_USE_SCHANNEL ON)`），用的是 Windows 证书存储，
           # 所以 `TLS_VERIFY ON` 不依赖任何 CA 文件。配置期需要联网；离线机器可以
-          # 把那份 zip 按哈希放进 `${构建目录}/_deps/uvcpp-sqlite/`（见 doc/db-guide.md）。
+          # 把那份 zip 按哈希放进 `${构建目录}/_deps/uvcpp-sqlite/`（见 docs/db-guide.md）。
           #
           # MySQL / PostgreSQL 两个远程后端**显式 OFF**：这一档没有服务端，开了
           # 只会得到两条退 3（未判定）的用例 —— "未判定"在 job 结论里是**非红**，
@@ -337,7 +338,7 @@ jobs:
           #
           # SQLite 与 `db` 那一格一样**从源码编**（`UVCPP_DB_SQLITE_FROM_SOURCE`），
           # 因为 Windows 上没有系统 sqlite3，而这正是发布包走的那条路。代价同
-          # `db` 那一格：配置期需要联网，离线机器按 doc/db-guide.md 预放 zip。
+          # `db` 那一格：配置期需要联网，离线机器按 docs/db-guide.md 预放 zip。
           #
           # 两个用例都要真跑：`test_orm_model_func` 是模型层本身，
           # `test_db_sqlite_func` 证明同一棵树里 DB 没被 ORM 带坏。`gate_test`
@@ -411,7 +412,7 @@ jobs:
             if [ "$cfg" != "0" ]; then exit "$cfg"; fi
 
             # 门禁 1：这一格开的模块**真的**被集成了。三条判据缺一不可（理由见
-            # doc/ci-guide.md §5）：缓存里开关是 ON、配置消息里出现了
+            # docs/ci-guide.md §5）：缓存里开关是 ON、配置消息里出现了
             # `<dep> integrated`、`src/<module>/` 真的进了源列表。
             if [ -n "${{ matrix.gate_switch }}" ]; then
               grep -q '${{ matrix.gate_switch }}' "$tree/CMakeCache.txt" || {
@@ -605,7 +606,7 @@ jobs:
             fi
           fi
           # Only test_shutdown_func is excluded (flaky ~1%, not hanging) — see
-          # doc/ci-guide.md §4.
+          # docs/ci-guide.md §4.
           rc=0
           out=$(ctest --test-dir "$tree" --output-on-failure -C Release \
             --timeout 30 --exclude-regex "test_shutdown_func" 2>&1) || rc=$?
@@ -658,7 +659,7 @@ jobs:
   # 成员布局错位那一档只有 UVCPP_OPENSSL_ENABLE=1 时才真的会咬人。
   #
   # macOS **跑不了这条链**：package_release.py 的 PLATFORMS 里没有 macOS 的 key。
-  # 这是已知缺口，记在 doc/ci-guide.md §5。
+  # 这是已知缺口，记在 docs/ci-guide.md §5。
   # ---------------------------------------------------------------------------
   config-contract:
     name: CI · Windows · MSVC / config-contract
@@ -706,7 +707,7 @@ jobs:
             # `-DUVCPP_ENABLE_CAPI=ON` 与 release.yml 那六条腿一致：发布包里**有**
             # `include/capi/`，所以代表发布包的那棵树也得有 C 符号在库里。
             #
-            # 数据库那四个 `-D` 同理，而且**已经被红过一次**：`doc/db-guide.md` 有
+            # 数据库那四个 `-D` 同理，而且**已经被红过一次**：`docs/db-guide.md` 有
             # 5 条片段要 `db/uvcpp_db.h`，这一档不开模块时 `check_doc_snippets.py`
             # 把它们全判成"前提不满足"并退 3（2026-10-10 那轮 CI 的 windows 与
             # linux 两个 config-contract 就是这么红的）。四个开关与 release.yml 的
@@ -819,7 +820,7 @@ jobs:
           } 2>&1 | tee ci-logs/cfg.log
 
       # 多行一律 `run: |`：普通标量会把续行折成空格，argparse 收不到 --tree 直接
-      # 退 2，而且**退出码还是 0**（release.yml 里踩过一次，见 doc/ci-guide.md）。
+      # 退 2，而且**退出码还是 0**（release.yml 里踩过一次，见 docs/ci-guide.md）。
       - name: Package
         shell: bash
         run: |

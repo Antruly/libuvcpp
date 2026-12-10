@@ -8,7 +8,7 @@
      的 `CACHE STRING`），与两版 README 的选项表**双向相等**。少一行是漏文档，
      多一行是文档写了不存在的东西。
   2. **引用可解析**：文档里的相对链接与反引号里的仓库路径必须真的存在。
-  3. **无孤儿文档**：`doc/*.md` 每一篇都要被别的文档**在正文里**提到 —— 正文指的
+  3. **无孤儿文档**：`docs/*.md` 每一篇都要被别的文档**在正文里**提到 —— 正文指的
      是代码块之外，因为只出现在结构树里的文件名**点不动**，人到了那个页面也去不了。
 
 ## 这份脚本继承的三条约定（来自 `check_doc_versions.py`）
@@ -23,11 +23,11 @@
 
   * **跳过围栏代码块**。C++ 的 lambda `[](auto& x)` 在 markdown 链接语法里长得就像
     一个链接，不跳会把整篇代码示例读成引用。仓库里现在有二十多处这种形状。
-  * **只认带已知扩展名、且以 `doc/` `tests/` `src/` `examples/` `cmake/` 开头的
+  * **只认带已知扩展名、且以 `docs/` `tests/` `src/` `examples/` `cmake/` 开头的
     反引号 token**。不认 `build/` 之类产物路径（那些本来就不该在仓库里），
     也不认裸文件名（`README.md` 满篇都是，指代不明）。
-  * **不认 `docs/`（复数）**。它在 `.gitignore` 里、只存在于开发机上，
-    引用它的话 clone 下来必然断链 —— 这正是判据 2 要抓的形状之一。
+  * **`docs/` 是唯一放跟踪文档的目录**；引用它必须真的存在，clone 下来断链就是
+    判据 2 要抓的形状。
   * 带 `<>` 的 token 是占位符（`src/<module>/`），跳过；带 `*`/`?` 的按 glob 判。
 
 用法：
@@ -137,7 +137,7 @@ LINK_RE = re.compile(r"\]\(\s*<?([^)\s>]+)>?\s*\)")
 
 TICK_RE = re.compile(r"`([^`\n]+)`")
 
-PATH_PREFIXES = ("doc/", "tests/", "src/", "examples/", "cmake/")
+PATH_PREFIXES = ("docs/", "tests/", "src/", "examples/", "cmake/")
 PATH_EXTS = (".md", ".py", ".h", ".hpp", ".cpp", ".cc", ".json", ".yml", ".yaml",
              ".cmake", ".txt", ".sh", ".svg", ".pc")
 
@@ -189,8 +189,8 @@ def anchors_of(text):
 def exists_exact(root, rel):
     """按**逐段精确名**判存在，不用 `os.path.exists`。
 
-    Windows 与 macOS 的文件系统大小写不敏感：`doc/Doc-Guide.md` 与
-    `doc/doc-guide.md` 在 `os.path.exists` 眼里是同一个东西，于是拼错大小写的链接
+    Windows 与 macOS 的文件系统大小写不敏感：`docs/Doc-Guide.md` 与
+    `docs/doc-guide.md` 在 `os.path.exists` 眼里是同一个东西，于是拼错大小写的链接
     在开发机上绿、在 Linux 上（CI 的 ubuntu 档、以及所有 GitHub 页面）断。
     逐级 `os.listdir` 比精确名，两个方向都对得上。
     """
@@ -213,21 +213,21 @@ def exists_exact(root, rel):
 
 
 def collect_docs(root):
-    """要扫的文档：仓库根这一层的 `*.md` + `doc/` 下的 `*.md`。
+    """要扫的文档：仓库根这一层的 `*.md` + `docs/` 下的 `*.md`。
 
     与 `check_doc_versions.py` 一样**不查 git、不递归**。两个理由都在那边写过，
-    这里只补一条：`doc/` 是本仓唯一放跟踪文档的目录（`docs/` 在 `.gitignore` 里），
+    这里只补一条：`docs/` 是本仓唯一放跟踪文档的目录，
     所以扫这两处就是全部；往别处放文档的话这个门禁看不见，判据 3 也抓不到孤儿。
     """
     docs = []
     for name in sorted(os.listdir(root)):
         if name.lower().endswith(".md"):
             docs.append(name)
-    docdir = os.path.join(root, "doc")
+    docdir = os.path.join(root, "docs")
     if os.path.isdir(docdir):
         for name in sorted(os.listdir(docdir)):
             if name.lower().endswith(".md"):
-                docs.append("doc/" + name)
+                docs.append("docs/" + name)
     return docs
 
 
@@ -313,8 +313,8 @@ def check_criterion2(root, docs):
                 if "://" in target or target.startswith("mailto:"):
                     continue
                 # `#锚点` 单独出现时指的是本文件自己 —— 但要按**相对本文件所在目录**
-                # 的形状给，不能直接把 `rel`（`doc/x.md`）当路径用：那会去解
-                # `doc/doc/x.md`。写这一版时正是这么错的，把 webapp-guide 里 20 多条
+                # 的形状给，不能直接把 `rel`（`docs/x.md`）当路径用：那会去解
+                # `docs/docs/x.md`。写这一版时正是这么错的，把 webapp-guide 里 20 多条
                 # 自链接全判成了"文件不存在"。
                 path, _, frag = target.partition("#")
                 sub = path or os.path.basename(rel)
@@ -369,12 +369,12 @@ def check_criterion2(root, docs):
 
 
 def check_criterion3(root, docs):
-    print("\n---- 判据 3：doc/ 下每一篇都要被别的文档在正文里提到 ----")
+    print("\n---- 判据 3：docs/ 下每一篇都要被别的文档在正文里提到 ----")
 
-    docdir = os.path.join(root, "doc")
+    docdir = os.path.join(root, "docs")
     if not os.path.isdir(docdir):
-        print("  [停] 没有 doc/ 目录")
-        return "没有 doc/ 目录"
+        print("  [停] 没有 docs/ 目录")
+        return "没有 docs/ 目录"
 
     # 先把每份文档"正文"（去掉代码块）拼起来。结构树里的文件名点不动，
     # 所以**不算正文** —— 这正是本判据与"在仓库里 grep 一下文件名"的区别。
@@ -386,10 +386,10 @@ def check_criterion3(root, docs):
             continue
         bodies[rel] = "\n".join(ln for _, ln in strip_fences(text))
 
-    ours = [d for d in docs if d.startswith("doc/")]
-    print("  doc/ 下 %d 篇：%s" % (len(ours), " ".join(sorted(ours))))
+    ours = [d for d in docs if d.startswith("docs/")]
+    print("  docs/ 下 %d 篇：%s" % (len(ours), " ".join(sorted(ours))))
     if not ours:
-        fail("doc/ 下一篇 md 都没有 —— 扫描范围变了，判据 3 在空转")
+        fail("docs/ 下一篇 md 都没有 —— 扫描范围变了，判据 3 在空转")
         return None
 
     for rel in ours:

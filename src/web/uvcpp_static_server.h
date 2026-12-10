@@ -95,7 +95,7 @@ class uvcpp_work;
  * 三次取中位数）每请求用户态 CPU 从 84.571 µs 掉到 64.671 µs（−23.5%），
  * 而 `strace -f -c` 下 `statx`/req 一格不差（1.00 → 1.00，校验照样做）、
  * `futex`/req 从 4.51 掉到 0.23。读数与判据见
- * [`doc/benchmark.md`](../../doc/benchmark.md) §4.7。
+ * [`docs/benchmark.md`](../../docs/benchmark.md) §4.7。
  *
  * @note **只在本地盘上合算**：循环线程上那次 `stat` 是**阻塞**的 —— ext4 上
  *       1.35 µs，FUSE / 网络盘上是 46 µs 量级，后者会把同一条循环上的其它连接
@@ -258,7 +258,7 @@ public:
    * ntfs-3g（FUSE）上，一次 `stat` 45.9 µs；同一份 50 个文件原样拷到 ext4 上是
    * 1.35 µs，**34 倍**。开了本选项之后每个请求要多 stat 一次候选结尾名，于是在
    * ntfs-3g 上这条腿被 `stat` 拖垮（2026-10-13 那次只量到 32,448 rps），在 ext4
-   * 上才跑出上表。上表因此取 ext4 那份拷贝；量具页 `doc/benchmark-rig.md` 记了
+   * 上才跑出上表。上表因此取 ext4 那份拷贝；量具页 `docs/benchmark-rig.md` 记了
    * 这条。
    *
    * 挑选规则（只认 `br`/`gzip`、`q=0` 是拒绝、同 q 时 `br` 在前、`*` 兜底）与

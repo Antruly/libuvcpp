@@ -12,7 +12,7 @@
  * 建新连接"，都由内核以 `std::string` 的形状提供（`peek_dcid` / `accept_new`）——
  * 服务端不需要认识 QUIC 的包头长什么样。
  *
- * **本层不做两件事**（都不是漏了，见 `doc/quic-guide.md` §8）：
+ * **本层不做两件事**（都不是漏了，见 `docs/quic-guide.md` §8）：
  *
  * 1. **不发 Version Negotiation 包。** 对端说的版本我们听不懂时，`ngtcp2_accept`
  *    会拒掉、包被丢掉，而不是回一个带支持版本的协商包。

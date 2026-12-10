@@ -428,7 +428,7 @@ int uvcpp_h2_connection::flush() {
   //     （与 `uvcpp_write::adopt_body()` 同一条规则）：共享视图走
   //     `append_uv_buf_view()` 借出去，只有**自有块**才走 `out_uv_buf()` 接走所有权。
   //     改前这一支是 `new uvcpp_buf(pending->data(), pending->size())` —— 每批帧
-  //     白拷一次整块（`doc/benchmark.md` §4.10 量到：static-h2 明文这条腿每请求
+  //     白拷一次整块（`docs/benchmark.md` §4.10 量到：static-h2 明文这条腿每请求
   //     75 122 B，其中 251 595 B × 21 924 次 ≈ 该腿全部拷贝字节的 22.1%）。
   // 两种形态下"回调触发时这次写已完成、字节可以放掉"这一点都成立：视图的存活由
   // `uvcpp_write` 持有的那份引用计数履行，本函数返回、`write_buf_` 在

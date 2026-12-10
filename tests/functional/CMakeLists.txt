@@ -223,7 +223,7 @@ endif()
 # 被上面的 glob 自动收进来、也自动受这条过滤器约束，不需要再改这里。**在那之前
 # 不要**注册 `orm_sqlite_func` / `orm_mysql_func` 这类尚未实现的目标：没实现的
 # 用例只能表现为"目标不存在"，不能是一条打印 SKIP 的恒绿用例（见文件开头那段
-# 关于"没测 ≠ 测过"的规矩）。CI 侧的扩展点在 `doc/ci-guide.md` §1 的 `orm` 格。
+# 关于"没测 ≠ 测过"的规矩）。CI 侧的扩展点在 `docs/ci-guide.md` §1 的 `orm` 格。
 if(NOT UVCPP_BUILD_ORM)
   list(FILTER FUNC_SOURCES EXCLUDE REGEX "/[^/]*orm_[^/]*\\.cpp$")
 endif()
@@ -290,7 +290,7 @@ foreach(test_src ${FUNC_SOURCES})
   # **ngtcp2 的 include 目录不会顺着链接传过来**（根 CMakeLists 把
   # `ngtcp2_static` 挂在 `$<BUILD_INTERFACE:>` + PRIVATE 下，静态/共享库上都会以
   # `$<LINK_ONLY:...>` 进 `INTERFACE_LINK_LIBRARIES`，而它**不带** include 目录，
-  # 见 `doc/quic-guide.md` §7.2）。要挂就照 `web_ssl_*` 自己挂 OpenSSL 那样写：
+  # 见 `docs/quic-guide.md` §7.2）。要挂就照 `web_ssl_*` 自己挂 OpenSSL 那样写：
   #
   #     target_include_directories(${exe_name} PRIVATE
   #       $<TARGET_PROPERTY:ngtcp2_static,INTERFACE_INCLUDE_DIRECTORIES>)
@@ -355,7 +355,7 @@ endif()
 # 根 CMakeLists 给库挂的是 `PRIVATE $<BUILD_INTERFACE:${_db_lib}>`：共享库上
 # libsqlite3 / libmysqlclient / libpq 会以 `DT_NEEDED` 跟着走，用例什么都不用
 # 做；但静态库上那一条**不会**传给消费者（`$<BUILD_INTERFACE:>` 就是这么设的，
-# 与 zlib / nghttp2 那几处同一个形状，见 `doc/db-guide.md` 里记的那个已知缺口）。
+# 与 zlib / nghttp2 那几处同一个形状，见 `docs/db-guide.md` 里记的那个已知缺口）。
 # 不补这一句，`-DUVCPP_BUILD_SHARED=OFF -DUVCPP_ENABLE_DB=ON` 那条配置下这里的
 # 每条 db 用例都是 `undefined reference to sqlite3_open_v2`。
 #
