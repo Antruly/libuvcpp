@@ -113,7 +113,8 @@ jobs:
             echo "::error::Win7 configure accepted libuv 1.51.0"
             exit 1
           fi
-          grep -F 'cannot use LIBUV_VERSION=v1.51.0' guard-explicit.log
+          grep -F 'libuv 1.45+' guard-explicit.log
+          grep -F 'LIBUV_VERSION=v1.51.0' guard-explicit.log
       - name: Select libuv 1.40 when no tag is supplied
         run: |
           set +e
