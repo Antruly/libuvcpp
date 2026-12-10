@@ -9,13 +9,14 @@
   const copyButton = document.querySelector('#copy-code');
   const sourceButton = document.querySelector('#view-source');
   const toggleButton = document.querySelector('#toggle-cycle');
-  const progress = document.querySelector('#cycle-progress');
   const dialog = document.querySelector('#source-dialog');
   const dialogCode = document.querySelector('#source-code');
   const dialogFile = document.querySelector('#source-file-label');
   const dialogLink = document.querySelector('#source-link');
   const closeSource = document.querySelector('#close-source');
   const copySourceButton = document.querySelector('#copy-source');
+  const prevButton = document.querySelector('#prev-page');
+  const nextButton = document.querySelector('#next-page');
 
   if (!samples.length || !stage || !ring || !tabs.length) return;
 
@@ -85,9 +86,7 @@
     icon?.setAttribute('href', pressed ? '#i-pause' : '#i-play');
   };
 
-  const setProgress = (value) => {
-    if (progress) progress.style.width = `${Math.round(Math.max(0, Math.min(1, value)) * 100)}%`;
-  };
+  const setProgress = () => {};
 
   const clearTimers = () => {
     if (cycleTimer) window.clearInterval(cycleTimer);
@@ -223,6 +222,59 @@
     hovered = false;
     if (auto) startAuto();
   });
+
+  const stepPage = (direction) => select((active + direction + samples.length) % samples.length, true);
+
+  prevButton?.addEventListener('click', () => stepPage(-1));
+  nextButton?.addEventListener('click', () => stepPage(1));
+
+  let drag = null;
+  let suppressClick = false;
+  stage.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || event.target.closest('button, a')) return;
+    drag = { x: event.clientX, y: event.clientY, pointerId: event.pointerId, moved: false };
+    stage.classList.add('is-dragging');
+    stage.setPointerCapture?.(event.pointerId);
+  });
+  stage.addEventListener('pointermove', (event) => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy)) drag.moved = true;
+  });
+  const endDrag = (event) => {
+    if (!drag) return;
+    const dx = event.clientX - drag.x;
+    const moved = drag.moved;
+    drag = null;
+    stage.classList.remove('is-dragging');
+    if (!moved) return;
+    suppressClick = true;
+    stepPage(dx < 0 ? 1 : -1);
+    window.setTimeout(() => { suppressClick = false; }, 0);
+  };
+  stage.addEventListener('pointerup', endDrag);
+  stage.addEventListener('pointercancel', () => {
+    drag = null;
+    stage.classList.remove('is-dragging');
+  });
+  stage.addEventListener('click', (event) => {
+    if (!suppressClick) return;
+    event.preventDefault();
+    event.stopPropagation();
+    suppressClick = false;
+  }, true);
+
+  let wheelLocked = false;
+  stage.addEventListener('wheel', (event) => {
+    const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+    if (!delta) return;
+    event.preventDefault();
+    if (wheelLocked) return;
+    wheelLocked = true;
+    window.setTimeout(() => { wheelLocked = false; }, 420);
+    stepPage(delta > 0 ? 1 : -1);
+  }, { passive: false });
 
   copyButton?.addEventListener('click', copyActive);
   copySourceButton?.addEventListener('click', () => copyText(samples[active].code, copySourceButton));
