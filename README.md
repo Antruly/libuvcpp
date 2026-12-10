@@ -134,7 +134,7 @@ Every earlier release is on the [Releases page](https://github.com/Antruly/libuv
 
 ## Documentation
 
-Every guide lives in [`docs/`](docs/). The generated developer site is at **<https://antruly.github.io/libuvcpp/guide/>**; examples in the guides are compiled by CI.
+The project site is at **<https://antruly.github.io/libuvcpp/>**; every guide lives in [`docs/`](docs/), and the generated developer guide is at **<https://antruly.github.io/libuvcpp/guide/>**. Examples in the guides are compiled by CI.
 
 **Get started** — [Low-level event loop](docs/lowlevel-guide.md) · [TCP/UDP](docs/net-guide.md) · [HTTP](docs/web-http-guide.md) · [WebSocket](docs/web-ws-guide.md) · [Web app](docs/webapp-guide.md) · [Web app support](docs/webapp-support-guide.md) · [TLS](docs/ssl-guide.md)
 
