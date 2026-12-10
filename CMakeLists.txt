@@ -449,7 +449,7 @@ endfunction()
 # Default libuv git tag/branch to fetch when building from source.  Keep the
 # modern default for modern targets, but make the Win7 choice automatic when
 # the caller did not explicitly select a tag.  An explicit incompatible tag is
-# rejected above rather than producing a DLL that fails on the target machine.
+# rejected below rather than producing a DLL that fails on the target machine.
 set(_uvcpp_libuv_default "v1.51.0")
 if(_uvcpp_target_win7 AND NOT DEFINED LIBUV_VERSION)
   set(_uvcpp_libuv_default "v1.40.0")
