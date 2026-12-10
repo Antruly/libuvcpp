@@ -407,7 +407,8 @@ find_library(LIBUV_LIB NAMES uv libuv)
 # and a DLL that imports it cannot even be loaded on Windows 7.
 set(_uvcpp_target_win7 FALSE)
 if(WIN32)
-  if(UVCPP_WINVER MATCHES "^0x[0-9A-Fa-f]+$")
+  if(UVCPP_WINVER MATCHES "^0x[0-9A-Fa-f]+$" AND
+     NOT UVCPP_WINVER STREQUAL "0x000000")
     math(EXPR _uvcpp_winver_num "${UVCPP_WINVER}")
     if(_uvcpp_winver_num LESS_EQUAL 1537) # 0x0601 = Windows 7
       set(_uvcpp_target_win7 TRUE)
