@@ -134,7 +134,7 @@ sudo dnf install libuvcpp-devel
 
 ## 文档
 
-所有指南都在 [`docs/`](docs/)。生成后的开发者文档站见 **<https://antruly.github.io/libuvcpp/guide/>**；指南里的代码示例由 CI 编译。
+项目官网见 **<https://antruly.github.io/libuvcpp/>**；所有指南都在 [`docs/`](docs/)，生成后的开发者文档站见 **<https://antruly.github.io/libuvcpp/guide/>**，指南里的代码示例由 CI 编译。
 
 **入门** — [底层事件循环](docs/lowlevel-guide.md) · [TCP/UDP](docs/net-guide.md) · [HTTP](docs/web-http-guide.md) · [WebSocket](docs/web-ws-guide.md) · [Web 应用](docs/webapp-guide.md) · [Web 应用支撑类型](docs/webapp-support-guide.md) · [TLS](docs/ssl-guide.md)
 
