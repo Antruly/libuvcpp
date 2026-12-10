@@ -212,7 +212,7 @@ def main():
     if run_git(args.root, "rev-parse", "--verify", args.tag).returncode != 0:
         print(f"version policy: tag {args.tag} does not exist", file=sys.stderr)
         return 3
-    log = run_git(args.root, "log", "--format=%s%n%b%x00", f"{base_tag}..{args.tag}")
+    log = run_git(args.root, "log", "--no-merges", "--format=%s%n%b%x00", f"{base_tag}..{args.tag}")
     if log.returncode != 0:
         print(f"version policy: cannot read commits: {log.stderr.strip()}", file=sys.stderr)
         return 3
