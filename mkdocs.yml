@@ -1,0 +1,120 @@
+site_name: libuvcpp
+site_description: Modern C++11 wrappers for libuv — networking, HTTP, WebSocket, HTTP/2, HTTP/3, QUIC, databases and WebApp.
+site_url: https://antruly.github.io/libuvcpp/guide/
+repo_url: https://github.com/Antruly/libuvcpp
+repo_name: Antruly/libuvcpp
+edit_uri: edit/master/docs/
+docs_dir: docs
+site_dir: site
+use_directory_urls: true
+strict: false
+
+theme:
+  name: material
+  language: zh
+  logo: assets/logo-black.svg
+  favicon: assets/logo-black.svg
+  features:
+    - navigation.tabs
+    - navigation.tabs.sticky
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - navigation.footer
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.code.annotate
+    - content.action.edit
+    - toc.follow
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+extra:
+  version: v1.15.0
+  generator: false
+
+extra_css:
+  - stylesheets/extra.css
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+      toc_depth: 3
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+      line_spans: __span
+      pygments_lang_class: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.tasklist:
+      custom_checkbox: true
+
+nav:
+  - 首页: index.md
+  - 开始使用:
+      - 构建与安装: build-guide.md
+      - 平台与特性: compatibility.md
+      - 示例: examples/index.md
+  - 核心:
+      - 事件循环与 handle: lowlevel-guide.md
+      - 多循环设计: multiloop-design.md
+      - 内存池: expand-guide.md
+      - 多进程设计: worker-process-design.md
+  - 网络:
+      - TCP / UDP: net-guide.md
+      - SOCKS5: socks5-guide.md
+      - TLS / SSL: ssl-guide.md
+  - Web:
+      - HTTP: web-http-guide.md
+      - WebSocket: web-ws-guide.md
+      - Web 应用框架: webapp-guide.md
+      - Web 应用支撑类型: webapp-support-guide.md
+  - 协议:
+      - HTTP/2: http2-guide.md
+      - HTTP/2 实际状态: http2-status.md
+      - QUIC: quic-guide.md
+      - HTTP/3: http3-guide.md
+      - gRPC: grpc-guide.md
+      - WSDL: wsdl-guide.md
+      - SOAP: soap-guide.md
+      - C ABI: capi-guide.md
+  - 数据:
+      - 数据库: db-guide.md
+      - 数据库驱动策略: db-driver-policy.md
+      - ORM: orm-guide.md
+      - MongoDB: mongodb-guide.md
+      - Redis: redis-guide.md
+      - JSON: json-guide.md
+      - JSON 反射: json-reflect-guide.md
+  - API 与类型:
+      - 类型索引: api/index.md
+  - 测试与运维:
+      - 测试指南: testing-guide.md
+      - CI 规则: ci-guide.md
+      - 发布流程: release-process.md
+      - 基准: benchmark.md
+      - 基准靶场: benchmark-rig.md
