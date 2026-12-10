@@ -51,6 +51,21 @@ $uvLibDir = Join-Path $DepsRoot "libuv\lib"
 New-Item -ItemType Directory -Force -Path $uvLibDir | Out-Null
 Copy-Item $uvLib.FullName (Join-Path $uvLibDir $uvName) -Force
 
+# A kit is only portable if the libuv in it matches the target's Windows floor.
+# The VS2013 kit is the historical 1.33 line; every Win7 VS2015/MinGW kit is
+# pinned to 1.40.  Fail here rather than shipping a kit whose prebuilt headers
+# and archive came from a modern 1.51 build tree.
+$uvVersionHeader = Join-Path $DepsRoot "libuv\include\uv\version.h"
+if (-not (Test-Path $uvVersionHeader)) { throw "missing libuv version header: $uvVersionHeader" }
+$uvVersionText = Get-Content $uvVersionHeader -Raw
+$uvMajor = [regex]::Match($uvVersionText, '#define\s+UV_VERSION_MAJOR\s+(\d+)').Groups[1].Value
+$uvMinor = [regex]::Match($uvVersionText, '#define\s+UV_VERSION_MINOR\s+(\d+)').Groups[1].Value
+$expectedUv = if ($Target -eq "vs2013-x86") { @("1", "33") } else { @("1", "40") }
+if ($uvMajor -ne $expectedUv[0] -or $uvMinor -ne $expectedUv[1]) {
+  throw "libuv $uvMajor.$uvMinor in the kit does not match $Target (expected $($expectedUv[0]).$($expectedUv[1])); rebuild with the matching LIBUV_VERSION"
+}
+Write-Host "libuv pin verified: $uvMajor.$uvMinor for $Target"
+
 # zlib: only when the profile built it (web-lite/VS2013 does not).
 $zsrc = Join-Path $src "zlib-src"
 if (Test-Path $zsrc) {
