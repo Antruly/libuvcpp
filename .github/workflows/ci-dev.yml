@@ -89,6 +89,7 @@ jobs:
           python3 tests/tools/check_docs.py
           python3 tests/tools/check_doc_versions.py
           python3 tests/tools/check_doc_lines.py
+          python3 tests/tools/check_version_bump.py --self-test
           python3 tests/tools/check_ci_layout.py
       - name: Build the static site
         run: mkdocs build --strict

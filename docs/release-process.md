@@ -9,6 +9,27 @@ packages are verified, and what the process still does **not** check.
 download table, the `## vX.Y.Z` section for that tag, and a pointer to `CHANGELOG.md`. This page
 is the procedure.
 
+## Version policy
+
+The version number describes the **kind of change**, not the size of the diff:
+
+| Bump | Allowed content | Examples |
+|---|---|---|
+| patch (`1.15.0` → `1.15.1`) | fixes, performance, documentation, refactors, CI, packaging corrections | the Win7 libuv pin fix |
+| minor (`1.15.x` → `1.16.0`) | a new public capability/module, a milestone, or a deliberately large behaviour change | a new protocol module |
+| major (`1.x` → `2.0.0`) | a breaking API/ABI or package-layout change | removing or renaming a public symbol |
+
+"A lot of small fixes" is **not** a minor release. The 1.9 → 1.15 sequence is a concrete
+counter-example: most of those bumps added little or no new capability and should have been
+patch releases on the same minor line. Keep that line stable while it is being repaired and
+optimised.
+
+At publish time, `tests/tools/check_version_bump.py` compares the release tag with the nearest
+reachable `v*` tag. A patch range containing `feat:` fails; a minor range with no
+`feat:`/breaking evidence fails; a major range without `feat!:` or `BREAKING CHANGE:` fails.
+The same script runs its self-test in the development CI. The rule is evidence-based and fails
+closed: a missing previous tag means the policy is **not judged**, not silently passed.
+
 ## Trigger
 
 `.github/workflows/release.yml` runs on either:

@@ -19,7 +19,7 @@ databases and the WebApp framework.
   <a class="hero-button" href="api/">Browse types</a>
 </div>
 
-<p class="hero-version"><strong>Current release:</strong> v1.15.0 · C++11 · MIT</p>
+<p class="hero-version"><strong>Current release:</strong> v1.15.1 · C++11 · MIT</p>
 
 </div>
 

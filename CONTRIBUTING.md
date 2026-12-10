@@ -142,14 +142,18 @@ The single source of truth is `src/uvcpp/uvcpp_version.h`:
 `UVCPP_VERSION_MAJOR`/`MINOR`/`PATCH`, plus `UVCPP_VERSION_IS_RELEASE` and
 `UVCPP_VERSION_SUFFIX` from which `UVCPP_RELEASE_TAG` is derived.
 
-- Each feature push bumps the **patch** level and keeps `UVCPP_VERSION_IS_RELEASE` at `0`, so
-  the tree reports e.g. `1.2.1-dev`.
+- Every ordinary change push uses a **patch** development number and keeps
+  `UVCPP_VERSION_IS_RELEASE` at `0`, so the tree reports e.g. `1.2.1-dev`.
 - The two READMEs each carry the same version string twice (a shields badge and a bold
   Version / 版本 line), so four places move together with the header.
   `tests/tools/check_doc_versions.py` enforces this on every push and fails the build if they
   drift apart, so you cannot forget one of them.
-- Do not bump the major or minor level until a release is actually being cut; that happens in
-  its own commit, together with flipping `IS_RELEASE` to `1`.
+- **Version policy is strict.** A patch release is for fixes, performance, documentation,
+  refactors and CI. A minor release requires a new public capability, a module, a milestone, or
+  a deliberately large behaviour change. A major release requires a breaking API/ABI or package
+  change. Do not cut a minor because a batch of small fixes accumulated; that is a patch.
+  `tests/tools/check_version_bump.py` is the release gate and rejects a patch range containing
+  `feat:` and a minor range with no feature evidence.
 
 ### Code style
 

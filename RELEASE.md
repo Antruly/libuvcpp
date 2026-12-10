@@ -19,6 +19,26 @@
 
 **libuvcpp** 是一个基于 libuv 的现代 C++ 封装库，提供简洁的面向对象接口来使用 libuv 的异步 I/O 功能。
 
+## v1.15.1 重点 (Highlights)
+
+> **状态：1.15.1 补丁版。** 本版只修复 Windows 7 目标下的构建依赖选择：由
+> `UVCPP_WINVER=0x0601` 或 Win7 工具链触发的构建过去仍可能拉取 libuv 1.51，
+> 生成的 `libuvcpp.dll` 导入 `GetSystemTimePreciseAsFileTime`，在 Windows 7
+> 上连加载都失败。没有新增公开 API，没有 ABI 变化。
+
+- **自动钉住 libuv 1.40**：Win7 目标没有显式传 `LIBUV_VERSION` 时自动使用
+  `v1.40.0`；显式指定 1.45 及以上在 configure 阶段失败。实际 fetch 下来的
+  `uv/version.h` 与系统 libuv 头也会再核一次，`FETCHCONTENT_SOURCE_DIR_LIBUV`
+  不能绕过。
+- **构建后导入表检查**：Win7 共享库链接后扫描 `GetSystemTimePreciseAsFileTime`、
+  `SetThreadDescription`、`GetDpiForWindow`、`CreateFile2`，命中即失败；AppVeyor
+  仍对最终包执行同一检查。
+- **验证**：MinGW i686 交叉构建的 `libuvcpp.dll` 为 PE32，目标导入表中上述符号
+  为 0 条；Wine `LoadLibrary` 成功。新增 `Legacy source profiles / Windows 7 ·
+  libuv guard` CI 任务，显式 1.51 被拒绝、无标签构建选择 1.40。
+- **发布门禁**：补丁发布不能包含 `feat:`；次版本发布必须带 feature evidence，
+  防止把一批小修复当成次版本发布。
+
 ## v1.15.0 重点 (Highlights)
 
 > **状态：1.15.0 发布版。** 本版在现有业务表接口之外新增一套可显式选择的原始结果
