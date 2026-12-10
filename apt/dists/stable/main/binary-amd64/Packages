@@ -75,11 +75,11 @@ Maintainer: Antruly <antruly@users.noreply.github.com>
 Installed-Size: 2270
 Depends: libuvcpp1 (= 1.15.1-1), libuv1-dev, zlib1g-dev, nlohmann-json3-dev
 Filename: pool/main/l/libuvcpp/libuvcpp-dev_1.15.1-1_amd64.deb
-Size: 754846
-MD5sum: 98e94a36a923dc1d6ab6de390609f09e
-SHA1: 1a04b8a71c9bd82ed9d676ea1fefd469d7d465ee
-SHA256: 6dc9c6064ff00a36404bc733feedea1666cbef547a2c6e614c2340ae7b42e8f3
-SHA512: c2659146d7e2a355c966be5634633ae01d6c1c6457915e209ee847a32f173e9a879e8176933352bdba139734c9c89f050915807f9f81464af0da25314b9e1fd5
+Size: 754838
+MD5sum: 2235837dd42a59e57021dcf007753442
+SHA1: d142e25bb778d8f9a2bc910a8b25ee6c586f2d9d
+SHA256: 3ec3a067b327abfd4f64d6f1b9cb8a7007387e7e9a6463b6318fe2ff7ab1cab7
+SHA512: c74377d2f81c7bd7ffd0a8e4a4a35f81d99264cda39e06d6ba7f0e3296d84b558be68c17db17642099621103f3b535f8d4fdd87fbb32cbaa2bffedbca54f39c2
 Homepage: https://github.com/Antruly/libuvcpp
 Description: Modern C++ wrapper for libuv
 
@@ -160,11 +160,11 @@ Maintainer: Antruly <antruly@users.noreply.github.com>
 Installed-Size: 16550
 Depends: libc6 (>= 2.34), libstdc++6 (>= 11), libgcc-s1, libuv1 (>= 1.43.0), zlib1g
 Filename: pool/main/l/libuvcpp/libuvcpp1_1.15.1-1_amd64.deb
-Size: 6483944
-MD5sum: 9b35c00b6ccd8cf25c960a09efd1afa0
-SHA1: b6d0bb4caf57bd3434caba1bbca73d8879a103e8
-SHA256: c3136d188ea1b54dfa20370571b42468b0f183df8e01649eaa59a2fd8b87f324
-SHA512: cdc8e941f13c4e453e50820501af320c66569ebb4a5bf158280e683cff916e1715f41b20a092f0c03dff99d93cfbac8509cbf4bd615e3f37bbab20ac6743d74d
+Size: 6483930
+MD5sum: 44cc6a92eb46207bd7a9037c6457ad5a
+SHA1: 94e5ac1349c3043f481bcdba6b7c40f17a078377
+SHA256: f0961426ff48806b4906bfb77c96d106b0ac068f87925b026bd4ace1340efe3f
+SHA512: 5d6590f8a62ad607ee2a349a6d7a46917e9a045044dc23ac183f36e4c09ba1eaa9c16cd961c2efbb3a3854b6b69f4aab411874386271003767b354c508256c5c
 Homepage: https://github.com/Antruly/libuvcpp
 Description: Modern C++ wrapper for libuv
 
