@@ -1,8 +1,7 @@
 (() => {
   const samples = window.LIBUVCPP_SAMPLES || [];
   const stage = document.querySelector('#code-stage');
-  const frame = document.querySelector('#code-frame');
-  const orbit = document.querySelector('#code-node-orbit');
+  const ring = document.querySelector('#code-ring');
   const tabs = Array.from(document.querySelectorAll('.sample-tab'));
   const fileLabel = document.querySelector('#sample-file');
   const indexLabel = document.querySelector('#sample-index');
@@ -16,15 +15,17 @@
   const dialogFile = document.querySelector('#source-file-label');
   const dialogLink = document.querySelector('#source-link');
   const closeSource = document.querySelector('#close-source');
+  const copySourceButton = document.querySelector('#copy-source');
 
-  if (!samples.length || !frame || !orbit || !tabs.length) return;
+  if (!samples.length || !stage || !ring || !tabs.length) return;
 
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const step = 360 / samples.length;
   let active = Math.max(0, samples.findIndex((sample) => sample.id === 'http'));
   let auto = !reduceMotion;
   let cycleTimer = null;
   let progressTimer = null;
-  let switchTimer = null;
+  let hovered = false;
 
   const escapeHtml = (value) => value
     .replace(/&/g, '&amp;')
@@ -59,21 +60,23 @@
     `<span class="code-line"><span class="ln">${i + 1}</span>${highlightLine(line) || ' '}</span>`
   ).join('');
 
-  const frameMarkup = (sample) => `
-    <div class="terminal-card" data-label="${escapeHtml(sample.label)}">
-      <div class="terminal-top">
-        <div class="window-dots" aria-hidden="true"><i></i><i></i><i></i></div>
-        <span class="terminal-title">${escapeHtml(sample.file)}</span>
-        <span class="terminal-lang">C++11</span>
+  const slideMarkup = (sample, i) => `
+    <article class="code-slide${i === active ? ' is-active' : ''}" data-sample="${sample.id}" data-label="${escapeHtml(sample.label)}" title="双击放大 ${escapeHtml(sample.file)}" style="--i:${i}; --step:${step}deg" aria-hidden="${i !== active}">
+      <div class="terminal-card" data-label="${escapeHtml(sample.label)}">
+        <div class="terminal-top">
+          <div class="window-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+          <span class="terminal-title">${escapeHtml(sample.file)}</span>
+          <span class="terminal-lang">C++11</span>
+        </div>
+        <pre class="code"><code>${highlightCode(sample.code)}</code></pre>
       </div>
-      <pre class="code"><code>${highlightCode(sample.code)}</code></pre>
-    </div>`;
+    </article>`;
 
-  orbit.innerHTML = samples.map((sample, i) => `
-    <button class="code-node${i === active ? ' is-active' : ''}" type="button" data-sample="${sample.id}" aria-label="查看 ${escapeHtml(sample.label)} 示例" aria-pressed="${i === active}">${escapeHtml(sample.label)}</button>
-  `).join('');
+  ring.innerHTML = samples.map(slideMarkup).join('');
+  ring.style.setProperty('--step', `${step}deg`);
+  ring.style.setProperty('--ring-rot', `${-active * step}deg`);
 
-  const nodes = Array.from(orbit.querySelectorAll('.code-node'));
+  const slides = Array.from(ring.querySelectorAll('.code-slide'));
 
   const setPressed = (pressed) => {
     toggleButton?.setAttribute('aria-pressed', String(pressed));
@@ -86,11 +89,15 @@
     if (progress) progress.style.width = `${Math.round(Math.max(0, Math.min(1, value)) * 100)}%`;
   };
 
-  const stopAuto = () => {
-    auto = false;
+  const clearTimers = () => {
     if (cycleTimer) window.clearInterval(cycleTimer);
     if (progressTimer) window.clearInterval(progressTimer);
     cycleTimer = progressTimer = null;
+  };
+
+  const stopAuto = () => {
+    auto = false;
+    clearTimers();
     setPressed(false);
   };
 
@@ -98,10 +105,9 @@
     if (reduceMotion) return;
     auto = true;
     setPressed(true);
-    if (cycleTimer) window.clearInterval(cycleTimer);
-    if (progressTimer) window.clearInterval(progressTimer);
+    clearTimers();
     setProgress(0);
-    const cycleMs = 7500;
+    const cycleMs = 5000;
     let started = performance.now();
     progressTimer = window.setInterval(() => {
       setProgress((performance.now() - started) / cycleMs);
@@ -113,51 +119,16 @@
     }, cycleMs);
   };
 
-  const layoutNodes = () => {
-    if (!stage) return;
-    const firstLayout = !orbit.dataset.positioned;
-    if (firstLayout) orbit.classList.add('is-instant');
-    const rect = stage.getBoundingClientRect();
-    const rx = Math.min(rect.width * 0.52, 290);
-    const ry = Math.min(rect.height * 0.46, 285);
-    const frameRect = (frame.querySelector('.terminal-card') || frame).getBoundingClientRect();
-    const stepAngle = (360 / samples.length) * Math.PI / 180;
-    nodes.forEach((node, i) => {
-      const angle = (i - active) * stepAngle - Math.PI / 2;
-      let x = Math.cos(angle) * rx;
-      let y = Math.sin(angle) * ry;
-      // The orbit is decorative, never an overlay: if a node would cover the
-      // editor, push it to the nearest safe edge of the card.
-      const safeX = frameRect.width / 2 + node.offsetWidth / 2 + 12;
-      const safeY = frameRect.height / 2 + node.offsetHeight / 2 + 12;
-      if (Math.abs(x) < safeX && Math.abs(y) < safeY) {
-        if (safeX - Math.abs(x) < safeY - Math.abs(y)) x = (x < 0 ? -1 : 1) * safeX;
-        else y = (y < 0 ? -1 : 1) * safeY;
-      }
-      const depth = 0.86 + 0.14 * (1 - (y / ry + 1) / 2);
-      node.style.transform = `translate(-50%, -50%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${depth.toFixed(2)})`;
-    });
-    if (firstLayout) {
-      orbit.dataset.positioned = 'true';
-      window.requestAnimationFrame(() => window.requestAnimationFrame(() => orbit.classList.remove('is-instant')));
-    }
-  };
-
-  const select = (index, manual = true, animate = true) => {
+  const select = (index, manual = true) => {
     active = (index + samples.length) % samples.length;
     const sample = samples[active];
-    frame.innerHTML = frameMarkup(sample);
-    if (switchTimer) window.clearTimeout(switchTimer);
-    frame.classList.remove('is-switching');
-    if (animate && !reduceMotion) {
-      void frame.offsetWidth;
-      frame.classList.add('is-switching');
-      switchTimer = window.setTimeout(() => frame.classList.remove('is-switching'), 900);
-    }
-    nodes.forEach((node, i) => {
+    ring.style.setProperty('--ring-rot', `${-active * step}deg`);
+    slides.forEach((slide, i) => {
       const isActive = i === active;
-      node.classList.toggle('is-active', isActive);
-      node.setAttribute('aria-pressed', String(isActive));
+      const distance = Math.min(Math.abs(i - active), samples.length - Math.abs(i - active));
+      slide.classList.toggle('is-active', isActive);
+      slide.classList.toggle('is-adjacent', distance === 1);
+      slide.setAttribute('aria-hidden', String(!isActive));
     });
     tabs.forEach((tab) => {
       const isActive = tab.dataset.sample === sample.id;
@@ -172,18 +143,18 @@
     if (fileLabel) fileLabel.textContent = sample.file;
     if (indexLabel) indexLabel.textContent = `${String(active + 1).padStart(2, '0')} / ${String(samples.length).padStart(2, '0')}`;
     if (sourceLabel) sourceLabel.textContent = `docs / ${sample.guide}`;
-    layoutNodes();
-    window.requestAnimationFrame(layoutNodes);
     if (manual) {
-      stopAuto();
+      clearTimers();
       setProgress(0);
+      if (auto && !hovered) startAuto();
     }
   };
 
-  const copyActive = async () => {
-    const text = samples[active].code;
+  const copyActive = () => copyText(samples[active].code, copyButton);
+
+  const copyText = async (text, button) => {
     const setLabel = (value) => {
-      const span = copyButton?.querySelector('span');
+      const span = button?.querySelector('span');
       if (span) span.textContent = value;
     };
     try {
@@ -214,10 +185,16 @@
     dialog.showModal();
   };
 
-  nodes.forEach((node) => {
-    node.addEventListener('click', () => {
-      const index = samples.findIndex((sample) => sample.id === node.dataset.sample);
-      if (index >= 0) select(index, true);
+  slides.forEach((slide) => {
+    slide.addEventListener('click', () => {
+      const index = samples.findIndex((sample) => sample.id === slide.dataset.sample);
+      if (index >= 0 && index !== active) select(index, true);
+    });
+    slide.addEventListener('dblclick', (event) => {
+      event.preventDefault();
+      const index = samples.findIndex((sample) => sample.id === slide.dataset.sample);
+      if (index >= 0 && index !== active) select(index, true);
+      openSource();
     });
   });
 
@@ -236,7 +213,19 @@
     });
   });
 
+  // Pause while the pointer is inside the code carousel, resume on leave.
+  // Manual tab/page selection still stops autoplay permanently.
+  stage.addEventListener('pointerenter', () => {
+    hovered = true;
+    if (auto) clearTimers();
+  });
+  stage.addEventListener('pointerleave', () => {
+    hovered = false;
+    if (auto) startAuto();
+  });
+
   copyButton?.addEventListener('click', copyActive);
+  copySourceButton?.addEventListener('click', () => copyText(samples[active].code, copySourceButton));
   sourceButton?.addEventListener('click', openSource);
   toggleButton?.addEventListener('click', () => {
     if (auto) stopAuto();
@@ -247,15 +236,7 @@
     if (event.target === dialog) dialog.close();
   });
 
-  if (typeof ResizeObserver !== 'undefined' && stage) {
-    new ResizeObserver(layoutNodes).observe(stage);
-  } else {
-    window.addEventListener('resize', layoutNodes, { passive: true });
-  }
-
-  select(active, false, false);
-  window.requestAnimationFrame(layoutNodes);
-  window.addEventListener('load', layoutNodes, { once: true });
+  select(active, false);
   if (auto) startAuto();
   else {
     setPressed(false);
