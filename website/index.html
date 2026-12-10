@@ -13,10 +13,11 @@
   <meta property="og:url" content="https://antruly.github.io/libuvcpp/">
   <meta property="og:image" content="https://antruly.github.io/libuvcpp/media/logo-color.png">
   <link rel="icon" href="media/logo-black.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="site.css?v=20261210d">
-  <script src="code-samples.js?v=20261210d" defer></script>
-  <script src="code-widget.js?v=20261210d" defer></script>
-  <script src="site.js?v=20261210d" defer></script>
+  <link rel="stylesheet" href="site.css?v=20261210e">
+  <script src="code-samples.js?v=20261210e" defer></script>
+  <script src="code-widget.js?v=20261210e" defer></script>
+  <script src="site-i18n.js?v=20261210e" defer></script>
+  <script src="site.js?v=20261210e" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
@@ -39,6 +40,7 @@
         <a href="packages.html">安装</a>
       </nav>
       <div class="nav-actions">
+        <button class="lang-toggle" id="lang-toggle" type="button" aria-label="Switch to English">EN</button>
         <a class="ghost-link" href="https://github.com/Antruly/libuvcpp" target="_blank" rel="noopener">
           <svg class="icon" aria-hidden="true"><use href="#i-github"></use></svg>
           GitHub
@@ -59,11 +61,11 @@
     <section class="hero section-shell" aria-labelledby="hero-title">
       <div class="hero-copy">
         <p class="eyebrow reveal"><span class="pulse-dot"></span> v1.15.0 · MIT · C++11</p>
-        <h1 id="hero-title" class="reveal reveal--delay-1">
+        <h1 id="hero-title" class="reveal reveal--delay-1" data-i18n-html="hero.title">
           把网络服务<br>
           <span class="gradient-text">写得像 C++<br>一样漂亮。</span>
         </h1>
-        <p class="hero-lead reveal reveal--delay-2">
+        <p class="hero-lead reveal reveal--delay-2" data-i18n-html="hero.lead">
           libuvcpp 是 libuv 的现代 C++11 封装：一个事件循环，
           从 TCP/UDP 一路覆盖到 HTTP/3、WebSocket、TLS、数据库和 Web 应用框架。
           高性能，但不牺牲可读性。
