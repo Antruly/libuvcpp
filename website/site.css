@@ -817,7 +817,7 @@ h2 { max-width: 17ch; margin-bottom: 1.1rem; font-size: clamp(2rem, 4vw, 3.5rem)
 .code-frame.is-switching { animation: frame-switch 850ms cubic-bezier(.2,.72,.2,1) both; }
 .code-frame .terminal-card { transform: none; max-height: 550px; }
 .code-frame .code {
-  max-height: 460px;
+  max-height: 475px;
   overflow: auto;
   white-space: pre;
   overflow-wrap: normal;
