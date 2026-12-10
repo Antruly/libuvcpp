@@ -169,7 +169,7 @@ button { font: inherit; }
 }
 h1, h2, h3, p { margin-top: 0; }
 h1, h2, h3 { letter-spacing: -0.035em; line-height: 1.12; }
-h2 { max-width: 17ch; margin-bottom: 1.1rem; font-size: clamp(2rem, 4vw, 3.5rem); font-weight: 750; }
+h2 { max-width: 17ch; margin-bottom: 1.1rem; font-size: clamp(2rem, 4vw, 3.5rem); font-weight: 750; text-wrap: balance; }
 .section-heading { max-width: 780px; margin-bottom: 2.6rem; }
 .section-heading > p:last-child { max-width: 58ch; color: var(--muted); font-size: 1rem; line-height: 1.8; }
 .section-heading--row {
@@ -496,12 +496,18 @@ h2 { max-width: 17ch; margin-bottom: 1.1rem; font-size: clamp(2rem, 4vw, 3.5rem)
 .svg-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
 
 /* Motion */
-.reveal { opacity: 0; transform: translateY(18px); transition: opacity 700ms ease, transform 700ms ease; }
-.reveal.is-visible { opacity: 1; transform: translateY(0); }
-.reveal--delay-1 { transition-delay: 90ms; }
-.reveal--delay-2 { transition-delay: 180ms; }
-.reveal--delay-3 { transition-delay: 270ms; }
-.reveal--delay-4 { transition-delay: 360ms; }
+/* Content is visible by default. The observer adds the animation only when
+   the section comes into view, so a failed script never leaves a blank page. */
+.reveal { opacity: 1; transform: none; }
+.reveal.is-visible { animation: reveal-up 700ms cubic-bezier(.2,.7,.2,1) both; }
+.reveal--delay-1.is-visible { animation-delay: 90ms; }
+.reveal--delay-2.is-visible { animation-delay: 180ms; }
+.reveal--delay-3.is-visible { animation-delay: 270ms; }
+.reveal--delay-4.is-visible { animation-delay: 360ms; }
+@keyframes reveal-up {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
 @keyframes drift { 0% { transform: translate3d(0,0,0) scale(1); } 100% { transform: translate3d(-2rem,2rem,0) scale(1.08); } }
 @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.45; } }
@@ -510,6 +516,7 @@ h2 { max-width: 17ch; margin-bottom: 1.1rem; font-size: clamp(2rem, 4vw, 3.5rem)
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
   .reveal { opacity: 1; transform: none; }
+  .reveal.is-visible { animation: none; }
 }
 
 /* Responsive */
