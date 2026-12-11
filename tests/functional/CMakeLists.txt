@@ -178,6 +178,17 @@ if(NOT UVCPP_ENABLE_DB_ODBC)
   list(FILTER FUNC_SOURCES EXCLUDE REGEX "/[^/]*db_odbc[^/]*\\.cpp$")
 endif()
 
+# Oracle 是**两条**用例。`db_oracle_func.cpp` 要一个真的 Oracle 服务端，后端没
+# 编进来时它一次都跑不了 ⇒ 摘掉（"没编进来"该表现为用例不存在，不是失败）。
+#
+# `db_oracle_nodrv_func.cpp` 与 mongodb 那条同形：它验的正是"客户端库不在时
+# 调用方看到什么"，所以**必须留下**。Oracle 与 mongodb 还有一处不同 —— 本后端
+# **只有**运行时加载这一种形态（不链、也不需要头），所以不存在"后端编进来但
+# 直接链接"那种表达不出前提的构建，不需要第二条 FILTER。
+if(NOT UVCPP_ENABLE_DB_ORACLE)
+  list(FILTER FUNC_SOURCES EXCLUDE REGEX "/[^/]*db_oracle_func\\.cpp$")
+endif()
+
 # `db_odbc_nodrv_func` 的前提是运行时加载（`UVCPP_DB_RUNTIME_LOAD=ON`）：它把
 # `UVCPP_DB_ODBC_LIBRARY` 指到不存在的路径来复现“管理器不在”。直接链接形态下
 # 管理器已经在 DT_NEEDED 里，这个前提根本表达不出来，注册它只会红；因此目标
@@ -396,7 +407,7 @@ endif()
 # 成立：哪天有哪一格真起了个数据源，就该把那格的 `UVCPP_DB_TEST_REQUIRE=1` 也配上。）
 foreach(_db_remote test_db_mysql_func test_db_pgsql_func
         test_db_pgsql_async_func test_db_pgsql_lockfree_func
-        test_db_odbc_func test_db_mongodb_func
+        test_db_odbc_func test_db_mongodb_func test_db_oracle_func
         test_db_transaction_server_func test_orm_mysql_func
         test_orm_pgsql_func
         test_orm_odbc_func test_orm_remote_async_func)
@@ -468,6 +479,19 @@ endforeach()
 # 进程内一旦成功加载过管理器，之后再设环境变量也不生效（"句柄永不释放"的后果）。
 # 所以要测"加载失败"，必须在一个还没碰过 ODBC 的进程里设好这个变量 —— ctest 的
 # `ENVIRONMENT` 属性恰好是唯一能保证这件事的地方。
+# `test_db_oracle_nodrv_func` 与 ODBC 那条同一条形状，同一条理由：把
+# `UVCPP_DB_ORACLE_LIBRARY` 指到一个不存在的路径，前提就确定性地成立了
+# （本仓对 Oracle 只有运行时加载这一种形态，所以这个旋钮总是被读的）。
+if(TARGET test_db_oracle_nodrv_func)
+  if(WIN32)
+    set(_uvcpp_oracle_nodrv_path "Z:/nonexistent/oci.dll")
+  else()
+    set(_uvcpp_oracle_nodrv_path "/nonexistent/libclntsh.so")
+  endif()
+  set_tests_properties(test_db_oracle_nodrv_func PROPERTIES
+    ENVIRONMENT "UVCPP_DB_ORACLE_LIBRARY=${_uvcpp_oracle_nodrv_path}")
+endif()
+
 if(TARGET test_db_odbc_nodrv_func)
   if(WIN32)
     # Z: 在 CI 的 Windows 镜像上不存在（`win-client-headers.sh` 那些步骤都不用盘符）。

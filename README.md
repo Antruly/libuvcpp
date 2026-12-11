@@ -215,6 +215,7 @@ The build guide has the full dependency matrix and the QUIC/OpenSSL 3.2 requirem
 | `UVCPP_ENABLE_DB_PGSQL` | `ON` | PostgreSQL backend (when DB is on) |
 | `UVCPP_ENABLE_DB_ODBC` | `ON` | ODBC backend (when DB is on) |
 | `UVCPP_ENABLE_DB_MONGODB` | `ON` | MongoDB client (when DB is on) |
+| `UVCPP_ENABLE_DB_ORACLE` | `ON` | Oracle (OCI) backend; no OCI headers needed (when DB is on) |
 | `UVCPP_DB_RUNTIME_LOAD` | `OFF` | Load database client libraries at runtime |
 | `UVCPP_ENABLE_REDIS` | `ON` | RESP2/RESP3 Redis client |
 | `UVCPP_USE_SYSTEM_LIBUV` | `ON` | Prefer the system libuv |

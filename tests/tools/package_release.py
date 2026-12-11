@@ -114,6 +114,12 @@ PRIVATE_HEADERS = {"uvcpp_h2_nghttp2.h", "uvcpp_wsdl_pugixml.h",
                    # MongoDB 那份同理，而且它还 `#include <mongoc/mongoc.h>` /
                    # `<bson/bson.h>` —— 那两份头正是本模块**不随包分发**的。
                    "uvcpp_db_mongodb_api.h",
+                   # Oracle 那份是**自己声明签名**的（本仓不用 `<oci.h>`），但
+                   # 它同样是内部 ABI：改一个 typedef 就是改调用约定，没有任何
+                   # 稳定性承诺。与 `CMakeLists.txt` 的
+                   # `list(FILTER DB_HEADER_FILES EXCLUDE REGEX "uvcpp_db_oracle_api\\.h$")`
+                   # 是一对，两处必须一起改。
+                   "uvcpp_db_oracle_api.h",
                    "uvcpp_db_runtime_load.h",
                    # 原始结果的构造器/后端访问器：公开面只到
                    # `uvcpp_db_raw_result`，这张构造器表是实现细节。

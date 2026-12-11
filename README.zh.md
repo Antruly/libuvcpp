@@ -215,6 +215,7 @@ ctest --test-dir build --output-on-failure
 | `UVCPP_ENABLE_DB_PGSQL` | `ON` | PostgreSQL 后端（DB 开启时） |
 | `UVCPP_ENABLE_DB_ODBC` | `ON` | ODBC 后端（DB 开启时） |
 | `UVCPP_ENABLE_DB_MONGODB` | `ON` | MongoDB 客户端（DB 开启时） |
+| `UVCPP_ENABLE_DB_ORACLE` | `ON` | Oracle（OCI）后端；构建期不需要 OCI 头（DB 开启时） |
 | `UVCPP_DB_RUNTIME_LOAD` | `OFF` | 运行时加载数据库客户端库 |
 | `UVCPP_ENABLE_REDIS` | `ON` | RESP2/RESP3 Redis 客户端 |
 | `UVCPP_USE_SYSTEM_LIBUV` | `ON` | 优先使用系统 libuv |

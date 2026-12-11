@@ -24,7 +24,7 @@
 
 #include <uvcpp/uvcpp_config.h>
 
-#if UVCPP_DB_ENABLE && UVCPP_DB_RUNTIME_LOAD
+#if UVCPP_DB_ENABLE && (UVCPP_DB_RUNTIME_LOAD || UVCPP_DB_ORACLE_ENABLE)
 
 #include <string>
 
@@ -67,5 +67,5 @@ void* uvcpp_db_lookup_symbol(void* handle, const char* symbol);
 }  // namespace db_detail
 }  // namespace uvcpp
 
-#endif  // UVCPP_DB_ENABLE && UVCPP_DB_RUNTIME_LOAD
+#endif  // UVCPP_DB_ENABLE && (UVCPP_DB_RUNTIME_LOAD || UVCPP_DB_ORACLE_ENABLE)
 #endif  // SRC_DB_UVCPP_DB_RUNTIME_LOAD_H

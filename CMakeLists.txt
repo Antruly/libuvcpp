@@ -232,6 +232,16 @@ option(UVCPP_ENABLE_DB_PGSQL  "Build the PostgreSQL backend of the db module (ne
 # 是另一件事，那件事由驱动管理器自己干，不归我们管。
 option(UVCPP_ENABLE_DB_ODBC
   "Build the ODBC backend of the db module (needs ODBC headers + a driver manager; the data source is chosen by the connection string)" ON)
+# Oracle（OCI）后端 —— **构建期零依赖**：不要求 `<oci.h>`，不链 `libclntsh`，
+# 符号表自己声明（`src/db/uvcpp_db_oracle_api.h`），客户端库由运行时 `dlopen`
+# 使用者自己装的那一份。所以它是本模块里唯一一个**没有任何 `find_path` /
+# `find_library` 的后端**，默认 ON 的代价为零：没装 Instant Client 的机器照样
+# `clone && cmake && make`，真去连时 `open()` 回 `NO_DRIVER`。
+#
+# 许可红线：Instant Client 不可再分发。本仓/安装包**不打包、不附带、不下载**任何
+# Oracle 二进制；`tests/tools/check_no_oracle_client.py` 在发布前扫产物，挡住它。
+option(UVCPP_ENABLE_DB_ORACLE
+  "Build the Oracle (OCI) backend of the db module; no OCI headers or libclntsh are needed at build time (the client library is loaded at run time and never bundled)" ON)
 # MongoDB（`<db/uvcpp_mongo.h>`）—— **与上面四个后端不是同一种东西**：
 #
 #  * 它不在 `uvcpp_db_client` 的工厂里，是一个独立类（JSON 进、JSON 出）。
@@ -1673,17 +1683,32 @@ if(UVCPP_ENABLE_DB)
     endif()
   endif()
 
+  if(UVCPP_ENABLE_DB_ORACLE)
+    # Oracle 后端**没有任何发现步骤**：端点由运行时 `dlopen` 找，符号表在
+    # `uvcpp_db_oracle_api.h` 里自己声明，不建头也不链库。这里只做一件事：
+    # 把"这一档在什么形态下"打出来，与其它后端的 configure 读数同形。
+    #
+    # 唯一需要链接的是 `dlopen`/`dlsym`（POSIX 上在 libdl 里；glibc 2.34 起它们
+    # 也进了 libc，但**不能赌**：Ubuntu 20.04 一类的老发行版上少了这条就是
+    # undefined reference，而且只在真正链可执行文件时才会红）。
+    message(STATUS
+      "db: Oracle 后端开（运行时加载 libclntsh，构建期零依赖：不用 oci.h、不链）")
+    if(UNIX AND NOT APPLE)
+      list(APPEND UVCPP_DB_LINK_LIBS ${CMAKE_DL_LIBS})
+    endif()
+  endif()
+
   # ---- 四个 SQL 后端都关掉、MongoDB 也没成 ⇒ 整个模块关掉 ----
   #
   # MongoDB 计数进来是因为 `uvcpp_mongo_client` 也住在 `#if UVCPP_DB_ENABLE` 里：
   # 只剩它一个能用时把模块关掉，等于把唯一可用的后端也裁掉。
   if(NOT UVCPP_ENABLE_DB_SQLITE AND NOT UVCPP_ENABLE_DB_MYSQL AND
      NOT UVCPP_ENABLE_DB_PGSQL AND NOT UVCPP_ENABLE_DB_ODBC AND
-     NOT UVCPP_ENABLE_DB_MONGODB)
+     NOT UVCPP_ENABLE_DB_MONGODB AND NOT UVCPP_ENABLE_DB_ORACLE)
     message(WARNING
-      "UVCPP_ENABLE_DB=ON 但 SQLite / MySQL / PostgreSQL / ODBC / MongoDB 五个"
-      "后端一个都没成 —— 这样的库会编出一个谁也打不开的 uvcpp_db_client。"
-      "已强制关闭 db 模块。")
+      "UVCPP_ENABLE_DB=ON 但 SQLite / MySQL / PostgreSQL / ODBC / MongoDB / "
+      "Oracle 六个后端一个都没成 —— 这样的库会编出一个谁也打不开的 "
+      "uvcpp_db_client。已强制关闭 db 模块。")
     set(UVCPP_ENABLE_DB OFF)
   endif()
 endif()
@@ -3158,6 +3183,7 @@ _uvcpp_literal01(UVCPP_DB_MYSQL_ENABLE  UVCPP_ENABLE_DB_MYSQL)
 _uvcpp_literal01(UVCPP_DB_PGSQL_ENABLE  UVCPP_ENABLE_DB_PGSQL)
 _uvcpp_literal01(UVCPP_DB_ODBC_ENABLE   UVCPP_ENABLE_DB_ODBC)
 _uvcpp_literal01(UVCPP_DB_MONGODB_ENABLE UVCPP_ENABLE_DB_MONGODB)
+_uvcpp_literal01(UVCPP_DB_ORACLE_ENABLE UVCPP_ENABLE_DB_ORACLE)
 _uvcpp_literal01(UVCPP_ORM_ENABLE       UVCPP_BUILD_ORM)
 # 名字两边**一样**，这是这份文件里唯一的一处（别的都是 `UVCPP_ENABLE_X` 对
 # `UVCPP_X_ENABLE`）。理由：它不属于那两个族里的任何一个 —— 既不是"开关某个
@@ -3243,6 +3269,7 @@ foreach (_uvcpp_t uvcpp uvcpp_a uvcpp_s uvcpp_a_s)
       UVCPP_DB_PGSQL_ENABLE=${UVCPP_DB_PGSQL_ENABLE}
       UVCPP_DB_ODBC_ENABLE=${UVCPP_DB_ODBC_ENABLE}
       UVCPP_DB_MONGODB_ENABLE=${UVCPP_DB_MONGODB_ENABLE}
+      UVCPP_DB_ORACLE_ENABLE=${UVCPP_DB_ORACLE_ENABLE}
       UVCPP_DB_RUNTIME_LOAD=${UVCPP_DB_RUNTIME_LOAD}
       UVCPP_ORM_ENABLE=${UVCPP_ORM_ENABLE}
       UVCPP_TRY_WRITE_ENABLE=${UVCPP_TRY_WRITE_ENABLE}
@@ -4139,6 +4166,7 @@ list(FILTER DB_HEADER_FILES EXCLUDE REGEX "uvcpp_db_mysql_api\\.h$")
 list(FILTER DB_HEADER_FILES EXCLUDE REGEX "uvcpp_db_pgsql_api\\.h$")
 list(FILTER DB_HEADER_FILES EXCLUDE REGEX "uvcpp_db_odbc_api\\.h$")
 list(FILTER DB_HEADER_FILES EXCLUDE REGEX "uvcpp_db_mongodb_api\\.h$")
+list(FILTER DB_HEADER_FILES EXCLUDE REGEX "uvcpp_db_oracle_api\\.h$")
 list(FILTER DB_HEADER_FILES EXCLUDE REGEX "uvcpp_db_runtime_load\\.h$")
 list(FILTER DB_HEADER_FILES EXCLUDE REGEX "uvcpp_db_raw_internal\\.h$")
 if(DB_HEADER_FILES AND UVCPP_ENABLE_DB)
