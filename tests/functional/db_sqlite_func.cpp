@@ -67,6 +67,9 @@ class sqlite_dialect : public dialect {
   bool has_native_temporal() const { return false; }
   bool decimal_is_native() const { return false; }
   bool enforces_foreign_keys() const { return true; }
+
+  /// SQLite 没有存储过程；`test_call()` 会走"必须报 UNSUPPORTED"那一条分支。
+  bool supports_call() const { return false; }
 };
 
 /// 测试用的临时目录。CI 的三个平台都有 TMPDIR/TEMP/TMP 之一，兜底给 /tmp。

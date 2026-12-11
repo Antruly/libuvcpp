@@ -375,6 +375,33 @@ UVCPP_CONSTEXPR size_t kInitialColumnBytes = 4000;
 /// `ORA-01406`；再大就是 LOB 了（二期），这里不去试。
 UVCPP_CONSTEXPR size_t kMaxColumnBytes = 1024 * 1024;
 
+/// `call()` 的 OUT 文本 → 值。只按文本内容分：整数形态 → INT64、带小数点/指数
+/// → DOUBLE、其余 → TEXT。`DATE` 的 OUT 参数会以会话 NLS 的文本形态进来
+/// （`YYYY-MM-DD HH24:MI:SS`），落进 TEXT —— 这是"只用字符串通道"的直接后果，
+/// 写进文档而不是假装能把它还原成 DATETIME。
+uvcpp_db_value call_out_value(const std::string& text) {
+  if (text.empty()) return uvcpp_db_value(std::string());
+  size_t b = 0, e = text.size();
+  while (b < e && (text[b] == ' ' || text[b] == '\t')) ++b;
+  while (e > b && (text[e - 1] == ' ' || text[e - 1] == '\t')) --e;
+  const std::string trimmed = text.substr(b, e - b);
+  if (trimmed.empty()) return uvcpp_db_value(std::string());
+  if (trimmed.find_first_of(".eE") == std::string::npos) {
+    errno = 0;
+    char* end = nullptr;
+    const long long v = std::strtoll(trimmed.c_str(), &end, 10);
+    if (errno == 0 && end && *end == '\0') {
+      return uvcpp_db_value(static_cast<int64_t>(v));
+    }
+  } else {
+    errno = 0;
+    char* end = nullptr;
+    const double d = std::strtod(trimmed.c_str(), &end);
+    if (errno == 0 && end && *end == '\0') return uvcpp_db_value(d);
+  }
+  return uvcpp_db_value(text);
+}
+
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -669,6 +696,183 @@ class oracle_driver : public uvcpp_db_driver {
       }
     }
     if (affected) *affected = total;
+    return uvcpp_db_status::OK;
+  }
+
+  /// **存储过程**：`BEGIN proc(:1, …, :n); END;` + `OCIBindByPos` 的输出缓冲。
+  ///
+  /// Oracle 的 PL/SQL 块调用是 OCI 里最直接的一条：IN 参数照常按 `SQLT_CHR`
+  /// 绑（与 `execute()` 同一条），OUT 参数按下标绑一个**可写**缓冲，`OCIStmtExecute`
+  /// 返回之后就能读。本机 19c 实测：`BEGIN p(:1,:2,:3); END;` 配 `OCIBindByPos`
+  /// 的 `SQLT_CHR` 输出缓冲，`indicator=0`、`alen` 就是实际字节数。
+  ///
+  /// ## 只走字符串通道
+  ///
+  /// 与文件头那条一致的取舍：**不碰** `OCIDate` / `OCINumber`，OUT 一律按
+  /// `SQLT_CHR` 取文本，再按文本内容还原成 INT64 / DOUBLE / TEXT。这带来一个
+  /// **真实的限制**：一个声明成 `DATE` 的 OUT 参数会以会话 NLS 的文本形态回来
+  /// （`YYYY-MM-DD HH24:MI:SS`，见 `apply_session_settings`），本方法把它当
+  /// **TEXT** 交给调用方 —— 这是唯一能给出的答案，而它写在文档里。
+  ///
+  /// 若想按声明类型拒绝（"DATE OUT 报 UNSUPPORTED"），得先查 `all_arguments`，
+  /// 那会多一次往返、还会因为同名重载（`all_arguments.subprogram_id`）出歧义：
+  /// 本机实测 `UVCPP_PROBE_OVER` 的两个重载在 `all_arguments` 里长得一模一样。
+  /// 所以这里按**值**判定，不看声明 —— 与 ODBC 那条同一条口径。
+  ///
+  /// ## 隐式结果集不做
+  ///
+  /// `OPEN cursor FOR SELECT …` 出来的隐式结果集（`OCI_ATTR_IMPLICIT_RESULT_COUNT`
+  /// 那一套）**没有接**。要用结果集请走 `query("SELECT … FROM table(...)")`
+  /// 或 `execute()`；本方法只负责 OUT。这条写进 `docs/db-guide.md`。
+  uvcpp_db_status call(const std::string& proc,
+                       const std::vector<uvcpp_db_value>& in, size_t out_count,
+                       uvcpp_db_call_result* out, std::string* err) {
+    if (svc_ == nullptr) {
+      *err = "Oracle 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    if (!out) {
+      *err = "call 的 out 是空的";
+      return uvcpp_db_status::MISUSE;
+    }
+    if (proc.empty()) {
+      *err = "过程名是空的";
+      return uvcpp_db_status::MISUSE;
+    }
+    for (size_t i = 0; i < in.size(); ++i) {
+      switch (in[i].type()) {
+        case uvcpp_db_type::NIL:
+        case uvcpp_db_type::INT64:
+        case uvcpp_db_type::UINT64:
+        case uvcpp_db_type::DOUBLE:
+        case uvcpp_db_type::TEXT:
+          break;
+        default:
+          *err = "第 " + std::to_string(i + 1) + " 个 IN 参数的类型是 " +
+                 in[i].type_name() +
+                 "，本模块的 call() 只支持 int/double/string/NULL";
+          return uvcpp_db_status::BIND_FAILED;
+      }
+    }
+
+    // `BEGIN proc(:1, …, :n); END;`。过程名原样拼（同 `call()` 的公开契约）。
+    // `?` 不参与改写：这里直接用 `:n`，调用方给的过程名里若带 `?` 也不会被当成
+    // 占位符（那是过程名的一部分，不是本方法拼的）。
+    std::string sql = "BEGIN " + proc + "(";
+    for (size_t i = 0; i < in.size() + out_count; ++i) {
+      if (i != 0) sql += ", ";
+      sql += ":" + std::to_string(i + 1);
+    }
+    sql += "); END;";
+
+    const rewritten_sql rewritten = rewrite_placeholders(sql);
+    // `rewrite_placeholders` 只数 `?`；这里没有 `?`，占位符全是我们自己写的
+    // `:n`（它会把已有的 `:n` 也数进去 —— 见那个函数的注释）。所以真正的参数
+    // 个数是"冒号占位符"的总数，而重写函数报的正是它。
+    if (rewritten.placeholders != in.size() + out_count) {
+      *err = "内部占位符个数对不上（" +
+             std::to_string(rewritten.placeholders) + " vs " +
+             std::to_string(in.size() + out_count) + "）";
+      return uvcpp_db_status::MISUSE;
+    }
+
+    stmt_holder st(this);
+    if (!st.valid()) {
+      *err = "分配 Oracle 语句句柄失败：" + oci_error_text(err_);
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    const uvcpp_db_status pst = prepare(st.stmt, rewritten.text, err);
+    if (!uvcpp_db_ok(pst)) return pst;
+
+    // IN 用 `bind_all` 的存储（`bound_`），OUT 用本函数自己的缓冲 —— 两者都要
+    // 活到 `OCIStmtExecute` 之后，所以 OUT 的缓冲放在本地 `std::vector` 里。
+    bound_.clear();
+    bound_.resize(in.size());
+    handles_.clear();
+    handles_.resize(in.size() + out_count, static_cast<OCIBind*>(nullptr));
+    for (size_t i = 0; i < in.size(); ++i) {
+      const uvcpp_db_value& v = in[i];
+      bound_param& b = bound_[i];
+      if (v.is_null()) {
+        b.text.clear();
+        b.indicator = -1;
+        b.actual_len = 0;
+        b.rcode = 0;
+      } else {
+        b.text = text_of(v);
+        b.indicator = 0;
+        b.actual_len = static_cast<oci_ub2>(
+            std::min<size_t>(b.text.size(), 0xFFFF));
+        b.rcode = 0;
+      }
+      OCIBind* bind = nullptr;
+      const oci_sword rc = api().OCIBindByPos(
+          st.stmt, &bind, err_, static_cast<oci_ub4>(i + 1),
+          static_cast<void*>(&b.text[0]),
+          static_cast<oci_sb4>(b.text.size()), kOciSqlTChr, &b.indicator,
+          &b.actual_len, &b.rcode, 0, nullptr, kOciDefault);
+      handles_[i] = bind;
+      if (!oci_ok(rc)) {
+        *err = "绑定第 " + std::to_string(i + 1) + " 个 IN 参数失败：" +
+               oci_error_text(err_);
+        return uvcpp_db_status::BIND_FAILED;
+      }
+    }
+
+    // OUT：每个参数一个可写缓冲。4000 字节与 `kInitialColumnBytes` 同一条
+    // （Oracle 的 `VARCHAR2` 上限，超过就是 LOB，而 LOB 不在本后端的通道里）。
+    struct out_param {
+      std::vector<char> buffer;
+      oci_sb2 indicator = 0;
+      oci_ub2 actual_len = 0;
+      oci_ub2 rcode = 0;
+    };
+    std::vector<out_param> outs(out_count);
+    for (size_t i = 0; i < out_count; ++i) {
+      out_param& ob = outs[i];
+      ob.buffer.assign(kInitialColumnBytes, '\0');
+      OCIBind* bind = nullptr;
+      const oci_sword rc = api().OCIBindByPos(
+          st.stmt, &bind, err_, static_cast<oci_ub4>(in.size() + i + 1),
+          static_cast<void*>(&ob.buffer[0]),
+          static_cast<oci_sb4>(ob.buffer.size()), kOciSqlTChr, &ob.indicator,
+          &ob.actual_len, &ob.rcode, 0, nullptr, kOciDefault);
+      handles_[in.size() + i] = bind;
+      if (!oci_ok(rc)) {
+        *err = "绑定第 " + std::to_string(in.size() + i + 1) +
+               " 个 OUT 参数失败：" + oci_error_text(err_);
+        return uvcpp_db_status::BIND_FAILED;
+      }
+    }
+
+    const oci_ub4 mode = in_transaction_ ? kOciDefault : kOciCommitOnSuccess;
+    const oci_sword rc = api().OCIStmtExecute(svc_, st.stmt, err_, 1, 0, nullptr,
+                                              nullptr, mode);
+    if (!oci_ok(rc)) {
+      const std::string why = oci_error_text(err_);
+      *err = "Oracle 执行过程失败：" + why + "（过程：" + sql_brief(proc) + "）";
+      return is_prepare_class_error(why) ? uvcpp_db_status::PREPARE_FAILED
+                                         : uvcpp_db_status::EXEC_FAILED;
+    }
+
+    oci_ub4 rows_done = 0;
+    oci_ub4 size = 0;
+    if (oci_ok(api().OCIAttrGet(st.stmt, kOciHtypeStmt, &rows_done, &size,
+                                kOciAttrRowCount, err_))) {
+      out->affected = static_cast<int64_t>(rows_done);
+    }
+
+    out->out_values.reserve(out_count);
+    for (size_t i = 0; i < out_count; ++i) {
+      const out_param& ob = outs[i];
+      if (ob.indicator < 0) {
+        out->out_values.push_back(uvcpp_db_value());
+        continue;
+      }
+      size_t len = static_cast<size_t>(ob.actual_len);
+      if (len > ob.buffer.size()) len = ob.buffer.size();
+      out->out_values.push_back(call_out_value(std::string(&ob.buffer[0], len)));
+    }
     return uvcpp_db_status::OK;
   }
 

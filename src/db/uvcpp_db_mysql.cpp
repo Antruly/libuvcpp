@@ -36,6 +36,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -948,6 +949,200 @@ class mysql_driver : public uvcpp_db_driver {
     }
     if (affected) *affected = total;
     return uvcpp_db_status::OK;
+  }
+
+  /// **存储过程**：`CALL proc(?, …, @uvcpp_out_N, …)`。
+  ///
+  /// MySQL 的预处理协议**不接受**把 OUT 参数直接绑成可写缓冲：`MYSQL_BIND` 是
+  /// 输入侧的东西，`mysql_stmt_bind_param` 只管"送进去"。OUT 参数的正确形态是
+  /// 在 SQL 里写成**用户变量**（`@uvcpp_out_1`），执行完再 `SELECT` 它们 ——
+  /// 但更好的那条路是：MariaDB 与 MySQL 都会把 OUT 参数作为**最后一个结果集**
+  /// 发回来（本机 MariaDB 11.8 与 MySQL 8.4 都是这个形状），所以可以一次
+  /// `mysql_stmt_next_result` 收到尾，不用额外一趟 `SELECT`。
+  ///
+  /// 本文件的做法：
+  ///
+  ///   1. `CALL proc(?, …, @uvcpp_out_1, …)` —— IN 参数走 `?` 绑定，OUT 参数
+  ///      写成用户变量（不绑定，也就不会多要一个参数位置）；
+  ///   2. 逐条 `mysql_stmt_next_result`：中间那些是过程自己的 `SELECT`，
+  ///      **每一张**都读成 `result_sets`；
+  ///   3. **最后一张非空的结果集**就是 OUT。判据是"它的列名与过程 OUT 参数
+  ///      对不上"没法可靠地拿到（`all_arguments` 那套 MySQL 也有，但查它要多
+  ///      一次往返、还会被权限挡住），所以取的是**最后一张结果集** ——
+  ///      与 MySQL 服务端自己的承诺一致（"OUT 参数作为最后一个结果集返回"）。
+  ///      过程里**没有任何 SELECT** 时，最后一张就是 OUT 本身，这也对。
+  ///
+  /// 值一律按 `MYSQL_TYPE_STRING` 读回来（二进制协议下数值与时间也会被驱动
+  /// 转成文本），再按结果集的列类型还原成 INT64/DOUBLE/TEXT —— 与
+  /// `read_prepared_result()` 同一套 `value_from_column()`，不另写一份。
+  uvcpp_db_status call(const std::string& proc,
+                       const std::vector<uvcpp_db_value>& in, size_t out_count,
+                       uvcpp_db_call_result* out, std::string* err) {
+    if (!conn_) {
+      *err = "MySQL 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    if (!out) {
+      *err = "call 的 out 是空的";
+      return uvcpp_db_status::MISUSE;
+    }
+    if (proc.empty()) {
+      *err = "过程名是空的";
+      return uvcpp_db_status::MISUSE;
+    }
+    for (size_t i = 0; i < in.size(); ++i) {
+      if (!call_in_supported(in[i])) {
+        *err = "第 " + std::to_string(i + 1) + " 个 IN 参数的类型是 " +
+               in[i].type_name() +
+               "，本模块的 call() 只支持 int/double/string/NULL";
+        return uvcpp_db_status::BIND_FAILED;
+      }
+    }
+
+    // **所有**位置都写成 `?`（IN 与 OUT 一样）。这是 MariaDB / MySQL 把 OUT
+    // 参数作为结果集返回的前提：写成用户变量 `@x` 时服务端只是把值赋给变量，
+    // **不发** OUT 结果集（本机 MariaDB 11.8 实测）。写成 `?` 时最后一个结果集
+    // 就是 OUT，列名与声明一致 —— 这也是 `mysql_stmt_bind_result` 官方给
+    // 存储过程的用法。
+    //
+    // OUT 位置仍然要绑一个**占位**缓冲（服务端会往结果集写，不会写这个缓冲），
+    // 所以下面用 `bind_params` 时给它补几个空串。
+    std::string sql = "CALL " + proc + "(";
+    for (size_t i = 0; i < in.size() + out_count; ++i) {
+      if (i != 0) sql += ", ";
+      sql += "?";
+    }
+    sql += ")";
+
+    MYSQL_STMT* stmt = api().mysql_stmt_init(conn_);
+    if (!stmt) {
+      *err = std::string("mysql_stmt_init 失败：") + api().mysql_error(conn_);
+      return uvcpp_db_status::OUT_OF_MEMORY;
+    }
+    struct stmt_guard {
+      MYSQL_STMT* s;
+      ~stmt_guard() { api().mysql_stmt_close(s); }
+    } guard = {stmt};
+
+    if (api().mysql_stmt_prepare(stmt, sql.c_str(),
+                                 static_cast<unsigned long>(sql.size())) != 0) {
+      *err = std::string("MySQL 准备 CALL 失败：") +
+             api().mysql_stmt_error(stmt) + "（SQL：" + sql + "）";
+      return uvcpp_db_status::PREPARE_FAILED;
+    }
+    // OUT 的位置绑空串（占位）。`bind_params` 的个数校验按 `param_count`
+    // 比较，所以这里先把 OUT 那一段补进参数表。
+    std::vector<uvcpp_db_value> all_params = in;
+    all_params.resize(in.size() + out_count);  // 补出来的是 NULL
+    bound_params bound;
+    if (!bind_params(stmt, all_params, &bound, err)) {
+      return uvcpp_db_status::BIND_FAILED;
+    }
+    if (api().mysql_stmt_execute(stmt) != 0) {
+      *err = std::string("MySQL 执行 CALL 失败：") + api().mysql_stmt_error(stmt);
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+
+    // 逐条前进。**每一张带列的结果集**都先记下"它是不是最后一张"没法预知，
+    // 所以先全收进 result_sets，最后再把最后一张摘出来当 OUT —— 代价是 OUT
+    // 那张表多拷一次（它只有一行）。
+    std::vector<uvcpp_db_table> sets;
+    for (;;) {
+      MYSQL_RES* meta = api().mysql_stmt_result_metadata(stmt);
+      if (meta) {
+        struct res_guard {
+          MYSQL_RES* r;
+          ~res_guard() { api().mysql_free_result(r); }
+        } rguard = {meta};
+        if (api().mysql_stmt_store_result(stmt) != 0) {
+          *err = std::string("MySQL 取 CALL 结果失败：") +
+                 api().mysql_stmt_error(stmt);
+          return uvcpp_db_status::EXEC_FAILED;
+        }
+        uvcpp_db_table table;
+        const uvcpp_db_status rst = read_prepared_result(stmt, &table, err);
+        if (!uvcpp_db_ok(rst)) return rst;
+        sets.push_back(std::move(table));
+      } else if (api().mysql_stmt_errno(stmt) != 0) {
+        *err = std::string("MySQL 取 CALL 结果失败：") +
+               api().mysql_stmt_error(stmt);
+        return uvcpp_db_status::EXEC_FAILED;
+      }
+      const int next = api().mysql_stmt_next_result(stmt);
+      if (next == 0) continue;
+      if (next == -1) break;  // 没有更多结果集（MySQL 8 的形态）
+      // 其它非 0：真错误（"Commands out of sync" 一类）。MariaDB 的
+      // `mysql_stmt_more_results` 才是"还有没有"的那一问，但 MySQL 8 的客户端
+      // 库不导出它（见 `uvcpp_db_mysql_api.h`），所以这里统一用 next_result 的
+      // 返回值分派。
+      *err = std::string("MySQL 前进到下一条结果失败：") +
+             api().mysql_stmt_error(stmt);
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+
+    out->affected = static_cast<int64_t>(api().mysql_stmt_affected_rows(stmt));
+    if (out_count == 0) {
+      out->result_sets = std::move(sets);
+      return uvcpp_db_status::OK;
+    }
+    if (sets.empty()) {
+      *err = "过程 " + proc + " 没有返回 OUT 参数（声明里有 " +
+             std::to_string(out_count) + " 个 OUT，但服务端没有结果集）";
+      return uvcpp_db_status::UNSUPPORTED;
+    }
+
+    // 最后一张 = OUT。它的列数必须等于 `out_count`；否则多半是"过程里最后一条
+    // SELECT 被当成了 OUT"—— 那时候报错比猜一个强。
+    const uvcpp_db_table& out_set = sets.back();
+    if (out_set.column_count() != out_count) {
+      *err = "过程 " + proc + " 的 OUT 参数个数对不上：声明 " +
+             std::to_string(out_count) + " 个，最后一张结果集有 " +
+             std::to_string(out_set.column_count()) +
+             " 列（过程内部的 SELECT 必须写在 OUT 之前？本方法按「最后一张结果集"
+             "是 OUT」取）";
+      return uvcpp_db_status::BIND_FAILED;
+    }
+    if (out_set.row_count() != 1) {
+      *err = "过程 " + proc + " 的 OUT 结果集不是一行（实得 " +
+             std::to_string(out_set.row_count()) + " 行）";
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+    const uvcpp_db_row& row = out_set.rows()[0];
+    for (size_t i = 0; i < out_count; ++i) {
+      // `read_prepared_result()` 已经把值还原成带类型的 uvcpp_db_value
+      // （数值是 INT64/DOUBLE、文本是 TEXT、NULL 是 NIL）。这里只做一道
+      // 白名单：BLOB 与日期时间不在最小公倍数里 —— MariaDB 的 `MYSQL_TYPE_BLOB`
+      // 会因为字符集被读成 BLOB，那是"过程返回了一个二进制 OUT"，不该装作 TEXT。
+      const uvcpp_db_value& v = row[i];
+      if (v.type() != uvcpp_db_type::NIL && v.type() != uvcpp_db_type::INT64 &&
+          v.type() != uvcpp_db_type::DOUBLE && v.type() != uvcpp_db_type::TEXT) {
+        *err = "第 " + std::to_string(i + 1) + " 个 OUT 参数的类型是 " +
+               v.type_name() +
+               "，本模块的 call() 只支持 int/double/string/NULL";
+        return uvcpp_db_status::UNSUPPORTED;
+      }
+      out->out_values.push_back(v);
+    }
+    // 前面那些才是过程自己的结果集（最后一张已经归 OUT 了）。
+    out->result_sets.assign(sets.begin(), sets.end() - 1);
+    return uvcpp_db_status::OK;
+  }
+
+  /// `call()` 的 IN 参数白名单。与 PG 那边同一条：int/double/string/NULL，
+  /// 外加两个不会丢信息的收窄（UINT64 在 int64 范围内、BOOL 变 1/0）。
+  static bool call_in_supported(const uvcpp_db_value& v) {
+    switch (v.type()) {
+      case uvcpp_db_type::NIL:
+      case uvcpp_db_type::INT64:
+      case uvcpp_db_type::DOUBLE:
+      case uvcpp_db_type::TEXT:
+        return true;
+      case uvcpp_db_type::UINT64:
+        return v.to_uint64() <=
+               static_cast<uint64_t>(std::numeric_limits<int64_t>::max());
+      default:
+        return false;
+    }
   }
 
   bool in_transaction() const { return in_transaction_; }

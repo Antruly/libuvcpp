@@ -77,6 +77,31 @@ class mysql_dialect : public dialect {
   std::string decimal_column_decl() const { return "dec_val DECIMAL(18,2)"; }
 
   bool decimal_is_native() const { return true; }
+
+  /// `CREATE PROCEDURE` 的**整个 CREATE** 是一条语句（`BEGIN … END` 里的分号
+  /// 属于过程体，`execute()` 的 `CLIENT_MULTI_STATEMENTS` 会把它按分号切开 ——
+  /// 所以这里**不写** `BEGIN … END`，用单语句体 `SET y = x * 2`。MySQL 允许
+  /// 过程体是一条语句而不用 `BEGIN/END`，而这样正好绕开"客户端把过程体拆成
+  /// 多条语句"的问题（那条路要么报语法错、要么只建了半截）。
+  bool create_call_proc(uvcpp_db_client& db, const std::string& n) const {
+    return uvcpp::uvcpp_db_ok(db.execute("CREATE PROCEDURE " + n +
+                                         "(IN x INT, OUT y INT) SET y = x * 2"));
+  }
+
+  bool create_null_call_proc(uvcpp_db_client& db, const std::string& n) const {
+    return uvcpp::uvcpp_db_ok(
+        db.execute("CREATE PROCEDURE " + n + "(IN x INT, OUT y INT) SET y = NULL"));
+  }
+
+  bool create_date_call_proc(uvcpp_db_client& db, const std::string& n) const {
+    return uvcpp::uvcpp_db_ok(
+        db.execute("CREATE PROCEDURE " + n +
+                   "(IN x INT, OUT d DATE) SET d = '2026-12-12'"));
+  }
+
+  void drop_call_proc(uvcpp_db_client& db, const std::string& n) const {
+    db.execute("DROP PROCEDURE IF EXISTS " + n);
+  }
 };
 
 }  // namespace

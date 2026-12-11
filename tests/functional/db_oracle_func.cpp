@@ -530,6 +530,82 @@ void test_escaping(harness& h) {
   h.db->execute("DROP TABLE " + table);
 }
 
+/// **存储过程 / OUT 参数**（`call()`）。OCI 走 `BEGIN p(:1,:2); END;` +
+/// `OCIBindByPos` 的输出缓冲；本机 19c 上 `indicator=0`、`alen` 就是实际字节数。
+///
+/// 三件事各钉一条：
+///
+///   1. `NUMBER` 的 OUT 读回来是 42（字符串通道 → INT64）；
+///   2. OUT 是 NULL 时不能变成 0（`indicator < 0` 那条分支）；
+///   3. `VARCHAR2` 的 OUT 逐字节往返 —— 中文与 emoji 都要有，AL32UTF8 下
+///      一个字符是 3/4 字节，按字符数当字节数收会截断。
+void test_call(harness& h) {
+  const std::string p = "UVCPP_DB_ORACLE_CALL";
+  h.db->execute("DROP PROCEDURE " + p);
+  h.ok(h.db->execute(
+           "CREATE OR REPLACE PROCEDURE " + p +
+           "(x IN NUMBER, y OUT NUMBER) IS BEGIN y := x * 2; END;"),
+       "建过程 " + p + "(x IN NUMBER, y OUT NUMBER)");
+
+  uvcpp::uvcpp_db_call_result r;
+  h.ok(h.db->call(p, {int64_t(21)}, 1, &r), "call(p, {21}, 1)");
+  h.eq_int(static_cast<int64_t>(r.out_values.size()), 1, "out_values 有 1 个");
+  if (r.out_values.size() == 1) {
+    h.eq_int(r.out_values[0].to_int64(), 42, "OUT y = 42");
+  }
+
+  uvcpp::uvcpp_db_call_result r2;
+  h.ok(h.db->call(p, {int64_t(100)}, 1, &r2), "call(p, {100}, 1)");
+  if (r2.out_values.size() == 1) {
+    h.eq_int(r2.out_values[0].to_int64(), 200, "第二次 OUT y = 200");
+  } else {
+    h.check(false, "第二次 OUT y = 200：out_values 不是 1 个");
+  }
+
+  // OUT 是 NULL：不能变成 0。
+  const std::string pn = "UVCPP_DB_ORACLE_CALL_NULL";
+  h.db->execute("DROP PROCEDURE " + pn);
+  h.ok(h.db->execute("CREATE OR REPLACE PROCEDURE " + pn +
+                     "(x IN NUMBER, y OUT NUMBER) IS BEGIN y := NULL; END;"),
+       "建返回 NULL 的过程");
+  uvcpp::uvcpp_db_call_result rn;
+  h.ok(h.db->call(pn, {int64_t(7)}, 1, &rn), "call(NULL 版本)");
+  if (rn.out_values.size() == 1) {
+    h.check(rn.out_values[0].is_null(), "OUT 是 NULL（不是 0）");
+  } else {
+    h.check(false, "OUT 是 NULL：out_values 不是 1 个");
+  }
+
+  // VARCHAR2 的 OUT：中文 + emoji 逐字节往返。
+  const std::string ps = "UVCPP_DB_ORACLE_CALL_STR";
+  h.db->execute("DROP PROCEDURE " + ps);
+  h.ok(h.db->execute(
+           "CREATE OR REPLACE PROCEDURE " + ps +
+           "(x IN VARCHAR2, y OUT VARCHAR2) IS BEGIN y := x || '!'; END;"),
+       "建字符串过程");
+  uvcpp::uvcpp_db_call_result rs;
+  const std::string sample = "中文 😀";
+  h.ok(h.db->call(ps, {sample}, 1, &rs), "call(字符串版本)");
+  if (rs.out_values.size() == 1) {
+    h.eq_text(rs.out_values[0].to_text(), sample + "!",
+              "VARCHAR2 的 OUT 逐字节往返");
+  } else {
+    h.check(false, "VARCHAR2 的 OUT：out_values 不是 1 个");
+  }
+
+  // 过程不存在必须失败，不能报 OK。
+  uvcpp::uvcpp_db_call_result ghost;
+  const uvcpp_db_status gst =
+      h.db->call("UVCPP_DB_NO_SUCH_PROC_XYZ", {int64_t(1)}, 1, &ghost);
+  h.check(!uvcpp::uvcpp_db_ok(gst),
+          std::string("不存在的过程必须失败（实得 ") +
+              uvcpp::uvcpp_db_status_name(gst) + "）");
+
+  h.db->execute("DROP PROCEDURE " + p);
+  h.db->execute("DROP PROCEDURE " + pn);
+  h.db->execute("DROP PROCEDURE " + ps);
+}
+
 }  // namespace
 
 int main() {
@@ -584,6 +660,7 @@ int main() {
   test_placeholder_rewrite(h);
   test_affected_rows(h);
   test_batch(h);
+  test_call(h);
   test_transaction_visibility(h, u);
   test_errors(h);
   test_schema(h);

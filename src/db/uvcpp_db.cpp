@@ -579,6 +579,53 @@ uvcpp_db_value uvcpp_db_client::last_insert_id() {
   return out;
 }
 
+uvcpp_db_status uvcpp_db_client::call(const std::string& proc,
+                                      const std::vector<uvcpp_db_value>& in,
+                                      size_t out_count,
+                                      uvcpp_db_call_result* out) {
+  std::lock_guard<std::recursive_mutex> lock(impl_->mutex);
+  if (!out) {
+    impl_->last_error = "call() 的 out 是空的";
+    return uvcpp_db_status::MISUSE;
+  }
+  // 失败时调用方拿到的永远是可以安全读的对象，与 query_raw() 同一条。
+  *out = uvcpp_db_call_result();
+  if (proc.empty()) {
+    impl_->last_error = "过程名是空的";
+    return uvcpp_db_status::MISUSE;
+  }
+  if (!impl_->driver || !impl_->driver->is_open()) {
+    impl_->last_error = "连接没打开";
+    return uvcpp_db_status::NOT_CONNECTED;
+  }
+
+  const auto t0 = std::chrono::steady_clock::now();
+  std::string err;
+  const uvcpp_db_status st =
+      impl_->driver->call(proc, in, out_count, out, &err);
+  const long ms = static_cast<long>(
+      std::chrono::duration_cast<std::chrono::milliseconds>(
+          std::chrono::steady_clock::now() - t0)
+          .count());
+
+  if (!uvcpp_db_ok(st)) {
+    impl_->last_error = err.empty() ? uvcpp_db_status_name(st) : err;
+    impl_->log_lazy([&] {
+      return std::string("call failed | ") + uvcpp_db_status_name(st) + " | " +
+             std::to_string(ms) + " ms | " + brief_sql(proc) + " | " +
+             impl_->last_error;
+    });
+    return st;
+  }
+  impl_->log_lazy([&] {
+    return "call ok | OUT " + std::to_string(out->out_values.size()) +
+           " 个 / 结果集 " + std::to_string(out->result_sets.size()) + " 张 | " +
+           std::to_string(ms) + " ms | " + brief_sql(proc) + " | 参数 " +
+           std::to_string(in.size());
+  });
+  return uvcpp_db_status::OK;
+}
+
 bool uvcpp_db_client::supports_async_query() const {
   std::lock_guard<std::recursive_mutex> lock(impl_->mutex);
   return impl_->driver && impl_->driver->async_query_supported();

@@ -573,6 +573,21 @@ class sqlite_driver : public uvcpp_db_driver {
   }
   bool in_transaction() const { return in_transaction_; }
 
+  /// **SQLite 没有存储过程。** 它只有 `CREATE PROCEDURE` 都没有的 SQL 方言
+  /// （触发器与函数是另一回事），所以这里如实报 `UNSUPPORTED` —— 而不是把
+  /// `CALL proc(...)` 当普通 SQL 发过去。发过去的话，SQLite 会把 `CALL` 当成
+  /// 一个不存在的函数调用，报 `no such function: CALL`，那会被读成"SQL 写错了"
+  /// 而不是"这个后端没有这个能力"。
+  uvcpp_db_status call(const std::string& /*proc*/,
+                       const std::vector<uvcpp_db_value>& /*in*/,
+                       size_t /*out_count*/, uvcpp_db_call_result* out,
+                       std::string* err) {
+    if (out) *out = uvcpp_db_call_result();
+    *err = "sqlite 后端没有存储过程，call() 不支持；要执行带返回值的 SQL 请用 "
+           "query()（例如 SELECT f(...) 调用自己注册的函数）";
+    return uvcpp_db_status::UNSUPPORTED;
+  }
+
   /// SQLite **不**把反斜杠当转义符（那是 MySQL 的规矩），所以只翻倍单引号。
   /// 多余的 `\` 处理在这里不是"更安全"，而是**改变数据**。
   std::string escape(const std::string& text) {

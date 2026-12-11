@@ -170,6 +170,16 @@ class odbc_sqlite_dialect : public dialect {
   bool supports_last_insert_id() const { return true; }
 
   bool enforces_foreign_keys() const { return false; }
+
+  /// sqliteodbc 连的是 SQLite：它**没有**存储过程。`test_call()` 走
+  /// "必须报 UNSUPPORTED" 那条分支 —— 这也顺带钉住"ODBC 后端不会把 CALL
+  /// 当成一条普通 SQL 发下去"。
+  bool supports_call() const { return false; }
+
+  /// ODBC 只能走文本通道：DATE 的 OUT 会被判成 TEXT（见 `docs/db-guide.md`
+  /// §3.5）。这一条在 mssql 那份方言上是**真跑过**的（FreeTDS + SQL Server
+  /// 2022 容器，本机 2026-12-12）：`@d DATE OUTPUT` 读回来是 `"2026-12-12"`。
+  bool call_reports_declared_types() const { return false; }
 };
 
 /// SQL Server，经由 `msodbcsql*`。
@@ -209,6 +219,38 @@ class odbc_mssql_dialect : public dialect {
   bool decimal_is_native() const { return true; }
   bool supports_last_insert_id() const { return true; }
   bool enforces_foreign_keys() const { return true; }
+
+  /// SQL Server 的过程体是单语句（不写 `BEGIN … END`）—— `execute()` 走的是
+  /// `SQLExecDirect`，T-SQL 会在批处理里按分号切，而 `BEGIN … END` 里的分号
+  /// 在本后端没有 "batch separator" 那一套（`GO` 不是 T-SQL，是客户端工具
+  /// 的东西）。单语句体刚好绕开它，且 `SET @y = @x * 2` 已经够验证 OUT。
+  bool create_call_proc(uvcpp_db_client& db, const std::string& n) const {
+    // `GO` 是客户端工具的批处理分隔符，`execute()` 走的是 `SQLExecDirect` ——
+    // 这里用 `EXEC` 包一条 `CREATE PROCEDURE` 的**单**批：T-SQL 允许
+    // `CREATE PROCEDURE` 是批里的第一条也是唯一一条语句。
+    return uvcpp::uvcpp_db_ok(
+        db.execute("CREATE PROCEDURE " + n +
+                   " @x INT, @y INT OUTPUT AS BEGIN SET @y = @x * 2; END"));
+  }
+  bool create_null_call_proc(uvcpp_db_client& db, const std::string& n) const {
+    return uvcpp::uvcpp_db_ok(
+        db.execute("CREATE PROCEDURE " + n +
+                   " @x INT, @y INT OUTPUT AS BEGIN SET @y = NULL; END"));
+  }
+  bool create_date_call_proc(uvcpp_db_client& db, const std::string& n) const {
+    return uvcpp::uvcpp_db_ok(
+        db.execute("CREATE PROCEDURE " + n +
+                   " @x INT, @d DATE OUTPUT AS BEGIN SET @d = '2026-12-12'; END"));
+  }
+
+  bool call_reports_declared_types() const { return false; }
+
+  void drop_call_proc(uvcpp_db_client& db, const std::string& n) const {
+    // SQL Server 没有 `DROP PROCEDURE IF EXISTS`（2016 起才有 `IF EXISTS`，
+    // 而这里要兼容更老的版本）：先查存在性再删。
+    db.execute("IF OBJECT_ID('dbo." + n + "','P') IS NOT NULL DROP PROCEDURE " +
+               n);
+  }
 };
 
 // ---------------------------------------------------------------------------

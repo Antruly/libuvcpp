@@ -36,6 +36,7 @@
 #include <string>
 #include <vector>
 
+#include <db/uvcpp_db_call.h>
 #include <db/uvcpp_db_params.h>
 #include <db/uvcpp_db_raw.h>
 #include <db/uvcpp_db_status.h>
@@ -137,6 +138,29 @@ class uvcpp_db_driver {
   /// 的后果不一样（MySQL 会静默提交外层），所以宁可在这里拒绝。默认 false ——
   /// 只有真的跟踪了事务状态的驱动才需要覆盖。
   virtual bool in_transaction() const { return false; }
+
+  /// **调用存储过程**（`uvcpp_db_client::call()` 的后端实现）。
+  ///
+  /// 契约（公开头里那张表是它的说明书，这里只列实现方必须守住的几条）：
+  ///
+  ///  * `in` 按位置给 IN/INOUT 参数，`out_count` 是**末尾**的 OUT 参数个数；
+  ///  * 成功时 `out->out_values.size() == out_count`；
+  ///  * 过程内部产生的结果集进 `out->result_sets`（做不到的后端留空并说明）；
+  ///  * OUT 值的类型只允许 NIL / INT64 / DOUBLE / TEXT，其余一律
+  ///    `UNSUPPORTED` 并在 `err` 里写**实际类型名**；
+  ///  * IN 参数的类型同样只允许那四种（外加 UINT64→INT64、BOOL→INT64 的收窄），
+  ///    别的 `BIND_FAILED`。
+  ///
+  /// 默认实现返回 `UNSUPPORTED`：新后端不会漏写它而编译失败，但也不会拿到一个
+  /// 把过程当普通 query 跑掉的假成功。
+  virtual uvcpp_db_status call(const std::string& /*proc*/,
+                               const std::vector<uvcpp_db_value>& /*in*/,
+                               size_t /*out_count*/,
+                               uvcpp_db_call_result* /*out*/,
+                               std::string* err) {
+    if (err) *err = "这个后端不支持存储过程调用";
+    return uvcpp_db_status::UNSUPPORTED;
+  }
 
   /// 原始结果。与 `query` 同一套连接/参数语义，只是输出去掉逐格的
   /// `uvcpp_db_value`：字节按后端原样给出，所有权归 `out`。
