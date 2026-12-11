@@ -697,6 +697,102 @@ class odbc_driver : public uvcpp_db_driver {
     return rst;
   }
 
+  /// ODBC 的行级流式：与 `query` 共用 `exec_on` / `cell_value`，只是不把
+  /// 行塞进 `uvcpp_db_table`，每行直接回调。ODBC 的大字段仍由 `SQLGetData`
+  /// 分块取出后完整落进这一行（字段级 LOB 是后续阶段）。
+  uvcpp_db_status query_stream(
+      const std::string& sql, const std::vector<uvcpp_db_value>& params,
+      const uvcpp_db_row_stream_callback& on_row, std::string* err) {
+    if (!dbc_) {
+      if (err) *err = "ODBC 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    if (!on_row) {
+      if (err) *err = "query_stream() 的回调是空的";
+      return uvcpp_db_status::MISUSE;
+    }
+    if (sql.empty()) {
+      if (err) *err = "SQL 是空串";
+      return uvcpp_db_status::MISUSE;
+    }
+
+    SQLHSTMT stmt = nullptr;
+    const uvcpp_db_status ast = alloc_stmt(&stmt, err);
+    if (!uvcpp_db_ok(ast)) return ast;
+    const uvcpp_db_status est = exec_on(stmt, sql, params, err);
+    if (!uvcpp_db_ok(est)) {
+      api().SQLFreeHandle(SQL_HANDLE_STMT, stmt);
+      return est;
+    }
+
+    SQLSMALLINT column_count = 0;
+    SQLRETURN rc = api().SQLNumResultCols(stmt, &column_count);
+    if (!SQL_SUCCEEDED(rc)) {
+      if (err) *err = "ODBC 取结果列数失败：" + odbc_diag(SQL_HANDLE_STMT, stmt);
+      api().SQLFreeHandle(SQL_HANDLE_STMT, stmt);
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+
+    std::vector<column_desc> cols(static_cast<size_t>(column_count));
+    std::vector<std::string> names;
+    names.reserve(static_cast<size_t>(column_count));
+    for (SQLSMALLINT i = 0; i < column_count; ++i) {
+      SQLWCHAR name_buf[256];
+      SQLSMALLINT name_len = 0;
+      SQLSMALLINT data_type = SQL_UNKNOWN_TYPE;
+      SQLULEN column_size = 0;
+      SQLSMALLINT decimal_digits = 0;
+      SQLSMALLINT nullable = SQL_NULLABLE_UNKNOWN;
+      rc = api().SQLDescribeColW(
+          stmt, static_cast<SQLUSMALLINT>(i + 1), name_buf,
+          static_cast<SQLSMALLINT>(sizeof(name_buf) / sizeof(name_buf[0]) - 1),
+          &name_len, &data_type, &column_size, &decimal_digits, &nullable);
+      if (!SQL_SUCCEEDED(rc)) {
+        if (err) *err = "ODBC 取列描述失败：" + odbc_diag(SQL_HANDLE_STMT, stmt);
+        api().SQLFreeHandle(SQL_HANDLE_STMT, stmt);
+        return uvcpp_db_status::EXEC_FAILED;
+      }
+      column_desc& ci = cols[static_cast<size_t>(i)];
+      ci.name = to_utf8(name_buf, static_cast<size_t>(name_len));
+      ci.data_type = data_type;
+      ci.nullable = nullable;
+      ci.size = column_size;
+      names.push_back(ci.name);
+    }
+
+    for (;;) {
+      rc = api().SQLFetch(stmt);
+      if (rc == SQL_NO_DATA) break;
+      if (!SQL_SUCCEEDED(rc)) {
+        if (err) *err = "ODBC 取行失败：" + odbc_diag(SQL_HANDLE_STMT, stmt);
+        api().SQLFreeHandle(SQL_HANDLE_STMT, stmt);
+        return uvcpp_db_status::EXEC_FAILED;
+      }
+      uvcpp_db_row row;
+      row.reserve(cols.size());
+      for (size_t i = 0; i < cols.size(); ++i) {
+        const uvcpp_db_status st = cell_value(
+            stmt, static_cast<SQLUSMALLINT>(i + 1), cols[i].data_type, &row, err);
+        if (!uvcpp_db_ok(st)) {
+          api().SQLFreeHandle(SQL_HANDLE_STMT, stmt);
+          return st;
+        }
+      }
+      if (!on_row(names, row)) {
+        api().SQLFreeHandle(SQL_HANDLE_STMT, stmt);
+        if (err) err->clear();
+        return uvcpp_db_status::OK;
+      }
+    }
+
+    while (SQL_SUCCEEDED(api().SQLMoreResults(stmt))) {
+      // 丢掉后续结果集，与 fetch_all 同一口径。
+    }
+    api().SQLFreeHandle(SQL_HANDLE_STMT, stmt);
+    if (err) err->clear();
+    return uvcpp_db_status::OK;
+  }
+
   uvcpp_db_status execute(const std::string& sql,
                           const std::vector<uvcpp_db_value>& params,
                           int64_t* affected, std::string* err) {

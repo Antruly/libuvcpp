@@ -4,10 +4,15 @@
  * @author zhuweiye
  * @version 1.0.0
  *
- * 这一版是**行级**流式：`query()` 先把整个结果集收进 `uvcpp_db_table`，
- * 这里逐行交给回调，内存峰值不再随总行数增长。单行里的大字段仍是完整的
- * `uvcpp_db_value`；按块读 BLOB/TEXT 是后续的 LOB 阶段，不能把这一版
- * 当成“100 MB 单字段也只占两个块”。
+ * 这一版包含**行级**流式查询和**字段级** BLOB 读写：
+ *
+ * - `query_stream`：结果集逐行交给回调，内存峰值不再随总行数增长；单行里的
+ *   大字段仍是完整的 `uvcpp_db_value`。
+ * - `read_blob` / `write_blob`：按 `chunk_size` 块读/写一个已经存在的 BLOB，
+ *   进程里只保留一个块（SQLite 用 `sqlite3_blob_open()` 的增量 I/O）。
+ *
+ * 字段级目前只有 SQLite 实现；其他后端返回 `UNSUPPORTED`。
+ * 行级 `query_stream` 已覆盖 SQLite / MySQL / PostgreSQL / ODBC。
  *
  * ## 用法
  *
@@ -40,6 +45,8 @@
 
 #if UVCPP_DB_ENABLE
 
+#include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <string>
 #include <vector>
@@ -47,6 +54,21 @@
 #include <db/uvcpp_db_table.h>
 
 namespace uvcpp {
+
+/// 字段级 BLOB 读写的分块选项。`chunk_size` 是每次交给 reader / writer 的
+/// 最大字节数；实现只在栈/堆上保留一个这样的块。
+struct uvcpp_db_blob_options {
+  size_t chunk_size = 64 * 1024;
+};
+
+/// 读 BLOB 的块回调：返回 false 立即停止（剩余字节不再读），函数返回 OK。
+typedef std::function<bool(const void* data, size_t size)>
+    uvcpp_db_blob_chunk_writer;
+
+/// 写 BLOB 的块提供者：把至多 `capacity` 字节写进 `buffer`，返回实际字节数；
+/// 返回 0 表示数据提前结束（写入不足 total_bytes 会失败，不会补零）。
+typedef std::function<size_t(void* buffer, size_t capacity)>
+    uvcpp_db_blob_chunk_reader;
 
 /// 行级流式查询的回调。
 ///

@@ -1657,6 +1657,153 @@ class mysql_driver : public uvcpp_db_driver {
     return read_prepared_result(stmt, out, err);
   }
 
+  /// MySQL 的行级流式：与 `query_prepared` 同一条 prepare/bind/execute 路径，
+  /// 但不调用 `mysql_stmt_store_result`（那会把整个结果集缓存在客户端），
+  /// 而是直接 `mysql_stmt_fetch` 逐行回调。回调 false 时关闭语句并返回 OK。
+  uvcpp_db_status query_stream(
+      const std::string& sql, const std::vector<uvcpp_db_value>& params,
+      const uvcpp_db_row_stream_callback& on_row, std::string* err) {
+    if (!conn_) {
+      if (err) *err = "MySQL 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    if (!on_row) {
+      if (err) *err = "query_stream() 的回调是空的";
+      return uvcpp_db_status::MISUSE;
+    }
+    if (sql.empty()) {
+      if (err) *err = "SQL 是空串";
+      return uvcpp_db_status::MISUSE;
+    }
+
+    MYSQL_STMT* stmt = api().mysql_stmt_init(conn_);
+    if (!stmt) {
+      if (err) *err = std::string("mysql_stmt_init 失败：") + api().mysql_error(conn_);
+      return uvcpp_db_status::OUT_OF_MEMORY;
+    }
+    struct stmt_guard {
+      MYSQL_STMT* s;
+      ~stmt_guard() { api().mysql_stmt_close(s); }
+    } guard = {stmt};
+
+    if (api().mysql_stmt_prepare(stmt, sql.c_str(),
+                                 static_cast<unsigned long>(sql.size())) != 0) {
+      if (err) {
+        *err = std::string("MySQL 准备语句失败：") + api().mysql_stmt_error(stmt);
+      }
+      return uvcpp_db_status::PREPARE_FAILED;
+    }
+
+    bound_params bound;
+    if (!bind_params(stmt, params, &bound, err)) {
+      return uvcpp_db_status::BIND_FAILED;
+    }
+    if (api().mysql_stmt_execute(stmt) != 0) {
+      const bool retried = should_retry(api().mysql_stmt_errno(stmt)) &&
+                           retry_prepared_execute(stmt, err);
+      if (!retried) {
+        if (err->empty()) {
+          *err = std::string("MySQL 执行失败：") + api().mysql_stmt_error(stmt);
+        }
+        return uvcpp_db_status::EXEC_FAILED;
+      }
+    }
+
+    MYSQL_RES* meta = api().mysql_stmt_result_metadata(stmt);
+    if (!meta) {
+      if (err) err->clear();
+      return uvcpp_db_status::OK;
+    }
+    struct res_guard {
+      MYSQL_RES* r;
+      ~res_guard() { api().mysql_free_result(r); }
+    } rguard = {meta};
+
+    const unsigned int n = api().mysql_num_fields(meta);
+    MYSQL_FIELD* fields = api().mysql_fetch_fields(meta);
+    std::vector<std::string> names;
+    names.reserve(n);
+    for (unsigned int i = 0; i < n; ++i) {
+      names.push_back(fields[i].name ? fields[i].name : "");
+    }
+    if (n == 0) {
+      if (err) err->clear();
+      return uvcpp_db_status::OK;
+    }
+
+    std::vector<std::vector<unsigned char> > buffers(n);
+    std::vector<MYSQL_TIME> times(n);
+    std::vector<MYSQL_BIND> binds(n);
+    std::vector<unsigned long> lengths(n, 0);
+    std::unique_ptr<mysql_flag_type[]> is_null(new mysql_flag_type[n]());
+    std::unique_ptr<mysql_flag_type[]> error(new mysql_flag_type[n]());
+    std::memset(binds.data(), 0, sizeof(MYSQL_BIND) * n);
+    for (unsigned int i = 0; i < n; ++i) {
+      binds[i].length = &lengths[i];
+      binds[i].is_null = &is_null[i];
+      binds[i].error = &error[i];
+      binds[i].buffer_type = is_binary_temporal(fields[i].type)
+                                 ? fields[i].type
+                                 : MYSQL_TYPE_STRING;
+      if (is_binary_temporal(fields[i].type)) {
+        binds[i].buffer = &times[i];
+        binds[i].buffer_length = static_cast<unsigned long>(sizeof(MYSQL_TIME));
+      } else {
+        const unsigned long max_len =
+            fields[i].length > 0 ? fields[i].length : 1024;
+        buffers[i].resize(static_cast<size_t>(max_len) + 1);
+        binds[i].buffer = buffers[i].data();
+        binds[i].buffer_length = static_cast<unsigned long>(buffers[i].size());
+      }
+    }
+    if (api().mysql_stmt_bind_result(stmt, binds.data()) != 0) {
+      if (err) *err = std::string("绑定结果集失败：") + api().mysql_stmt_error(stmt);
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+
+    for (;;) {
+      const int rc = api().mysql_stmt_fetch(stmt);
+      if (rc == MYSQL_NO_DATA) break;
+      if (rc != 0 && rc != MYSQL_DATA_TRUNCATED) {
+        if (err) *err = std::string("MySQL 取结果失败：") + api().mysql_stmt_error(stmt);
+        return uvcpp_db_status::EXEC_FAILED;
+      }
+      uvcpp_db_row row;
+      row.reserve(n);
+      for (unsigned int i = 0; i < n; ++i) {
+        if (is_null[i]) {
+          row.push(uvcpp_db_value());
+          continue;
+        }
+        if (rc == MYSQL_DATA_TRUNCATED && error[i]) {
+          std::vector<unsigned char> full(lengths[i] + 1);
+          MYSQL_BIND one;
+          std::memset(&one, 0, sizeof(one));
+          one.buffer_type = binds[i].buffer_type;
+          one.buffer = full.data();
+          one.buffer_length = static_cast<unsigned long>(full.size());
+          if (api().mysql_stmt_fetch_column(stmt, &one, i, 0) == 0) {
+            row.push(value_from_column(full.data(), lengths[i], fields[i]));
+          } else {
+            row.push(value_from_column(
+                static_cast<const unsigned char*>(binds[i].buffer),
+                binds[i].buffer_length, fields[i]));
+          }
+          continue;
+        }
+        row.push(value_from_column(
+            static_cast<const unsigned char*>(binds[i].buffer), lengths[i],
+            fields[i]));
+      }
+      if (!on_row(names, row)) {
+        if (err) err->clear();
+        return uvcpp_db_status::OK;
+      }
+    }
+    if (err) err->clear();
+    return uvcpp_db_status::OK;
+  }
+
   bool retry_prepared_execute(MYSQL_STMT* stmt, std::string* err) {
     for (int attempt = 1; attempt < kMaxRetries; ++attempt) {
       std::this_thread::sleep_for(
