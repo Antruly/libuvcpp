@@ -498,6 +498,112 @@ int test_async_execute_and_ping() {
   return 0;
 }
 
+// ---------------------------------------------------------------------------
+// 7. execute_batch_async：投递契约与批量回调
+// ---------------------------------------------------------------------------
+
+/// `execute_batch_async()` 的投递契约与 `query_async()` 完全一致（这条用例钉的
+/// 就是"完全一致"）：返回 true 之后回调**只来一次**、在**循环线程**上、参数是
+/// 那一批的 `affected`；返回 false 之后回调不来。批量的失败路径（`atomic` 的分工）
+/// 已经在共用套件 `test_batch()` 里逐条判过，这里只补异步这一半。
+int test_batch_async() {
+  std::cout << "-- execute_batch_async --" << std::endl;
+
+  uvcpp::uvcpp_db_client db;
+  const std::string path = temp_dir() + "/uvcpp-db-async-batch.db";
+  std::remove(path.c_str());
+  if (!uvcpp::uvcpp_db_ok(db.open("sqlite://" + path))) {
+    check(false, "open 失败：" + db.last_error());
+    return 1;
+  }
+  db.execute("CREATE TABLE b (id INTEGER, code TEXT NOT NULL UNIQUE, v INTEGER)");
+
+  const std::string ins = "INSERT INTO b (id, code, v) VALUES (?, ?, ?)";
+  std::vector<uvcpp::uvcpp_db_params> rows;
+  for (int i = 0; i < 256; ++i) {
+    rows.push_back({int64_t(i), std::string("c") + std::to_string(i), int64_t(i)});
+  }
+
+  uvcpp::uvcpp_loop loop;
+  const std::thread::id loop_tid = std::this_thread::get_id();
+  std::atomic<int> calls(0);
+  std::atomic<bool> on_loop(false);
+  std::atomic<int64_t> got(-1);
+  std::atomic<int> got_status(-1);
+
+  const bool submitted = db.execute_batch_async(
+      &loop, ins, rows,
+      [&](uvcpp::uvcpp_db_status st, int64_t affected) {
+        calls.fetch_add(1);
+        if (std::this_thread::get_id() == loop_tid) on_loop.store(true);
+        got.store(affected);
+        got_status.store(static_cast<int>(st));
+        loop.stop();
+      });
+  check(submitted, "execute_batch_async 投递成功");
+  check(calls.load() == 0,
+        "返回时回调**还没**被调（就地同步跑的实现会在这一条上红）");
+  if (!submitted) return 1;
+
+  uvcpp::uvcpp_timer watchdog(&loop);
+  watchdog.start([&loop](uvcpp::uvcpp_timer*) { loop.stop(); }, 5000, 0);
+  loop.run(UV_RUN_DEFAULT);
+
+  check(calls.load() == 1, "回调恰好一次，实得 " + std::to_string(calls.load()));
+  check(on_loop.load(), "回调在**循环线程**上");
+  check(uvcpp::uvcpp_db_ok(static_cast<uvcpp::uvcpp_db_status>(got_status.load())),
+        std::string("回调的 status 是 OK，实得 ") +
+            uvcpp::uvcpp_db_status_name(
+                static_cast<uvcpp::uvcpp_db_status>(got_status.load())));
+  check(got.load() == 256, "回调的 affected 是 256，实得 " +
+                               std::to_string(got.load()));
+
+  // 失败路径：坏行在第 100 行，回调拿非 0 状态 + affected 0（atomic=true）。
+  db.execute("DELETE FROM b");
+  std::vector<uvcpp::uvcpp_db_params> bad = rows;
+  bad[100] = bad[10];
+  std::atomic<int> calls2(0);
+  std::atomic<int64_t> got2(-1);
+  std::atomic<int> st2(-1);
+  const bool submitted2 = db.execute_batch_async(
+      &loop, ins, bad,
+      [&](uvcpp::uvcpp_db_status st, int64_t affected) {
+        calls2.fetch_add(1);
+        got2.store(affected);
+        st2.store(static_cast<int>(st));
+        loop.stop();
+      });
+  check(submitted2, "失败那一批也投递成功（失败在回调里报）");
+  if (submitted2) {
+    uvcpp::uvcpp_timer watchdog2(&loop);
+    watchdog2.start([&loop](uvcpp::uvcpp_timer*) { loop.stop(); }, 5000, 0);
+    loop.run(UV_RUN_DEFAULT);
+    check(calls2.load() == 1, "失败那一批回调也是恰好一次");
+    check(!uvcpp::uvcpp_db_ok(static_cast<uvcpp::uvcpp_db_status>(st2.load())),
+          "失败那一批的 status 非 OK");
+    check(got2.load() == 0, "atomic=true 失败时 affected 是 0，实得 " +
+                                std::to_string(got2.load()));
+    check(db.last_error().find("[row 100]") == 0,
+          "last_error 以 [row 100] 起头（实得：" + db.last_error() + "）");
+    watchdog2.stop();
+    drain_loop(&loop);
+  }
+
+  // 投递失败：loop 为空 —— 回调不来，返回值是 false。
+  std::atomic<int> calls3(0);
+  const bool rejected = db.execute_batch_async(
+      nullptr, ins, rows,
+      [&](uvcpp::uvcpp_db_status, int64_t) { calls3.fetch_add(1); });
+  check(!rejected, "loop 为空 ⇒ 返回 false");
+  check(calls3.load() == 0, "投递失败 ⇒ 回调不来");
+
+  watchdog.stop();
+  drain_loop(&loop);
+  db.close();
+  std::remove(path.c_str());
+  return 0;
+}
+
 }  // namespace
 
 int main() {
@@ -510,6 +616,7 @@ int main() {
   rc |= test_error_reported_through_status();
   rc |= test_future_from_thread_without_loop();
   rc |= test_async_execute_and_ping();
+  rc |= test_batch_async();
 
   std::cout << (rc == 0 && failures == 0
                     ? "db_sqlite_async_func: 全部通过"

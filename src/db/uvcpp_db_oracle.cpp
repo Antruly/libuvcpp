@@ -601,8 +601,80 @@ class oracle_driver : public uvcpp_db_driver {
     return uvcpp_db_status::OK;
   }
 
-  uvcpp_db_status last_insert_id(uvcpp_db_value* out, std::string* err) {
-    if (!out) {
+  /// 批量：`OCIStmtPrepare` **一次**，之后每行重绑、`OCIStmtExecute(iters=1)`。
+  ///
+  /// **为什么不用 `iters > 1` 的数组绑定**：那要求把整批参数按列做成一片连续
+  /// 缓冲（OCI 的 `iters` 语义是"同样的绑定位置，重复 N 次"，不是"每轮一组新的
+  /// 绑定"）。`uvcpp_db_params` 是**按行**的形状，拼成按列的数组要在每列上做一次
+  /// 转置，而列类型要先知道（OCI 的执行前拿不到可靠的列描述符 —— 同一个文件里
+  /// `query()` 那段注释记了这个雷）。逐行执行 prepare 次数仍然是 1，而省下的
+  /// （parse）正是大头；数组绑定的那一层收益不值得在这里做转置。
+  uvcpp_db_status execute_batch(const std::string& sql,
+                                const std::vector<uvcpp_db_params>& rows,
+                                int64_t* affected, int64_t* failed_index,
+                                std::string* err) {
+    if (affected) *affected = -1;
+    if (failed_index) *failed_index = -1;
+    if (svc_ == nullptr) {
+      *err = "Oracle 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    stmt_holder st(this);
+    if (!st.valid()) {
+      *err = "分配 Oracle 语句句柄失败：" + oci_error_text(err_);
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    const rewritten_sql rewritten = rewrite_placeholders(sql);
+    for (size_t i = 0; i < rows.size(); ++i) {
+      if (rewritten.placeholders != rows[i].size()) {
+        *err = "参数个数对不上：SQL 里 " +
+               std::to_string(rewritten.placeholders) + " 个占位符，第 " +
+               std::to_string(i) + " 行给了 " + std::to_string(rows[i].size()) +
+               " 个";
+        return uvcpp_db_status::BIND_FAILED;
+      }
+    }
+    const uvcpp_db_status pst = prepare(st.stmt, rewritten.text, err);
+    if (!uvcpp_db_ok(pst)) return pst;
+
+    // 与 `execute()` 同一条：事务里由调用方收尾，否则每条自己提交。批量在事务里
+    // 跑时 `OCI_DEFAULT`；不在事务里时也用 `OCI_DEFAULT` 并把提交留给
+    // `execute_batch(atomic=true)` 开的那层事务 —— 但它开事务走的是 `begin()`，
+    // 那条路已经把 `in_transaction_` 置真了。所以这里的判据与单条完全一致。
+    const oci_ub4 mode = in_transaction_ ? kOciDefault : kOciCommitOnSuccess;
+    int64_t total = 0;
+    for (size_t i = 0; i < rows.size(); ++i) {
+      const uvcpp_db_status bst = bind_all(st.stmt, rows[i].values(), err);
+      if (!uvcpp_db_ok(bst)) {
+        if (failed_index) *failed_index = static_cast<int64_t>(i);
+        *err = "第 " + std::to_string(i) + " 行绑定失败：" + *err;
+        if (affected) *affected = total;
+        return bst;
+      }
+      const oci_sword rc =
+          api().OCIStmtExecute(svc_, st.stmt, err_, 1, 0, nullptr, nullptr, mode);
+      if (!oci_ok(rc)) {
+        const std::string why = oci_error_text(err_);
+        if (failed_index) *failed_index = static_cast<int64_t>(i);
+        *err = "第 " + std::to_string(i) + " 行执行失败：" + why;
+        if (affected) *affected = total;
+        return is_prepare_class_error(why) ? uvcpp_db_status::PREPARE_FAILED
+                                           : uvcpp_db_status::EXEC_FAILED;
+      }
+      oci_ub4 rows_done = 0;
+      oci_ub4 size = 0;
+      if (oci_ok(api().OCIAttrGet(st.stmt, kOciHtypeStmt, &rows_done, &size,
+                                  kOciAttrRowCount, err_))) {
+        total += static_cast<int64_t>(rows_done);
+      }
+    }
+    if (affected) *affected = total;
+    return uvcpp_db_status::OK;
+  }
+
+  bool in_transaction() const { return in_transaction_; }
+
+  uvcpp_db_status last_insert_id(uvcpp_db_value* out, std::string* err) {    if (!out) {
       *err = "last_insert_id 的 out 是空的";
       return uvcpp_db_status::MISUSE;
     }

@@ -41,7 +41,6 @@
 #include <db/uvcpp_db_status.h>
 #include <db/uvcpp_db_table.h>
 #include <db/uvcpp_db_value.h>
-
 namespace uvcpp {
 
 class uvcpp_loop;
@@ -112,6 +111,32 @@ class uvcpp_db_driver {
   virtual uvcpp_db_status execute(const std::string& sql,
                                   const std::vector<uvcpp_db_value>& params,
                                   int64_t* affected, std::string* err) = 0;
+
+  /// **批量执行**：同一条 SQL，一次准备、逐行绑值执行。
+  ///
+  /// 契约：
+  ///  * 准备好之后逐行绑值并执行，**停在第一个失败行**；
+  ///  * `affected` 写**已成功**那些行的影响行数之和（失败时也写，供调用方回报）；
+  ///  * `failed_index` 写失败行的下标（**从 0 数**，与 `rows` 对齐）；没失败写 -1；
+  ///  * 事务的边界**不归这里管** —— 由 `uvcpp_db_client::execute_batch()` 按
+  ///    `atomic` 决定 begin/commit/rollback。
+  ///
+  /// 默认实现返回 `UNSUPPORTED`：新后端不会因为漏写它而编译失败，但调用方也拿不到
+  /// 一个假装成功的实现。能做的后端各自说明自己的做法（是否真的只准备一次）。
+  virtual uvcpp_db_status execute_batch(
+      const std::string& /*sql*/,
+      const std::vector<uvcpp_db_params>& /*rows*/, int64_t* /*affected*/,
+      int64_t* /*failed_index*/, std::string* err) {
+    if (err) *err = "这个后端没有批量执行的快路";
+    return uvcpp_db_status::UNSUPPORTED;
+  }
+
+  /// 这条连接上有没有一个**由 `begin()` 开的、还没收尾的**事务。
+  ///
+  /// 给 `execute_batch(atomic=true)` 用：它要自己开事务，而嵌套 `BEGIN` 在各家
+  /// 的后果不一样（MySQL 会静默提交外层），所以宁可在这里拒绝。默认 false ——
+  /// 只有真的跟踪了事务状态的驱动才需要覆盖。
+  virtual bool in_transaction() const { return false; }
 
   /// 原始结果。与 `query` 同一套连接/参数语义，只是输出去掉逐格的
   /// `uvcpp_db_value`：字节按后端原样给出，所有权归 `out`。

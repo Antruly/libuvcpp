@@ -70,6 +70,24 @@ namespace uvcpp {
 
 class uvcpp_loop;
 
+/// `execute_batch()` 的旋钮。
+///
+/// C++11 没有指定初始化器，带默认成员的聚合也不能 `{}` 初始化，所以改旋钮的写法
+/// 是「先声明一个对象、再逐字段赋值」（与 `uvcpp_db_tx_options` 同一条）。
+struct UVCPP_API uvcpp_db_batch_options {
+  /// `true`（默认）= 整批包在**一个事务**里。
+  ///
+  /// 中途任意一行失败 → 整批 `ROLLBACK`，表里**一行都不留**（`affected` 归零）。
+  /// `false` = 不包事务，交给后端自己的自动提交：失败行**之前**已经写进去的那些
+  /// 留在表里，`affected` 报的就是它们。
+  ///
+  /// 两种模式都**停在第一个失败行**，不跳过坏行继续（理由见 `execute_batch()`
+  /// 的注释）。调用方自己已经 `begin()` 了时请传 `false`：本方法不会嵌套事务
+  /// —— MySQL 的 `START TRANSACTION` 会**静默提交**外层事务，那是数据丢失级别的
+  /// 歧义，所以那种情况下本方法直接报 `MISUSE`。
+  bool atomic = true;
+};
+
 class UVCPP_API uvcpp_db_client {
  public:
   /// 日志回调：每次 query/execute 之后调一次，内容是 SQL、参数个数、行数/影响
@@ -145,6 +163,68 @@ class UVCPP_API uvcpp_db_client {
   /// —— 「插进去了」和「拿不到 id」是两件事。
   uvcpp_db_status insert(const std::string& sql, const uvcpp_db_params& params,
                          uvcpp_db_value* new_id);
+
+  /// **批量**：同一条 SQL、同一组参数形状，一次准备、逐行绑值执行。
+  ///
+  /// ```cpp
+  /// std::vector<uvcpp::uvcpp_db_params> rows;
+  /// for (int i = 0; i < 1000; ++i) rows.push_back({i, std::string("n") + ...});
+  /// int64_t affected = 0;
+  /// db.execute_batch("INSERT INTO t (a, b) VALUES (?, ?)", rows, &affected);
+  /// ```
+  ///
+  /// 与 `for (row : rows) execute(sql, row)` 的差别**只在代价**：那条路每行都要
+  /// 重新 prepare（服务端要重新解析），这里准备一次、后面只换绑定值。结果、返回码、
+  /// 错误文案与循环那条路逐条一致 —— 它不是另一套语义，只是同一条路的快写法。
+  ///
+  /// ## 事务：默认一整批
+  ///
+  /// `options.atomic`（默认 `true`）把整批包进一个事务。任意一行失败 → 全部回滚，
+  /// 表里一行都不留；`false` 时已经写进去的行留着。两种模式都**停在第一个失败行**
+  /// —— 不跳过坏行继续：一条坏行通常意味着调用方的数据或 SQL 有系统性问题，跳过
+  /// 它只会让"部分成功"更难发现，而且失败点之后的行序不再可预期。
+  ///
+  /// ## 第几行失败
+  ///
+  /// 失败时 `last_error()` 以 `[row N]` 起头（**N 从 0 数**，与 `rows` 的下标
+  /// 一致），后面接后端自己的原话。`uvcpp_db_status` 本身不带行号 —— 它是一个
+  /// 枚举，加一个字段会破坏所有已有的 `switch`；而这个模块的失败原因一向住在
+  /// `last_error()` 里（见 `uvcpp_db_status.h` 文件头）。
+  ///
+  /// 前置校验阶段的失败（空 SQL、没连上、参数个数与占位符对不上）没有"第几行"
+  /// 可言 —— 它们在第 0 行执行之前就发生了，错误串不带 `[row N]` 前缀。
+  ///
+  /// ## `affected`
+  ///
+  /// 成功时是**整批**影响行数之和（后端报不出时是 -1，见 `execute()`）。
+  /// 失败时：`atomic=true` → 0（回滚了）；`atomic=false` → 失败行**之前**那些行的
+  /// 总和。两种情况下 `*affected` 都不会是指向半途的"部分成功"以外的数。
+  ///
+  /// ## 后端
+  ///
+  /// MySQL / PostgreSQL / SQLite / ODBC / Oracle 都有这条快路（各自的实现说明见
+  /// 驱动里的 `execute_batch()`）。没有该能力的后端返回 `UNSUPPORTED` 并写明原因
+  /// —— 目前 `uvcpp_db_client` 的五种 scheme 全支持，这条留给以后的后端。
+  uvcpp_db_status execute_batch(
+      const std::string& sql, const std::vector<uvcpp_db_params>& rows,
+      int64_t* affected = nullptr,
+      const uvcpp_db_batch_options& options = uvcpp_db_batch_options());
+
+  /// `execute_batch()` 的**异步**版：投到 `loop` 上，回调在那条循环的线程上被调
+  /// 一次。投递契约与 `query_async()` 完全相同（返回 false = 没投出去、回调不来；
+  /// 同一条连接上不能有两条在飞）。
+  ///
+  /// `affected` 与 `execute_batch()` 同一个口径，失败时照样按 `atomic` 归零或
+  /// 保留；失败时 `client->last_error()` 是那一刻的快照（带 `[row N]`）。
+  ///
+  /// 走的是线程池（`uv_queue_work`），不是后端协议的异步：批量的意义在服务端的
+  /// 一次准备，不在客户端等 I/O —— 真异步那条路（只有 PostgreSQL 有）一次只送
+  /// 一条语句，拼不出来。
+  bool execute_batch_async(
+      uvcpp_loop* loop, const std::string& sql,
+      const std::vector<uvcpp_db_params>& rows,
+      std::function<void(uvcpp_db_status, int64_t)> done,
+      const uvcpp_db_batch_options& options = uvcpp_db_batch_options());
 
   /// 最近一次 INSERT 的自增值；拿不到时是 NULL 值。
   uvcpp_db_value last_insert_id();

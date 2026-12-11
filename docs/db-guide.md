@@ -40,6 +40,10 @@ SQLite / MySQL / PostgreSQL / ODBC / Oracle 五个后端，SQL 由调用方写�
 - [1. 怎么开](#1-怎么开)
 - [2. 连接串](#2-连接串)
 - [3. 公开面](#3-公开面)
+  - [3.1 连接池](#31-连接池)
+  - [3.2 原始结果模式](#32-原始结果模式query_raw)
+  - [3.3 批量执行](#33-批量执行execute_batch)
+  - [3.4 C 接口](#34-c-接口includecapiuvcpp_c_dbh153-起)
 - [4. 返回码](#4-返回码)
 - [5. 参数绑定与转义](#5-参数绑定与转义)
 - [6. 三个后端：钉住的一致，与如实列出的三处不同](#6-三个后端钉住的一致与如实列出的三处不同)
@@ -546,6 +550,7 @@ int main() {
 | 连接 | `open` / `close` / `is_open` / `reconnect` / `ping` / `url` / `driver_name` / `last_error` |
 | 读 | `query(sql, &t)`、`query(sql, params, &t)` |
 | 写 | `execute(sql, [affected])`、`execute(sql, params, [affected])`、`insert(sql, params, &new_id)` |
+| 批量 | `execute_batch(sql, rows, [affected], [options])` / `execute_batch_async(...)`（[§3.3](#33-批量执行execute_batch)） |
 | 自增 | `last_insert_id()` / `last_insert_id(&v)` |
 | 事务 | `begin` / `commit` / `rollback` |
 | 元信息 | `table_names(&v)` / `table_schema(table, &t)` |
@@ -837,7 +842,58 @@ if (uvcpp::uvcpp_db_ok(st)) {
 
 原始模式不改变表模式：同一个连接可以前一条走 `query()`、后一条走 `query_raw()`。
 
-### 3.3 C 接口（`include/capi/uvcpp_c_db.h`，1.5.3 起）
+### 3.3 批量执行（`execute_batch`）
+
+同一条 SQL、同一组参数形状、很多行 —— 别写 `for (row : rows) db.execute(...)`。
+那条路每行都要驱动重新 prepare（服务端重新解析），`execute_batch()` 只 prepare
+**一次**，之后每行只换绑定值：
+
+```cpp
+// doc-snippet: fragment — 批量形状摘录；`db` 来自宿主程序
+#include <db/uvcpp_db.h>
+
+std::vector<uvcpp::uvcpp_db_params> rows;
+for (int i = 0; i < 1000; ++i) {
+  rows.push_back({static_cast<int64_t>(i),
+                  std::string("name-") + std::to_string(i)});
+}
+
+int64_t affected = 0;
+const uvcpp::uvcpp_db_status st =
+    db.execute_batch("INSERT INTO users (id, name) VALUES (?, ?)", rows,
+                     &affected);
+// st == OK 时 affected == 1000
+```
+
+结果、返回码、错误文案与逐条 `execute()` **逐条一致** —— 它不是另一套语义，只是
+同一条路的快写法。三件要知道的事：
+
+* **默认一整批包在一个事务里。** 中途任意一行失败 → 全部回滚，表里**一行都不留**，
+  `affected` 归零。`uvcpp_db_batch_options::atomic = false` 关掉它：失败行**之前**
+  已经写进去的行留着，`affected` 报的就是它们。两种模式都**停在第一个失败行**，
+  不跳过坏行继续 —— 一条坏行通常说明数据或 SQL 有系统性问题，跳过只会让"部分
+  成功"更难发现。
+* **第几行失败在 `last_error()` 里**：失败时它以 `[row N]` 起头（N 从 **0** 数，
+  与 `rows` 的下标一致）。`uvcpp_db_status` 本身不带行号 —— 加字段会破坏所有已有的
+  `switch`，而这个模块的失败原因一向住在 `last_error()` 里。前置校验阶段的失败
+  （空 SQL、没连上、参数个数对不上）没有"第几行"可言，不带这个前缀。
+* **已经在事务里时 `atomic=true` 会报 `MISUSE`**，不会替你嵌套：各家嵌套 `BEGIN`
+  的后果不一样（MySQL 会**静默提交**外层），那种歧义不该由库来猜。先
+  `commit`/`rollback`，或者传 `atomic=false` 自己管边界。
+
+异步版是 `execute_batch_async()`，投递契约与 `query_async()` 完全相同：返回 true
+= 回调一定且只在循环线程上来一次（`(status, affected)`）；返回 false = 没投出去、
+回调不来。它走线程池（`uv_queue_work`）—— 批量的意义在服务端的一次准备，不在
+客户端等 I/O，而只有 PostgreSQL 有协议级异步，那条一次只送一条语句，拼不出批量。
+
+**实测吞吐**（1000 行，本机，跑法见 §10 与 `db_suite.h` 的 `test_batch()`）：
+SQLite 上逐条 `execute()` 不包事务要 **10.2 s**（每行一次 fsync），包事务 **9 ms**，
+`execute_batch()` **7 ms**；PostgreSQL 上分别是 1.6 s / 100 ms / 31 ms；MySQL 上
+1.8 s / 184 ms / 157 ms。三列读数合起来说明一件事：**大头是事务边界，prepare 的
+省下是第二层** —— 所以文档从来不建议"用 `execute_batch()` 替代事务"，它替代的是
+**事务里的那个循环**。
+
+### 3.4 C 接口（`include/capi/uvcpp_c_db.h`，1.5.3 起）
 
 C# / Rust / Python 的 `ctypes` 用数据库模块**不必**先写一层 C++。这一片是上面几组的
 C 面，一格一格对着：
@@ -1012,10 +1068,17 @@ std::string quote_table(uvcpp::uvcpp_db_client& db,
 
 | 后端 | 通过 | 不适用 | 不适用的那几行 |
 |---|---|---|---|
-| SQLite | 196 | 1 | `原生时间类型标签`（它没有原生时间类型） |
+| SQLite | 230 | 2 | `原生时间类型标签`（它没有原生时间类型）、`没编进来的后端 -> NO_DRIVER`（这份构建三个后端都在） |
 | ODBC（到 SQLite） | 181 | 3 | `原生时间类型标签`、`last_insert_id`、`外键约束` |
-| MySQL | 159 | 1 | ——（沿用旧读数） |
-| PostgreSQL | 159 | 1 | 同上 |
+| MySQL | 232 | 1 | ——（`没编进来的后端 -> NO_DRIVER`，同上） |
+| PostgreSQL | 232 | 1 | 同上 |
+
+> SQLite / MySQL / PostgreSQL 那三行是 `1.15.2-dev` 加入批量判据之后重测的读数
+> （本机：SQLite 3.53.4、MariaDB 11.8、PostgreSQL 17.12），与旧读数差的就是
+> `test_batch()` 那十几条。ODBC 那一行沿用旧读数 —— 本机这一轮没有 sqliteodbc，
+> 用 SQL Server（FreeTDS）跑共用套件会撞上一串**方言**差异（`TIME` 的小数位、
+> `last_insert_id`、外键列类型、`$1` 判据），那些不是后端行为，混进来只会让这张表
+> 读不出东西。ODBC 这一轮的批量读数用独立探针量（见 §3.3 的吞吐一行）。
 
 > ODBC 那一行的 181/3 是**关掉 MySQL 与 PG** 时量的。把另外两个后端一起打开会是
 > **180/4**：多的那条不适用是 `没编进来的后端 -> NO_DRIVER` —— 它只有在"这份构建
@@ -1389,9 +1452,12 @@ Windows 上走的是 `UVCPP_DB_SQLITE_FROM_SOURCE`（MSYS2 若装了
   > MongoDB ORM 或 C ABI 暴露；支持矩阵与未验证项见
   > [`orm-guide.md`](orm-guide.md) §14。它的 CI 格（`orm`）与 `db` 格分开，
   > 目前只在 SQLite 上真跑 CRUD，MySQL/PostgreSQL 只有 SQL 构造的 golden 用例。
-* **准备语句缓存 / 语句复用。** 每次 `query`/`execute` 都是新的
+* **准备语句缓存 / 跨语句的语句复用。** 每次 `query`/`execute` 都是新的
   `mysql_stmt_prepare` / `PQexecParams`。省掉它换来的是"状态不跨语句泄漏"，
-  这个取舍是有意的；要批量插入时请用事务包住循环。
+  这个取舍是有意的；**批量**那一组（[§3.3](#33-批量执行execute_batch)）是唯一的
+  例外 —— `execute_batch()` 对整批只 prepare 一次，因为它天然就是"同一条语句、
+  同一组形状"，不涉及跨批复用。要循环插入时用事务 + `execute_batch()`，
+  别再写"事务里逐条 execute"。
 * **`DECIMAL` 的定点类型**（见 [§8](#8-类型与精度decimal-的钱会丢)）。
 * **SQLite 上的日期时间语义。** 它是文本，`date()` / `datetime()` 这些函数能用，
   但本模块不替你做时区换算 —— 存进去什么字符串，取出来就是什么字符串。

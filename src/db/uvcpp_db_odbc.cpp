@@ -732,6 +732,80 @@ class odbc_driver : public uvcpp_db_driver {
   uvcpp_db_status rollback(std::string* err) {
     return end_tran(SQL_ROLLBACK, err);
   }
+  bool in_transaction() const { return in_transaction_; }
+
+  /// 批量：`SQLPrepareW` **一次**，之后每行 `SQLBindParameter` + `SQLExecute`。
+  ///
+  /// ODBC 没有"重置语句"的通用做法 —— `SQLFreeStmt(SQL_CLOSE)` 不在本后端用到的
+  /// 那 24 个符号里，而 `SQLExecute` 对一条已经执行过的语句是**重新执行**（不是
+  /// 追加），所以逐行重绑再执行就是正确用法。重绑发生在每行之前，绑定缓冲
+  /// （`bound_`）被 `bind_all` 重建 —— `SQLBindParameter` 只记指针，所以那一次
+  /// 重建必须在 `SQLExecute` **之前**完成，这里正是如此。
+  uvcpp_db_status execute_batch(const std::string& sql,
+                                const std::vector<uvcpp_db_params>& rows,
+                                int64_t* affected, int64_t* failed_index,
+                                std::string* err) {
+    if (affected) *affected = -1;
+    if (failed_index) *failed_index = -1;
+    if (!dbc_) {
+      *err = "ODBC 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    SQLHSTMT stmt = nullptr;
+    const uvcpp_db_status ast = alloc_stmt(&stmt, err);
+    if (!uvcpp_db_ok(ast)) return ast;
+
+    wstr wsql(sql);
+    SQLRETURN rc = api().SQLPrepareW(stmt, wsql.p(), wsql.len());
+    if (!SQL_SUCCEEDED(rc)) {
+      *err = "ODBC 准备语句失败：" + odbc_diag(SQL_HANDLE_STMT, stmt) +
+             "（SQL：" + sql_brief(sql) + "）";
+      api().SQLFreeHandle(SQL_HANDLE_STMT, stmt);
+      return uvcpp_db_status::PREPARE_FAILED;
+    }
+    SQLSMALLINT want = 0;
+    rc = api().SQLNumParams(stmt, &want);
+    if (SQL_SUCCEEDED(rc)) {
+      for (size_t i = 0; i < rows.size(); ++i) {
+        if (static_cast<size_t>(want) != rows[i].size()) {
+          *err = "参数个数对不上：SQL 里 " + std::to_string(want) +
+                 " 个占位符，第 " + std::to_string(i) + " 行给了 " +
+                 std::to_string(rows[i].size()) + " 个";
+          api().SQLFreeHandle(SQL_HANDLE_STMT, stmt);
+          return uvcpp_db_status::BIND_FAILED;
+        }
+      }
+    }
+
+    int64_t total = 0;
+    for (size_t i = 0; i < rows.size(); ++i) {
+      const uvcpp_db_status bst = bind_all(stmt, rows[i].values(), err);
+      if (!uvcpp_db_ok(bst)) {
+        if (failed_index) *failed_index = static_cast<int64_t>(i);
+        *err = "第 " + std::to_string(i) + " 行绑定失败：" + *err;
+        api().SQLFreeHandle(SQL_HANDLE_STMT, stmt);
+        if (affected) *affected = total;
+        return bst;
+      }
+      rc = api().SQLExecute(stmt);
+      // `SQL_NO_DATA` 对 `SQLExecute` 是"成功、没有行数"（见 `exec_succeeded()`）。
+      if (!exec_succeeded(rc)) {
+        if (failed_index) *failed_index = static_cast<int64_t>(i);
+        *err = "第 " + std::to_string(i) +
+               " 行执行失败：" + odbc_diag(SQL_HANDLE_STMT, stmt);
+        api().SQLFreeHandle(SQL_HANDLE_STMT, stmt);
+        if (affected) *affected = total;
+        return uvcpp_db_status::EXEC_FAILED;
+      }
+      SQLLEN n = 0;
+      if (SQL_SUCCEEDED(api().SQLRowCount(stmt, &n)) && n >= 0) {
+        total += static_cast<int64_t>(n);
+      }
+    }
+    api().SQLFreeHandle(SQL_HANDLE_STMT, stmt);
+    if (affected) *affected = total;
+    return uvcpp_db_status::OK;
+  }
 
   /// 转义**内容**，不含两侧引号。
   ///

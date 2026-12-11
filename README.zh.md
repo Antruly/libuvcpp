@@ -85,7 +85,7 @@ int main() {
 | **网络** | TCP/UDP 客户端与服务端、SOCKS5、QUIC 传输。 |
 | **Web** | HTTP/1.1、HTTP/2、HTTP/3、WebSocket、TLS、静态文件、gzip/brotli。 |
 | **Web 应用** | 路由、中间件、请求/响应、上传、流式请求、日志、多循环扩展。 |
-| **数据** | SQLite、MySQL、PostgreSQL、ODBC、单表 ORM、Redis、JSON 与反射。 |
+| **数据** | SQLite、MySQL、PostgreSQL、ODBC、Oracle、**批量执行**（`execute_batch`，一批只准备一次）、单表 ORM、Redis、JSON 与反射。 |
 | **互操作** | C ABI（FFI/C#）、gRPC、WSDL 与 SOAP。 |
 
 ## 安装

@@ -321,6 +321,81 @@ void test_affected_rows(harness& h) {
   h.db->execute("DROP TABLE " + table);
 }
 
+/// 批量执行：`OCIStmtPrepare` 一次、逐行绑值执行。与共用套件 `test_batch()` 同
+/// 一组判据，只是 Oracle 的 DDL 语法不同（没有 `IF EXISTS`、唯一约束写成
+/// `CONSTRAINT ... UNIQUE`），所以这里单独写一份而不是共用。
+void test_batch(harness& h) {
+  const std::string table = "uvcpp_db_oracle_batch";
+  h.db->execute("DROP TABLE " + table);
+  h.ok(h.db->execute("CREATE TABLE " + table +
+                     " (id NUMBER, code VARCHAR2(64) NOT NULL,"
+                     " CONSTRAINT uvcpp_db_oracle_batch_uk UNIQUE (code),"
+                     " v NUMBER)"),
+       "建带唯一约束的 batch 表");
+
+  const size_t kRows = 1000;
+  const std::string ins = "INSERT INTO " + table + " (id, code, v) VALUES (?, ?, ?)";
+  std::vector<uvcpp::uvcpp_db_params> rows;
+  rows.reserve(kRows);
+  for (size_t i = 0; i < kRows; ++i) {
+    rows.push_back({static_cast<int64_t>(i),
+                    std::string("c") + std::to_string(i),
+                    static_cast<int64_t>(i)});
+  }
+
+  int64_t affected = -1;
+  h.ok(h.db->execute_batch(ins, rows, &affected), "execute_batch 1000 行");
+  h.eq_int(affected, static_cast<int64_t>(kRows), "affected == 1000");
+  {
+    uvcpp_db_table t;
+    h.ok(h.db->query("SELECT COUNT(*) FROM " + table, &t), "批量之后计数");
+    h.eq_int(t.at(0, 0).to_int64(), static_cast<int64_t>(kRows),
+             "表里 1000 行");
+  }
+
+  // 坏行在第 500 行：唯一约束冲突。
+  std::vector<uvcpp::uvcpp_db_params> bad = rows;
+  bad[500] = uvcpp::uvcpp_db_params{bad[10][0], bad[10][1], bad[10][2]};
+
+  h.db->execute("DELETE FROM " + table);
+  affected = -1;
+  h.check(!uvcpp::uvcpp_db_ok(h.db->execute_batch(ins, bad, &affected)),
+          "atomic=true 时坏行让整批失败");
+  h.eq_int(affected, 0, "atomic=true 时 affected 归零");
+  {
+    uvcpp_db_table t;
+    h.ok(h.db->query("SELECT COUNT(*) FROM " + table, &t), "回滚后计数");
+    h.eq_int(t.at(0, 0).to_int64(), 0, "atomic=true 时表里 0 行");
+  }
+  h.check(h.db->last_error().find("[row 500]") == 0,
+          "last_error 以 [row 500] 起头（实得：" + h.db->last_error() + "）");
+
+  h.db->execute("DELETE FROM " + table);
+  uvcpp::uvcpp_db_batch_options opts;
+  opts.atomic = false;
+  affected = -1;
+  h.check(!uvcpp::uvcpp_db_ok(h.db->execute_batch(ins, bad, &affected, opts)),
+          "atomic=false 时坏行同样报失败");
+  h.eq_int(affected, 500, "atomic=false 时 affected 是坏行之前那些行");
+  {
+    uvcpp_db_table t;
+    h.ok(h.db->query("SELECT COUNT(*) FROM " + table, &t), "失败后计数");
+    h.eq_int(t.at(0, 0).to_int64(), 500, "atomic=false 时前 500 行留着");
+  }
+
+  // 空批与参数个数。
+  affected = -1;
+  h.ok(h.db->execute_batch(ins, std::vector<uvcpp::uvcpp_db_params>(), &affected),
+       "空批是 OK");
+  h.eq_int(affected, 0, "空批 affected == 0");
+  std::vector<uvcpp::uvcpp_db_params> wrong;
+  wrong.push_back({int64_t(1)});
+  h.eq_status(h.db->execute_batch(ins, wrong, &affected),
+              uvcpp_db_status::BIND_FAILED, "参数个数对不上 -> BIND_FAILED");
+
+  h.db->execute("DROP TABLE " + table);
+}
+
 /// 事务：`begin()` 之后不自动提交；`commit()` 后第二条连接看得见，`rollback()`
 /// 之后看不见。默认（不在事务里）每一条 DML 自动提交。
 void test_transaction_visibility(harness& h, const std::string& url) {
@@ -508,6 +583,7 @@ int main() {
   test_ddl_dml_round_trip(h);
   test_placeholder_rewrite(h);
   test_affected_rows(h);
+  test_batch(h);
   test_transaction_visibility(h, u);
   test_errors(h);
   test_schema(h);

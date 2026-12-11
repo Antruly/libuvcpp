@@ -202,6 +202,7 @@ class sqlite_driver : public uvcpp_db_driver {
       db_ = nullptr;
     }
     path_.clear();
+    in_transaction_ = false;
   }
 
   uvcpp_db_status ping(std::string* err) {
@@ -465,8 +466,80 @@ class sqlite_driver : public uvcpp_db_driver {
     return uvcpp_db_status::OK;
   }
 
-  uvcpp_db_status last_insert_id(uvcpp_db_value* out, std::string* err) {
-    if (out) out->set_null();
+  /// 批量：`sqlite3_prepare_v2` **一次**，然后每行 `bind_all` + `sqlite3_reset` +
+  /// `sqlite3_step`。`bind_all` 对每个值都用 `SQLITE_TRANSIENT`，所以绑定缓冲不必
+  /// 比这一轮更长 —— 重置之后上一轮绑的东西由 sqlite 自己管。
+  ///
+  /// `sqlite3_step` 失败时用 `sqlite3_reset` 把语句放回可重用的状态（错误码在
+  /// reset 之前取，reset 会把 `sqlite3_errmsg` 换成"not an error"）。调用方拿到
+  /// 失败之后整条语句都会 `finalize`，所以这里只负责让**同一条**语句能继续用。
+  uvcpp_db_status execute_batch(const std::string& sql,
+                                const std::vector<uvcpp_db_params>& rows,
+                                int64_t* affected, int64_t* failed_index,
+                                std::string* err) {
+    if (affected) *affected = -1;
+    if (failed_index) *failed_index = -1;
+    if (!db_) {
+      *err = "SQLite 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    sqlite3_stmt* stmt = nullptr;
+    const int rc = sqlite3_prepare_v2(db_, sql.c_str(),
+                                      static_cast<int>(sql.size()), &stmt,
+                                      nullptr);
+    if (rc != SQLITE_OK) {
+      *err = std::string("SQLite 准备语句失败：") + sqlite3_errmsg(db_);
+      return uvcpp_db_status::PREPARE_FAILED;
+    }
+    if (!stmt) {
+      *err = "SQLite 准备出来是空语句（只有注释或空串？）";
+      return uvcpp_db_status::PREPARE_FAILED;
+    }
+    struct stmt_guard {
+      sqlite3_stmt* s;
+      ~stmt_guard() { sqlite3_finalize(s); }
+    } guard = {stmt};
+
+    int64_t total = 0;
+    // 失败时 `affected` 报的是**已经成功**那些行的和（驱动契约，见
+    // `uvcpp_db_driver.h`）；成功时是整批的和。两种都走同一个出口。
+    for (size_t i = 0; i < rows.size(); ++i) {
+      // 占位符个数在**第一行之前**就该对上：这是用法错误，不是"第 0 行数据坏了"，
+      // 所以不写 failed_index —— 调用方拿到的是"这条 SQL 和这组参数形状不配"。
+      const int want = sqlite3_bind_parameter_count(stmt);
+      if (static_cast<size_t>(want) != rows[i].size()) {
+        *err = "参数个数对不上：SQL 里 " + std::to_string(want) +
+               " 个占位符，第 " + std::to_string(i) + " 行给了 " +
+               std::to_string(rows[i].size()) + " 个";
+        if (affected) *affected = total;
+        return uvcpp_db_status::BIND_FAILED;
+      }
+      const uvcpp_db_status bst = bind_all(stmt, rows[i].values(), err);
+      if (!uvcpp_db_ok(bst)) {
+        if (failed_index) *failed_index = static_cast<int64_t>(i);
+        *err = "第 " + std::to_string(i) + " 行绑定失败：" + *err;
+        if (affected) *affected = total;
+        return bst;
+      }
+      const int step = sqlite3_step(stmt);
+      if (step != SQLITE_DONE && step != SQLITE_ROW) {
+        const std::string why = sqlite3_errmsg(db_);
+        // 先取错误串再重置：`sqlite3_reset` 会把连接上的错误状态清成
+        // "not an error"，之后 `sqlite3_errmsg` 就只剩一句没用的话。
+        sqlite3_reset(stmt);
+        if (failed_index) *failed_index = static_cast<int64_t>(i);
+        *err = "第 " + std::to_string(i) + " 行执行失败：" + why;
+        if (affected) *affected = total;
+        return uvcpp_db_status::EXEC_FAILED;
+      }
+      total += static_cast<int64_t>(sqlite3_changes(db_));
+      sqlite3_reset(stmt);
+    }
+    if (affected) *affected = total;
+    return uvcpp_db_status::OK;
+  }
+
+  uvcpp_db_status last_insert_id(uvcpp_db_value* out, std::string* err) {    if (out) out->set_null();
     if (!db_) {
       *err = "SQLite 连接没打开";
       return uvcpp_db_status::NOT_CONNECTED;
@@ -483,11 +556,22 @@ class sqlite_driver : public uvcpp_db_driver {
     return uvcpp_db_status::OK;
   }
 
-  uvcpp_db_status begin(std::string* err) { return exec_raw("BEGIN", err); }
-  uvcpp_db_status commit(std::string* err) { return exec_raw("COMMIT", err); }
-  uvcpp_db_status rollback(std::string* err) {
-    return exec_raw("ROLLBACK", err);
+  uvcpp_db_status begin(std::string* err) {
+    const uvcpp_db_status st = exec_raw("BEGIN", err);
+    if (uvcpp_db_ok(st)) in_transaction_ = true;
+    return st;
   }
+  uvcpp_db_status commit(std::string* err) {
+    const uvcpp_db_status st = exec_raw("COMMIT", err);
+    in_transaction_ = false;
+    return st;
+  }
+  uvcpp_db_status rollback(std::string* err) {
+    const uvcpp_db_status st = exec_raw("ROLLBACK", err);
+    in_transaction_ = false;
+    return st;
+  }
+  bool in_transaction() const { return in_transaction_; }
 
   /// SQLite **不**把反斜杠当转义符（那是 MySQL 的规矩），所以只翻倍单引号。
   /// 多余的 `\` 处理在这里不是"更安全"，而是**改变数据**。
@@ -687,6 +771,7 @@ class sqlite_driver : public uvcpp_db_driver {
   sqlite3* db_ = nullptr;
   std::string path_;
   int timeout_ms_ = 5000;
+  bool in_transaction_ = false;
 };
 
 std::unique_ptr<uvcpp_db_driver> uvcpp_db_make_sqlite() {

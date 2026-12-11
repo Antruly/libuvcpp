@@ -85,7 +85,7 @@ Build it against the installed package, or open [`examples/webapp_demo.cpp`](exa
 | **Net** | TCP/UDP clients and servers, SOCKS5, QUIC transport. |
 | **Web** | HTTP/1.1, HTTP/2, HTTP/3, WebSocket, TLS, static files, gzip/brotli. |
 | **Web app** | Router, middleware, request/response, uploads, streaming, logging, multi-loop scaling. |
-| **Data** | SQLite, MySQL, PostgreSQL, ODBC, single-table ORM, Redis, JSON and reflection. |
+| **Data** | SQLite, MySQL, PostgreSQL, ODBC, Oracle, **batch execution** (`execute_batch`, one prepare for many rows), single-table ORM, Redis, JSON and reflection. |
 | **Interop** | C ABI for FFI/C#, gRPC, WSDL and SOAP. |
 
 ## Install
