@@ -40,6 +40,7 @@
 #include <db/uvcpp_db_params.h>
 #include <db/uvcpp_db_raw.h>
 #include <db/uvcpp_db_status.h>
+#include <db/uvcpp_db_stream.h>
 #include <db/uvcpp_db_table.h>
 #include <db/uvcpp_db_value.h>
 namespace uvcpp {
@@ -107,6 +108,16 @@ class uvcpp_db_driver {
   virtual uvcpp_db_status query(const std::string& sql,
                                 const std::vector<uvcpp_db_value>& params,
                                 uvcpp_db_table* out, std::string* err) = 0;
+
+  /// 逐行流式查询。默认 `UNSUPPORTED` 并写原因 —— 新增后端不会因为漏写它
+  /// 而编译失败，调用方也不会拿到“看起来成功的空结果”。
+  virtual uvcpp_db_status query_stream(
+      const std::string& /*sql*/,
+      const std::vector<uvcpp_db_value>& /*params*/,
+      const uvcpp_db_row_stream_callback& /*on_row*/, std::string* err) {
+    if (err) *err = "这个后端不支持逐行流式查询";
+    return uvcpp_db_status::UNSUPPORTED;
+  }
 
   /// 增删改。`affected` 可为空；后端报不出影响行数时写 -1。
   virtual uvcpp_db_status execute(const std::string& sql,

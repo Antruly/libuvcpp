@@ -312,6 +312,73 @@ class sqlite_driver : public uvcpp_db_driver {
     return uvcpp_db_status::OK;
   }
 
+  /// 逐行流式查询：`sqlite3_step` 每取到一行就交给回调，不把整个结果集
+  /// 收进 `uvcpp_db_table`。行里的值仍是完整拷贝；按块读 BLOB 是后续阶段。
+  uvcpp_db_status query_stream(
+      const std::string& sql, const std::vector<uvcpp_db_value>& params,
+      const uvcpp_db_row_stream_callback& on_row, std::string* err) {
+    if (!db_) {
+      if (err) *err = "SQLite 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    if (!on_row) {
+      if (err) *err = "query_stream() 的回调是空的";
+      return uvcpp_db_status::MISUSE;
+    }
+
+    sqlite3_stmt* stmt = nullptr;
+    const int rc = sqlite3_prepare_v2(db_, sql.c_str(),
+                                      static_cast<int>(sql.size()), &stmt,
+                                      nullptr);
+    if (rc != SQLITE_OK) {
+      if (err) *err = std::string("SQLite 准备语句失败：") + sqlite3_errmsg(db_);
+      return uvcpp_db_status::PREPARE_FAILED;
+    }
+    if (!stmt) {
+      if (err) *err = "SQLite 准备出来是空语句（只有注释或空串？）";
+      return uvcpp_db_status::PREPARE_FAILED;
+    }
+    const uvcpp_db_status bst = bind_all(stmt, params, err);
+    if (!uvcpp_db_ok(bst)) {
+      sqlite3_finalize(stmt);
+      return bst;
+    }
+
+    const int column_count = sqlite3_column_count(stmt);
+    std::vector<std::string> names;
+    names.reserve(static_cast<size_t>(column_count));
+    for (int i = 0; i < column_count; ++i) {
+      const char* n = sqlite3_column_name(stmt, i);
+      names.push_back(n ? n : "");
+    }
+
+    for (;;) {
+      const int step = sqlite3_step(stmt);
+      if (step == SQLITE_DONE) {
+        sqlite3_finalize(stmt);
+        if (err) err->clear();
+        return uvcpp_db_status::OK;
+      }
+      if (step != SQLITE_ROW) {
+        if (err) *err = std::string("SQLite 取结果失败：") + sqlite3_errmsg(db_);
+        sqlite3_finalize(stmt);
+        return uvcpp_db_status::EXEC_FAILED;
+      }
+
+      uvcpp_db_row row;
+      row.reserve(static_cast<size_t>(column_count));
+      for (int i = 0; i < column_count; ++i) {
+        row.push(column_value(stmt, i));
+      }
+      // 回调返回 false 是主动停止，不是失败：finalize 后连接照常可用。
+      if (!on_row(names, row)) {
+        sqlite3_finalize(stmt);
+        if (err) err->clear();
+        return uvcpp_db_status::OK;
+      }
+    }
+  }
+
   /// 原始结果。`sqlite3_prepare_v2` + 绑定 + `sqlite3_step` 逐行取，每一格
   /// **拷一次**进结果自己的连续缓冲；语句在返回之前 `finalize`，结果不借用它。
   uvcpp_db_status query_raw(const std::string& sql,

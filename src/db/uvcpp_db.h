@@ -63,6 +63,7 @@
 #include <db/uvcpp_db_call.h>
 #include <db/uvcpp_db_params.h>
 #include <db/uvcpp_db_raw.h>
+#include <db/uvcpp_db_stream.h>
 #include <db/uvcpp_db_status.h>
 #include <db/uvcpp_db_table.h>
 #include <db/uvcpp_db_value.h>
@@ -140,6 +141,18 @@ class UVCPP_API uvcpp_db_client {
   uvcpp_db_status query(const std::string& sql, uvcpp_db_table* out);
   uvcpp_db_status query(const std::string& sql, const uvcpp_db_params& params,
                         uvcpp_db_table* out);
+
+  /// 逐行流式查询（`<db/uvcpp_db_stream.h>`）。结果集不整份进内存，回调每行
+  /// 调一次；`columns` 在整次调用期间固定，`row` 只在下一次回调前有效。
+  ///
+  /// 回调返回 `false` 立即停止，剩余行不再读取；这时返回 `OK`，连接仍然
+  /// 可用。空 SQL / 空回调是 `MISUSE`，连接没开是 `NOT_CONNECTED`。
+  ///
+  /// 这一阶段只有 SQLite 实现；MySQL / PostgreSQL / ODBC 返回 `UNSUPPORTED`
+  /// 并写明原因。单行里的大字段仍是完整值 —— 按块读 LOB 是后续阶段。
+  uvcpp_db_status query_stream(const std::string& sql,
+                               const uvcpp_db_params& params,
+                               const uvcpp_db_row_stream_callback& on_row);
 
   /// 原始结果查询：固定 schema 的高频路径用。语义与 `query` 完全一致
   /// （同样的连接、同样的参数绑定、同样的返回码），只是结果不给逐格的
