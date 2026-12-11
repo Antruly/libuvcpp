@@ -33,6 +33,7 @@
 #ifndef UVCPP_TESTS_FUNCTIONAL_DB_SUITE_H_
 #define UVCPP_TESTS_FUNCTIONAL_DB_SUITE_H_
 
+#include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <iostream>
@@ -563,13 +564,179 @@ inline void test_transaction(harness& h, const std::string& table) {
   h.check(h.db->is_open(), "空事务上 ROLLBACK 之后连接还活着");
 }
 
+/// 把 `rows[index]` 的 code 改成与 `source` 相同 —— 造一个"第 index 行违反唯一
+/// 约束"的批。单独拎出来是为了让上面那两条失败判据读起来只剩断言。
+inline void story_duplicate_row(std::vector<uvcpp_db_params>& rows, size_t index,
+                                size_t source) {
+  if (index >= rows.size() || source >= rows.size()) return;
+  const std::string duplicated = rows[source][0].to_text();
+  rows[index] = uvcpp_db_params{duplicated, rows[index][1]};
+}
+
+/// 15. **批量执行**（`uvcpp_db_client::execute_batch()`）。
+///
+/// 这一组钉四件事，每一件都是这个 API 存在理由的一半：
+///
+///   1. **1000 行真的都进去了** —— `affected == 1000`，表里的行数也是 1000；
+///   2. **中途坏一行时 `atomic` 的分工**：`true` → 一行不留；`false` → 坏行之前
+///      那些留着，`affected` 报的就是它们，`last_error()` 以 `[row N]` 起头；
+///   3. **失败行号指得准** —— 坏行是第 500 行，报的就必须是 500（从 0 数）；
+///   4. **吞吐**：同样 1000 行，`for execute()` 与 `execute_batch()` 各打一行
+///      毫秒读数。这是**观测值**，不是断言（机器不同、服务端版本不同，毫秒数
+///      本来就不该被钉死）；但"快路真的少做了 prepare"这件事只有在同一次运行、
+///      同一份数据上量才有说服力，所以它必须在这里真跑一遍，不能只写在文档里。
+inline void test_batch(harness& h, const std::string& table) {
+  std::cout << "-- 批量执行 --" << std::endl;
+
+  h.ok(h.db->execute("DROP TABLE IF EXISTS " + table), "DROP batch 表");
+  h.ok(h.db->execute("CREATE TABLE " + table + " (id " +
+                         h.d->serial_pk_type() +
+                         ", code VARCHAR(64) NOT NULL UNIQUE, v INTEGER)"),
+       "建带唯一约束的 batch 表");
+
+  const size_t kRows = 1000;
+  const std::string ins = "INSERT INTO " + table + " (code, v) VALUES (" +
+                          h.d->ph(1) + ", " + h.d->ph(2) + ")";
+
+  // ---- 1. 1000 行 --------------------------------------------------------
+  std::vector<uvcpp_db_params> rows;
+  rows.reserve(kRows);
+  for (size_t i = 0; i < kRows; ++i) {
+    rows.push_back({std::string("c") + std::to_string(i),
+                    static_cast<int64_t>(i)});
+  }
+  int64_t affected = -1;
+  h.ok(h.db->execute_batch(ins, rows, &affected), "execute_batch 第一次（1000 行）");
+  h.eq_int(affected, static_cast<int64_t>(kRows),
+           "execute_batch 的 affected == 1000");
+
+  uvcpp_db_table t;
+  h.ok(h.db->query("SELECT COUNT(*) AS c FROM " + table, &t), "批量之后计数");
+  h.eq_int(t.at(0, 0).to_int64(), static_cast<int64_t>(kRows),
+           "表里的行数也是 1000");
+
+  // ---- 2. 失败路径：坏行在第 500 行 --------------------------------------
+  // code 唯一：让第 500 行重复第 10 行的 code，于是它在第 500 行失败。
+  story_duplicate_row(rows, 500, 10);
+
+  // atomic=true（默认）：整批回滚，一行不留。
+  h.ok(h.db->execute("DELETE FROM " + table), "清空 batch 表（atomic=true）");
+  affected = -1;
+  const uvcpp_db_status st_atomic = h.db->execute_batch(ins, rows, &affected);
+  h.check(!uvcpp::uvcpp_db_ok(st_atomic), "atomic=true 时坏行让整批失败");
+  h.eq_int(affected, 0, "atomic=true 失败时 affected 归零（回滚了）");
+  h.ok(h.db->query("SELECT COUNT(*) AS c FROM " + table, &t),
+       "atomic=true 失败后计数");
+  h.eq_int(t.at(0, 0).to_int64(), 0, "atomic=true 时表里一行都不留");
+  h.check(h.db->last_error().find("[row 500]") == 0,
+          "last_error 以 [row 500] 起头（实得：" + h.db->last_error() + "）");
+
+  // atomic=false：前 500 行留着，坏行之后的不再执行。
+  h.ok(h.db->execute("DELETE FROM " + table), "清空 batch 表（atomic=false）");
+  uvcpp::uvcpp_db_batch_options opts;
+  opts.atomic = false;
+  affected = -1;
+  const uvcpp_db_status st_loose = h.db->execute_batch(ins, rows, &affected, opts);
+  h.check(!uvcpp::uvcpp_db_ok(st_loose), "atomic=false 时坏行同样报失败");
+  h.eq_int(affected, 500, "atomic=false 时 affected 是坏行之前那些行");
+  h.ok(h.db->query("SELECT COUNT(*) AS c FROM " + table, &t),
+       "atomic=false 失败后计数");
+  h.eq_int(t.at(0, 0).to_int64(), 500, "atomic=false 时前 500 行留在表里");
+  h.check(h.db->last_error().find("[row 500]") == 0,
+          "atomic=false 时失败行也指向 500");
+
+  // ---- 3. 空批 / 参数个数 ------------------------------------------------
+  affected = -1;
+  h.ok(h.db->execute_batch(ins, std::vector<uvcpp_db_params>(), &affected),
+       "空批是 OK，不是失败");
+  h.eq_int(affected, 0, "空批的 affected 是 0");
+
+  std::vector<uvcpp_db_params> wrong;
+  wrong.push_back({std::string("only-one")});  // 语句要 2 个参数
+  affected = -1;
+  h.eq_status(h.db->execute_batch(ins, wrong, &affected),
+              uvcpp_db_status::BIND_FAILED, "参数个数对不上 -> BIND_FAILED");
+  h.eq_int(affected, 0, "参数个数对不上时一行都没执行");
+
+  // ---- 4. 吞吐 -----------------------------------------------------------
+  // 三段，因为"快"有两种来路，混在一起量会把话说错：
+  //   ① 逐条 execute（**不**包事务）—— 最朴素的那条路，每条都自动提交；
+  //   ② 逐条 execute 包在一个事务里 —— 与 ③ 是同一个事务边界，差别只剩
+  //      "每行都重新 prepare"；
+  //   ③ execute_batch —— 同一条事务边界，只 prepare 一次。
+  // ① 与 ② 的差是事务边界（SQLite 上就是 fsync 次数），② 与 ③ 的差才是这个
+  // API 本身省下的东西。只印 ① 与 ③ 会把"事务边界"的收益记到 prepare 头上。
+  h.ok(h.db->execute("DELETE FROM " + table), "清空 batch 表（吞吐对比）");
+  std::vector<uvcpp_db_params> clean_rows;
+  clean_rows.reserve(kRows);
+  for (size_t i = 0; i < kRows; ++i) {
+    clean_rows.push_back({std::string("c") + std::to_string(i),
+                          static_cast<int64_t>(i)});
+  }
+  {
+    const auto t0 = std::chrono::steady_clock::now();
+    bool ok_all = true;
+    for (size_t i = 0; i < kRows; ++i) {
+      if (!uvcpp::uvcpp_db_ok(h.db->execute(ins, clean_rows[i]))) {
+        ok_all = false;
+        break;
+      }
+    }
+    const long loop_ms = static_cast<long>(
+        std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - t0)
+            .count());
+    h.check(ok_all, "逐条 execute（不包事务）的 1000 行全部成功");
+
+    h.ok(h.db->execute("DELETE FROM " + table), "再清空（事务内循环）");
+    const auto t1 = std::chrono::steady_clock::now();
+    bool tx_ok = uvcpp::uvcpp_db_ok(h.db->begin());
+    for (size_t i = 0; tx_ok && i < kRows; ++i) {
+      tx_ok = uvcpp::uvcpp_db_ok(h.db->execute(ins, clean_rows[i]));
+    }
+    h.ok(tx_ok ? h.db->commit() : h.db->rollback(), "事务内循环收尾");
+    const long tx_loop_ms = static_cast<long>(
+        std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - t1)
+            .count());
+    h.check(tx_ok, "事务内逐条 execute 的 1000 行全部成功");
+
+    h.ok(h.db->execute("DELETE FROM " + table), "再清空（批量那一半）");
+    const auto t2 = std::chrono::steady_clock::now();
+    int64_t batch_affected = -1;
+    h.ok(h.db->execute_batch(ins, clean_rows, &batch_affected),
+         "execute_batch 1000 行");
+    const long batch_ms = static_cast<long>(
+        std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - t2)
+            .count());
+    h.eq_int(batch_affected, static_cast<int64_t>(kRows), "批量那一半也是 1000 行");
+
+    std::cout << "  吞吐（1000 行，本机）：for execute() " << loop_ms
+              << " ms / for execute() 包事务 " << tx_loop_ms
+              << " ms / execute_batch() " << batch_ms << " ms" << std::endl;
+  }
+
+  // ---- 5. 嵌套事务：atomic=true 必须拒绝，而不是替调用方折成一层 ----------
+  h.ok(h.db->execute("DELETE FROM " + table), "清空 batch 表（事务判据）");
+  h.ok(h.db->begin(), "BEGIN");
+  std::vector<uvcpp_db_params> one;
+  one.push_back({std::string("in-tx"), int64_t(1)});
+  affected = -1;
+  h.eq_status(h.db->execute_batch(ins, one, &affected),
+              uvcpp_db_status::MISUSE,
+              "已开着事务时 atomic=true -> MISUSE（不嵌套）");
+  h.ok(h.db->rollback(), "ROLLBACK");
+
+  h.ok(h.db->execute("DROP TABLE " + table), "清理 batch 表");
+}
+
 /// 8. 外键约束：真的生效吗。
 ///
 /// SQLite 的外键默认**是关的**（所以驱动 `open()` 里那句
 /// `PRAGMA foreign_keys = ON` 是承重的）。这一条就是它的见证：关着的话插一条
 /// 悬空外键会成功，而"成功"是这里最不该出现的结果。
-inline void test_foreign_key(harness& h) {
-  if (!h.d->enforces_foreign_keys()) {
+inline void test_foreign_key(harness& h) {  if (!h.d->enforces_foreign_keys()) {
     h.skip("外键约束", "这个后端不强制外键");
     return;
   }
@@ -1013,8 +1180,7 @@ inline int run_suite(const std::string& url, const dialect& d) {
   test_last_insert_id(h, serial);
   test_transaction(h, serial);
   test_foreign_key(h);
-  test_schema(h, types);
-  test_errors(h, types);
+  test_schema(h, types);  test_errors(h, types);
   // `test_errors` 最后一步是**故意**把连接关掉，验证 NOT_CONNECTED。所以后面
   // 每一组都要先重新开一次 —— 不重开的话，剩下三组会集体报
   // `not_connected`，看着像被测代码坏了，其实是套件自己忘了插钥匙。
@@ -1023,6 +1189,7 @@ inline int run_suite(const std::string& url, const dialect& d) {
   test_row_access(h, serial);
   test_export(h, types);
   test_placeholder_dialect(h);
+  test_batch(h, "uvcpp_db_batch");
 
   test_factory_and_options(h, url);
 

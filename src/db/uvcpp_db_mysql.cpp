@@ -866,8 +866,93 @@ class mysql_driver : public uvcpp_db_driver {
     return execute_prepared(sql, params, affected, err);
   }
 
-  uvcpp_db_status last_insert_id(uvcpp_db_value* out, std::string* err) {
-    if (out) out->set_null();
+  /// 批量：`mysql_stmt_init` + `mysql_stmt_prepare` **各一次**，之后每行
+  /// `bind_params` + `mysql_stmt_execute`。绑定缓冲由 `bound_params` 持有，每次
+  /// 循环重建 —— 这仍然比"每行重新 prepare"省掉服务端的解析与句柄分配。
+  ///
+  /// **重试不在这条路上**：`execute_prepared` 那条路的自动重试撞上死锁时会重放
+  /// 同一条语句，而批量在事务里跑（`should_retry` 在事务里本来就返回 false），
+  /// 重放会让"第几行失败"变得不可信。所以这里只报错，由调用方决定重投整批。
+  uvcpp_db_status execute_batch(const std::string& sql,
+                                const std::vector<uvcpp_db_params>& rows,
+                                int64_t* affected, int64_t* failed_index,
+                                std::string* err) {
+    if (affected) *affected = -1;
+    if (failed_index) *failed_index = -1;
+    if (!conn_) {
+      *err = "MySQL 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    MYSQL_STMT* stmt = api().mysql_stmt_init(conn_);
+    if (!stmt) {
+      *err = std::string("mysql_stmt_init 失败：") + api().mysql_error(conn_);
+      return uvcpp_db_status::OUT_OF_MEMORY;
+    }
+    struct stmt_guard {
+      MYSQL_STMT* s;
+      ~stmt_guard() { api().mysql_stmt_close(s); }
+    } guard = {stmt};
+
+    if (api().mysql_stmt_prepare(stmt, sql.c_str(),
+                                 static_cast<unsigned long>(sql.size())) != 0) {
+      if (api().mysql_stmt_errno(stmt) == kErrUnsupportedPs) {
+        // 旧服务端/DDL：批量 DDL 没有"快路"可言，如实说不支持，而不是悄悄退到
+        // 裸通道逐条跑 —— 那样 `affected` 与失败行的口径都会变。
+        *err = "MySQL 不支持在预处理协议上批量执行这条语句（服务端报 1295）";
+        return uvcpp_db_status::UNSUPPORTED;
+      }
+      *err = std::string("MySQL 准备语句失败：") + api().mysql_stmt_error(stmt);
+      return uvcpp_db_status::PREPARE_FAILED;
+    }
+
+    // 参数个数用**服务端数出来的** `param_count` 判，与单条那条路同一个理由
+    // （多给会被静默忽略）。放在第一行之前：它是用法错误，不是坏行。
+    const size_t want = static_cast<size_t>(api().mysql_stmt_param_count(stmt));
+    int64_t total = 0;
+    for (size_t i = 0; i < rows.size(); ++i) {
+      if (want != rows[i].size()) {
+        *err = "MySQL 参数个数对不上：语句要 " + std::to_string(want) +
+               " 个，第 " + std::to_string(i) + " 行给了 " +
+               std::to_string(rows[i].size()) + " 个";
+        if (affected) *affected = total;
+        return uvcpp_db_status::BIND_FAILED;
+      }
+      bound_params bound;
+      if (!bind_params(stmt, rows[i].values(), &bound, err)) {
+        if (failed_index) *failed_index = static_cast<int64_t>(i);
+        *err = "第 " + std::to_string(i) + " 行绑定失败：" + *err;
+        if (affected) *affected = total;
+        return uvcpp_db_status::BIND_FAILED;
+      }
+      if (api().mysql_stmt_execute(stmt) != 0) {
+        if (failed_index) *failed_index = static_cast<int64_t>(i);
+        *err = "第 " + std::to_string(i) +
+               " 行执行失败：" + api().mysql_stmt_error(stmt);
+        if (affected) *affected = total;
+        return uvcpp_db_status::EXEC_FAILED;
+      }
+      const my_ulonglong n = api().mysql_stmt_affected_rows(stmt);
+      if (n != static_cast<my_ulonglong>(-1)) {
+        total += static_cast<int64_t>(n);
+      }
+      // 语句执行完之后必须把结果集消费掉（DDL / 带 RETURNING 的语句会有一条空
+      // 结果集），否则下一条 `mysql_stmt_execute` 报 "Commands out of sync"。
+      // `mysql_stmt_store_result` 对无结果集的语句是 no-op。
+      if (api().mysql_stmt_store_result(stmt) != 0) {
+        if (failed_index) *failed_index = static_cast<int64_t>(i);
+        *err = "第 " + std::to_string(i) +
+               " 行取结果失败：" + api().mysql_stmt_error(stmt);
+        if (affected) *affected = total;
+        return uvcpp_db_status::EXEC_FAILED;
+      }
+    }
+    if (affected) *affected = total;
+    return uvcpp_db_status::OK;
+  }
+
+  bool in_transaction() const { return in_transaction_; }
+
+  uvcpp_db_status last_insert_id(uvcpp_db_value* out, std::string* err) {    if (out) out->set_null();
     if (!conn_) {
       *err = "MySQL 连接没打开";
       return uvcpp_db_status::NOT_CONNECTED;

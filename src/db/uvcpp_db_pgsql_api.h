@@ -28,7 +28,7 @@
 namespace uvcpp {
 namespace db_detail {
 
-/// 这张库要用的**全部** libpq 符号（27 个）。
+/// 这张库要用的**全部** libpq 符号（29 个）。
 /// 顺序与 `nm -u …uvcpp_db_pgsql.cpp.o | sort` 一致。
 ///
 /// 清单里**没有** `PQunescapeBytea`：它只出现在源码的一句注释里（讲
@@ -38,6 +38,9 @@ namespace db_detail {
 /// 末尾那 6 个（`PQconsumeInput` / `PQflush` / `PQgetResult` / `PQisBusy` /
 /// `PQsendQueryParams` / `PQsocket`）是**真异步查询**那一路要的：它们从
 /// PG 7.4 就在，与其余 21 个同一条稳定性论证（见文件头）。
+///
+/// `PQexecPrepared` / `PQprepare`（1.15.2 加入）是**批量执行**那一路要的：
+/// 准备一次、逐行 `PQexecPrepared`。同样从 PG 7.4 就在。
 #define UVCPP_DB_PGSQL_SYMBOLS(X) \
   X(PQclear)                      \
   X(PQcmdTuples)                  \
@@ -48,6 +51,7 @@ namespace db_detail {
   X(PQescapeStringConn)           \
   X(PQexec)                       \
   X(PQexecParams)                 \
+  X(PQexecPrepared)               \
   X(PQfinish)                     \
   X(PQflush)                      \
   X(PQfname)                      \
@@ -60,6 +64,7 @@ namespace db_detail {
   X(PQisBusy)                     \
   X(PQnfields)                    \
   X(PQntuples)                    \
+  X(PQprepare)                    \
   X(PQresultErrorField)           \
   X(PQresultErrorMessage)         \
   X(PQresultStatus)               \

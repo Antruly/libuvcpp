@@ -23,6 +23,7 @@
 #endif
 
 #include <cerrno>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <new>
@@ -743,6 +744,7 @@ class pgsql_driver : public uvcpp_db_driver {
       api().PQfinish(conn_);
       conn_ = nullptr;
     }
+    in_transaction_ = false;
   }
 
   uvcpp_db_status ping(std::string* err) {
@@ -829,8 +831,68 @@ class pgsql_driver : public uvcpp_db_driver {
     return exec_params(sql, params, nullptr, affected, err);
   }
 
-  uvcpp_db_status last_insert_id(uvcpp_db_value* out, std::string* err) {
-    if (out) out->set_null();
+  /// 批量：`PQprepare` **一次**（会话级语句名），之后每行
+  /// `PQexecPrepared`。参数仍以文本形态传（`paramFormats` 全 0，与
+  /// `PQexecParams` 同一条口径）。
+  ///
+  /// 收尾 `DEALLOCATE` 用**另一次 `PQexec`**，而不是 `PQexecPrepared` ——
+  /// `PQexecPrepared` 成功时返回的是 `PGRES_COMMAND_OK` 的 `PGresult`，失败时
+  /// 是 `PGRES_FATAL_ERROR`；两种都会占一条结果，按 `pg_result` 的 RAII 清掉即可。
+  uvcpp_db_status execute_batch(const std::string& sql,
+                                const std::vector<uvcpp_db_params>& rows,
+                                int64_t* affected, int64_t* failed_index,
+                                std::string* err) {
+    if (affected) *affected = -1;
+    if (failed_index) *failed_index = -1;
+    if (!conn_) {
+      *err = "PostgreSQL 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    const std::string name = next_statement_name();
+    {
+      pg_result prep(api().PQprepare(conn_, name.c_str(), sql.c_str(), 0,
+                                     nullptr));
+      if (prep.status() != PGRES_COMMAND_OK) {
+        const uvcpp_db_status st = sqlstate_status(
+            api().PQresultErrorField(prep.get(), PG_DIAG_SQLSTATE));
+        *err = std::string("PostgreSQL 准备语句失败：") +
+               pq_error_text(conn_, prep.get());
+        return st;
+      }
+    }
+
+    int64_t total = 0;
+    for (size_t i = 0; i < rows.size(); ++i) {
+      std::vector<std::string> storage;
+      std::vector<const char*> values;
+      encode_params(rows[i].values(), &storage, &values);
+      pg_result res(api().PQexecPrepared(
+          conn_, name.c_str(), static_cast<int>(rows[i].size()),
+          values.empty() ? nullptr : &values[0], nullptr, nullptr, 0));
+      if (res.status() != PGRES_COMMAND_OK && res.status() != PGRES_TUPLES_OK) {
+        if (failed_index) *failed_index = static_cast<int64_t>(i);
+        *err = "第 " + std::to_string(i) + " 行执行失败：" +
+               pq_error_text(conn_, res.get());
+        if (affected) *affected = total;
+        const uvcpp_db_status st = sqlstate_status(
+            api().PQresultErrorField(res.get(), PG_DIAG_SQLSTATE));
+        // 收尾照做：语句名留在会话里会撞下一批的 `42P05`。
+        deallocate(name);
+        return st;
+      }
+      if (res.status() == PGRES_COMMAND_OK) {
+        const char* tuples = api().PQcmdTuples(res.get());
+        if (tuples && tuples[0]) {
+          total += std::strtoll(tuples, nullptr, 10);
+        }
+      }
+    }
+    deallocate(name);
+    if (affected) *affected = total;
+    return uvcpp_db_status::OK;
+  }
+
+  uvcpp_db_status last_insert_id(uvcpp_db_value* out, std::string* err) {    if (out) out->set_null();
     if (!conn_) {
       *err = "PostgreSQL 连接没打开";
       return uvcpp_db_status::NOT_CONNECTED;
@@ -852,11 +914,24 @@ class pgsql_driver : public uvcpp_db_driver {
     return uvcpp_db_status::OK;
   }
 
-  uvcpp_db_status begin(std::string* err) { return exec_simple("BEGIN", err); }
-  uvcpp_db_status commit(std::string* err) { return exec_simple("COMMIT", err); }
-  uvcpp_db_status rollback(std::string* err) {
-    return exec_simple("ROLLBACK", err);
+  uvcpp_db_status begin(std::string* err) {
+    const uvcpp_db_status st = exec_simple("BEGIN", err);
+    if (uvcpp_db_ok(st)) in_transaction_ = true;
+    return st;
   }
+  uvcpp_db_status commit(std::string* err) {
+    const uvcpp_db_status st = exec_simple("COMMIT", err);
+    // 与 MySQL 那边同一条：COMMIT 失败（连接断了）时事务已经不在，继续把它当
+    // "在事务里"只会让后面的语句白等一场。
+    in_transaction_ = false;
+    return st;
+  }
+  uvcpp_db_status rollback(std::string* err) {
+    const uvcpp_db_status st = exec_simple("ROLLBACK", err);
+    in_transaction_ = false;
+    return st;
+  }
+  bool in_transaction() const { return in_transaction_; }
 
   std::string escape(const std::string& text) {
     if (!conn_) {
@@ -1009,8 +1084,21 @@ class pgsql_driver : public uvcpp_db_driver {
     return uvcpp_db_status::OK;
   }
 
-  void apply_timeout() {
-    if (!conn_) return;
+  /// 一条语句的名字。每次批量一个新名字：`PQprepare` 在同一个会话里重名会报
+  /// `42P05`（见 `execute_batch()` 的注释）。名字里带计数器，既不撞会话里已有的
+  /// （调用方自己 `PREPARE` 的），也不撞同一进程里别的连接（名字是**连接级**的，
+  /// 其实撞不上，但计数器的另一个用处是让日志里能对上"哪一批"）。
+  std::string next_statement_name() {
+    return "uvcpp_batch_" + std::to_string(++statement_seq_);
+  }
+
+  /// `DEALLOCATE` 失败**不算批量失败**：语句已经在服务端跑完了，剩一条同名语句
+  /// 最多让下一批撞 `42P05`，而下一批用的是新名字。所以这里只清结果、不报错。
+  void deallocate(const std::string& name) {
+    pg_result r(api().PQexec(conn_, ("DEALLOCATE " + name).c_str()));
+  }
+
+  void apply_timeout() {    if (!conn_) return;
     // 0 = 不限。`statement_timeout` 是**服务端**的取消机制 —— 客户端等着，
     // 到点了服务端把语句掐掉并回一条错误，连接本身还在。
     const std::string sql =
@@ -1020,6 +1108,13 @@ class pgsql_driver : public uvcpp_db_driver {
 
   PGconn* conn_ = nullptr;
   int timeout_ms_ = 5000;
+  /// 事务状态：`execute_batch(atomic=true)` 靠它拒绝嵌套。PG 自己在事务块里
+  /// 再发 `BEGIN` 只给一句 WARNING（"there is already a transaction in progress"）
+  /// —— 静默折成一层，与 MySQL 同一种歧义。
+  bool in_transaction_ = false;
+  /// `execute_batch()` 用的语句名序号。连接级状态：`close()` 会换一条连接，
+  /// 但句柄名在服务端也跟着没了 —— 序号只增不减不会撞。
+  std::uint64_t statement_seq_ = 0;
 };
 
 std::unique_ptr<uvcpp_db_driver> uvcpp_db_make_pgsql() {

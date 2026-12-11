@@ -17,6 +17,8 @@
 
 #include "db/uvcpp_db_driver.h"
 #include "db/uvcpp_db_raw_internal.h"
+#include "handle/uvcpp_loop.h"
+#include "req/uvcpp_work.h"
 
 namespace uvcpp {
 
@@ -344,6 +346,231 @@ uvcpp_db_status uvcpp_db_client::insert(const std::string& sql,
   last_insert_id(&id);  // 拿不到不算失败：见头文件里那段
   if (new_id) *new_id = std::move(id);
   return uvcpp_db_status::OK;
+}
+
+uvcpp_db_status uvcpp_db_client::execute_batch(
+    const std::string& sql, const std::vector<uvcpp_db_params>& rows,
+    int64_t* affected, const uvcpp_db_batch_options& options) {
+  std::lock_guard<std::recursive_mutex> lock(impl_->mutex);
+  if (affected) *affected = -1;
+  if (sql.empty()) {
+    impl_->last_error = "SQL 是空的";
+    return uvcpp_db_status::MISUSE;
+  }
+  if (rows.empty()) {
+    // 空批不等于失败：调用方按数据算出来的批可能正好是 0 条，而"0 条全做完了"
+    // 与"0 条出错了"是两件事。不动连接、不动 `affected` 之外的任何状态。
+    if (affected) *affected = 0;
+    impl_->last_error.clear();
+    return uvcpp_db_status::OK;
+  }
+  if (!impl_->driver || !impl_->driver->is_open()) {
+    impl_->last_error = "连接没打开";
+    return uvcpp_db_status::NOT_CONNECTED;
+  }
+  if (options.atomic && impl_->driver->in_transaction()) {
+    // 嵌套事务在 MySQL 上是静默提交外层，在 SQLite 上是报错 —— 两种都不该由
+    // 这里"挑一个"替调用方决定。要么先 commit，要么传 atomic=false。
+    impl_->last_error =
+        "execute_batch(atomic=true) 不能在已经开着的事务里跑（各家嵌套 BEGIN "
+        "的后果不一：MySQL 会静默提交外层）；先 commit/rollback，或者传 "
+        "atomic=false 自己管边界";
+    return uvcpp_db_status::MISUSE;
+  }
+
+  const auto t0 = std::chrono::steady_clock::now();
+  uvcpp_db_status st = uvcpp_db_status::OK;
+  std::string err;
+  int64_t failed_index = -1;
+  int64_t done = 0;
+  bool began = false;
+
+  if (options.atomic) {
+    st = impl_->driver->begin(&err);
+    if (!uvcpp_db_ok(st)) {
+      if (affected) *affected = 0;
+      impl_->last_error = "批量执行开事务失败：" + err;
+      impl_->log_lazy([&] {
+        return std::string("execute_batch failed | ") +
+               uvcpp_db_status_name(st) + " | begin | " + err;
+      });
+      return st;
+    }
+    began = true;
+  }
+
+  const uvcpp_db_status exec_st =
+      impl_->driver->execute_batch(sql, rows, &done, &failed_index, &err);
+
+  if (!uvcpp_db_ok(exec_st) && began) {
+    // 回滚的失败**不能盖掉**原来那条失败：调用方最需要知道的是"第几行为什么坏"，
+    // 回滚没成功是第二件事，拼在后面。
+    std::string rb_err;
+    if (!uvcpp_db_ok(impl_->driver->rollback(&rb_err))) {
+      err += "（且回滚失败：" + rb_err + "）";
+    }
+    if (affected) *affected = 0;
+    done = 0;
+    st = exec_st;
+  } else {
+    if (began) {
+      std::string commit_err;
+      const uvcpp_db_status cst = impl_->driver->commit(&commit_err);
+      if (!uvcpp_db_ok(cst)) {
+        // 提交失败时这一批的落库状态是未知的（服务端可能提交成功了，只是应答
+        // 丢了）。`affected` 不敢写成 done —— 那是撒谎。
+        if (affected) *affected = -1;
+        impl_->last_error = "批量执行提交失败：" + commit_err;
+        impl_->log_lazy([&] {
+          return std::string("execute_batch failed | ") +
+                 uvcpp_db_status_name(cst) + " | commit | " + commit_err;
+        });
+        return cst;
+      }
+    }
+    if (affected) *affected = done;
+    st = exec_st;
+  }
+
+  const long ms = static_cast<long>(
+      std::chrono::duration_cast<std::chrono::milliseconds>(
+          std::chrono::steady_clock::now() - t0)
+          .count());
+
+  if (!uvcpp_db_ok(st)) {
+    // 失败行的下标放在错误串最前面：`uvcpp_db_status` 是一个枚举，给它加字段会
+    // 破坏所有已有的 `switch`，而这个模块的失败原因一向住在 `last_error()` 里。
+    if (failed_index >= 0) {
+      err = "[row " + std::to_string(failed_index) + "] " +
+            (err.empty() ? uvcpp_db_status_name(st) : err);
+    }
+    impl_->last_error = err.empty() ? uvcpp_db_status_name(st) : err;
+    impl_->log_lazy([&] {
+      return std::string("execute_batch failed | ") +
+             uvcpp_db_status_name(st) + " | " + std::to_string(ms) + " ms | " +
+             std::to_string(failed_index) + "/" +
+             std::to_string(rows.size()) + " 行 | " + brief_sql(sql) + " | " +
+             impl_->last_error;
+    });
+    return st;
+  }
+
+  impl_->log_lazy([&] {
+    return "execute_batch ok | " + std::to_string(rows.size()) + " 行 | 影响 " +
+           std::to_string(affected ? *affected : -1) + " 行 | " +
+           std::to_string(ms) + " ms | " + brief_sql(sql);
+  });
+  return uvcpp_db_status::OK;
+}
+
+bool uvcpp_db_client::execute_batch_async(
+    uvcpp_loop* loop, const std::string& sql,
+    const std::vector<uvcpp_db_params>& rows,
+    std::function<void(uvcpp_db_status, int64_t)> done,
+    const uvcpp_db_batch_options& options) {
+  std::lock_guard<std::recursive_mutex> lock(impl_->mutex);
+  if (loop == nullptr) {
+    impl_->last_error = "execute_batch_async 的 loop 是空的";
+    return false;
+  }
+  if (!impl_->driver || !impl_->driver->is_open()) {
+    impl_->last_error = "连接没打开";
+    return false;
+  }
+  if (impl_->async_busy) {
+    impl_->last_error = "这条连接上已经有一条异步查询在飞（不能并发用一条连接）";
+    return false;
+  }
+  if (!done) {
+    impl_->last_error = "execute_batch_async 的完成回调是空的";
+    return false;
+  }
+  impl_->async_busy = true;
+
+  // 投递契约与 `query_async` 同一条：返回 true = `done` 必然且只会被调一次
+  // （在循环线程上）；返回 false = 没投出去、回调不来。批量的活比一条查询长，
+  // 但它照样只占一条池线程 —— 服务端那边的解析只做一次，省下的正是这次批量的
+  // 全部意义。
+  struct batch_job {
+    uvcpp_db_client* self;
+    std::string sql;
+    std::vector<uvcpp_db_params> rows;
+    uvcpp_db_batch_options options;
+    std::function<void(uvcpp_db_status, int64_t)> done;
+    uvcpp_db_status status = uvcpp_db_status::MISUSE;
+    int64_t affected = -1;
+  };
+
+  uvcpp_work* w = nullptr;
+  try {
+    w = new uvcpp_work();
+  } catch (...) {
+    impl_->async_busy = false;
+    impl_->last_error = "分配 uvcpp_work 失败";
+    return false;
+  }
+  w->set_self_free(true);
+
+  batch_job* job = nullptr;
+  try {
+    job = new batch_job();
+  } catch (...) {
+    w->set_self_free(false);
+    delete w;
+    impl_->async_busy = false;
+    impl_->last_error = "分配批量执行任务失败";
+    return false;
+  }
+  job->self = this;
+  job->sql = sql;
+  job->rows = rows;
+  job->options = options;
+  job->done = std::move(done);
+
+  int rc = 0;
+  try {
+    rc = w->queue_work(
+        loop,
+        [job](uvcpp_work*) {
+          job->status = job->self->execute_batch(job->sql, job->rows,
+                                                 &job->affected, job->options);
+        },
+        [this, job](uvcpp_work*, int status) {
+          uvcpp_db_status st = job->status;
+          int64_t affected = job->affected;
+          {
+            std::lock_guard<std::recursive_mutex> lk(impl_->mutex);
+            impl_->async_busy = false;
+            if (status != 0) {
+              // 只有 `uv_cancel` 能走到这里，本方法从不取消 —— 兜底也要说清楚。
+              st = uvcpp_db_status::MISUSE;
+              impl_->last_error =
+                  std::string("异步批量执行被 libuv 取消（status=") +
+                  std::to_string(status) + "）";
+              affected = -1;
+            } else if (!uvcpp_db_ok(st) && !impl_->last_error.empty()) {
+              // `execute_batch()` 已经把 `[row N]` 那条写进 `last_error` 了；
+              // 这里不做别的事，只是让注释说清楚为什么没再拷一份。
+            }
+          }
+          std::function<void(uvcpp_db_status, int64_t)> cb = std::move(job->done);
+          delete job;
+          // 回调在锁外：里面再用这条连接是合法的（那一条活已经完了）。
+          cb(st, affected);
+        });
+  } catch (...) {
+    rc = UV_EINVAL;
+  }
+
+  if (rc != 0) {
+    w->set_self_free(false);
+    delete w;
+    delete job;
+    impl_->async_busy = false;
+    impl_->last_error = std::string("投递异步批量执行失败（libuv ") +
+                        std::to_string(rc) + "）";
+  }
+  return rc == 0;
 }
 
 uvcpp_db_value uvcpp_db_client::last_insert_id() {
