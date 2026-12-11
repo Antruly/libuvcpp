@@ -407,6 +407,104 @@ uvcpp_db_status uvcpp_db_client::insert_stream(
   return uvcpp_db_status::OK;
 }
 
+uvcpp_db_status uvcpp_db_client::read_blob(
+    const std::string& table, const std::string& column, int64_t rowid,
+    const uvcpp_db_blob_chunk_writer& on_chunk,
+    const uvcpp_db_blob_options& options) {
+  return read_blob(std::string(), table, column, rowid, on_chunk, options);
+}
+
+uvcpp_db_status uvcpp_db_client::read_blob(
+    const std::string& schema, const std::string& table,
+    const std::string& column, int64_t rowid,
+    const uvcpp_db_blob_chunk_writer& on_chunk,
+    const uvcpp_db_blob_options& options) {
+  std::lock_guard<std::recursive_mutex> lock(impl_->mutex);
+  if (table.empty() || column.empty()) {
+    impl_->last_error = "read_blob() 的表名或列名是空的";
+    return uvcpp_db_status::MISUSE;
+  }
+  if (rowid < 0) {
+    impl_->last_error = "read_blob() 的 rowid 不能是负数";
+    return uvcpp_db_status::MISUSE;
+  }
+  if (!on_chunk) {
+    impl_->last_error = "read_blob() 的块回调是空的";
+    return uvcpp_db_status::MISUSE;
+  }
+  if (!impl_->driver || !impl_->driver->is_open()) {
+    impl_->last_error = "连接没打开";
+    return uvcpp_db_status::NOT_CONNECTED;
+  }
+
+  uvcpp_db_blob_options opts = options;
+  if (opts.chunk_size == 0) opts.chunk_size = 64 * 1024;
+  std::string err;
+  const uvcpp_db_status st = impl_->driver->read_blob(
+      schema, table, column, rowid, on_chunk, opts, &err);
+  if (!uvcpp_db_ok(st)) {
+    impl_->last_error = err;
+    impl_->log_line("read_blob failed | " + std::string(uvcpp_db_status_name(st)) +
+                    " | " + table + "." + column + " | " + err);
+    return st;
+  }
+  impl_->log_lazy([&] {
+    return "read_blob ok | " + table + "." + column + " | rowid " +
+           std::to_string(rowid);
+  });
+  return uvcpp_db_status::OK;
+}
+
+uvcpp_db_status uvcpp_db_client::write_blob(
+    const std::string& table, const std::string& column, int64_t rowid,
+    uint64_t total_bytes, const uvcpp_db_blob_chunk_reader& reader,
+    const uvcpp_db_blob_options& options) {
+  return write_blob(std::string(), table, column, rowid, total_bytes, reader,
+                    options);
+}
+
+uvcpp_db_status uvcpp_db_client::write_blob(
+    const std::string& schema, const std::string& table,
+    const std::string& column, int64_t rowid, uint64_t total_bytes,
+    const uvcpp_db_blob_chunk_reader& reader,
+    const uvcpp_db_blob_options& options) {
+  std::lock_guard<std::recursive_mutex> lock(impl_->mutex);
+  if (table.empty() || column.empty()) {
+    impl_->last_error = "write_blob() 的表名或列名是空的";
+    return uvcpp_db_status::MISUSE;
+  }
+  if (rowid < 0) {
+    impl_->last_error = "write_blob() 的 rowid 不能是负数";
+    return uvcpp_db_status::MISUSE;
+  }
+  if (!reader) {
+    impl_->last_error = "write_blob() 的块读取器是空的";
+    return uvcpp_db_status::MISUSE;
+  }
+  if (!impl_->driver || !impl_->driver->is_open()) {
+    impl_->last_error = "连接没打开";
+    return uvcpp_db_status::NOT_CONNECTED;
+  }
+
+  uvcpp_db_blob_options opts = options;
+  if (opts.chunk_size == 0) opts.chunk_size = 64 * 1024;
+  std::string err;
+  const uvcpp_db_status st = impl_->driver->write_blob(
+      schema, table, column, rowid, total_bytes, reader, opts, &err);
+  if (!uvcpp_db_ok(st)) {
+    impl_->last_error = err;
+    impl_->log_line("write_blob failed | " +
+                    std::string(uvcpp_db_status_name(st)) + " | " + table + "." +
+                    column + " | " + err);
+    return st;
+  }
+  impl_->log_lazy([&] {
+    return "write_blob ok | " + table + "." + column + " | rowid " +
+           std::to_string(rowid) + " | " + std::to_string(total_bytes) + " B";
+  });
+  return uvcpp_db_status::OK;
+}
+
 uvcpp_db_status uvcpp_db_client::execute(const std::string& sql,
                                          int64_t* affected) {
   return execute(sql, uvcpp_db_params(), affected);

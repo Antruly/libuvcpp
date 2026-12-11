@@ -154,19 +154,39 @@ class UVCPP_API uvcpp_db_client {
                                const uvcpp_db_params& params,
                                const uvcpp_db_row_stream_callback& on_row);
 
-  /// 流式 INSERT：`sql` 里有一个占位符位置由 `reader` 分块供给，`params`
-  /// 是其余参数（不含流式那一格）；`stream_param_index` 是流式参数在 SQL
-  /// 占位符里的 0 基位置。reader 返回 0 表示结束；驱动只保留一个块。
+  /// 读一个已存在的 BLOB，按块交给 `on_chunk`（`<db/uvcpp_db_stream.h>`）。
+  /// `rowid` 是 SQLite 的 rowid（不是业务主键，除非它是 INTEGER PRIMARY KEY
+  /// 的别名）。回调返回 false 立即停止，返回 OK；连接仍可用。
   ///
-  /// MySQL 用 `mysql_stmt_send_long_data`，ODBC（psqlODBC）用
-  /// `SQLParamData` / `SQLPutData`；PostgreSQL / SQLite 这一版返回
-  /// `UNSUPPORTED`，不把 BLOB 整块攒进内存再假装流式。
-  uvcpp_db_status insert_stream(
-      const std::string& sql, const uvcpp_db_params& params,
-      size_t stream_param_index, const uvcpp_db_blob_chunk_reader& reader,
-      int64_t* affected = nullptr,
-      const uvcpp_db_blob_options& options = uvcpp_db_blob_options(),
-      std::string* err = nullptr);
+  /// 这一阶段只有 SQLite 实现；其他后端返回 `UNSUPPORTED`。
+  uvcpp_db_status read_blob(const std::string& table,
+                            const std::string& column, int64_t rowid,
+                            const uvcpp_db_blob_chunk_writer& on_chunk,
+                            const uvcpp_db_blob_options& options =
+                                uvcpp_db_blob_options());
+  uvcpp_db_status read_blob(const std::string& schema,
+                            const std::string& table,
+                            const std::string& column, int64_t rowid,
+                            const uvcpp_db_blob_chunk_writer& on_chunk,
+                            const uvcpp_db_blob_options& options =
+                                uvcpp_db_blob_options());
+
+  /// 往一个**已存在**的 BLOB 里按块写 `total_bytes` 字节。行必须先用
+  /// `zeroblob(total_bytes)` 建好；reader 返回 0 而还没写满时失败，不补零。
+  /// 这一阶段只有 SQLite 实现；其他后端返回 `UNSUPPORTED`。
+  uvcpp_db_status write_blob(const std::string& table,
+                             const std::string& column, int64_t rowid,
+                             uint64_t total_bytes,
+                             const uvcpp_db_blob_chunk_reader& reader,
+                             const uvcpp_db_blob_options& options =
+                                 uvcpp_db_blob_options());
+  uvcpp_db_status write_blob(const std::string& schema,
+                             const std::string& table,
+                             const std::string& column, int64_t rowid,
+                             uint64_t total_bytes,
+                             const uvcpp_db_blob_chunk_reader& reader,
+                             const uvcpp_db_blob_options& options =
+                                 uvcpp_db_blob_options());
 
   /// 原始结果查询：固定 schema 的高频路径用。语义与 `query` 完全一致
   /// （同样的连接、同样的参数绑定、同样的返回码），只是结果不给逐格的

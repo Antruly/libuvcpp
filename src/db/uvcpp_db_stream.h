@@ -4,9 +4,14 @@
  * @author zhuweiye
  * @version 1.0.0
  *
- * 这一版是**行级**流式查询：结果集逐行交给回调，内存峰值不再随总行数增长；
- * 单行里的 BLOB/TEXT 仍是完整的 `uvcpp_db_value`。按块读/写单个 BLOB 是
- * `uvcpp_db_stream.h` 里另一组 API，不在 `query_stream` 的承诺里。
+ * 这一版包含**行级**流式查询和**字段级** BLOB 读写：
+ *
+ * - `query_stream`：结果集逐行交给回调，内存峰值不再随总行数增长；单行里的
+ *   大字段仍是完整的 `uvcpp_db_value`。
+ * - `read_blob` / `write_blob`：按 `chunk_size` 块读/写一个已经存在的 BLOB，
+ *   进程里只保留一个块（SQLite 用 `sqlite3_blob_open()` 的增量 I/O）。
+ *
+ * 两者当前都只有 SQLite 实现；其他后端返回 `UNSUPPORTED`。
  *
  * ## 用法
  *
