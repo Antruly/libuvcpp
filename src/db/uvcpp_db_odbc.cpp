@@ -377,6 +377,27 @@ std::string odbc_diag(SQLSMALLINT handle_type, SQLHANDLE handle) {
     out += "] ";
     out += to_utf8(msg, static_cast<size_t>(len));
   }
+  // FreeTDS 等驱动可能只实现了 ANSI 版 SQLGetDiagRec（W 版返回空）。
+  // 回退到 ANSI 版再试一次，否则错误信息完全丢失，排查无从下手。
+  if (out.empty()) {
+    SQLCHAR astate[8];
+    SQLCHAR amsg[1024];
+    SQLINTEGER anative = 0;
+    SQLSMALLINT alen = 0;
+    for (SQLSMALLINT rec = 1;; ++rec) {
+      const SQLRETURN arc = api().SQLGetDiagRec(
+          handle_type, handle, rec, astate, &anative, amsg,
+          static_cast<SQLSMALLINT>(sizeof(amsg) / sizeof(amsg[0]) - 1), &alen);
+      if (arc != SQL_SUCCESS && arc != SQL_SUCCESS_WITH_INFO) break;
+      if (!out.empty()) out += "；";
+      out += "[";
+      out += std::string(reinterpret_cast<char*>(astate),
+                         static_cast<size_t>(alen > 0 ? 5 : 5));
+      out += "] ";
+      out += std::string(reinterpret_cast<char*>(amsg),
+                         static_cast<size_t>(alen));
+    }
+  }
   if (out.empty()) out = "（驱动没给出诊断信息）";
   return out;
 }
