@@ -437,6 +437,66 @@ struct column_desc {
   std::string type_name;
 };
 
+/// 连接串指向的**驱动族**。保存点与 last-insert-id 的方言按它分派。
+///
+/// 判据取**连接串文本**，不是连上之后问 `SQLGetInfo(SQL_DBMS_NAME)`：那个接口
+/// 对 SQLite 一类驱动并不可靠，而保存点语句随时可以发 —— 不必为了它多在
+/// `open()` 里加一次往返。认不出来的返回 `kOdbcFamilyUnknown`，调用方据此报
+/// `UNSUPPORTED` 而不是拿一份默认方言硬发。
+enum odbc_family {
+  kOdbcFamilyUnknown,
+  kOdbcFamilySqlServer,
+  kOdbcFamilySqlite,
+  kOdbcFamilyPostgres,
+};
+
+odbc_family family_of(const std::string& connection_text) {
+  std::string lower = connection_text;
+  for (std::size_t i = 0; i < lower.size(); ++i) {
+    if (lower[i] >= 'A' && lower[i] <= 'Z') {
+      lower[i] = static_cast<char>(lower[i] - 'A' + 'a');
+    }
+  }
+  // 顺序有讲究：`msodbcsql` 里也含 `sql`，但它与 `ODBC Driver 18 for SQL Server`
+  // 一样都是 SQL Server，先判它不影响结果；`sqlite` 必须在 SQL Server 之前判，
+  // 否则 `libsqlite3odbc.so` 里的 `sql` 会把两族混在一起。
+  if (lower.find("sqlite") != std::string::npos) return kOdbcFamilySqlite;
+  if (lower.find("sql server") != std::string::npos ||
+      lower.find("msodbcsql") != std::string::npos ||
+      lower.find("sqlncli") != std::string::npos ||
+      lower.find("freetds") != std::string::npos) {
+    return kOdbcFamilySqlServer;
+  }
+  if (lower.find("psqlodbc") != std::string::npos ||
+      lower.find("postgres") != std::string::npos) {
+    return kOdbcFamilyPostgres;
+  }
+  return kOdbcFamilyUnknown;
+}
+
+/// SQL Server 的标识符引号：方括号，内部 `]` 翻倍。保存点名字已经过白名单，
+/// 翻倍那一步从不触发；留着是为了与 T-SQL 的通用规矩一致。
+std::string bracket_identifier(const std::string& ident) {
+  std::string out = "[";
+  for (size_t i = 0; i < ident.size(); ++i) {
+    if (ident[i] == ']') out.push_back(']');
+    out.push_back(ident[i]);
+  }
+  out.push_back(']');
+  return out;
+}
+
+/// SQL 标准标识符引号：双引号，内部双引号翻倍（SQLite / PostgreSQL 经 ODBC）。
+std::string double_quoted(const std::string& ident) {
+  std::string out = "\"";
+  for (size_t i = 0; i < ident.size(); ++i) {
+    if (ident[i] == '"') out.push_back('"');
+    out.push_back(ident[i]);
+  }
+  out.push_back('"');
+  return out;
+}
+
 /// SQL 摘要，进报错信息用。整条 SQL 可能上万字符，日志里留前 120 字足够定位。
 std::string sql_brief(const std::string& sql) {
   std::string one;
@@ -684,17 +744,10 @@ class odbc_driver : public uvcpp_db_driver {
     // SQLite 的 `last_insert_rowid()`、PostgreSQL 的 `lastval()` 互不认。
     // 按连接串里的驱动族选一条；不用“失败再试”的链 —— 在 PG 事务里一条
     // 失败语句会中止事务，后续候选即使语法正确也拿不到值。
-    std::string family = connection_text_;
-    for (std::size_t i = 0; i < family.size(); ++i) {
-      if (family[i] >= 'A' && family[i] <= 'Z') {
-        family[i] = static_cast<char>(family[i] - 'A' + 'a');
-      }
-    }
     const SQLWCHAR* sql = kScopeIdentity;
-    if (family.find("sqlite") != std::string::npos) {
+    if (family() == kOdbcFamilySqlite) {
       sql = kLastInsertRowid;
-    } else if (family.find("psqlodbc") != std::string::npos ||
-               family.find("postgres") != std::string::npos) {
+    } else if (family() == kOdbcFamilyPostgres) {
       sql = kLastval;
     }
 
@@ -1143,6 +1196,55 @@ class odbc_driver : public uvcpp_db_driver {
     return uvcpp_db_status::OK;
   }
 
+  // ---- 保存点 ----
+  //
+  // ODBC 是**通用驱动**，保存点的语法属于**数据源**，不属于这个后端。所以
+  // 这里按连接串里的驱动族分派，与 `last_insert_id()` 同一条判据来源（连接串
+  // 文本，而不是连上之后问 `SQL_DBMS_NAME` —— 保存点语句随时可以发，没必要
+  // 在 `open()` 里多一次往返，而且那个接口对 SQLite 一类驱动并不可靠）。
+  //
+  //   · SQL Server（含 FreeTDS）：`SAVE TRANSACTION [x]` / `ROLLBACK
+  //     TRANSACTION [x]`，**没有** RELEASE。
+  //   · SQLite / PostgreSQL（经 ODBC）：标准语法 `SAVEPOINT "x"` / `ROLLBACK TO
+  //     SAVEPOINT "x"` / `RELEASE SAVEPOINT "x"`。
+  //   · 其余数据源：认不出族，返回 `UNSUPPORTED` 并写明"是哪一层认不出" ——
+  //     拿一份默认方言硬发，错的会是服务端那句语法错，而它会指向一个完全错误
+  //     的方向（调用方会去改 SQL，而不是意识到这个数据源的方言没被覆盖）。
+  uvcpp_db_status savepoint(const std::string& name, std::string* err) {
+    const odbc_family fam = family();
+    if (fam == kOdbcFamilyUnknown) return unknown_family("保存点", err);
+    if (fam == kOdbcFamilySqlServer) {
+      return execute("SAVE TRANSACTION " + bracket_identifier(name),
+                     std::vector<uvcpp_db_value>(), nullptr, err);
+    }
+    return execute("SAVEPOINT " + double_quoted(name),
+                   std::vector<uvcpp_db_value>(), nullptr, err);
+  }
+
+  uvcpp_db_status rollback_to(const std::string& name, std::string* err) {
+    const odbc_family fam = family();
+    if (fam == kOdbcFamilyUnknown) return unknown_family("回滚到保存点", err);
+    if (fam == kOdbcFamilySqlServer) {
+      return execute("ROLLBACK TRANSACTION " + bracket_identifier(name),
+                     std::vector<uvcpp_db_value>(), nullptr, err);
+    }
+    return execute("ROLLBACK TO SAVEPOINT " + double_quoted(name),
+                   std::vector<uvcpp_db_value>(), nullptr, err);
+  }
+
+  uvcpp_db_status release_savepoint(const std::string& name, std::string* err) {
+    const odbc_family fam = family();
+    if (fam == kOdbcFamilyUnknown) return unknown_family("释放保存点", err);
+    if (fam == kOdbcFamilySqlServer) {
+      *err = "SQL Server（经由 ODBC）没有 RELEASE SAVEPOINT —— 它的保存点"
+             "没有「释放」这一步，只随事务结束（COMMIT / ROLLBACK）一起消失。"
+             "这是 SQL Server 的能力边界，不是本模块没实现。";
+      return uvcpp_db_status::UNSUPPORTED;
+    }
+    return execute("RELEASE SAVEPOINT " + double_quoted(name),
+                   std::vector<uvcpp_db_value>(), nullptr, err);
+  }
+
   /// 转义**内容**，不含两侧引号。
   ///
   /// ODBC 没有"转义一个字符串字面量"的接口 —— 转义规则取决于下面接的是哪个
@@ -1356,6 +1458,27 @@ class odbc_driver : public uvcpp_db_driver {
   }
 
  private:
+  // -------------------------------------------------------------------------
+  // 驱动族
+  // -------------------------------------------------------------------------
+
+  /// 打开时那条连接串指向的驱动族。`connection_text_` 只在 `open()` 成功之后
+  /// 有效；没连上时按"认不出"处理 —— 保存点这几条语句本身要连接，真正的
+  /// `NOT_CONNECTED` 由 `execute()` 那条路先报出来。
+  odbc_family family() const {
+    if (!dbc_) return kOdbcFamilyUnknown;
+    return family_of(connection_text_);
+  }
+
+  /// 认不出方言时的统一出口。
+  uvcpp_db_status unknown_family(const char* what, std::string* err) {
+    *err = std::string("这个 ODBC 数据源的方言认不出来（") + what +
+           "）：本后端按连接串里的 Driver= / DSN= 区分 SQL Server / SQLite / "
+           "PostgreSQL 三族，认不出的数据源不拿默认方言硬发 —— 那种失败会指向"
+           "服务端的语法错，而不是这里。";
+    return uvcpp_db_status::UNSUPPORTED;
+  }
+
   // -------------------------------------------------------------------------
   // 连接串
   // -------------------------------------------------------------------------

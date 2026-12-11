@@ -70,6 +70,11 @@ class sqlite_dialect : public dialect {
 
   /// SQLite 没有存储过程；`test_call()` 会走"必须报 UNSUPPORTED"那一条分支。
   bool supports_call() const { return false; }
+  /// SQLite 的保存点名字**大小写不敏感**（实测：`SAVEPOINT "CaseA"` 之后
+  /// `ROLLBACK TO SAVEPOINT "casea"` 成功 —— 加不加引号都一样，SQLite 的
+  /// 保存点名按 `sqlite3_stricmp` 比），同名重复是一个**栈**，`ROLLBACK TO`
+  /// 不会消耗保存点，有 `RELEASE`。
+  bool savepoint_names_case_insensitive() const { return true; }
 };
 
 /// 测试用的临时目录。CI 的三个平台都有 TMPDIR/TEMP/TMP 之一，兜底给 /tmp。

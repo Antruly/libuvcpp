@@ -948,6 +948,41 @@ class oracle_driver : public uvcpp_db_driver {
     return uvcpp_db_status::OK;
   }
 
+  // ---- 保存点 ----
+  //
+  // Oracle 的 `SAVEPOINT x` / `ROLLBACK TO SAVEPOINT x` 是普通 SQL，走与
+  // `execute()` 同一条"准备 + 执行"路，但**绝不能带 `OCI_COMMIT_ON_SUCCESS`**
+  // —— 那是 `execute()` 在事务外时的模式，而 `SAVEPOINT` 若被隐式提交，它刚
+  // 建出来的东西立刻失效（`ROLLBACK TO` 会报 ORA-01086）。`SAVEPOINT` 语句
+  // 本身没有行数、也没有参数，所以这里用一个极小的 `exec_savepoint_sql()`，
+  // 固定 `OCI_DEFAULT`。
+  //
+  // Oracle 的保存点名字**区分大小写**（和别的标识符不同：它们不加引号会折成
+  // 大写，而保存点名是按原样存的）。调用方给 `A` 就得用 `A` 回滚，给 `a` 就是
+  // 另一个 —— 这一条与本模块的名字白名单配合得正好（不做任何大小写归一）。
+  //
+  // 同名重复打是**一个栈**（实测：两个同名保存点，第二次 `ROLLBACK TO` 撤到
+  // 更早那个）；`ROLLBACK TO` 不删除保存点，可以反复回滚。
+  //
+  // `RELEASE SAVEPOINT` **不是 Oracle 语法**（实测 `BEGIN EXECUTE IMMEDIATE
+  // 'RELEASE SAVEPOINT x'; END;` 报 ORA-00900），所以那条如实报 `UNSUPPORTED`。
+  uvcpp_db_status savepoint(const std::string& name, std::string* err) {
+    return exec_savepoint_sql("SAVEPOINT " + quote_identifier(name), err);
+  }
+
+  uvcpp_db_status rollback_to(const std::string& name, std::string* err) {
+    return exec_savepoint_sql("ROLLBACK TO SAVEPOINT " + quote_identifier(name),
+                              err);
+  }
+
+  uvcpp_db_status release_savepoint(const std::string& /*name*/,
+                                    std::string* err) {
+    *err = "Oracle 没有 RELEASE SAVEPOINT 语句 —— 保存点在 COMMIT 时自然失效，"
+           "不需要（也没法）单独释放。这是 Oracle 服务端的能力边界，不是本模块"
+           "没实现。";
+    return uvcpp_db_status::UNSUPPORTED;
+  }
+
   /// 转义**内容**，不含两侧引号。SQL 标准的做法：单引号翻倍，反斜杠不动
   /// （Oracle 的字符串字面量里反斜杠没有特殊含义）。
   std::string escape(const std::string& text) {
@@ -1539,6 +1574,47 @@ class oracle_driver : public uvcpp_db_driver {
                            kOciCommitOnSuccess);
     }
     api().OCIHandleFree(stmt, kOciHtypeStmt);
+  }
+
+  /// 保存点语句：准备 + 执行，**固定 `OCI_DEFAULT`**（不许隐式提交）。
+  ///
+  /// 与 `execute()` 的差别只有模式那一位。不能复用 `execute()`，因为它在事务
+  /// 外时会带 `OCI_COMMIT_ON_SUCCESS` —— 而 `begin()` 只翻一个本地布尔，Oracle
+  /// 服务端并没有"显式开了个事务"这回事；`SAVEPOINT` 若被隐式提交，它当场失效，
+  /// `ROLLBACK TO` 紧接着报 ORA-01086。
+  ///
+  /// 错误按 `execute()` 的同一口径分档：ORA-00900 一族算 `PREPARE_FAILED`，
+  /// "保存点不存在"（ORA-01086）这类算 `EXEC_FAILED`。
+  uvcpp_db_status exec_savepoint_sql(const std::string& sql, std::string* err) {
+    if (svc_ == nullptr) {
+      *err = "Oracle 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    stmt_holder st(this);
+    if (!st.valid()) {
+      *err = "分配 Oracle 语句句柄失败：" + oci_error_text(err_);
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    const oci_sword prc = api().OCIStmtPrepare(
+        st.stmt, err_, reinterpret_cast<const oci_text*>(sql.c_str()),
+        static_cast<oci_ub4>(sql.size()), kOciNtvSyntax, 0);
+    if (!oci_ok(prc)) {
+      const std::string why = oci_error_text(err_);
+      *err = "Oracle 保存点语句准备失败：" + why + "（SQL：" + sql_brief(sql) +
+             "）";
+      return is_prepare_class_error(why) ? uvcpp_db_status::PREPARE_FAILED
+                                         : uvcpp_db_status::EXEC_FAILED;
+    }
+    const oci_sword rc = api().OCIStmtExecute(svc_, st.stmt, err_, 1, 0,
+                                              nullptr, nullptr, kOciDefault);
+    if (!oci_ok(rc)) {
+      const std::string why = oci_error_text(err_);
+      *err = "Oracle 保存点语句执行失败：" + why + "（SQL：" + sql_brief(sql) +
+             "）";
+      return is_prepare_class_error(why) ? uvcpp_db_status::PREPARE_FAILED
+                                         : uvcpp_db_status::EXEC_FAILED;
+    }
+    return uvcpp_db_status::OK;
   }
 
   // -------------------------------------------------------------------------

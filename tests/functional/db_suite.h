@@ -157,6 +157,28 @@ class dialect {
 
   /// 这个后端的外键约束是真生效的吗。
   virtual bool enforces_foreign_keys() const { return true; }
+
+  // ---- 保存点的方言 ----
+  //
+  // 这几格就是"保存点在四个后端上真的不一样"的地方。每一条都对应 `docs/db-guide.md`
+  // 方言表里的一行，**没有一条靠"应该一样"** —— 每一格都按本机真服务端的读数写。
+
+  /// 有没有 `RELEASE SAVEPOINT`。SQL Server 没有这条语法。
+  virtual bool release_savepoint_supported() const { return true; }
+
+  /// `ROLLBACK TO SAVEPOINT` 会不会**释放**那个保存点。只有 SQL Server 是
+  /// `true`：回滚之后那个保存点就没了，再回滚同名保存点会退到更早的那一层
+  /// （或者报"没有这个名字"）。其余几家回滚之后保存点仍然有效，可以反复回滚。
+  virtual bool rollback_to_releases_savepoint() const { return false; }
+
+  /// 同名保存点是不是**覆盖**而不是叠成一层栈。MySQL 是覆盖（`RELEASE` 一次
+  /// 之后 `ROLLBACK TO` 报 1305）；PostgreSQL / SQLite 是栈（`RELEASE` 一次弹掉
+  /// 栈顶，再 `ROLLBACK TO` 同名保存点会退到更早那一层）。
+  virtual bool duplicate_savepoint_names_overwrite() const { return false; }
+
+  /// 保存点名字是否大小写不敏感。MySQL、SQL Server 不敏感；PostgreSQL /
+  /// SQLite / Oracle 区分（本模块统一加引号，所以名字按原样比较）。
+  virtual bool savepoint_names_case_insensitive() const { return false; }
 };
 
 /// 断言与计数的收口。三种计数分开：**失败**、**通过**、**不适用** —— 只有
@@ -767,6 +789,279 @@ inline void test_batch(harness& h, const std::string& table) {
   h.ok(h.db->execute("DROP TABLE " + table), "清理 batch 表");
 }
 
+/// 7.1 保存点。**验收的那条路径**逐字落在这一组的第一段：
+///
+///   插 1 行（在事务外，先提交）→ `SAVEPOINT A` → 插 1 行 → `ROLLBACK TO A`
+///   → 表里 1 行 → 再回滚到 A **之前**（用第二个保存点 B，它打在 A 之前）
+///   → 表里 0 行。
+///
+/// "回滚到 A 之前"不能靠"再 `ROLLBACK TO A` 一次" —— 各家对同名的处置不一样
+/// （SQL Server 直接退了一层，另几家原地不动）。所以用**另一个更早的保存点**
+/// 来表达，语义在各家都一样。
+///
+/// 后面几段把各家的**差异**逐条钉住，而不是把某一家当基准：
+///
+///   * 名字校验：`[A-Za-z0-9_]{1,32}` 之外的一律 `BAD_ARG`，且**不发语句**；
+///   * 保存点在事务外：SQLite 隐式开事务、PG 报错，本模块**不替调用方拦**；
+///   * 同名重复：MySQL 覆盖、其余叠栈（见 `duplicate_savepoint_names_overwrite()`）；
+///   * `ROLLBACK TO` 之后保存点还在不在（`rollback_to_releases_savepoint()`）；
+///   * `RELEASE` 之后还能不能回滚到它；
+///   * 名字大小写（`savepoint_names_case_insensitive()`）；
+///   * 无论哪条路，**事务本身都没被结束** —— 最后 `ROLLBACK` 掉，表回到空。
+inline void test_savepoint(harness& h, const std::string& table) {
+  std::cout << "-- 保存点 --" << std::endl;
+
+  h.ok(h.db->execute("DROP TABLE IF EXISTS " + table), "DROP 保存点用例的表");
+  h.ok(h.db->execute(h.d->create_serial_table(table)), "建保存点用例的表");
+
+  // ---- 1. 验收路径 ------------------------------------------------------
+  // 事务内先打一个更早的保存点 B（它代表"插入第一行之前"），然后：
+  // 插 1 行 → 打 A → 再插 1 行 → 回滚到 A（剩 1 行）→ 回滚到 B（0 行）。
+  //
+  // 为什么"回滚到 A 之前"要用 B 而不是"再回滚到 A 一次"：各家对同名保存点
+  // 被回滚之后的行为不一样（SQL Server 会再撤一层，另几家原地不动），用 B
+  // 表达才是三家语义一致的那个"更早的点"。
+  h.ok(h.db->begin(), "BEGIN（验收路径）");
+  h.ok(h.db->savepoint("B"), "SAVEPOINT B（第一行之前）");
+  h.ok(h.db->execute("INSERT INTO " + table + " (name) VALUES (" + h.d->ph(1) + ")",
+                     {std::string("before-A")}),
+       "插 1 行（A 之前）");
+  h.ok(h.db->savepoint("A"), "SAVEPOINT A");
+  h.ok(h.db->execute("INSERT INTO " + table + " (name) VALUES (" + h.d->ph(1) + ")",
+                     {std::string("after-A")}),
+       "A 之后插 1 行");
+
+  uvcpp_db_table t;
+  h.ok(h.db->query("SELECT COUNT(*) AS c FROM " + table, &t), "回滚前计数");
+  h.eq_int(t.at(0, 0).to_int64(), 2, "回滚前是 2 行");
+
+  h.ok(h.db->rollback_to("A"), "ROLLBACK TO A");
+  h.ok(h.db->query("SELECT COUNT(*) AS c FROM " + table, &t), "回滚到 A 之后计数");
+  h.eq_int(t.at(0, 0).to_int64(), 1, "回滚到 A 之后是 1 行");
+  h.ok(h.db->query("SELECT name FROM " + table, &t), "取回剩下的那一行");
+  h.eq_text(t.at(0, "name").to_text(), "before-A", "剩下的是 A 之前插的那一行");
+
+  h.ok(h.db->rollback_to("B"), "ROLLBACK TO B（A 之前）");
+  h.ok(h.db->query("SELECT COUNT(*) AS c FROM " + table, &t),
+       "回滚到 B 之后计数");
+  h.eq_int(t.at(0, 0).to_int64(), 0, "回滚到 A 之前是 0 行");
+
+  // 事务本身还在：往里再插一行、再提交，那一行必须留下 —— 证明保存点回滚
+  // **没有**把事务结束掉（这与 `rollback()` 是两件事）。
+  h.ok(h.db->execute("INSERT INTO " + table + " (name) VALUES (" + h.d->ph(1) + ")",
+                     {std::string("still-in-tx")}),
+       "保存点回滚之后事务仍然可用");
+  h.ok(h.db->commit(), "COMMIT（验收路径）");
+  h.ok(h.db->query("SELECT COUNT(*) AS c FROM " + table, &t), "提交之后计数");
+  h.eq_int(t.at(0, 0).to_int64(), 1, "提交之后留下 1 行");
+
+  // ---- 2. 名字校验 ------------------------------------------------------
+  // 每一条都必须**不发语句**就失败：如果发了，后端会把空名字/带空格的名字
+  // 报成语法错（PREPARE_FAILED / EXEC_FAILED），而那时调用方会去查 SQL。
+  const char* const bad_names[] = {
+      "",                       // 空
+      "has space",              // 空格
+      "semi;colon",             // 语句分隔符 —— 拼进 SQL 就是注入面
+      "quote'name",             // 单引号
+      "back`tick",              // 反引号
+      "dash-name",              // 连字符
+      "中文名字",               // 非 ASCII
+      "0123456789012345678901234567890123",  // 33 字符，超过上限 32
+  };
+  for (size_t i = 0; i < sizeof(bad_names) / sizeof(bad_names[0]); ++i) {
+    h.eq_status(h.db->savepoint(bad_names[i]), uvcpp_db_status::BAD_ARG,
+                std::string("非法名字 -> BAD_ARG：[") + bad_names[i] + "]");
+    h.eq_status(h.db->rollback_to(bad_names[i]), uvcpp_db_status::BAD_ARG,
+                std::string("rollback_to 非法名字 -> BAD_ARG：[") + bad_names[i] +
+                    "]");
+    h.eq_status(h.db->release_savepoint(bad_names[i]),
+                uvcpp_db_status::BAD_ARG,
+                std::string("release_savepoint 非法名字 -> BAD_ARG：[") +
+                    bad_names[i] + "]");
+  }
+  // 32 字符正好是上界，必须收下（这一格同时钉住了"上界是 32 而不是 31"）。
+  {
+    h.ok(h.db->begin(), "BEGIN（32 字符名字）");
+    h.ok(h.db->savepoint("01234567890123456789012345678901"),
+         "32 字符名字合法");
+    h.ok(h.db->rollback_to("01234567890123456789012345678901"),
+         "32 字符名字能回滚");
+    h.ok(h.db->rollback(), "ROLLBACK（32 字符名字）");
+  }
+
+  // ---- 3. 同名重复 ------------------------------------------------------
+  // 先清掉上一段留下的那一行，否则下面的计数会把它算进去。
+  h.ok(h.db->execute("DELETE FROM " + table), "清空（同名重复）");
+  // 先插 r1、打 D，再插 r2、再打同名 D，再插 r3。
+  h.ok(h.db->begin(), "BEGIN（同名重复）");
+  h.ok(h.db->execute("INSERT INTO " + table + " (name) VALUES (" + h.d->ph(1) + ")",
+                     {std::string("r1")}),
+       "同名：插 r1");
+  h.ok(h.db->savepoint("D"), "同名：SAVEPOINT D（第一次）");
+  h.ok(h.db->execute("INSERT INTO " + table + " (name) VALUES (" + h.d->ph(1) + ")",
+                     {std::string("r2")}),
+       "同名：插 r2");
+  h.ok(h.db->savepoint("D"), "同名：SAVEPOINT D（第二次，不报错）");
+  h.ok(h.db->execute("INSERT INTO " + table + " (name) VALUES (" + h.d->ph(1) + ")",
+                     {std::string("r3")}),
+       "同名：插 r3");
+
+  h.ok(h.db->rollback_to("D"), "同名：第一次 ROLLBACK TO D");
+  h.ok(h.db->query("SELECT COUNT(*) AS c FROM " + table, &t),
+       "同名：第一次回滚后计数");
+  h.eq_int(t.at(0, 0).to_int64(), 2, "同名：撤销 r3，剩下 r1/r2");
+
+  // 各家分歧就在这一步：MySQL 已经把第一次的 D 覆盖掉了，第二次回滚会失败（1305）；
+  // SQL Server 的 `ROLLBACK TRANSACTION` 会**释放**那个保存点，于是第二次回滚退到更早
+  // 那一层（撤掉 r2）；SQLite / PostgreSQL 的保存点叠着不弹，`ROLLBACK TO` 只认最近的
+  // 那一个，第二次回滚原地不动（实测 SQLite：计数仍是 2）。
+  if (h.d->duplicate_savepoint_names_overwrite()) {
+    const uvcpp_db_status st = h.db->rollback_to("D");
+    h.check(!uvcpp::uvcpp_db_ok(st),
+            "MySQL 覆盖同名保存点：第二次 ROLLBACK TO D 必须失败（实得 " +
+                std::string(uvcpp::uvcpp_db_status_name(st)) + "）");
+    h.ok(h.db->query("SELECT COUNT(*) AS c FROM " + table, &t),
+         "同名（覆盖）：第二次回滚失败后计数");
+    h.eq_int(t.at(0, 0).to_int64(), 2, "同名（覆盖）：失败不改数据，仍是 r1/r2");
+  } else if (h.d->rollback_to_releases_savepoint()) {
+    h.ok(h.db->rollback_to("D"), "同名（释放）：第二次 ROLLBACK TO D 退到更早那层");
+    h.ok(h.db->query("SELECT COUNT(*) AS c FROM " + table, &t),
+         "同名（释放）：第二次回滚后计数");
+    h.eq_int(t.at(0, 0).to_int64(), 1, "同名（释放）：撤销 r2，只剩 r1");
+  } else {
+    h.ok(h.db->rollback_to("D"), "同名（不弹）：第二次 ROLLBACK TO D 仍成功");
+    h.ok(h.db->query("SELECT COUNT(*) AS c FROM " + table, &t),
+         "同名（不弹）：第二次回滚后计数");
+    h.eq_int(t.at(0, 0).to_int64(), 2,
+             "同名（不弹）：保存点不弹出，回滚原地不动，仍是 r1/r2");
+  }
+  h.ok(h.db->rollback(), "ROLLBACK（同名重复）");
+
+  // ---- 4. ROLLBACK TO 之后保存点还在不在 -------------------------------
+  h.ok(h.db->execute("DELETE FROM " + table), "清空保存点用例的表");
+  h.ok(h.db->begin(), "BEGIN（保存点存活）");
+  h.ok(h.db->execute("INSERT INTO " + table + " (name) VALUES (" + h.d->ph(1) + ")",
+                     {std::string("s1")}),
+       "存活：插 s1");
+  h.ok(h.db->savepoint("S"), "存活：SAVEPOINT S");
+  h.ok(h.db->execute("INSERT INTO " + table + " (name) VALUES (" + h.d->ph(1) + ")",
+                     {std::string("s2")}),
+       "存活：插 s2");
+  h.ok(h.db->rollback_to("S"), "存活：第一次回滚到 S");
+  h.ok(h.db->execute("INSERT INTO " + table + " (name) VALUES (" + h.d->ph(1) + ")",
+                     {std::string("s3")}),
+       "存活：插 s3");
+
+  if (h.d->rollback_to_releases_savepoint()) {
+    // SQL Server：回滚之后 S 已经没了。第二次 ROLLBACK TO S 在"第一次回滚
+    // 之前"的状态上再撤一层，把 s1 也撤掉；第三次就报 "没有这个名字"
+    // （Msg 6401），而**事务不受影响**（实测：报完还能继续插、还能提交）。
+    h.ok(h.db->rollback_to("S"), "存活：SQL Server 第二次回滚到 S 仍能执行");
+    h.ok(h.db->query("SELECT COUNT(*) AS c FROM " + table, &t),
+         "存活：SQL Server 第二次回滚后计数");
+    h.eq_int(t.at(0, 0).to_int64(), 0,
+             "存活：SQL Server 的 ROLLBACK TO 消耗了保存点，再撤一层到 s1 之前");
+    const uvcpp_db_status third = h.db->rollback_to("S");
+    h.check(!uvcpp::uvcpp_db_ok(third),
+            "存活：SQL Server 保存点被消耗后第三次回滚必须失败（实得 " +
+                std::string(uvcpp::uvcpp_db_status_name(third)) + "）");
+    h.check(h.db->is_open(), "存活：第三次回滚失败之后连接还在");
+  } else {
+    h.ok(h.db->rollback_to("S"), "存活：第二次回滚到 S（回滚不动那个保存点）");
+    h.ok(h.db->query("SELECT COUNT(*) AS c FROM " + table, &t),
+         "存活：第二次回滚后计数");
+    h.eq_int(t.at(0, 0).to_int64(), 1, "存活：回滚撤掉 s3，只剩 s1");
+  }
+  h.ok(h.db->rollback(), "ROLLBACK（保存点存活）");
+
+  // ---- 5. RELEASE -------------------------------------------------------
+  h.ok(h.db->execute("DELETE FROM " + table), "清空（RELEASE）");
+  h.ok(h.db->begin(), "BEGIN（RELEASE）");
+  h.ok(h.db->execute("INSERT INTO " + table + " (name) VALUES (" + h.d->ph(1) + ")",
+                     {std::string("rel1")}),
+       "RELEASE：插 rel1");
+  h.ok(h.db->savepoint("R"), "RELEASE：SAVEPOINT R");
+  h.ok(h.db->execute("INSERT INTO " + table + " (name) VALUES (" + h.d->ph(1) + ")",
+                     {std::string("rel2")}),
+       "RELEASE：插 rel2");
+  if (h.d->release_savepoint_supported()) {
+    h.ok(h.db->release_savepoint("R"), "RELEASE SAVEPOINT R");
+    // 释放之后不能再回滚到它 —— 这是 RELEASE 与"回滚"之间唯一承重的区别。
+    const uvcpp_db_status st = h.db->rollback_to("R");
+    h.check(!uvcpp::uvcpp_db_ok(st),
+            "释放之后 ROLLBACK TO R 必须失败（实得 " +
+                std::string(uvcpp::uvcpp_db_status_name(st)) + "）");
+    h.ok(h.db->query("SELECT COUNT(*) AS c FROM " + table, &t),
+         "释放之后回滚失败，计数");
+    h.eq_int(t.at(0, 0).to_int64(), 2, "释放之后回滚失败不改数据（rel1/rel2 都在）");
+  } else {
+    h.eq_status(h.db->release_savepoint("R"), uvcpp_db_status::UNSUPPORTED,
+                "没有 RELEASE 语法的后端 -> UNSUPPORTED");
+    h.check(!h.db->last_error().empty(),
+            "UNSUPPORTED 时必须写明是哪个后端没有这条语法");
+    // 没有 RELEASE 也不该让数据错位：R 仍然在，回滚它只撤掉 rel2 —— **第一次**
+    // 回滚是这样。第二次回滚就走到了 SQL Server 那条"保存点被消耗"的路上
+    // （对象已经没了，报 Msg 6401），所以这一支只回滚一次。
+    h.ok(h.db->rollback_to("R"), "无 RELEASE 的后端仍能回滚到 R");
+    h.ok(h.db->query("SELECT COUNT(*) AS c FROM " + table, &t),
+         "无 RELEASE 后端回滚后计数");
+    h.eq_int(t.at(0, 0).to_int64(), 1, "无 RELEASE 后端回滚撤掉 rel2，只剩 rel1");
+  }
+  h.ok(h.db->rollback(), "ROLLBACK（RELEASE）");
+
+  // ---- 6. 名字大小写 ----------------------------------------------------
+  // 名字统一加引号之后，MySQL / SQL Server 仍然不敏感（它们的标识符规则
+  // 就是这样），而 PG / SQLite / Oracle 会区分。两支都钉住 —— 不判的话，
+  // "InnoDB 上写了 A 用 a 回滚也能过"会变成一个没人知道的隐性依赖。
+  h.ok(h.db->execute("DELETE FROM " + table), "清空（大小写）");
+  h.ok(h.db->begin(), "BEGIN（大小写）");
+  h.ok(h.db->execute("INSERT INTO " + table + " (name) VALUES (" + h.d->ph(1) + ")",
+                     {std::string("case1")}),
+       "大小写：插 case1");
+  h.ok(h.db->savepoint("CaseA"), "大小写：SAVEPOINT CaseA");
+  h.ok(h.db->execute("INSERT INTO " + table + " (name) VALUES (" + h.d->ph(1) + ")",
+                     {std::string("case2")}),
+       "大小写：插 case2");
+  const uvcpp_db_status case_st = h.db->rollback_to("casea");
+  if (h.d->savepoint_names_case_insensitive()) {
+    h.ok(case_st, "大小写不敏感的后端：用 casea 回滚 CaseA 成功");
+    h.ok(h.db->query("SELECT COUNT(*) AS c FROM " + table, &t),
+         "大小写（不敏感）：计数");
+    h.eq_int(t.at(0, 0).to_int64(), 1, "大小写（不敏感）：case2 被撤掉");
+  } else {
+    h.check(!uvcpp::uvcpp_db_ok(case_st),
+            "大小写敏感的后端：用 casea 回滚 CaseA 必须失败（实得 " +
+                std::string(uvcpp::uvcpp_db_status_name(case_st)) + "）");
+    h.ok(h.db->rollback_to("CaseA"), "大小写敏感的后端：用原名回滚成功");
+    h.ok(h.db->query("SELECT COUNT(*) AS c FROM " + table, &t),
+         "大小写（敏感）：计数");
+    h.eq_int(t.at(0, 0).to_int64(), 1, "大小写（敏感）：case2 被撤掉");
+  }
+  h.ok(h.db->rollback(), "ROLLBACK（大小写）");
+
+  // ---- 7. 事务外 --------------------------------------------------------
+  // 这一节**不判成功/失败**，只判"行为落在它该落的那一类"：SQLite 会隐式
+  // 开一个事务、PostgreSQL 报错、MySQL 报"保存点不存在"、Oracle 接受。
+  // 把它们统一成一种行为等于给出一种它做不到的保证 —— 所以这里只钉两件事：
+  // 不崩、连接还在。具体读数印在日志里。
+  {
+    const uvcpp_db_status st = h.db->savepoint("outside");
+    std::cout << "  [记] 事务外 SAVEPOINT -> "
+              << uvcpp::uvcpp_db_status_name(st)
+              << (h.db->last_error().empty() ? "" : "（" + h.db->last_error() + "）")
+              << std::endl;
+    if (uvcpp::uvcpp_db_ok(st)) {
+      // SQLite / Oracle 会隐式开一个事务。把那个事务收掉，免得脏状态漏到下一组。
+      const uvcpp_db_status rb = h.db->rollback();
+      std::cout << "  [记] 事务外 SAVEPOINT 之后 ROLLBACK -> "
+                << uvcpp::uvcpp_db_status_name(rb) << std::endl;
+    }
+    h.check(h.db->is_open(), "事务外 SAVEPOINT 之后连接还活着");
+  }
+
+  h.ok(h.db->execute("DROP TABLE IF EXISTS " + table), "清理保存点用例的表");
+}
+
 /// 8. 外键约束：真的生效吗。
 ///
 /// SQLite 的外键默认**是关的**（所以驱动 `open()` 里那句
@@ -1332,6 +1627,7 @@ inline int run_suite(const std::string& url, const dialect& d) {
   test_temporal(h, types);
   test_last_insert_id(h, serial);
   test_transaction(h, serial);
+  test_savepoint(h, "uvcpp_db_savepoint");
   test_foreign_key(h);
   test_schema(h, types);  test_errors(h, types);
   // `test_errors` 最后一步是**故意**把连接关掉，验证 NOT_CONNECTED。所以后面

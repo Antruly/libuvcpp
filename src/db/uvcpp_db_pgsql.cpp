@@ -824,6 +824,26 @@ bool start_async_query(PGconn* conn, uvcpp_loop* loop, int timeout_ms,
 
 }  // namespace
 
+namespace {
+
+/// 保存点名字的引号。**不走 `quote_identifier()`**：那条路要连接（`PQescapeIdentifier`
+/// 需要连接上的编码信息），而保存点这几条语句本身就要发到那条连接上 —— 先在
+/// 一个没连接的驱动上取一次引号串只会多一条用不上的分支。这里按 SQL 标准写：
+/// 两侧双引号、内部双引号翻倍，与 `quote_identifier()` 没连接时那条退路逐字
+/// 相同（名字的字符集已由 `uvcpp_db_client` 限死成 `[A-Za-z0-9_]{1,32}`，
+/// 所以"翻倍"这一步在这个白名单上从不触发，留着是为了与别处一个形状）。
+std::string quoted_savepoint(const std::string& name) {
+  std::string out = "\"";
+  for (size_t i = 0; i < name.size(); ++i) {
+    if (name[i] == '"') out.push_back('"');
+    out.push_back(name[i]);
+  }
+  out.push_back('"');
+  return out;
+}
+
+}  // namespace
+
 class pgsql_driver : public uvcpp_db_driver {
  public:
   pgsql_driver() {}
@@ -1219,6 +1239,25 @@ class pgsql_driver : public uvcpp_db_driver {
     return st;
   }
   bool in_transaction() const { return in_transaction_; }
+
+  // ---- 保存点 ----
+  //
+  // 标准语法，名字加双引号（不加引号时以数字开头的名字是词法错，且未加引号
+  // 的标识符会折成小写）。同名重复打是一个栈：`ROLLBACK TO` 到最近一个，
+  // 保存点本身不消失；`RELEASE` 弹栈顶。
+  uvcpp_db_status savepoint(const std::string& name, std::string* err) {
+    return exec_simple(("SAVEPOINT " + quoted_savepoint(name)).c_str(), err);
+  }
+
+  uvcpp_db_status rollback_to(const std::string& name, std::string* err) {
+    return exec_simple(("ROLLBACK TO SAVEPOINT " + quoted_savepoint(name)).c_str(),
+                       err);
+  }
+
+  uvcpp_db_status release_savepoint(const std::string& name, std::string* err) {
+    return exec_simple(("RELEASE SAVEPOINT " + quoted_savepoint(name)).c_str(),
+                       err);
+  }
 
   std::string escape(const std::string& text) {
     if (!conn_) {

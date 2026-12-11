@@ -49,6 +49,28 @@ std::string brief_sql(const std::string& sql) {
   return out;
 }
 
+/// 保存点名字的合法字符集与长度：`[A-Za-z0-9_]{1,32}`。
+///
+/// 这个限制**不是**本模块的洁癖，是后端的上界：Oracle 的标识符在 12.2 之前是
+/// 30 字节，而 32 是三家都收得下的一个统一值（PG / MySQL 宽松得多）。放开头
+/// 数字与下划线是有意的 —— 它们在各家加引号之后都合法，而不加引号时 PostgreSQL
+/// 与 MySQL 也认（见驱动里的引号处理）。
+///
+/// 为什么不干脆支持任意名字并统一加引号：加引号会改掉**大小写折叠**规则。
+/// Oracle 会把未加引号的 `A` 折成 `A`、`a` 折成 `A`，加了引号之后 `"a"` 与
+/// `"A"` 是两个不同的东西；统一加引号等于让"同一个名字"在不同后端上指的不是
+/// 同一个东西。所以名字走白名单，驱动里按各家的规矩拼。
+bool valid_savepoint_name(const std::string& name) {
+  if (name.empty() || name.size() > 32) return false;
+  for (size_t i = 0; i < name.size(); ++i) {
+    const char c = name[i];
+    const bool ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+                    (c >= '0' && c <= '9') || c == '_';
+    if (!ok) return false;
+  }
+  return true;
+}
+
 }  // namespace
 
 struct uvcpp_db_client::impl {
@@ -792,6 +814,83 @@ uvcpp_db_status uvcpp_db_client::rollback() {
     impl_->log_line("rollback failed | " + err);
   } else {
     impl_->log_line("rollback ok");
+  }
+  return st;
+}
+
+// ---------------------------------------------------------------------------
+// 保存点
+// ---------------------------------------------------------------------------
+//
+// 三个入口先做同一件事：校验名字。**校验在拿驱动之前**，也不碰连接 —— 名字
+// 不合法时一条语句都不该发出去（否则一个拼错的名字会先在后端那里变成一个
+// 语法错，错误码变成 PREPARE_FAILED，调用方据此去查 SQL 而不是查自己的参数）。
+//
+// 校验通过之后交给驱动；驱动各自把名字拼进方言（`SAVEPOINT x` /
+// `SAVE TRANSACTION x`）。不支持的后端由驱动返回 UNSUPPORTED 并写清原因。
+
+uvcpp_db_status uvcpp_db_client::savepoint(const std::string& name) {
+  std::lock_guard<std::recursive_mutex> lock(impl_->mutex);
+  if (!valid_savepoint_name(name)) {
+    impl_->last_error =
+        "保存点名字不合法（只允许 [A-Za-z0-9_]{1,32}）：[" + name + "]";
+    return uvcpp_db_status::BAD_ARG;
+  }
+  if (!impl_->driver || !impl_->driver->is_open()) {
+    impl_->last_error = "连接没打开";
+    return uvcpp_db_status::NOT_CONNECTED;
+  }
+  std::string err;
+  const uvcpp_db_status st = impl_->driver->savepoint(name, &err);
+  if (!uvcpp_db_ok(st)) {
+    impl_->last_error = err;
+    impl_->log_line("savepoint failed | " + name + " | " + err);
+  } else {
+    impl_->log_line("savepoint ok | " + name);
+  }
+  return st;
+}
+
+uvcpp_db_status uvcpp_db_client::rollback_to(const std::string& name) {
+  std::lock_guard<std::recursive_mutex> lock(impl_->mutex);
+  if (!valid_savepoint_name(name)) {
+    impl_->last_error =
+        "保存点名字不合法（只允许 [A-Za-z0-9_]{1,32}）：[" + name + "]";
+    return uvcpp_db_status::BAD_ARG;
+  }
+  if (!impl_->driver || !impl_->driver->is_open()) {
+    impl_->last_error = "连接没打开";
+    return uvcpp_db_status::NOT_CONNECTED;
+  }
+  std::string err;
+  const uvcpp_db_status st = impl_->driver->rollback_to(name, &err);
+  if (!uvcpp_db_ok(st)) {
+    impl_->last_error = err;
+    impl_->log_line("rollback_to failed | " + name + " | " + err);
+  } else {
+    impl_->log_line("rollback_to ok | " + name);
+  }
+  return st;
+}
+
+uvcpp_db_status uvcpp_db_client::release_savepoint(const std::string& name) {
+  std::lock_guard<std::recursive_mutex> lock(impl_->mutex);
+  if (!valid_savepoint_name(name)) {
+    impl_->last_error =
+        "保存点名字不合法（只允许 [A-Za-z0-9_]{1,32}）：[" + name + "]";
+    return uvcpp_db_status::BAD_ARG;
+  }
+  if (!impl_->driver || !impl_->driver->is_open()) {
+    impl_->last_error = "连接没打开";
+    return uvcpp_db_status::NOT_CONNECTED;
+  }
+  std::string err;
+  const uvcpp_db_status st = impl_->driver->release_savepoint(name, &err);
+  if (!uvcpp_db_ok(st)) {
+    impl_->last_error = err;
+    impl_->log_line("release_savepoint failed | " + name + " | " + err);
+  } else {
+    impl_->log_line("release_savepoint ok | " + name);
   }
   return st;
 }

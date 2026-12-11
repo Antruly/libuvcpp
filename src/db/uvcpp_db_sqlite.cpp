@@ -607,6 +607,28 @@ class sqlite_driver : public uvcpp_db_driver {
     return uvcpp_db_status::UNSUPPORTED;
   }
 
+  // ---- 保存点 ----
+  //
+  // SQLite 的保存点语法是标准形状，但**名字要加双引号**：不加引号时以数字
+  // 开头的名字会被词法分析器当数值字面量（`SAVEPOINT 1sp` 报
+  // `unrecognized token: "1sp"`）。名字的字符集已由调用方限死，这里只负责
+  // 拼得更稳。
+  //
+  // 同名重复打是**一个栈**：`ROLLBACK TO` 撤到最近打的那一个，保存点本身
+  // 不消失（可以反复回滚到它）；`RELEASE` 弹掉栈顶一层。
+  uvcpp_db_status savepoint(const std::string& name, std::string* err) {
+    return exec_raw(("SAVEPOINT " + double_quote(name)).c_str(), err);
+  }
+
+  uvcpp_db_status rollback_to(const std::string& name, std::string* err) {
+    return exec_raw(("ROLLBACK TO SAVEPOINT " + double_quote(name)).c_str(),
+                    err);
+  }
+
+  uvcpp_db_status release_savepoint(const std::string& name, std::string* err) {
+    return exec_raw(("RELEASE SAVEPOINT " + double_quote(name)).c_str(), err);
+  }
+
   /// SQLite **不**把反斜杠当转义符（那是 MySQL 的规矩），所以只翻倍单引号。
   /// 多余的 `\` 处理在这里不是"更安全"，而是**改变数据**。
   std::string escape(const std::string& text) {

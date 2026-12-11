@@ -180,6 +180,9 @@ class odbc_sqlite_dialect : public dialect {
   /// §3.5）。这一条在 mssql 那份方言上是**真跑过**的（FreeTDS + SQL Server
   /// 2022 容器，本机 2026-12-12）：`@d DATE OUTPUT` 读回来是 `"2026-12-12"`。
   bool call_reports_declared_types() const { return false; }
+  /// 经 ODBC 到 SQLite：保存点走标准语法（后端里那一支按驱动族分派），
+  /// 与直连 SQLite 同一个语义 —— 名字区分大小写、同名叠栈、`ROLLBACK TO`
+  /// 不消耗保存点、有 `RELEASE`。
 };
 
 /// SQL Server，经由 `msodbcsql*`。
@@ -251,6 +254,17 @@ class odbc_mssql_dialect : public dialect {
     db.execute("IF OBJECT_ID('dbo." + n + "','P') IS NOT NULL DROP PROCEDURE " +
                n);
   }
+  /// SQL Server 那一支（实测，`uvdbview-mssql` 2022 + `sqlcmd`）：
+  ///
+  ///   * 名字**大小写不敏感**（`SAVE TRANSACTION [CaseA]` 之后
+  ///     `ROLLBACK TRANSACTION [casea]` 成功）；
+  ///   * 同名重复是**栈**，但 `ROLLBACK TRANSACTION` **消耗**保存点：两个同名
+  ///     保存点，第一次回滚撤到第二个，第二次撤到第一个**之前**；
+  ///   * **没有 `RELEASE SAVEPOINT`**（`RELEASE` 是 T-SQL 里完全不同的一条
+  ///     语句，见 `RELEASE ... ` 的文档，与本模块无关）。
+  bool rollback_to_releases_savepoint() const { return true; }
+  bool savepoint_names_case_insensitive() const { return true; }
+  bool release_savepoint_supported() const { return false; }
 };
 
 // ---------------------------------------------------------------------------
