@@ -17,6 +17,7 @@
 // `libpq-fe.h` 与"要哪些符号"都在这一个头里（清单与结构体各用一半）。
 #include "db/uvcpp_db_pgsql_api.h"
 #include "db/uvcpp_db_raw_internal.h"
+#include "db/uvcpp_db_rich_types.h"
 
 #if UVCPP_DB_RUNTIME_LOAD
 #include "db/uvcpp_db_runtime_load.h"
@@ -158,7 +159,54 @@ const unsigned int kOidDate = 1082;
 const unsigned int kOidTime = 1083;
 const unsigned int kOidTimestamp = 1114;
 const unsigned int kOidTimestamptz = 1184;
+const unsigned int kOidJson = 114;        // `json`
+const unsigned int kOidJsonb = 3802;      // `jsonb`
+const unsigned int kOidInt2Array = 1005;  // `_int2`
+const unsigned int kOidInt4Array = 1007;  // `_int4`
+const unsigned int kOidInt8Array = 1016;  // `_int8`
 
+/// `atttypmod` → (precision, scale)。PG 对 `numeric` 的存储是
+/// `((precision << 16) | scale) + VARHDRSZ`（`VARHDRSZ` = 4）；**不是**
+/// "`numeric` 列的 `-1` 表示没声明"。
+void numeric_typmod(int typmod, int* precision, int* scale) {
+  if (typmod < 0) {
+    *precision = -1;
+    *scale = -1;
+    return;
+  }
+  const int v = typmod - 4;  // 扔掉 VARHDRSZ
+  *precision = (v >> 16) & 0xffff;
+  *scale = v & 0xffff;
+}
+
+/// OID → `pg_type.typname`，只覆盖本模块**认得出**的那些。认不出的返回
+/// nullptr（调用方据此留空串 = "后端没报"）。
+///
+/// 内置类型的 OID 从 PG 7 至今没变（理由见上面那几个常量），所以不需要查
+/// 系统表 —— 那要多一次往返，而 `native_type_name()` 只是给调用方排障用的。
+const char* pg_type_name(unsigned int oid) {
+  switch (oid) {
+    case kOidBool: return "bool";
+    case kOidBytea: return "bytea";
+    case kOidInt8: return "int8";
+    case kOidInt2: return "int2";
+    case kOidInt4: return "int4";
+    case kOidOid: return "oid";
+    case kOidFloat4: return "float4";
+    case kOidFloat8: return "float8";
+    case kOidNumeric: return "numeric";
+    case kOidDate: return "date";
+    case kOidTime: return "time";
+    case kOidTimestamp: return "timestamp";
+    case kOidTimestamptz: return "timestamptz";
+    case kOidJson: return "json";
+    case kOidJsonb: return "jsonb";
+    case kOidInt2Array: return "int2[]";
+    case kOidInt4Array: return "int4[]";
+    case kOidInt8Array: return "int8[]";
+    default: return nullptr;
+  }
+}
 int hex_digit(char c) {
   if (c >= '0' && c <= '9') return c - '0';
   if (c >= 'a' && c <= 'f') return c - 'a' + 10;
@@ -277,15 +325,27 @@ class pg_num_text {
 
 /// 按 OID 把**文本**（libpq 的返回形态）还原成合适的值。
 ///
-/// 为什么不学旧实现"一律当 String"：本模块的三个后端必须是同一种手感 ——
+/// 为什么不学旧实现"一律当 String"：本模块的后端必须是同一种手感 ——
 /// 同一句 `SELECT age FROM t` 在 MySQL 上给出 int64、在 PG 上给出 text，
 /// 调用方就得为每种后端写一遍分支，这正好抵消掉"换连接串就能换库"的意义。
 /// 所以这里按 OID 做与 MySQL/SQLite 一致的分类。
 ///
-/// `numeric`（DECIMAL）是**唯一**会丢精度的：它有 128 位有效数字，而本模块
-/// 没有定点类型。整数形态的 numeric 走 int64，带小数点/指数的走 double ——
-/// 要精确的金额请把列建成 text（`docs/db-guide.md` 里写了）。
-uvcpp_db_value value_from_pg(unsigned int oid, const char* data, int len) {
+/// 富类型（1.15.2 起）：
+///
+///   * `numeric`（DECIMAL）走 `uvcpp_db_type::DECIMAL`：**原始十进制文本**
+///     原样保留、不做数值化，所以 `numeric(20,4)` 的 `12345678901234.5678`
+///     一个字节都不会丢。precision/scale 来自列的 `atttypmod`（见
+///     `fill_rows_into`）。`to_double()` 仍给近似值 —— 但金额不要走它。
+///   * `timestamptz` 走 `TIMESTAMP_TZ`：文本里带偏移，解析成 epoch 微秒 +
+///     偏移分钟。`timestamp`（无时区）仍是 `DATETIME`。
+///   * `json` / `jsonb` 走 `JSON`，文本原样保留（jsonb 的键序/空白已由服务端
+///     规范化，本层不再动）。
+///   * 一维 `int2[]` / `int4[]` / `int8[]` 走 `ARRAY`；别的维度或元素类型退回
+///     原始文本，类型名仍带在 `native_type_name()` 里。
+///
+/// 所有值的 `native_type_name()` 由调用方按列填（一列一次，不是一格一次）。
+uvcpp_db_value value_from_pg(unsigned int oid, const char* data, int len,
+                             int type_modifier = -1) {
   if (!data) return uvcpp_db_value();
   const size_t n = static_cast<size_t>(len < 0 ? 0 : len);
   switch (oid) {
@@ -305,17 +365,12 @@ uvcpp_db_value value_from_pg(unsigned int oid, const char* data, int len) {
     case kOidFloat8:
       return uvcpp_db_value(std::strtod(pg_num_text(data, n).c_str(), nullptr));
     case kOidNumeric: {
-      // 没有 '.' / 'e' / 'E' 且能整段落进 int64 的，当整数；否则 double。
-      const pg_num_text num(data, n);
-      if (std::strpbrk(num.c_str(), ".eE") == nullptr) {
-        errno = 0;
-        char* end = nullptr;
-        const long long v = std::strtoll(num.c_str(), &end, 10);
-        if (errno == 0 && end && *end == '\0') {
-          return uvcpp_db_value(static_cast<int64_t>(v));
-        }
-      }
-      return uvcpp_db_value(std::strtod(num.c_str(), nullptr));
+      // 定点列：原始文本原样保留（这是"不丢精度"的唯一做法）。precision /
+      // scale 只来自服务端的 `atttypmod`；`SELECT 1.5::numeric` 这类表达式列
+      // 没有 typmod，给 -1。
+      int p = -1, s = -1;
+      numeric_typmod(type_modifier, &p, &s);
+      return uvcpp_db_value::decimal(std::string(data, n), p, s);
     }
     case kOidBytea:
       // `decode_bytea` 的注释里写了为什么不能直接把 text 当字节 ——
@@ -326,10 +381,34 @@ uvcpp_db_value value_from_pg(unsigned int oid, const char* data, int len) {
     case kOidTime:
       return uvcpp_db_value::time(std::string(data, n));
     case kOidTimestamp:
-    case kOidTimestamptz:
-      // TIMESTAMPTZ 的文本带时区后缀（`+08`），原样保留 —— 本模块不替调用方
-      // 做时区换算（那需要一张时区表，而这是一个薄封装）。
+      // 无时区的 `timestamp` 没有偏移可解析 —— 它本来就该是 DATETIME。
       return uvcpp_db_value::datetime(std::string(data, n));
+    case kOidTimestamptz: {
+      // `timestamptz` 的文本一定带偏移（`+00` / `+08` / `-05:30`）。
+      int64_t us = 0;
+      int off = 0;
+      std::string canonical;
+      const std::string text(data, n);
+      if (parse_timestamp_tz(text, &us, &off, &canonical)) {
+        return uvcpp_db_value::timestamp_tz(us, off, canonical);
+      }
+      // 认不出的形状（理论上不会发生）：原样保留文本，**不猜**时刻。
+      return uvcpp_db_value(std::string(data, n));
+    }
+    case kOidJson:
+    case kOidJsonb:
+      return uvcpp_db_value::json(std::string(data, n));
+    case kOidInt2Array:
+    case kOidInt4Array:
+    case kOidInt8Array: {
+      std::vector<uvcpp_db_value> items;
+      // 严格解析：任何不符（多维、文本元素、带引号）都退回原始文本 ——
+      // "半个数组"比"一段字符串"更坏，因为前者看着像成功了。
+      if (parse_pg_int_array(std::string(data, n), &items)) {
+        return uvcpp_db_value::array(std::move(items));
+      }
+      return uvcpp_db_value(std::string(data, n));
+    }
     default:
       // 文本列的值是要留下来的，所以这里建**一次**串，再**移**进值里
       // （`uvcpp_db_value(std::string&&)` 本来就存在）。改造前是先建 `text`
@@ -442,13 +521,18 @@ void fill_rows_into(PGresult* res, uvcpp_db_table* out) {
 
   std::vector<std::string> names;
   names.reserve(static_cast<size_t>(ncols));
-  // 列的 OID **只按列变化**，所以每列取一次。改造前这一句在每格的循环里 ——
-  // 20 行 × 9 列就是 180 次 libpq 调用换 9 个只跟列有关的值。
+  // 列的 OID / typmod / 类型名**只按列变化**，所以每列取一次。改造前这一句在
+  // 每格的循环里 —— 20 行 × 9 列就是 180 次 libpq 调用换 9 个只跟列有关的值。
   std::vector<unsigned int> types(static_cast<size_t>(ncols), 0u);
+  std::vector<int> typmods(static_cast<size_t>(ncols), -1);
+  std::vector<std::string> type_names(static_cast<size_t>(ncols));
   for (int c = 0; c < ncols; ++c) {
     const char* n = a.PQfname(res, c);
     names.push_back(n ? n : "");
     types[static_cast<size_t>(c)] = a.PQftype(res, c);
+    typmods[static_cast<size_t>(c)] = a.PQfmod(res, c);
+    const char* tn = pg_type_name(types[static_cast<size_t>(c)]);
+    if (tn != nullptr) type_names[static_cast<size_t>(c)] = tn;
   }
   out->reset_columns(std::move(names));
 
@@ -459,12 +543,15 @@ void fill_rows_into(PGresult* res, uvcpp_db_table* out) {
     uvcpp_db_row& row = out->add_row();
     row.reserve(static_cast<size_t>(ncols));
     for (int c = 0; c < ncols; ++c) {
+      const size_t ci = static_cast<size_t>(c);
       if (a.PQgetisnull(res, r, c)) {
         row.push(uvcpp_db_value());
         continue;
       }
-      row.push(value_from_pg(types[static_cast<size_t>(c)],
-                             a.PQgetvalue(res, r, c), a.PQgetlength(res, r, c)));
+      uvcpp_db_value v = value_from_pg(types[ci], a.PQgetvalue(res, r, c),
+                                       a.PQgetlength(res, r, c), typmods[ci]);
+      v.set_native_type_name(type_names[ci]);
+      row.push(std::move(v));
     }
   }
   out->set_affected_rows(nrows);
@@ -512,8 +599,9 @@ uvcpp_db_type raw_type_from_oid(unsigned int oid) {
       return uvcpp_db_type::INT64;
     case kOidFloat4:
     case kOidFloat8:
-    case kOidNumeric:
       return uvcpp_db_type::DOUBLE;
+    case kOidNumeric:
+      return uvcpp_db_type::DECIMAL;
     case kOidBytea:
       return uvcpp_db_type::BLOB;
     case kOidDate:
@@ -521,8 +609,16 @@ uvcpp_db_type raw_type_from_oid(unsigned int oid) {
     case kOidTime:
       return uvcpp_db_type::TIME;
     case kOidTimestamp:
-    case kOidTimestamptz:
       return uvcpp_db_type::DATETIME;
+    case kOidTimestamptz:
+      return uvcpp_db_type::TIMESTAMP_TZ;
+    case kOidJson:
+    case kOidJsonb:
+      return uvcpp_db_type::JSON;
+    case kOidInt2Array:
+    case kOidInt4Array:
+    case kOidInt8Array:
+      return uvcpp_db_type::ARRAY;
     default:
       return uvcpp_db_type::TEXT;
   }

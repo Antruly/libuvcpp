@@ -46,6 +46,8 @@
 #if UVCPP_DB_ENABLE && UVCPP_DB_ORACLE_ENABLE
 
 #include "db/uvcpp_db_oracle_api.h"
+#include "db/uvcpp_db_raw_internal.h"
+#include "db/uvcpp_db_rich_types.h"
 #include "db/uvcpp_db_runtime_load.h"
 
 #include <algorithm>
@@ -911,6 +913,8 @@ class oracle_driver : public uvcpp_db_driver {
   ///   · `NLS_DATE_FORMAT` / `NLS_TIMESTAMP_FORMAT`：不固定的话 DATE 列取出来是
   ///     `11-DEC-26` 这种依赖 `NLS_LANG` 的形状，而本模块的契约是
   ///     `YYYY-MM-DD HH:MM:SS`；
+  ///   · `NLS_TIMESTAMP_TZ_FORMAT`：带时区那一列要能解析出偏移（`TIMESTAMP_TZ`），
+  ///     所以格式里必须有 `TZH:TZM`；
   ///   · `NLS_NUMERIC_CHARACTERS='.,'`：小数点固定成 `.`，否则德语等区域设置下
   ///     NUMBER 会读成 `1234,56`。
   ///
@@ -920,6 +924,7 @@ class oracle_driver : public uvcpp_db_driver {
     static const char* const kSettings[] = {
         "ALTER SESSION SET NLS_DATE_FORMAT='YYYY-MM-DD HH24:MI:SS'",
         "ALTER SESSION SET NLS_TIMESTAMP_FORMAT='YYYY-MM-DD HH24:MI:SS'",
+        "ALTER SESSION SET NLS_TIMESTAMP_TZ_FORMAT='YYYY-MM-DD HH24:MI:SS.FF6 TZH:TZM'",
         "ALTER SESSION SET NLS_NUMERIC_CHARACTERS='.,'"};
     for (size_t i = 0; i < sizeof(kSettings) / sizeof(kSettings[0]); ++i) {
       execute_autocommit(kSettings[i]);
@@ -1083,6 +1088,8 @@ class oracle_driver : public uvcpp_db_driver {
       c.indicator = 0;
       c.length = 0;
       c.rcode = 0;
+      c.precision = 0;
+      c.scale = 0;
       c.buffer.resize(kInitialColumnBytes);
 
       // `OCIParamGet` 以**位置**取参数描述符（pos = i + 1，从 1 起）。
@@ -1109,6 +1116,21 @@ class oracle_driver : public uvcpp_db_driver {
       if (oci_ok(api().OCIAttrGet(param, kOciDtypeParam, &dty, &size,
                                   kOciAttrDataType, err_))) {
         c.data_type = static_cast<oci_ub2>(dty);
+      }
+      // NUMBER 的 precision/scale：`NUMBER(18,2)` 报 18 / 2，不带括号的
+      // `NUMBER` 报 0 / -127（OCI 用 -127 表示"浮点/未声明"）。只对
+      // `SQLT_NUM` 取 —— 别的类型上这两个属性没有意义。
+      if (c.data_type == kOciSqlTNum) {
+        oci_ub1 precision = 0;
+        oci_sb1 scale = 0;
+        if (oci_ok(api().OCIAttrGet(param, kOciDtypeParam, &precision, &size,
+                                    kOciAttrPrecision, err_))) {
+          c.precision = static_cast<int>(precision);
+        }
+        if (oci_ok(api().OCIAttrGet(param, kOciDtypeParam, &scale, &size,
+                                    kOciAttrScale, err_))) {
+          c.scale = static_cast<int>(scale);
+        }
       }
       oci_ub4 declared = 0;
       if (oci_ok(api().OCIAttrGet(param, kOciDtypeParam, &declared, &size,
@@ -1144,15 +1166,52 @@ class oracle_driver : public uvcpp_db_driver {
     return uvcpp_db_status::OK;
   }
 
-  /// 一格的文本 -> `uvcpp_db_value`。只有一处与"原样文本"不同：`RAW` 列
-  /// （dty = `SQLT_BIN`）拿到的是 hex 文本，解回字节后报 `BLOB`。
-  static uvcpp_db_value cell_value(oci_ub2 data_type,
+  /// 一格的文本 -> `uvcpp_db_value`。三处与"原样文本"不同：
+  ///
+  ///   * `RAW` 列（dty = `SQLT_BIN`）拿到的是 hex 文本，解回字节后报 `BLOB`；
+  ///   * `SQLT_NUM` 且**声明了 scale** 的列是定点数，报 `DECIMAL`（原始文本 +
+  ///     p/s）—— 字符串通道本来就不丢精度，这一步只是把"这是钱"这层信息带上；
+  ///   * `SQLT_TIMESTAMP_TZ` / `SQLT_TIMESTAMP_LTZ` 报 `TIMESTAMP_TZ`（文本里
+  ///     有偏移，解成 epoch 微秒）；解不出偏移时退回文本。
+  ///
+  /// 「按字符串返回 + 精确类型名」是 Oracle 侧的既定路线：`OCIDate` /
+  /// `OCINumber` 是版本敏感的结构体，11g 兼容要求只走 `SQLT_CHR`。所以类型名
+  /// （`native_type_name()`）是这里补上的那一半。
+  static uvcpp_db_value cell_value(oci_ub2 data_type, int precision, int scale,
                                    const std::string& text) {
     if (data_type == kOciSqlTBin) {
       std::string bytes;
       if (hex_decode(text, &bytes)) return uvcpp_db_value::blob(bytes);
     }
+    if (data_type == kOciSqlTNum && scale > 0) {
+      // scale == -127 / 0 表示"未声明/整数"，那些走原样文本（旧行为）。
+      const int p = precision > 0 ? precision : -1;
+      return uvcpp_db_value::decimal(text, p, scale);
+    }
+    if (data_type == kOciSqlTTimestampTz || data_type == kOciSqlTTimestampLtz) {
+      int64_t us = 0;
+      int off = 0;
+      std::string canonical;
+      if (parse_timestamp_tz(text, &us, &off, &canonical)) {
+        return uvcpp_db_value::timestamp_tz(us, off, canonical);
+      }
+      return uvcpp_db_value(text);
+    }
     return uvcpp_db_value(text);
+  }
+
+  /// 按 dty 给一个稳定的类型名（`native_type_name()` 用）。
+  static const char* oci_type_name(oci_ub2 data_type) {
+    switch (data_type) {
+      case kOciSqlTNum: return "NUMBER";
+      case kOciSqlTDat: return "DATE";
+      case kOciSqlTTimestamp: return "TIMESTAMP";
+      case kOciSqlTTimestampTz: return "TIMESTAMP WITH TIME ZONE";
+      case kOciSqlTTimestampLtz: return "TIMESTAMP WITH LOCAL TIME ZONE";
+      case kOciSqlTChr: return "VARCHAR2";
+      case kOciSqlTBin: return "RAW";
+      default: return "";
+    }
   }
 
   /// 把 `columns_` 缓冲里当前这一行的值追加到 `out`。
@@ -1180,7 +1239,11 @@ class oracle_driver : public uvcpp_db_driver {
         while (len < room && p[len] != '\0') ++len;
       }
       if (len > c.buffer.size()) len = c.buffer.size();
-      row.push(cell_value(c.data_type, std::string(&c.buffer[0], len)));
+      uvcpp_db_value v =
+          cell_value(c.data_type, c.precision, c.scale,
+                     std::string(&c.buffer[0], len));
+      v.set_native_type_name(oci_type_name(c.data_type));
+      row.push(std::move(v));
     }
   }
 
@@ -1285,6 +1348,10 @@ class oracle_driver : public uvcpp_db_driver {
     oci_sb4 data_size = 0;    // 缓冲字节数
     std::vector<char> buffer;  // 定长输出缓冲
     OCIDefine* define = nullptr;
+    /// NUMBER 的声明 precision / scale（不带括号的 NUMBER 给 0 / -127）。
+    /// 只有 `data_type == SQLT_NUM` 时可信。
+    int precision = 0;
+    int scale = 0;
     /// **`sb2`，不是 `sb4`**：OCI 只写 2 个字节，类型写宽了 NULL 就认不出来
     /// （详见 `uvcpp_db_oracle_api.h` 里 `oci_define_by_pos_fn` 的注释）。
     oci_sb2 indicator = 0;  // -1 = NULL

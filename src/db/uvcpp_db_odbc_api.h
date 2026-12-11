@@ -8,7 +8,7 @@
  * 名、清单只写一遍、类型从 ODBC 头的声明里 `decltype` 反推。为什么这么写、手抄三遍
  * 会怎么坏，`uvcpp_db_mysql_api.h` 那份注释说得更细，这里只说 ODBC 自己的三条：
  *
- *   · **链的是驱动管理器，不是具体驱动。** 这张表里的 24 个符号来自 Linux 的
+ *   · **链的是驱动管理器，不是具体驱动。** 这张表里的 25 个符号来自 Linux 的
  *     `libodbc.so.2`、Windows 的 `odbc32.dll`、macOS 的 `libodbc.2.dylib`；真正连
  *     哪个库（SQL Server 的 `msodbcsql18`、SQLite 的 `libsqlite3odbc.so`……）由**管理
  *     器**自己 `dlopen`，与这里无关。所以"管理器在不在"是这一层的事，"要连的数据源
@@ -16,8 +16,8 @@
  *   · 清单取自 `nm -u …uvcpp_db_odbc.cpp.o | sort`（**不是**照着源码里的标识符抄：
  *     `SQLGetInfo` 那种只出现在一句注释里的名字抄进来就是个永远找不到的符号 ——
  *     PostgreSQL 那份注释里也踩过同一个坑）。逐个与 `libodbc.so.2` 的导出核过，
- *     24 个全在（unixODBC 2.3.11）。
- *   · 这 24 个全是**真函数**，不是宏（见下面那道 `#error`）。
+ *     25 个全在（unixODBC 2.3.11）。
+ *   · 这 25 个全是**真函数**，不是宏（见下面那道 `#error`）。
  */
 
 #pragma once
@@ -129,7 +129,7 @@
 namespace uvcpp {
 namespace db_detail {
 
-/// 这张库要用的**全部**驱动管理器符号（24 个）。
+/// 这张库要用的**全部**驱动管理器符号（25 个）。
 /// 顺序与 `nm -u …uvcpp_db_odbc.cpp.o | sort` 一致。
 ///
 /// 全是 `W` 形态的宽接口（或没有 A/W 之分的那些，如 `SQLAllocHandle`）：本后端的
@@ -137,6 +137,7 @@ namespace db_detail {
 #define UVCPP_DB_ODBC_SYMBOLS(X) \
   X(SQLAllocHandle)              \
   X(SQLBindParameter)            \
+  X(SQLColAttributeW)            \
   X(SQLColumnsW)                 \
   X(SQLDescribeColW)             \
   X(SQLDisconnect)               \

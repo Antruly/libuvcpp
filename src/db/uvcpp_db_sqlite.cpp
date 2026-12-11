@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "db/uvcpp_db_raw_internal.h"
+#include "db/uvcpp_db_rich_types.h"
 
 #if defined(_WIN32)
 #include <direct.h>
@@ -93,11 +94,29 @@ bool make_parent_dirs(const std::string& path, std::string* err) {
 /// SQLite 的 `sqlite3_column_decltype()` → 本模块的逻辑类型。只用于
 /// `uvcpp_db_raw_result::column_type()` 的「这一列大概是什么」；真正的取值
 /// 类型一律看**这一格**的 `sqlite3_column_type`（SQLite 是动态类型）。
+///
+/// 富类型在这里是**声明名约定**：SQLite 没有 json/jsonb、没有 timestamptz、
+/// 没有数组，但它允许任意类型名，且这些名字的亲和性都不会把文本转成数值
+/// （`JSON` / `TIMESTAMPTZ` / `INT[]` 都不含 `CHAR`/`TEXT`/`BLOB`/`REAL`/
+/// `FLOA`/`DOUB`/`INT` 这些关键字里的"文本亲和"关键词 —— `INT[]` 里虽然含
+/// `INT`，但值 `{1,2,3}` 本来也不是数字）。所以按声明名如实标出来。
+///
+/// **`DECIMAL` / `NUMERIC` 不在此列**：SQLite 没有定点类型，而 `DECIMAL` 这个
+/// 声明名拿到的是 **NUMERIC 亲和性** —— 数字形态的文本会在**写入时**就被转成
+/// REAL，精度已经丢了。把读回来的 REAL 标成 DECIMAL 等于替数据库撒谎。要精确
+/// 的钱请把列声明成 `TEXT`（文档里就这么写）。
 uvcpp_db_type type_from_decltype(const char* decl) {
   if (decl == nullptr) return uvcpp_db_type::NIL;
   std::string t(decl);
   for (size_t i = 0; i < t.size(); ++i) {
     t[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(t[i])));
+  }
+  // 数组必须**先于** `int` 判：`int[]` 里也含 "int"。
+  if (!t.empty() && t[t.size() - 1] == ']') return uvcpp_db_type::ARRAY;
+  if (t.find("json") != std::string::npos) return uvcpp_db_type::JSON;
+  if (t.find("timestamptz") != std::string::npos ||
+      t.find("with time zone") != std::string::npos) {
+    return uvcpp_db_type::TIMESTAMP_TZ;
   }
   if (t.find("bool") != std::string::npos) return uvcpp_db_type::BOOL;
   if (t.find("int") != std::string::npos) return uvcpp_db_type::INT64;
@@ -712,6 +731,10 @@ class sqlite_driver : public uvcpp_db_driver {
           case uvcpp_db_type::DATE:
           case uvcpp_db_type::TIME:
           case uvcpp_db_type::DATETIME:
+          case uvcpp_db_type::DECIMAL:
+          case uvcpp_db_type::TIMESTAMP_TZ:
+          case uvcpp_db_type::JSON:
+          case uvcpp_db_type::ARRAY:
             // SQLITE_TRANSIENT：让 sqlite 自己拷一份。绑的是 `v.bytes()` 的
             // 内部缓冲，它的生命周期只到本次调用返回为止 —— 用 SQLITE_STATIC
             // 的话 sqlite3_step 时读到的就是别人的内存。
@@ -742,7 +765,57 @@ class sqlite_driver : public uvcpp_db_driver {
   /// SQLite 是动态类型的：一列里这行是整数、下行是文本是合法的。声明类型
   /// （`sqlite3_column_decltype`）只能当提示，真正可信的是**这一格**的
   /// `sqlite3_column_type` —— 所以按格判断。
+  ///
+  /// 富类型走的是**声明名**：`DECIMAL` / `JSON` / `TIMESTAMPTZ` / `INT[]`
+  /// 在 SQLite 里都是"文本存储 + 一个约定俗成的声明名"，而 SQLite 自己不知道
+  /// 那些名字的含义。声明名不认时退回按格判（旧行为不变）。
   static uvcpp_db_value column_value(sqlite3_stmt* stmt, int column) {
+    const char* decl = sqlite3_column_decltype(stmt, column);
+    switch (type_from_decltype(decl)) {
+      case uvcpp_db_type::JSON: {
+        if (sqlite3_column_type(stmt, column) == SQLITE_NULL) {
+          return uvcpp_db_value();
+        }
+        const unsigned char* text = sqlite3_column_text(stmt, column);
+        const int bytes = sqlite3_column_bytes(stmt, column);
+        return uvcpp_db_value::json(std::string(
+            reinterpret_cast<const char*>(text), static_cast<size_t>(bytes)));
+      }
+      case uvcpp_db_type::TIMESTAMP_TZ: {
+        if (sqlite3_column_type(stmt, column) == SQLITE_NULL) {
+          return uvcpp_db_value();
+        }
+        const unsigned char* text = sqlite3_column_text(stmt, column);
+        const int bytes = sqlite3_column_bytes(stmt, column);
+        const std::string s(reinterpret_cast<const char*>(text),
+                            static_cast<size_t>(bytes));
+        int64_t us = 0;
+        int off = 0;
+        std::string canonical;
+        if (parse_timestamp_tz(s, &us, &off, &canonical)) {
+          return uvcpp_db_value::timestamp_tz(us, off, canonical);
+        }
+        // 声明了带时区、值却没有偏移：原样留着，**不猜**时刻。
+        return uvcpp_db_value(s);
+      }
+      case uvcpp_db_type::ARRAY: {
+        if (sqlite3_column_type(stmt, column) == SQLITE_NULL) {
+          return uvcpp_db_value();
+        }
+        const unsigned char* text = sqlite3_column_text(stmt, column);
+        const int bytes = sqlite3_column_bytes(stmt, column);
+        const std::string s(reinterpret_cast<const char*>(text),
+                            static_cast<size_t>(bytes));
+        std::vector<uvcpp_db_value> items;
+        if (parse_pg_int_array(s, &items)) {
+          return uvcpp_db_value::array(std::move(items));
+        }
+        return uvcpp_db_value(s);
+      }
+      default:
+        break;  // 其余交给按格判（下面那一整段是原来的逻辑）
+    }
+
     switch (sqlite3_column_type(stmt, column)) {
       case SQLITE_INTEGER:
         return uvcpp_db_value(

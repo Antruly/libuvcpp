@@ -70,6 +70,7 @@ typedef std::int32_t oci_sb4;
 typedef std::int16_t oci_sb2;
 typedef std::uint16_t oci_ub2;
 typedef std::uint8_t oci_ub1;
+typedef std::int8_t oci_sb1;
 typedef char oci_text;
 
 // 句柄一律是不完整类型：调用点只把它们当不透明指针转手，从不 deref，
@@ -121,11 +122,18 @@ constexpr oci_ub2 kOciSqlTTimestamp = 187;
 /// `uvcpp_db_oracle.cpp` 的 `hex_decode` / `hex_encode`）—— 字符串通道对二进制
 /// 列能拿到的就是这形态。
 constexpr oci_ub2 kOciSqlTBin = 23;
+/// `SQLT_TIMESTAMP_TZ` / `SQLT_TIMESTAMP_LTZ`：带时区的两个 TIMESTAMP 变体。
+/// 字符串通道给的是带偏移的文本（会话 `NLS_TIMESTAMP_TZ_FORMAT` 决定形状），
+/// `open()` 把那个格式也固定成与另外两个 NLS 同一形状。
+constexpr oci_ub2 kOciSqlTTimestampTz = 188;
+constexpr oci_ub2 kOciSqlTTimestampLtz = 232;
 
 // 参数描述符上的属性号（`OCIParamGet` + `OCIAttrGet`）
 constexpr oci_ub4 kOciAttrDataSize = 1;  // 列声明的最大长度（字节 / 字符，按类型）
 constexpr oci_ub4 kOciAttrDataType = 2;  // OCI 的 dty（NUMBER=2、DATE=12、…）
 constexpr oci_ub4 kOciAttrName = 4;      // 列名
+constexpr oci_ub4 kOciAttrPrecision = 5; // NUMBER 的 p（其余类型无意义）
+constexpr oci_ub4 kOciAttrScale = 6;     // NUMBER 的 s
 constexpr oci_ub4 kOciAttrIsNull = 7;    // 是否可空
 
 // 语句句柄上的属性号
