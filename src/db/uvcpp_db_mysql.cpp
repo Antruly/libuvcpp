@@ -30,7 +30,9 @@
 #include "db/uvcpp_db_runtime_load.h"
 #endif
 
+#include <cctype>
 #include <chrono>
+#include <map>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -649,6 +651,33 @@ class mysql_driver : public uvcpp_db_driver {
   const char* name() const { return "mysql"; }
   bool is_open() const { return conn_ != nullptr; }
 
+  /// 从 `?` 后的原文解析 SSL 相关键（大小写不敏感）：
+  ///   sslmode=disable|prefer|require|verify-ca|verify-identity
+  ///   ssl-ca=<path> / ssl-cert=<path> / ssl-key=<path>
+  /// 返回键值对（值为空表示只给了键）。
+  static std::map<std::string, std::string> parse_ssl_options(
+      const std::string& options) {
+    std::map<std::string, std::string> out;
+    size_t pos = 0;
+    while (pos < options.size()) {
+      size_t amp = options.find_first_of("&;", pos);
+      if (amp == std::string::npos) amp = options.size();
+      std::string item = options.substr(pos, amp - pos);
+      pos = amp + 1;
+      if (item.empty()) continue;
+      auto eq = item.find('=');
+      std::string k = (eq == std::string::npos) ? item : item.substr(0, eq);
+      std::string v = (eq == std::string::npos) ? "" : item.substr(eq + 1);
+      // 去空白 + 小写化键
+      std::string kl;
+      for (char c : k) kl.push_back((char)std::tolower((unsigned char)c));
+      while (!v.empty() && (v.front() == ' ')) v.erase(0, 1);
+      while (!v.empty() && (v.back() == ' ')) v.pop_back();
+      out[kl] = v;
+    }
+    return out;
+  }
+
   uvcpp_db_status open(const uvcpp_db_url& url, std::string* err) {
     close();
     // 第一件事，早于任何一次 `api().xxx`：客户端库在不在。开了
@@ -680,12 +709,52 @@ class mysql_driver : public uvcpp_db_driver {
     // CLIENT_MULTI_STATEMENTS：一次 execute() 里能放多条以分号隔开的语句。
     // 开着它是**便利**也是**风险**（拼接的 SQL 能注入第二条语句），所以
     // `docs/db-guide.md` 里明写：拼接 SQL 时必须参数化。
+    // ---- SSL ----
+    // ?sslmode=... 控制加密；未给时保持历史行为（驱动默认，通常 prefer）。
+    unsigned long client_flags = CLIENT_MULTI_STATEMENTS;
+    {
+      const auto opt = parse_ssl_options(url.options);
+      auto get = [&](const char* k) -> std::string {
+        auto it = opt.find(k);
+        return it == opt.end() ? std::string() : it->second;
+      };
+      const std::string mode = get("sslmode");
+      const std::string ca = get("ssl-ca");
+      const std::string cert = get("ssl-cert");
+      const std::string key = get("ssl-key");
+      if (!ca.empty() || !cert.empty() || !key.empty()) {
+        api().mysql_options(conn_, MYSQL_OPT_SSL_CA, ca.c_str());
+        if (!cert.empty()) api().mysql_options(conn_, MYSQL_OPT_SSL_CERT, cert.c_str());
+        if (!key.empty()) api().mysql_options(conn_, MYSQL_OPT_SSL_KEY, key.c_str());
+      }
+      if (mode == "require" || mode == "required") {
+        my_bool enforce = 1;
+        api().mysql_options(conn_, MYSQL_OPT_SSL_ENFORCE, &enforce);
+        client_flags |= CLIENT_SSL;
+      } else if (mode == "verify-ca" || mode == "verify_ca") {
+        my_bool enforce = 1;
+        api().mysql_options(conn_, MYSQL_OPT_SSL_ENFORCE, &enforce);
+        client_flags |= CLIENT_SSL;
+        api().mysql_options(conn_, MYSQL_OPT_SSL_VERIFY_SERVER_CERT, &enforce);
+      } else if (mode == "verify-identity" || mode == "verify_identity" ||
+                 mode == "verify-full") {
+        my_bool enforce = 1;
+        api().mysql_options(conn_, MYSQL_OPT_SSL_ENFORCE, &enforce);
+        client_flags |= CLIENT_SSL;
+        api().mysql_options(conn_, MYSQL_OPT_SSL_VERIFY_SERVER_CERT, &enforce);
+        // 主机名校验在 MariaDB Connector/C 里由 VERIFY_SERVER_CERT 覆盖
+      } else if (mode == "disable") {
+        my_bool enforce = 0;
+        api().mysql_options(conn_, MYSQL_OPT_SSL_ENFORCE, &enforce);
+      }
+    }
+
     MYSQL* ok = api().mysql_real_connect(
         conn_, url.host.empty() ? nullptr : url.host.c_str(),
         url.user.empty() ? nullptr : url.user.c_str(),
         url.password.empty() ? nullptr : url.password.c_str(),
         url.database.empty() ? nullptr : url.database.c_str(),
-        url.port ? url.port : 3306, nullptr, CLIENT_MULTI_STATEMENTS);
+        url.port ? url.port : 3306, nullptr, client_flags);
     if (!ok) {
       *err = std::string("连接 MySQL 失败：") + api().mysql_error(conn_);
       api().mysql_close(conn_);
