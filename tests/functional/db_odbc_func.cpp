@@ -81,9 +81,14 @@ driver_family driver_family_of(const std::string& url) {
   if (u.find("sqlite") != std::string::npos) return kFamilySqlite;
   // `msodbcsql18` / `{ODBC Driver 18 for SQL Server}` / `SQL Server Native Client`
   // 都落在这里。
+  //
+  // `FreeTDS` 也是 SQL Server 的驱动（对 SQL Server 的 TDS 协议实现），方言与
+  // 微软那支相同 —— 只是它在没有行数的 DDL 上返回 `SQL_NO_DATA`，所以「DDL 返回
+  // OK」那条判据在它上面才有意义。
   if (u.find("sql server") != std::string::npos ||
       u.find("msodbcsql") != std::string::npos ||
-      u.find("sqlncli") != std::string::npos) {
+      u.find("sqlncli") != std::string::npos ||
+      u.find("freetds") != std::string::npos) {
     return kFamilySqlServer;
   }
   return kFamilyUnknown;
@@ -417,6 +422,33 @@ void test_chunk_boundaries(harness& h, driver_family fam) {
   h.db->execute("DROP TABLE " + table);
 }
 
+/// DDL 执行返回 `OK`，不是 `EXEC_FAILED`。
+///
+/// 这条挡的是一个**量出来的**坑：FreeTDS 连 SQL Server 时，`CREATE TABLE` /
+/// `DROP TABLE` 这类没有行数的 DDL 在服务端**执行成功**，却返回 `SQL_NO_DATA`。
+/// 执行路径若按 `SQL_SUCCEEDED` 判，就会把成功报成 `EXEC_FAILED` —— 而表其实
+/// 已经建好/删掉了，调用方一重试就撞"对象已存在"。共用套件的建表断言也会红，
+/// 但红在"第一组就没法继续"，看不出是 DDL 的返回码问题；这里把它单独钉住。
+///
+/// `CREATE TABLE` 在 sqlite 与 sql server 两族方言下都能用，所以不另开方言分支。
+/// 用临时表名并在结束时删掉，避免脏数据影响后续用例。
+void test_ddl_returns_ok(harness& h) {
+  const std::string table = "uvcpp_db_odbc_ddl_rc";
+  h.db->execute("DROP TABLE " + table);
+
+  const uvcpp_db_status created = h.db->execute("CREATE TABLE " + table +
+                                                " (id BIGINT)");
+  h.eq_status(created, uvcpp_db_status::OK, "CREATE TABLE 返回 OK（不是 EXEC_FAILED）");
+
+  // 真建出来了才算数：只看返回码的话，把"什么都不做"报成 OK 也能过。
+  uvcpp_db_table t;
+  h.ok(h.db->query("SELECT id FROM " + table, static_cast<uvcpp_db_table*>(&t)),
+       "建出来的表查得到");
+
+  const uvcpp_db_status dropped = h.db->execute("DROP TABLE " + table);
+  h.eq_status(dropped, uvcpp_db_status::OK, "DROP TABLE 返回 OK（不是 EXEC_FAILED）");
+}
+
 }  // namespace
 
 int main() {
@@ -472,6 +504,7 @@ int main() {
   h.d = &d;
   if (db.open(u) == uvcpp_db_status::OK) {
     test_binding_is_per_parameter(h, fam);
+    test_ddl_returns_ok(h);
     test_wide_text_round_trip(h, fam);
     test_chunk_boundaries(h, fam);
     test_last_insert_id_is_honest(h, fam, u);
