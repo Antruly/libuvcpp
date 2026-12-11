@@ -475,6 +475,26 @@ ODBC 那两行的**默认值只补缺**：连接串里已经写了 `Driver=` / `
 各认各的，认不出 `,port` 的那个会忽略它或报错 —— 这是"通用驱动"在连接串这一层的
 固有代价，写在这里而不是藏起来：换数据源时 `?` 之后通常也要跟着换。
 
+### ODBC 的只读连接：`?readonly=1`
+
+ODBC 连接**默认是可写的**（驱动的 `SQL_MODE_READ_WRITE`）。要只读时显式申请：
+
+```
+odbc://user:pass@host:1521/ORCLPDB?Driver=OracleODBC23;DBQ=//host:1521/ORCLPDB;readonly=1
+odbc://user:pass@host:1433/db?Driver={ODBC Driver 18 for SQL Server};access_mode=readonly
+```
+
+`readonly=1` / `readonly=true|yes|on` 与 `access_mode=readonly` 是等价写法；明确的
+`0`/`false`/`no`/`off` 表示可写。这两个键是**本后端自己消费**的，进驱动管理器之前
+会被剥掉，不会出现在 ODBC 连接串里（否则 Oracle 会因未知连接属性拒绝整条串）。
+
+用途是给**只读账号 / 只读巡检**再上一道锁，避免巡检脚本误写；它**不是**权限的
+替代品 —— 账号自身的授权仍然是唯一的权限边界。底层是 `SQLSetConnectAttr(
+SQL_ATTR_ACCESS_MODE, SQL_MODE_READ_ONLY)`，ODBC 没规定驱动必须实现它：不支持的
+驱动上这次设置失败会被当警告吞掉（连接照旧、写入照旧），真支持的驱动（Oracle 等）
+上写入会以驱动原话失败。1.15.1 及以前这条连接属性是无条件设成只读的，Oracle 上
+所有写入因此报 `ORA-01456`；1.15.2-dev 起改为默认不设、只读显式申请。
+
 ### `BAD_URL` 与 `NO_DRIVER` 是两件事
 
 这是本模块唯一一处"两个返回码看着像、含义差很远"的分界，值得单说：

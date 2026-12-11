@@ -16,7 +16,7 @@
 `1.10.0-dev` 折进 `v1.10.0`（已发布）；`1.11.0-dev` 已折进 `v1.11.0`（已发布）；`1.12.0-dev` 折进 `v1.12.0`（已发布）；`1.12.1-dev` 已折进 `v1.12.1`（已发布）；`1.13.0-dev` 已折进 `v1.13.0`（已发布）；
 `1.13.1-dev` 已折进 `v1.13.1`（已发布）；`1.13.2-dev` 已折进 `1.14.0-dev`；`1.14.0-dev` 已折进 `1.14.0`（已发布）；`1.14.1-dev` 已折进 `v1.14.1`（已发布）；`1.15.0-dev` 已折进 `v1.15.0`（已发布）。想按时间线读，翻到最后的「逐个版本」。
 
-当前源码树是 **1.15.1**（发布版） —— 即 `src/uvcpp/uvcpp_version.h` 里 `UVCPP_VERSION_STRING`
+当前源码树是 **1.15.2-dev**（开发版） —— 即 `src/uvcpp/uvcpp_version.h` 里 `UVCPP_VERSION_STRING`
 报告的那个串。已打过的 tag：`v1.0.0`、`v1.1.0`、`v1.2.0`、`v1.3.0`、`v1.4.0`、`v1.5.0`、`v1.6.0`、`v1.6.1`、`v1.6.2`、`v1.6.3`、`v1.6.4`、`v1.7.0`、`v1.7.4`、`v1.8.0`、`v1.8.1`、`v1.8.2`、`v1.8.3`、`v1.8.4`、`v1.8.5`、`v1.8.6`、`v1.8.7`、`v1.8.8`、`v1.8.9`、`v1.8.10`、`v1.9.0`、`v1.9.1`、`v1.10.0`、`v1.11.0`、`v1.12.0`、`v1.12.1`、`v1.13.0`。
 其中若干条来自本仓第一位外部贡献者 [@sercebr](https://github.com/sercebr) 报的 issue。
 
@@ -954,6 +954,19 @@
   它红了正说明探测器是好的
 
 ### 数据库（`src/db/`）
+
+- **ODBC 默认连接恢复可写，只读改成显式申请（`1.15.2-dev`）**：1.15.1 及以前，
+  `open()` 在连接建立前无条件设 `SQL_ATTR_ACCESS_MODE = SQL_MODE_READ_ONLY`。
+  SQL Server（FreeTDS）忽略它，所以共用套件里的写用例一直是绿的；Oracle 驱动却
+  据此把会话置成只读事务，`INSERT`/`UPDATE`/`DELETE` 一律报
+  `ORA-01456`（may not perform insert/delete/update operation inside a READ ONLY
+  transaction，后续语句还会撞上 `ORA-01453`），而连接串里没有任何键能改回来，
+  设置调用失败又被当警告吞掉 —— 全程没有日志。现在默认**不设**这个属性，交给
+  驱动的 `SQL_MODE_READ_WRITE`；需要只读时在 URL 里显式写 `readonly=1`
+  （或 `access_mode=readonly`），本后端才在连接前设只读。这两个键是本后端自己的
+  选项，进驱动管理器之前会被剥掉（不剥的话 Oracle 会因未知连接属性拒绝整条串）。
+  ODBC 用例新增两条判据：默认连接 `CREATE`/`INSERT`/`UPDATE`/`DELETE` 全过；
+  `readonly=1` 连得上、查得动、写不进去（驱动不支持该属性时记 `[N/A]`）。
 
 - **原始结果模式（`query_raw`）**（`1.15.0-dev`）：在现有 `uvcpp_db_table`/
   `uvcpp_db_value` 业务路径之外新增一套 opt-in 的 `uvcpp_db_raw_result`。列元信息
