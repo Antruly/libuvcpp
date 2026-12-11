@@ -377,6 +377,27 @@ std::string odbc_diag(SQLSMALLINT handle_type, SQLHANDLE handle) {
     out += "] ";
     out += to_utf8(msg, static_cast<size_t>(len));
   }
+  // FreeTDS 等驱动可能只实现了 ANSI 版 SQLGetDiagRec（W 版返回空）。
+  // 回退到 ANSI 版再试一次，否则错误信息完全丢失，排查无从下手。
+  if (out.empty()) {
+    SQLCHAR astate[8];
+    SQLCHAR amsg[1024];
+    SQLINTEGER anative = 0;
+    SQLSMALLINT alen = 0;
+    for (SQLSMALLINT rec = 1;; ++rec) {
+      const SQLRETURN arc = api().SQLGetDiagRec(
+          handle_type, handle, rec, astate, &anative, amsg,
+          static_cast<SQLSMALLINT>(sizeof(amsg) / sizeof(amsg[0]) - 1), &alen);
+      if (arc != SQL_SUCCESS && arc != SQL_SUCCESS_WITH_INFO) break;
+      if (!out.empty()) out += "；";
+      out += "[";
+      out += std::string(reinterpret_cast<char*>(astate),
+                         static_cast<size_t>(alen > 0 ? 5 : 5));
+      out += "] ";
+      out += std::string(reinterpret_cast<char*>(amsg),
+                         static_cast<size_t>(alen));
+    }
+  }
   if (out.empty()) out = "（驱动没给出诊断信息）";
   return out;
 }
@@ -1137,9 +1158,27 @@ class odbc_driver : public uvcpp_db_driver {
   // 执行
   // -------------------------------------------------------------------------
 
+  /// 执行类调用点的成功判据：`SQL_NO_DATA` 也算成功。
+  ///
+  /// 只给 `SQLExecDirect` / `SQLExecute` 用，**不要**拿去判 `SQLFetch` 与
+  /// `SQLMoreResults` —— 那里 `SQL_NO_DATA` 的意思是"没有更多行/结果集"，是循环
+  /// 的结束条件，不是成功。所以这里写成显式函数而不是改 `SQL_SUCCEEDED` 宏：
+  /// 宏在两个语境里含义恰好相反，一处改全局错。
+  static bool exec_succeeded(SQLRETURN rc) {
+    return rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO ||
+           rc == SQL_NO_DATA;
+  }
+
   uvcpp_db_status exec_on(SQLHSTMT stmt, const std::string& sql,
                           const std::vector<uvcpp_db_value>& params,
                           std::string* err) {
+    // 执行路径把 `SQL_NO_DATA` 当成功，来由是实测的：FreeTDS 连 SQL Server 时，
+    // `CREATE TABLE` / `DROP TABLE` 这类没有行数的 DDL 在服务端**执行成功**，却
+    // 返回 `SQL_NO_DATA`(100)。原先用 `!SQL_SUCCEEDED(rc)` 判失败，于是建表/删表
+    // 在 API 上全是 `ok:false`，而表实际上已经建好/删掉了 —— 调用方一重试就撞
+    // "对象已存在"。ODBC 规范里 `SQL_NO_DATA` 对 `SQLExecDirect` / `SQLExecute`
+    // 的含义本来就是"语句成功、没有行数"（判据见 `exec_succeeded()`）。
+    //
     // 无参数走 SQLExecDirect：省一次 prepare，而且 DDL 在有些驱动上压根
     // prepare 不了（MySQL 那边为同一件事单独留了条裸通道，这里同理）。
     //
@@ -1154,7 +1193,7 @@ class odbc_driver : public uvcpp_db_driver {
     if (!may_bind) {
       wstr wsql(sql);
       const SQLRETURN rc = api().SQLExecDirectW(stmt, wsql.p(), wsql.len());
-      if (!SQL_SUCCEEDED(rc)) {
+      if (!exec_succeeded(rc)) {
         *err = "ODBC 执行失败：" + odbc_diag(SQL_HANDLE_STMT, stmt) +
                "（SQL：" + sql_brief(sql) + "）";
         // 语法错 / 表不存在 / 对象名无效，ODBC 都在 execute 这一步报，而契约要求
@@ -1191,7 +1230,9 @@ class odbc_driver : public uvcpp_db_driver {
     if (!uvcpp_db_ok(bst)) return bst;
 
     rc = api().SQLExecute(stmt);
-    if (!SQL_SUCCEEDED(rc)) {
+    // 与裸执行那条路同一条判据：DDL / 无行数语句在 FreeTDS 上返回
+    // `SQL_NO_DATA`，那是成功。见 `exec_succeeded()`。
+    if (!exec_succeeded(rc)) {
       *err = "ODBC 执行失败：" + odbc_diag(SQL_HANDLE_STMT, stmt);
       return uvcpp_db_status::EXEC_FAILED;
     }

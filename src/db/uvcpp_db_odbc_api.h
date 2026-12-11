@@ -148,6 +148,7 @@ namespace db_detail {
   X(SQLFreeHandle)               \
   X(SQLGetData)                  \
   X(SQLGetDiagRecW)              \
+  X(SQLGetDiagRec)               \
   X(SQLGetInfoW)                 \
   X(SQLMoreResults)              \
   X(SQLNumParams)                \
