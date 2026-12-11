@@ -10,11 +10,11 @@
   <a href="https://github.com/Antruly/libuvcpp/actions/workflows/ci-windows-msvc.yml"><img src="https://github.com/Antruly/libuvcpp/actions/workflows/ci-windows-msvc.yml/badge.svg" alt="CI · Windows · MSVC"></a>
   <a href="https://github.com/Antruly/libuvcpp/actions/workflows/ci-mingw64.yml"><img src="https://github.com/Antruly/libuvcpp/actions/workflows/ci-mingw64.yml/badge.svg" alt="CI · Windows · MinGW-w64"></a>
   <a href="https://github.com/Antruly/libuvcpp/actions/workflows/ci-macos.yml"><img src="https://github.com/Antruly/libuvcpp/actions/workflows/ci-macos.yml/badge.svg" alt="CI · macOS"></a>
-  <a href="./RELEASE.md"><img src="https://img.shields.io/badge/version-1.15.1-blue.svg" alt="版本"></a>
+  <a href="./RELEASE.md"><img src="https://img.shields.io/badge/version-1.15.2--dev-blue.svg" alt="版本"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="许可证：MIT"></a>
 </p>
 
-**版本**：`1.15.1` · **作者**：`zhuweiye` · **许可证**：MIT
+**版本**：`1.15.2-dev` · **作者**：`zhuweiye` · **许可证**：MIT
 
 <p align="center">
   <a href="./README.md">English</a> · <strong>中文</strong>

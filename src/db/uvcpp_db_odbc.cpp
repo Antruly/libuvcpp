@@ -468,16 +468,28 @@ class odbc_driver : public uvcpp_db_driver {
       return uvcpp_db_status::OPEN_FAILED;
     }
 
-    // 只读模式：在**连接之前**设下去。
+    // 访问模式：**默认什么都不设**，用驱动的 `SQL_MODE_READ_WRITE`。
     //
-    // 这不是本模块的护栏（护栏该在应用层），而是"这道连接只用来查"这件事让驱动
-    // 也记一份 —— 哪天上层的只读判断漏了，这里还有一道。ODBC 没规定驱动必须实现
-    // 它，不支持的驱动会返回错误，所以失败**当警告吞掉**：一个不支持只读模式的
-    // 数据源不该因此完全连不上。
-    api().SQLSetConnectAttr(
-        dbc_, SQL_ATTR_ACCESS_MODE,
-        reinterpret_cast<SQLPOINTER>(static_cast<intptr_t>(SQL_MODE_READ_ONLY)),
-        0);
+    // 这里曾经无条件设成 `SQL_MODE_READ_ONLY`，理由是"这道连接只用来查"时多一道
+    // 保险。SQL Server（FreeTDS）忽略这个属性，所以一直没暴露；Oracle 驱动却会
+    // 据此把会话置成只读事务，于是 `INSERT`/`UPDATE`/`DELETE` 全报
+    // `ORA-01456: may not perform insert/delete/update operation inside a READ
+    // ONLY transaction`，而连接串里没有任何键能把它改回来 —— 一个后端不该替
+    // 调用方决定连接只能读。
+    //
+    // 只读因此改成**显式申请**：URL 里写 `readonly=1`（或 `access_mode=readonly`）
+    // 时才在连接之前设 `SQL_MODE_READ_ONLY`。见 `read_only_requested()`。用途是
+    // 只读账号/只读巡检时给自己再上一道锁，**不是**权限的替代品。
+    //
+    // ODBC 没规定驱动必须实现这个属性，不支持的驱动会返回错误，所以失败**当警告
+    // 吞掉**：一个不支持只读模式的数据源不该因为调用方多写了一个键就完全连不上。
+    // 能走到这里的只可能是显式申请（默认路径根本不发这次调用）。
+    if (read_only_requested(url.options)) {
+      api().SQLSetConnectAttr(
+          dbc_, SQL_ATTR_ACCESS_MODE,
+          reinterpret_cast<SQLPOINTER>(static_cast<intptr_t>(SQL_MODE_READ_ONLY)),
+          0);
+    }
 
     const int login_s = login_timeout_ms_ / 1000;
     if (login_s > 0) {
@@ -917,6 +929,81 @@ class odbc_driver : public uvcpp_db_driver {
   // 连接串
   // -------------------------------------------------------------------------
 
+  /// 去掉首尾空白。`?readonly = 1` 这种写法也认 —— 连接串的键值常带空格。
+  static std::string trimmed(const std::string& s) {
+    size_t b = 0;
+    size_t e = s.size();
+    while (b < e && (s[b] == ' ' || s[b] == '\t')) ++b;
+    while (e > b && (s[e - 1] == ' ' || s[e - 1] == '\t')) --e;
+    return s.substr(b, e - b);
+  }
+
+  /// 在 `Key=Value;Key=Value` 里找一个键（大小写不敏感），节点里的值给调用方。
+  /// 键与值两边的空白都去掉；没有这个键时返回 false。
+  static bool find_option(const std::string& options, const char* key,
+                          std::string* value) {
+    size_t pos = 0;
+    while (pos < options.size()) {
+      size_t semi = options.find(';', pos);
+      if (semi == std::string::npos) semi = options.size();
+      const std::string item = options.substr(pos, semi - pos);
+      const size_t eq = item.find('=');
+      if (eq != std::string::npos &&
+          equals_ci(trimmed(item.substr(0, eq)), key)) {
+        if (value != nullptr) *value = trimmed(item.substr(eq + 1));
+        return true;
+      }
+      pos = semi + 1;
+    }
+    return false;
+  }
+
+  /// 调用方有没有**显式申请**只读连接。
+  ///
+  /// 认两种写法，都是本后端自己的选项，不会进 ODBC 连接串：
+  ///
+  ///     ?readonly=1        ?readonly=true / yes / on
+  ///     ?access_mode=readonly
+  ///
+  /// `readonly` 只把明确的否定（`0`/`false`/`no`/`off`）当成可写；空值与拼错的
+  /// 值按**要只读**处理 —— 在这些键上，安全一侧是"读不了"而不是"写进去了"。
+  /// `access_mode` 只认 `readonly`（与 ODBC 自己的枚举名一致），别的一律不管。
+  static bool read_only_requested(const std::string& options) {
+    std::string v;
+    if (find_option(options, "readonly", &v)) {
+      return !equals_ci(v, "0") && !equals_ci(v, "false") &&
+             !equals_ci(v, "no") && !equals_ci(v, "off");
+    }
+    if (find_option(options, "access_mode", &v)) {
+      return equals_ci(v, "readonly") || equals_ci(v, "read_only");
+    }
+    return false;
+  }
+
+  /// 去掉上面两个**本后端消费**的键，剩下的原样交给驱动管理器。
+  ///
+  /// 不剥掉的话，`?readonly=1` 会作为一个未知属性进 ODBC 连接串 —— Oracle 的
+  /// 驱动会直接拒绝整个连接串，于是"申请只读"变成"连不上"，正好与这个选项的
+  /// 用途相反。
+  static std::string strip_backend_options(const std::string& options) {
+    std::string out;
+    size_t pos = 0;
+    while (pos < options.size()) {
+      size_t semi = options.find(';', pos);
+      if (semi == std::string::npos) semi = options.size();
+      const std::string item = options.substr(pos, semi - pos);
+      const size_t eq = item.find('=');
+      const std::string key =
+          trimmed(eq == std::string::npos ? item : item.substr(0, eq));
+      if (!equals_ci(key, "readonly") && !equals_ci(key, "access_mode")) {
+        out += item;
+        if (semi < options.size()) out += ';';
+      }
+      pos = semi + 1;
+    }
+    return out;
+  }
+
   /// 把本模块的 URL 拼成一条 ODBC 连接串。
   ///
   /// 形状（`odbc://` 后面照旧是 `user:password@host:port/dbname?opts`）：
@@ -928,7 +1015,8 @@ class odbc_driver : public uvcpp_db_driver {
   ///
   /// 两条规矩：
   ///   * `?` 之后的原文**原样**进串，所以写 `?DSN=x`、`?Driver=y`，或写一整条
-  ///     ODBC 串都行；
+  ///     ODBC 串都行 —— 只有本后端自己消费的 `readonly` / `access_mode` 例外，
+  ///     它们被剥掉（见 `strip_backend_options()`）；
   ///   * URL 里给出的 host/port/database/user/password 只在**串里还没有**同名键时
   ///     才补进去 —— 这样 `?Server=别的机器` 能盖掉 URL 里的 host，而不是出现两个
   ///     Server 键（ODBC 对重复键的行为各家不一，别赌）。
@@ -993,9 +1081,13 @@ class odbc_driver : public uvcpp_db_driver {
     }
 
     // `?` 之后的原文最后追加。上面的 has() 已经保证这里不会与前面的键重名。
-    if (!url.options.empty()) {
-      out += url.options;
-      if (!out.empty() && out[out.size() - 1] != ';') out += ";";
+    //
+    // 例外是本后端**自己消费**的两个键（`readonly` / `access_mode`，见
+    // `read_only_requested()`）：它们被剥掉，不进驱动管理器的连接串。
+    const std::string opts = strip_backend_options(url.options);
+    if (!opts.empty()) {
+      out += opts;
+      if (out[out.size() - 1] != ';') out += ";";
     }
     return out;
   }

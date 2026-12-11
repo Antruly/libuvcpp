@@ -1,6 +1,6 @@
 ﻿/**
  * @file tests/functional/db_odbc_func.cpp
- * @brief 数据库模块 · ODBC 后端：跑共用套件（`db_suite.h`）+ 三条 ODBC 专属判据。
+ * @brief 数据库模块 · ODBC 后端：跑共用套件（`db_suite.h`）+ ODBC 专属判据。
  *
  * ## 这一条要一个**真的数据源**，而"哪个数据源"是给出来的，不是猜的
  *
@@ -39,7 +39,7 @@
  * 套件里有 `DROP TABLE` / `CREATE TABLE`，所以 URL 必须指向一个**一次性的**库。
  * 用例自己的表名都是 `uvcpp_db_*` 前缀，但别拿生产库试。
  *
- * ## 三条 ODBC 专属判据（共用套件覆盖不到的地方）
+ * ## ODBC 专属判据（共用套件覆盖不到的地方）
  *
  *   1. **四个参数各不相同、且各自是各自的值。** `SQLBindParameter` 只记指针，
  *      缓冲共用一份时每个参数都会读到最后一个的值，**而且不报错** —— 见
@@ -48,6 +48,11 @@
  *      （`floor(n/2)`，"张三" 变 "张"），见 `test_wide_text_round_trip()`。
  *   3. **`?Driver=` 真的交给了驱动管理器。** 驱动名不存在时是"打不开"，
  *      不是"悄悄换了另一个驱动"，见 `test_driver_passthrough()`。
+ *   4. **默认连接可写。** `CREATE` / `INSERT` / `UPDATE` / `DELETE` 四步都过 ——
+ *      1.15.1 及以前无条件设 `SQL_MODE_READ_ONLY`，SQL Server 忽略它而 Oracle
+ *      拒绝一切写入，见 `test_default_connection_is_writable()`。
+ *   5. **`?readonly=1` 是显式申请。** 连得上、查得动、写不进去，见
+ *      `test_readonly_option_blocks_writes()`。
  */
 
 #include <cstdio>
@@ -87,6 +92,13 @@ driver_family driver_family_of(const std::string& url) {
     return kFamilySqlServer;
   }
   return kFamilyUnknown;
+}
+
+/// 把 `readonly=1` 接进同一条 URL：本后端的选项与 ODBC 连接串同住 `?` 之后，
+/// 用 `;` 分隔，所以已有 `?` 时接 `;`，没有时起一个 `?`。
+std::string readonly_url(const std::string& url) {
+  return url + (url.find('?') == std::string::npos ? "?readonly=1"
+                                                   : ";readonly=1");
 }
 
 /// 长文本那一列怎么声明。SQL Server 上 `TEXT` 已废弃、`VARCHAR` 又会按代码页折
@@ -329,6 +341,125 @@ void test_last_insert_id_is_honest(harness& h, driver_family fam,
   db.close();
 }
 
+/// 默认连接**必须能写** —— 这是 `1.15.2-dev` 修掉的那条回归的判据。
+/// 1.15.1 及以前，`open()` 无条件把连接设成 `SQL_MODE_READ_ONLY`。SQL Server
+/// （FreeTDS）忽略这个属性，所以套件里的写用例一直绿；Oracle 驱动却据此把会话
+/// 置成只读事务，写入一律 `ORA-01456`，而连接串里没有任何键能改回来。这条用例
+/// 不依赖方言细节：建一张最小的表，走 `CREATE TABLE` / `INSERT` / `UPDATE` /
+/// `DELETE` 四步，任何一步被只读事务挡住都会红。
+///
+/// `INSERT`/`UPDATE`/`DELETE` 的**影响行数**也一起断言：只判 `OK` 的话，"语句
+/// 被驱动接受但一行都没动"这种情形会漏过去。
+void test_default_connection_is_writable(harness& h, const std::string& url) {
+  const std::string table = "uvcpp_db_odbc_write";
+  uvcpp_db_client db;
+  uvcpp_db_client* const saved = h.db;
+  h.db = &db;
+
+  h.eq_status(db.open(url), uvcpp_db_status::OK, "默认连接（不申请只读）open");
+  if (db.is_open()) {
+    db.execute("DROP TABLE " + table);
+    h.ok(db.execute(h.d->create_serial_table(table)), "默认连接 CREATE TABLE");
+
+    int64_t affected = -1;
+    h.ok(db.execute("INSERT INTO " + table + " (name) VALUES (" + h.d->ph(1) +
+                        ")",
+                    {std::string("a")}, &affected),
+         "默认连接 INSERT");
+    h.eq_int(affected, 1, "INSERT 的 affected_rows 是 1");
+
+    h.ok(db.execute("UPDATE " + table + " SET name = " + h.d->ph(1) +
+                        " WHERE name = " + h.d->ph(2),
+                    {std::string("b"), std::string("a")}, &affected),
+         "默认连接 UPDATE");
+    h.eq_int(affected, 1, "UPDATE 的 affected_rows 是 1");
+
+    h.ok(db.execute("DELETE FROM " + table + " WHERE name = " + h.d->ph(1),
+                    {std::string("b")}, &affected),
+         "默认连接 DELETE");
+    h.eq_int(affected, 1, "DELETE 的 affected_rows 是 1");
+
+    db.execute("DROP TABLE " + table);
+  }
+  db.close();
+  h.db = saved;
+}
+
+/// `?readonly=1` 是**显式申请**只读：连得上、查得动、写不进去。
+///
+/// 三个断言分开写，各自挡一种错法：
+///
+///   1. **连得上** —— 这个键是本后端自己消费的，必须在进驱动管理器之前剥掉。
+///      没剥的话是个未知连接属性，Oracle 直接拒绝整条连接串，于是"申请只读"
+///      表现成"连不上"。这条同时验证了剥键。
+///   2. **SELECT 照常** —— 只读是禁写，不是禁读。
+///   3. **写入被拒** —— `execute` 返回非 `OK`，`last_error()` 里是驱动原话，
+///      **不是崩溃**（这条用例跑完后面还有别的组，进程活不到那里就是它）。
+///
+/// 第 3 条对不实现 `SQL_ATTR_ACCESS_MODE` 的驱动记 `not_applicable`：本后端按
+/// ODBC 的规矩把设置失败当警告吞掉，一个不支持只读的数据源不该因此连不上。
+/// 真支持它的驱动（Oracle、DB2）上写入必须被拒。
+void test_readonly_option_blocks_writes(harness& h, const std::string& url) {
+  const std::string table = "uvcpp_db_odbc_ro";
+  uvcpp_db_client db;
+  uvcpp_db_client* const saved = h.db;
+  h.db = &db;
+
+  // 先拿默认（可写）连接把表和一行数据准备好。
+  h.eq_status(db.open(url), uvcpp_db_status::OK, "准备只读判据用的连接");
+  if (!db.is_open()) {
+    h.db = saved;
+    return;
+  }
+  db.execute("DROP TABLE " + table);
+  h.ok(db.execute(h.d->create_serial_table(table)), "建只读判据表");
+  h.ok(db.execute("INSERT INTO " + table + " (name) VALUES (" + h.d->ph(1) +
+                      ")",
+                  {std::string("seed")}),
+       "只读判据的种子行");
+  db.close();
+
+  uvcpp_db_client ro;
+  h.db = &ro;
+  const std::string ro_url = readonly_url(url);
+  h.eq_status(ro.open(ro_url), uvcpp_db_status::OK,
+              "readonly=1 仍然连得上（选项在进驱动前被剥掉）");
+  if (ro.is_open()) {
+    uvcpp_db_table t;
+    h.ok(ro.query("SELECT name FROM " + table + " ORDER BY name", &t),
+         "readonly=1 时 SELECT 照常");
+    h.eq_int(static_cast<int64_t>(t.row_count()), 1, "只读连接读到 1 行");
+
+    const uvcpp_db_status st = ro.execute(
+        "INSERT INTO " + table + " (name) VALUES (" + h.d->ph(1) + ")",
+        {std::string("blocked")});
+    if (st != uvcpp_db_status::OK) {
+      h.check(true, std::string("readonly=1 时 INSERT 被拒（实得 ") +
+                        uvcpp::uvcpp_db_status_name(st) + "）");
+      h.check(!ro.last_error().empty(),
+              "被拒时必须留下人能读的原因（驱动原话）");
+    } else {
+      // 驱动不接受 `SQL_ATTR_ACCESS_MODE`（本后端按 ODBC 规矩把设置失败当
+      // 警告吞掉，于是这次写入没有被挡）。这是数据源的能力问题，不是本后端的
+      // 回归；记成 `[N/A]` 让它在日志里看得见，而不是悄悄算通过。
+      h.skip("readonly=1 时 INSERT 被拒",
+             "这个数据源的驱动不实现 SQL_ATTR_ACCESS_MODE，写入没被挡");
+    }
+    ro.close();
+  }
+
+  // 清理由默认可写连接做：只读连接上删不掉自己。
+  h.db = &db;
+  h.eq_status(db.open(url), uvcpp_db_status::OK, "清理用的可写连接");
+  if (db.is_open()) {
+    db.execute("DELETE FROM " + table + " WHERE name = " + h.d->ph(1),
+               {std::string("blocked")});
+    db.execute("DROP TABLE " + table);
+    db.close();
+  }
+  h.db = saved;
+}
+
 /// `?Driver=` 是**原样**交给驱动管理器的，所以驱动名写错就是"打不开"。
 ///
 /// 这条判据挡的是另一种实现：把不认识的驱动名悄悄换成某个默认驱动 —— 那样
@@ -475,6 +606,10 @@ int main() {
     test_wide_text_round_trip(h, fam);
     test_chunk_boundaries(h, fam);
     test_last_insert_id_is_honest(h, fam, u);
+    // 可写与只读这一对放在最后：前面那些组自己开连接、自己的写入都依赖"默认
+    // 可写"，它们红了说明根因在更前面，这两条只是再确认一次边界行为。
+    test_default_connection_is_writable(h, u);
+    test_readonly_option_blocks_writes(h, u);
     test_driver_passthrough(h);
     db.close();
   } else {

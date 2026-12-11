@@ -14,10 +14,10 @@
 
 #define UVCPP_VERSION_MAJOR 1
 #define UVCPP_VERSION_MINOR 15
-#define UVCPP_VERSION_PATCH 1
+#define UVCPP_VERSION_PATCH 2
 
 // 0 = 非发布版；1 = 发布版
-#define UVCPP_VERSION_IS_RELEASE 1
+#define UVCPP_VERSION_IS_RELEASE 0
 
 // 可选后缀（例如用于构建元信息），默认为空字符串
 #define UVCPP_VERSION_SUFFIX ""
