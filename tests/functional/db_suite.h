@@ -274,7 +274,9 @@ inline void test_driver_and_url(harness& h) {
   }
 
   // 反过来：谁都没支持过的 scheme 是**调用方写错了**，报 BAD_URL。
-  h.eq_status(h.db->open("oracle://u:p@127.0.0.1:1521/x"),
+  // 这里不能拿 oracle 当例子 —— 它已经是本仓的后端，缺客户端库时走的是
+  // NO_DRIVER（"编进来了但运行时没有客户端库"），语义不同。
+  h.eq_status(h.db->open("nosuchdb://u:***@127.0.0.1:9999/x"),
               uvcpp_db_status::BAD_URL, "不认识的 scheme -> BAD_URL");
 
   h.eq_status(h.db->open("not a url at all"),
