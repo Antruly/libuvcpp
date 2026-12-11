@@ -356,6 +356,57 @@ uvcpp_db_status uvcpp_db_client::query_stream(
   return uvcpp_db_status::OK;
 }
 
+uvcpp_db_status uvcpp_db_client::insert_stream(
+    const std::string& sql, const uvcpp_db_params& params,
+    size_t stream_param_index, const uvcpp_db_blob_chunk_reader& reader,
+    int64_t* affected, const uvcpp_db_blob_options& options,
+    std::string* err) {
+  std::lock_guard<std::recursive_mutex> lock(impl_->mutex);
+  if (err) err->clear();
+  if (affected) *affected = -1;
+  if (sql.empty()) {
+    impl_->last_error = "insert_stream() 的 SQL 是空的";
+    if (err) *err = impl_->last_error;
+    return uvcpp_db_status::MISUSE;
+  }
+  if (!reader) {
+    impl_->last_error = "insert_stream() 的块读取器是空的";
+    if (err) *err = impl_->last_error;
+    return uvcpp_db_status::MISUSE;
+  }
+  if (stream_param_index > params.size()) {
+    impl_->last_error = "insert_stream() 的 stream_param_index 越界";
+    if (err) *err = impl_->last_error;
+    return uvcpp_db_status::MISUSE;
+  }
+  if (!impl_->driver || !impl_->driver->is_open()) {
+    impl_->last_error = "连接没打开";
+    if (err) *err = impl_->last_error;
+    return uvcpp_db_status::NOT_CONNECTED;
+  }
+
+  uvcpp_db_blob_options opts = options;
+  if (opts.chunk_size == 0) opts.chunk_size = 64 * 1024;
+  std::string driver_err;
+  const uvcpp_db_status st = impl_->driver->insert_stream(
+      sql, params.values(), stream_param_index, reader, affected, opts,
+      &driver_err);
+  if (!uvcpp_db_ok(st)) {
+    impl_->last_error = driver_err;
+    if (err) *err = driver_err;
+    impl_->log_line("insert_stream failed | " +
+                    std::string(uvcpp_db_status_name(st)) + " | " +
+                    brief_sql(sql) + " | " + driver_err);
+    return st;
+  }
+  impl_->log_lazy([&] {
+    return "insert_stream ok | 影响 " +
+           std::to_string(affected ? *affected : -1) + " 行 | " +
+           brief_sql(sql);
+  });
+  return uvcpp_db_status::OK;
+}
+
 uvcpp_db_status uvcpp_db_client::execute(const std::string& sql,
                                          int64_t* affected) {
   return execute(sql, uvcpp_db_params(), affected);

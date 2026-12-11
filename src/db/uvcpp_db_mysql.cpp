@@ -1804,6 +1804,87 @@ class mysql_driver : public uvcpp_db_driver {
     return uvcpp_db_status::OK;
   }
 
+  uvcpp_db_status insert_stream(
+      const std::string& sql, const std::vector<uvcpp_db_value>& params,
+      size_t stream_param_index, const uvcpp_db_blob_chunk_reader& reader,
+      int64_t* affected, const uvcpp_db_blob_options& options,
+      std::string* err) {
+    if (!conn_) {
+      if (err) *err = "MySQL 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    if (sql.empty() || !reader) {
+      if (err) *err = "insert_stream() 的 SQL 或 reader 是空的";
+      return uvcpp_db_status::MISUSE;
+    }
+    if (stream_param_index > params.size()) {
+      if (err) *err = "insert_stream() 的 stream_param_index 越界";
+      return uvcpp_db_status::MISUSE;
+    }
+
+    // 在流式槽位塞一个空 BLOB：`bind_params` 仍然负责其余参数的类型绑定，
+    // 真正的数据由 `mysql_stmt_send_long_data` 追加。
+    std::vector<uvcpp_db_value> bound_values = params;
+    bound_values.insert(bound_values.begin() +
+                            static_cast<std::ptrdiff_t>(stream_param_index),
+                        uvcpp_db_value::blob(std::string()));
+
+    MYSQL_STMT* stmt = api().mysql_stmt_init(conn_);
+    if (!stmt) {
+      if (err) {
+        *err = std::string("mysql_stmt_init 失败：") + api().mysql_error(conn_);
+      }
+      return uvcpp_db_status::OUT_OF_MEMORY;
+    }
+    struct stmt_guard {
+      MYSQL_STMT* s;
+      ~stmt_guard() { api().mysql_stmt_close(s); }
+    } guard = {stmt};
+
+    if (api().mysql_stmt_prepare(stmt, sql.c_str(),
+                                 static_cast<unsigned long>(sql.size())) != 0) {
+      if (err) {
+        *err = std::string("MySQL 准备语句失败：") + api().mysql_stmt_error(stmt);
+      }
+      return uvcpp_db_status::PREPARE_FAILED;
+    }
+    bound_params bound;
+    if (!bind_params(stmt, bound_values, &bound, err)) {
+      return uvcpp_db_status::BIND_FAILED;
+    }
+
+    std::vector<char> chunk(options.chunk_size ? options.chunk_size : 64 * 1024);
+    for (;;) {
+      const size_t n = reader(chunk.data(), chunk.size());
+      if (n == 0) break;
+      if (n > chunk.size()) {
+        if (err) *err = "insert_stream() 的 reader 返回了超过容量的字节数";
+        return uvcpp_db_status::MISUSE;
+      }
+      if (api().mysql_stmt_send_long_data(
+              stmt, static_cast<unsigned int>(stream_param_index), chunk.data(),
+              static_cast<unsigned long>(n)) != 0) {
+        if (err) {
+          *err = std::string("MySQL 流式写失败：") + api().mysql_stmt_error(stmt);
+        }
+        return uvcpp_db_status::EXEC_FAILED;
+      }
+    }
+
+    if (api().mysql_stmt_execute(stmt) != 0) {
+      if (err) {
+        *err = std::string("MySQL 执行失败：") + api().mysql_stmt_error(stmt);
+      }
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+    if (affected) {
+      *affected = static_cast<int64_t>(api().mysql_stmt_affected_rows(stmt));
+    }
+    drain_extra_results(stmt);
+    if (err) err->clear();
+    return uvcpp_db_status::OK;
+  }
+
   bool retry_prepared_execute(MYSQL_STMT* stmt, std::string* err) {
     for (int attempt = 1; attempt < kMaxRetries; ++attempt) {
       std::this_thread::sleep_for(

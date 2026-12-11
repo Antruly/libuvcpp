@@ -119,6 +119,17 @@ class uvcpp_db_driver {
     return uvcpp_db_status::UNSUPPORTED;
   }
 
+  /// 流式 INSERT。默认 `UNSUPPORTED`，与 read_blob / write_blob 同一条规矩。
+  virtual uvcpp_db_status insert_stream(
+      const std::string& /*sql*/,
+      const std::vector<uvcpp_db_value>& /*params*/,
+      size_t /*stream_param_index*/,
+      const uvcpp_db_blob_chunk_reader& /*reader*/, int64_t* /*affected*/,
+      const uvcpp_db_blob_options& /*options*/, std::string* err) {
+    if (err) *err = "这个后端不支持流式 INSERT";
+    return uvcpp_db_status::UNSUPPORTED;
+  }
+
   /// 增删改。`affected` 可为空；后端报不出影响行数时写 -1。
   virtual uvcpp_db_status execute(const std::string& sql,
                                   const std::vector<uvcpp_db_value>& params,

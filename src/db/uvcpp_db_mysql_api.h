@@ -106,6 +106,7 @@ namespace db_detail {
   X(mysql_stmt_init)               \
   X(mysql_stmt_next_result)        \
   X(mysql_stmt_param_count)        \
+  X(mysql_stmt_send_long_data)     \
   X(mysql_stmt_prepare)            \
   X(mysql_stmt_result_metadata)    \
   X(mysql_stmt_store_result)       \

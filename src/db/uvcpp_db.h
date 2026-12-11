@@ -154,6 +154,19 @@ class UVCPP_API uvcpp_db_client {
                                const uvcpp_db_params& params,
                                const uvcpp_db_row_stream_callback& on_row);
 
+  /// 流式 INSERT：`sql` 里有一个占位符位置由 `reader` 分块供给，`params`
+  /// 是其余参数（不含流式那一格）；`stream_param_index` 是流式参数在 SQL
+  /// 占位符里的 0 基位置。reader 返回 0 表示结束；驱动只保留一个块。
+  ///
+  /// MySQL 用 `mysql_stmt_send_long_data`；ODBC / PostgreSQL / SQLite 这一版
+  /// 返回 `UNSUPPORTED`，不把 BLOB 整块攒进内存再假装流式。
+  uvcpp_db_status insert_stream(
+      const std::string& sql, const uvcpp_db_params& params,
+      size_t stream_param_index, const uvcpp_db_blob_chunk_reader& reader,
+      int64_t* affected = nullptr,
+      const uvcpp_db_blob_options& options = uvcpp_db_blob_options(),
+      std::string* err = nullptr);
+
   /// 原始结果查询：固定 schema 的高频路径用。语义与 `query` 完全一致
   /// （同样的连接、同样的参数绑定、同样的返回码），只是结果不给逐格的
   /// `uvcpp_db_value` —— 见 `<db/uvcpp_db_raw.h>`。
