@@ -1,9 +1,12 @@
 ﻿# 数据库模块指南
 
 `src/db/` 是**库外的一层薄封装**：一个连接 = 一个 `uvcpp_db_client`，底下挂
-SQLite / MySQL / PostgreSQL / ODBC 四个后端，SQL 由调用方写，结果按**表**取
+SQLite / MySQL / PostgreSQL / ODBC / Oracle 五个后端，SQL 由调用方写，结果按**表**取
 （列名 → 值）。前三个各对着**一种**数据库，第四个对着的是一个**接口** —— 连什么库由
 连接串里的驱动名决定（见 [§1](#1-怎么开) 的「ODBC：驱动管理器与**具体驱动**」）。
+第五个后端 `oracle://` 走 OCI，客户端库**运行时加载**、构建期零依赖，它自己的
+话题（运行期 `dlopen`、11g API 下限、字符集、`?`→`:n`、已知限制）在
+[`db-oracle.md`](db-oracle.md)。
 它不参与事件循环，本身也不是 ORM —— 没有模型、没有迁移、没有关系映射。
 （建在它上面、替你把 `uv_queue_work` 那段样板写掉的 `uvcpp_db_async` 与
 `uvcpp_db_pool` 才碰循环，见 [§3](#3-公开面)；**底座本身**不认识 `uvcpp_loop`。）

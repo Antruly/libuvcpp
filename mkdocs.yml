@@ -97,6 +97,7 @@ nav:
       - 数据库驱动策略: db-driver-policy.md
       - ORM: orm-guide.md
       - MongoDB: mongodb-guide.md
+      - Oracle（OCI）: db-oracle.md
       - Redis: redis-guide.md
       - JSON: json-guide.md
       - JSON 反射: json-reflect-guide.md

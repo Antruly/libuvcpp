@@ -226,6 +226,18 @@
 #  define UVCPP_DB_MONGODB_ENABLE @UVCPP_DB_MONGODB_ENABLE@
 #endif
 
+/* Oracle 后端（OCI）。与 MongoDB 同一条形状的"构建期零依赖"：本仓**不**
+   `#include <oci.h>`、不链 `libclntsh`，符号表自己声明（见
+   `src/db/uvcpp_db_oracle_api.h`），客户端库由运行时 `dlopen` 使用者自己装的那
+   一份。所以这个宏默认就是 1（`UVCPP_ENABLE_DB=ON` 时），找不到库**不是**编译
+   失败，而是 `open()` 回 `NO_DRIVER`。 */
+#if defined(UVCPP_DB_ORACLE_ENABLE) && (UVCPP_DB_ORACLE_ENABLE != @UVCPP_DB_ORACLE_ENABLE@)
+#  error "UVCPP_DB_ORACLE_ENABLE=@UVCPP_DB_ORACLE_ENABLE@ in this build; remove your own definition of it"
+#endif
+#ifndef UVCPP_DB_ORACLE_ENABLE
+#  define UVCPP_DB_ORACLE_ENABLE @UVCPP_DB_ORACLE_ENABLE@
+#endif
+
 /* MySQL / PostgreSQL 两个后端的符号是**链接进来的**还是**运行时取**的。
    它是"这份产物长什么样"，不是"有哪些模块"，但同样必须让使用者看得见：这两条
    路的**失败方式**不一样（链接的那条在加载期就报缺库、进程起不来；运行时加载的

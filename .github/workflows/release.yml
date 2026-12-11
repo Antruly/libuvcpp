@@ -476,6 +476,13 @@ jobs:
             --tree build-mingw --platform mingw-x64 \
             --debug-tree build-mingw-dbg --out dist
 
+      # Oracle Instant Client 不可再分发：这一步在**上传之前**扫一遍产物，
+      # 任何一个归档里出现 libclntsh / oraociei / oci*.dll 之类就当场红。
+      # 失败行是 `FAIL <路径> <命中项>`。脚本对不认识的容器格式也退 1。
+      - name: Assert no Oracle client binaries in the artifacts
+        run: |
+          python3 tests/tools/check_no_oracle_client.py dist
+
       - uses: actions/upload-artifact@v4
         with:
           name: mingw-x64
@@ -714,6 +721,13 @@ jobs:
           python tests/tools/package_release.py \
             --tree build-mingw --platform mingw-arm64 \
             --debug-tree build-mingw-dbg --out dist
+
+      # Oracle Instant Client 不可再分发：这一步在**上传之前**扫一遍产物，
+      # 任何一个归档里出现 libclntsh / oraociei / oci*.dll 之类就当场红。
+      # 失败行是 `FAIL <路径> <命中项>`。脚本对不认识的容器格式也退 1。
+      - name: Assert no Oracle client binaries in the artifacts
+        run: |
+          python3 tests/tools/check_no_oracle_client.py dist
 
       - uses: actions/upload-artifact@v4
         with:
@@ -959,6 +973,13 @@ jobs:
               }
             }
           }
+
+      # Oracle Instant Client 不可再分发：这一步在**上传之前**扫一遍产物，
+      # 任何一个归档里出现 libclntsh / oraociei / oci*.dll 之类就当场红。
+      # 失败行是 `FAIL <路径> <命中项>`。脚本对不认识的容器格式也退 1。
+      - name: Assert no Oracle client binaries in the artifacts
+        run: |
+          python3 tests/tools/check_no_oracle_client.py dist
 
       - uses: actions/upload-artifact@v4
         with:
@@ -1350,6 +1371,13 @@ jobs:
               }
             }
           }
+
+      # Oracle Instant Client 不可再分发：这一步在**上传之前**扫一遍产物，
+      # 任何一个归档里出现 libclntsh / oraociei / oci*.dll 之类就当场红。
+      # 失败行是 `FAIL <路径> <命中项>`。脚本对不认识的容器格式也退 1。
+      - name: Assert no Oracle client binaries in the artifacts
+        run: |
+          python3 tests/tools/check_no_oracle_client.py dist
 
       - uses: actions/upload-artifact@v4
         with:
@@ -1994,6 +2022,13 @@ jobs:
             --tree build-linux --platform linux-x64 \
             --debug-tree build-linux-dbg --out dist
 
+      # Oracle Instant Client 不可再分发：这一步在**上传之前**扫一遍产物，
+      # 任何一个归档里出现 libclntsh / oraociei / oci*.dll 之类就当场红。
+      # 失败行是 `FAIL <路径> <命中项>`。脚本对不认识的容器格式也退 1。
+      - name: Assert no Oracle client binaries in the artifacts
+        run: |
+          python3 tests/tools/check_no_oracle_client.py dist
+
       - uses: actions/upload-artifact@v4
         with:
           name: linux-x64
@@ -2441,6 +2476,13 @@ jobs:
             --tree build-linux --platform linux-arm64 \
             --debug-tree build-linux-dbg --out dist
 
+      # Oracle Instant Client 不可再分发：这一步在**上传之前**扫一遍产物，
+      # 任何一个归档里出现 libclntsh / oraociei / oci*.dll 之类就当场红。
+      # 失败行是 `FAIL <路径> <命中项>`。脚本对不认识的容器格式也退 1。
+      - name: Assert no Oracle client binaries in the artifacts
+        run: |
+          python3 tests/tools/check_no_oracle_client.py dist
+
       - uses: actions/upload-artifact@v4
         with:
           name: linux-arm64
@@ -2557,6 +2599,12 @@ jobs:
             echo "::error title=no-assets::dist/ 里一个资产都没有"
             exit 1
           fi
+          # Oracle Instant Client 不可再分发：六条构建腿各自扫过自己的产物，
+          # 这一步是**跨腿**的那一遍 —— 下载合并之后的 `dist/` 才是真发出去的那
+          # 一堆文件。放进 `if` 里（`dry_run` 时 `dist/` 可能还没并好），语义与
+          # 上面那些上传步骤同一条：检查不过就不发。
+          python3 tests/tools/check_no_oracle_client.py "${assets[@]}"
+
           gh release upload "$TAG" "${assets[@]}" --clobber
           gh release view "$TAG" --json assets --jq '.assets[] | "\(.name)\t\(.size)"'
 
