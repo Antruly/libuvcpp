@@ -291,6 +291,14 @@
 
 ### QUIC 传输（net 层）
 
+- **服务端接受 0 长度的对端 SCID**（`1.15.2-dev`）：RFC 9000 §5.1 允许 Source
+  Connection ID 长度为 0，Chrome 的首个 Initial 就是这么发的（实测长包头
+  `scid_len=0`）。此前 `quic_session::accept_new()` 与 `init_server()` 都要求
+  `client_scid` 非空，Chrome 的第一程于是在 `uvcpp_quic_server::on_recv()` 的
+  「不是新连接」分支里被静默丢弃 —— 不报错、不计数，浏览器侧只看到
+  `WebTransportError: Opening handshake failed.`，服务端一条日志都没有（molink 的
+  WebTransport 浏览器验收踩的就是这一条）。DCID 仍然必须非空：它是握完手之前的
+  路由键。
 - **QUIC 的 ALPN 无交集按 RFC 9001 §8.1 回 fatal `no_application_protocol`**
   （`1.13.2-dev`）：QUIC 没有明文模式，客户端宣告的名单一个都挑不中时不能像
   TCP TLS 那样以"没有 ALPN"继续握手。`uvcpp_ssl_context::set_alpn_select_protos()`
