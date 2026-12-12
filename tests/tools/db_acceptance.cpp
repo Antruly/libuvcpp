@@ -479,7 +479,7 @@ bool make_dialect(const std::string& scheme, const std::string& url,
     d->stream_ddl = "CREATE TABLE %s (id NUMBER, n NUMBER)";
     d->select_one = "SELECT 1 FROM dual";
     d->bad_url = "oracle://u:p@127.0.0.1:1/x";
-    d->stream_supported = false;      // OCI 后端没有 query_stream
+    d->stream_supported = true;       // query_stream 走 OCIStmtFetch2 逐行
     d->release_supported = false;     // Oracle 没有 RELEASE SAVEPOINT
     d->empty_is_null = true;          // `''` 在 Oracle 里就是 NULL（官方语义）
     d->decimal_decl = "NUMBER(20,6)";

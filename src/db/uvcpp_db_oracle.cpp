@@ -570,6 +570,89 @@ class oracle_driver : public uvcpp_db_driver {
     return uvcpp_db_status::OK;
   }
 
+  /// 逐行流式查询：不把整份结果集收进 `uvcpp_db_table`，每取到一行就交给
+  /// 回调。列的 describe/define 与 `query()` 走**同一段**（`describe_and_define`），
+  /// 两边的取值规则因此不会分叉。
+  ///
+  /// 回调返回 `false` 立刻停：剩余行不再 fetch，返回 `OK`，连接仍然可用
+  /// （`stmt_holder` 在作用域结束处释放语句句柄）。
+  ///
+  /// 一处**有意的限制**：行缓冲按列的声明宽度（`OCI_ATTR_DATA_SIZE`）初始分配，
+  /// 流式过程中撞上 `ORA-01406`（值比缓冲长）不回退重取 —— 已经交给回调的行
+  /// 不可能"收回"，重来一遍会把同一批行重复投递。这种情况报 `EXEC_FAILED`
+  /// 并提示改用 `query()`（它走 `refetch_after_truncation`，代价是重新拉一遍）。
+  uvcpp_db_status query_stream(const std::string& sql,
+                              const std::vector<uvcpp_db_value>& params,
+                              const uvcpp_db_row_stream_callback& on_row,
+                              std::string* err) {
+    if (svc_ == nullptr) {
+      *err = "Oracle 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    if (!on_row) {
+      *err = "query_stream() 的回调是空的";
+      return uvcpp_db_status::MISUSE;
+    }
+
+    stmt_holder st(this);
+    if (!st.valid()) {
+      *err = "分配 Oracle 语句句柄失败：" + oci_error_text(err_);
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    const rewritten_sql rewritten = rewrite_placeholders(sql);
+    if (rewritten.placeholders != params.size()) {
+      *err = "参数个数对不上：SQL 里 " + std::to_string(rewritten.placeholders) +
+             " 个占位符，传了 " + std::to_string(params.size()) + " 个";
+      return uvcpp_db_status::BIND_FAILED;
+    }
+
+    uvcpp_db_status status = prepare(st.stmt, rewritten.text, err);
+    if (!uvcpp_db_ok(status)) return status;
+    if (!params.empty()) {
+      status = bind_all(st.stmt, params, err);
+      if (!uvcpp_db_ok(status)) return status;
+    }
+
+    // 次序同 `query()`：iters=0 打开游标 → describe/define → 逐行 fetch。
+    // DML 给 0 会被拒绝（`ORA-24333`），按 1 重试一次。
+    oci_sword rc = api().OCIStmtExecute(svc_, st.stmt, err_, 0, 0, nullptr,
+                                        nullptr, 0);
+    if (!oci_ok(rc) && oci_error_text(err_).find("ORA-24333") !=
+                            std::string::npos) {
+      rc = api().OCIStmtExecute(svc_, st.stmt, err_, 1, 0, nullptr, nullptr, 0);
+    }
+    if (!oci_ok(rc)) {
+      const std::string why = oci_error_text(err_);
+      *err = "Oracle 执行失败：" + why + "（SQL：" + sql_brief(sql) + "）";
+      return is_prepare_class_error(why) ? uvcpp_db_status::PREPARE_FAILED
+                                         : uvcpp_db_status::EXEC_FAILED;
+    }
+
+    std::vector<std::string> names;
+    status = describe_and_define(st.stmt, &names, err);
+    if (!uvcpp_db_ok(status)) return status;
+    if (columns_.empty()) return uvcpp_db_status::OK;  // 零列：没有结果集
+
+    for (;;) {
+      rc = api().OCIStmtFetch2(st.stmt, err_, 1, kOciFetchNext, 0, 0);
+      if (rc == kOciNoData) return uvcpp_db_status::OK;
+      if (!oci_ok(rc)) {
+        const std::string why = oci_error_text(err_);
+        if (why.compare(0, 8, "ORA-01406") == 0) {
+          *err = "Oracle 流式查询遇到超长列（ORA-01406）：行缓冲已按声明宽度"
+                 "分配，仍不够。改行到 query() 整表取回（它会放大缓冲后重取）。";
+          return uvcpp_db_status::EXEC_FAILED;
+        }
+        *err = "Oracle 取行失败：" + why;
+        return uvcpp_db_status::EXEC_FAILED;
+      }
+
+      uvcpp_db_row row;
+      build_columns_row(&row);
+      if (!on_row(names, row)) return uvcpp_db_status::OK;  // 回调叫停
+    }
+  }
+
   uvcpp_db_status execute(const std::string& sql,
                           const std::vector<uvcpp_db_value>& params,
                           int64_t* affected, std::string* err) {
@@ -1297,8 +1380,12 @@ class oracle_driver : public uvcpp_db_driver {
   // 取结果
   // -------------------------------------------------------------------------
 
-  uvcpp_db_status fetch_all(OCIStmt* stmt, uvcpp_db_table* out,
-                            std::string* err) {
+  /// 取列数 → describe → define。`fetch_all()` 与 `query_stream()` 共用这一段：
+  /// 两边必须是同一个顺序（`OCIStmtExecute(iters=0)` 之后、第一次 fetch 之前），
+  /// 否则一边能跑一边 `ORA-24424`。零列语句（DML/DDL）返回 `OK` 且 `names` 为空。
+  uvcpp_db_status describe_and_define(OCIStmt* stmt,
+                                      std::vector<std::string>* names,
+                                      std::string* err) {
     oci_ub4 column_count = 0;
     oci_ub4 size = 0;
     if (!oci_ok(api().OCIAttrGet(stmt, kOciHtypeStmt, &column_count, &size,
@@ -1307,17 +1394,14 @@ class oracle_driver : public uvcpp_db_driver {
       return uvcpp_db_status::EXEC_FAILED;
     }
 
+    columns_.clear();
+    names->clear();
     // 零列的语句（INSERT/DDL）没有结果集，`OCIStmtFetch2` 会报
     // `ORA-24338`（statement handle not executed），所以直接收工。
-    if (column_count == 0) {
-      out->reset_columns(std::vector<std::string>());
-      return uvcpp_db_status::OK;
-    }
+    if (column_count == 0) return uvcpp_db_status::OK;
 
-    columns_.clear();
     columns_.resize(column_count);
-    std::vector<std::string> names;
-    names.reserve(column_count);
+    names->reserve(column_count);
     for (oci_ub4 i = 0; i < column_count; ++i) {
       column_desc& c = columns_[i];
       c.index = i + 1;
@@ -1346,26 +1430,23 @@ class oracle_driver : public uvcpp_db_driver {
       if (oci_ok(api().OCIAttrGet(param, kOciDtypeParam, &name, &name_len,
                                   kOciAttrName, err_)) &&
           name != nullptr) {
-        names.push_back(std::string(name, name_len));
+        names->push_back(std::string(name, name_len));
       } else {
-        names.push_back("col" + std::to_string(i + 1));
+        names->push_back("col" + std::to_string(i + 1));
       }
       oci_ub4 dty = 0;
       if (oci_ok(api().OCIAttrGet(param, kOciDtypeParam, &dty, &size,
                                   kOciAttrDataType, err_))) {
         c.data_type = static_cast<oci_ub2>(dty);
       }
-      // NUMBER 的 precision/scale：`NUMBER(18,2)` 报 18 / 2，不带括号的
-      // `NUMBER` 报 0 / -127（OCI 用 -127 表示"浮点/未声明"）。只对
-      // `SQLT_NUM` 取 —— 别的类型上这两个属性没有意义。
+      // NUMBER 的 precision/scale：**本地变量一律用 4 字节**。OCI 文档写的是
+      // `OCI_ATTR_PRECISION` 为 `ub1`、`OCI_ATTR_SCALE` 为 `sb1`，但实测
+      // （23c 客户端 + 19c 服务端）这两个属性会按 `ub4`/`sb4` 写满 4 字节；
+      // 传 1 字节的本地变量时多写的 3 个字节直接盖掉相邻栈槽 —— 这里表现为把
+      // 外层的 `column_count` 写成 0，于是 describe 循环只跑第一列就"正常结束"，
+      // 随后 `OCIDefineByPos(..., position=0)` 报 `ORA-24424`。
+      // 症状在 define、病根在 describe 的属性读取，看代码读不出来。
       if (c.data_type == kOciSqlTNum) {
-        // **本地变量一律用 4 字节**：OCI 文档写的是 `OCI_ATTR_PRECISION` 为 `ub1`、
-        // `OCI_ATTR_SCALE` 为 `sb1`，但实测（23c 客户端 + 19c 服务端）这两个属性
-        // 会按 **ub4/sb4 写满 4 字节**。传 1 字节的本地变量时，多写的 3 个字节
-        // 直接盖掉相邻的栈槽 —— 这里表现为把外层的 `column_count` 写成 0，
-        // 于是 describe 循环只跑了第 1 列就"正常结束"，随后
-        // `OCIDefineByPos(..., position=0)` 报 `ORA-24424`。
-        // 症状极具误导性：错误发生在 define，病根却在 describe 的属性读取上。
         oci_ub4 precision = 0;
         oci_sb4 scale = 0;
         if (oci_ok(api().OCIAttrGet(param, kOciDtypeParam, &precision, &size,
@@ -1382,14 +1463,21 @@ class oracle_driver : public uvcpp_db_driver {
       if (oci_ok(api().OCIAttrGet(param, kOciDtypeParam, &declared, &size,
                                   kOciAttrDataSize, err_)) &&
           declared > c.data_size && declared <= kMaxColumnBytes) {
-        c.data_size = declared;
+        c.data_size = static_cast<oci_sb4>(declared);
         c.buffer.resize(c.data_size);
       }
     }
-    out->reset_columns(std::move(names));
+    return define_columns(stmt, err);
+  }
 
-    const uvcpp_db_status dst = define_columns(stmt, err);
+  /// 整表取回：describe/define 之后逐行 fetch 进 `out`。
+  uvcpp_db_status fetch_all(OCIStmt* stmt, uvcpp_db_table* out,
+                            std::string* err) {
+    std::vector<std::string> names;
+    const uvcpp_db_status dst = describe_and_define(stmt, &names, err);
     if (!uvcpp_db_ok(dst)) return dst;
+    out->reset_columns(std::move(names));
+    if (columns_.empty()) return uvcpp_db_status::OK;  // 零列：没有结果集
 
     for (;;) {
       oci_sword rc = api().OCIStmtFetch2(stmt, err_, 1, kOciFetchNext, 0, 0);
@@ -1466,6 +1554,13 @@ class oracle_driver : public uvcpp_db_driver {
   /// 两份逐字相同的循环散在两处，改一处忘一处就是"第一行和后面的行不一样"。
   void append_columns_row(uvcpp_db_table* out) {
     uvcpp_db_row& row = out->add_row();
+    build_columns_row(&row);
+  }
+
+  /// 把当前行（`OCIStmtFetch2` 刚取到的那些缓冲）填进 `row`。
+  /// 整表取回与流式取行共用 —— 两边的取值规则必须一模一样。
+  void build_columns_row(uvcpp_db_row* out_row) {
+    uvcpp_db_row& row = *out_row;
     for (size_t i = 0; i < columns_.size(); ++i) {
       const column_desc& c = columns_[i];
       if (c.indicator < 0) {
