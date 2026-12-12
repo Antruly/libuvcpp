@@ -72,6 +72,7 @@
 #include <handle/uvcpp_loop.h>
 #include <handle/uvcpp_timer.h>
 
+#include "db_scratch.h"
 #include "loop_drain.h"
 
 namespace {
@@ -87,26 +88,10 @@ void check(bool cond, const std::string& what) {
   }
 }
 
-/// 测试用的临时目录。与 `db_sqlite_func.cpp` 那份同一个兜底（那边是匿名
-/// 命名空间里的，这边要自己来一份）。
-std::string temp_dir() {
-  const char* keys[] = {"TMPDIR", "TEMP", "TMP"};
-  for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); ++i) {
-    const char* v = std::getenv(keys[i]);
-    if (v != nullptr && *v != '\0') {
-      std::string s(v);
-      while (!s.empty() && (s[s.size() - 1] == '/' || s[s.size() - 1] == '\\')) {
-        s.erase(s.size() - 1);
-      }
-      if (!s.empty()) return s;
-    }
-  }
-  return "/tmp";
-}
-
+/// 打开一个**本进程独占**的临时库（路径来自调用方的 `scratch_file`）并建好
+/// 每条子用例要的那张 `t`。文件名的理由见 `db_scratch.h`。
 uvcpp::uvcpp_db_status open_fresh(const std::string& path,
                                   uvcpp::uvcpp_db_client* db) {
-  std::remove(path.c_str());
   const uvcpp::uvcpp_db_status st = db->open("sqlite://" + path);
   if (!uvcpp::uvcpp_db_ok(st)) {
     check(false, "open 失败：" + db->last_error());
@@ -135,7 +120,8 @@ int test_callback_runs_on_loop_thread() {
   std::cout << "-- 回调在循环线程上 --" << std::endl;
 
   uvcpp::uvcpp_db_client db;
-  const std::string path = temp_dir() + "/uvcpp-db-async-cb.db";
+  const uvcpp_db_test::scratch_file db_file("async-cb");
+  const std::string path = db_file.path();
   if (!uvcpp::uvcpp_db_ok(open_fresh(path, &db))) return 1;
   db.execute("INSERT INTO t (name) VALUES (?)", {"甲"});
   db.execute("INSERT INTO t (name) VALUES (?)", {"乙"});
@@ -194,7 +180,6 @@ int test_callback_runs_on_loop_thread() {
   watchdog.stop();
   drain_loop(&loop);
   db.close();
-  std::remove(path.c_str());
   return 0;
 }
 
@@ -206,7 +191,8 @@ int test_submit_failure_never_calls_back() {
   std::cout << "-- 投递失败：回调不来 --" << std::endl;
 
   uvcpp::uvcpp_db_client db;
-  const std::string path = temp_dir() + "/uvcpp-db-async-fail.db";
+  const uvcpp_db_test::scratch_file db_file("async-fail");
+  const std::string path = db_file.path();
   if (!uvcpp::uvcpp_db_ok(open_fresh(path, &db))) return 1;
 
   std::atomic<int> calls(0);
@@ -238,7 +224,6 @@ int test_submit_failure_never_calls_back() {
 
   drain_loop(&loop);
   db.close();
-  std::remove(path.c_str());
   return 0;
 }
 
@@ -250,7 +235,8 @@ int test_delete_facade_inside_callback() {
   std::cout << "-- 回调里 delete 门面 --" << std::endl;
 
   uvcpp::uvcpp_db_client db;
-  const std::string path = temp_dir() + "/uvcpp-db-async-del.db";
+  const uvcpp_db_test::scratch_file db_file("async-del");
+  const std::string path = db_file.path();
   if (!uvcpp::uvcpp_db_ok(open_fresh(path, &db))) return 1;
 
   // 两条活各留一个 SQL 标记，用来在**日志钩子**里见证「它的 work 相真的跑过」。
@@ -337,7 +323,6 @@ int test_delete_facade_inside_callback() {
 
   db.set_log(nullptr);
   db.close();
-  std::remove(path.c_str());
   return 0;
 }
 
@@ -349,7 +334,8 @@ int test_error_reported_through_status() {
   std::cout << "-- 失败走状态码 --" << std::endl;
 
   uvcpp::uvcpp_db_client db;
-  const std::string path = temp_dir() + "/uvcpp-db-async-err.db";
+  const uvcpp_db_test::scratch_file db_file("async-err");
+  const std::string path = db_file.path();
   if (!uvcpp::uvcpp_db_ok(open_fresh(path, &db))) return 1;
 
   uvcpp::uvcpp_loop loop;
@@ -383,7 +369,6 @@ int test_error_reported_through_status() {
   watchdog.stop();
   drain_loop(&loop);
   db.close();
-  std::remove(path.c_str());
   return 0;
 }
 
@@ -395,7 +380,8 @@ int test_future_from_thread_without_loop() {
   std::cout << "-- future 糖（调用方不在循环上）--" << std::endl;
 
   uvcpp::uvcpp_db_client db;
-  const std::string path = temp_dir() + "/uvcpp-db-async-fut.db";
+  const uvcpp_db_test::scratch_file db_file("async-fut");
+  const std::string path = db_file.path();
   if (!uvcpp::uvcpp_db_ok(open_fresh(path, &db))) return 1;
 
   uvcpp::uvcpp_db_async a(&db);
@@ -445,7 +431,6 @@ int test_future_from_thread_without_loop() {
   check(!bad.error.empty(), "而且有原因：「" + bad.error + "」");
 
   db.close();
-  std::remove(path.c_str());
   return 0;
 }
 
@@ -457,7 +442,8 @@ int test_async_execute_and_ping() {
   std::cout << "-- 异步 execute / ping --" << std::endl;
 
   uvcpp::uvcpp_db_client db;
-  const std::string path = temp_dir() + "/uvcpp-db-async-exec.db";
+  const uvcpp_db_test::scratch_file db_file("async-exec");
+  const std::string path = db_file.path();
   if (!uvcpp::uvcpp_db_ok(open_fresh(path, &db))) return 1;
   db.execute("INSERT INTO t (name) VALUES (?), (?), (?)", {"a", "b", "c"});
 
@@ -494,7 +480,6 @@ int test_async_execute_and_ping() {
   watchdog.stop();
   drain_loop(&loop);
   db.close();
-  std::remove(path.c_str());
   return 0;
 }
 
@@ -510,8 +495,8 @@ int test_batch_async() {
   std::cout << "-- execute_batch_async --" << std::endl;
 
   uvcpp::uvcpp_db_client db;
-  const std::string path = temp_dir() + "/uvcpp-db-async-batch.db";
-  std::remove(path.c_str());
+  const uvcpp_db_test::scratch_file db_file("async-batch");
+  const std::string path = db_file.path();
   if (!uvcpp::uvcpp_db_ok(db.open("sqlite://" + path))) {
     check(false, "open 失败：" + db.last_error());
     return 1;
@@ -600,7 +585,6 @@ int test_batch_async() {
   watchdog.stop();
   drain_loop(&loop);
   db.close();
-  std::remove(path.c_str());
   return 0;
 }
 

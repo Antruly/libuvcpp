@@ -35,6 +35,8 @@
 #include <handle/uvcpp_loop.h>
 #include <uvcpp/uvcpp_job_queue.h>
 
+#include "db_scratch.h"
+
 using namespace uvcpp;
 
 namespace {
@@ -61,16 +63,9 @@ bool pump(uvcpp_loop& loop, const std::function<bool()>& done, int ms) {
   return done();
 }
 
-std::string temp_db() {
-  char dir[1024];
-  std::size_t n = sizeof(dir);
-  std::string base = ".";
-  if (uv_os_tmpdir(dir, &n) == 0) base.assign(dir, n);
-  char name[64];
-  std::snprintf(name, sizeof(name), "/uvcpp_jobs_%ld.db",
-                static_cast<long>(uv_os_getpid()));
-  return base + name;
-}
+/// 库文件走 `db_scratch.h`：名字带 pid + 序号，析构即删（见那里的实测记录）。
+/// 以前这里是"临时目录 + `uvcpp_jobs_<pid>.db`"，pid 之外没有第二道隔离 ——
+/// 同一进程里跑两遍（或序号不变地重入）就会撞上上一轮的库。
 
 }  // namespace
 
@@ -146,9 +141,9 @@ int main() {
 
 #if UVCPP_DB_SQLITE_ENABLE
   ran = true;
-  const std::string path = temp_db();
+  const uvcpp_db_test::scratch_file file("job-store");
+  const std::string path = file.path();
   const std::string url  = "sqlite://" + path;
-  std::remove(path.c_str());
   roundtrip(url, "uvcpp_jobs", "sqlite");
 #else
   const std::string url;
@@ -264,7 +259,6 @@ int main() {
     pump(loop, [] { return false; }, 50);
   }
 
-  std::remove(path.c_str());
 #endif
 
   if (g_fail == 0) {

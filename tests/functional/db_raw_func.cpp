@@ -8,7 +8,6 @@
  */
 
 #include <atomic>
-#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -26,6 +25,7 @@
 #include <yyjson/uvcpp_json_doc.h>
 #endif
 
+#include "db_scratch.h"
 #include "loop_drain.h"
 
 namespace {
@@ -41,21 +41,12 @@ void check(bool cond, const std::string& what) {
   }
 }
 
-std::string temp_dir() {
-  const char* keys[] = {"TMPDIR", "TEMP", "TMP"};
-  for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); ++i) {
-    const char* v = std::getenv(keys[i]);
-    if (v != nullptr && *v != '\0') return std::string(v);
-  }
-  return "/tmp";
-}
-
 #if UVCPP_DB_SQLITE_ENABLE
-std::string sqlite_url(const char* name) {
-  return "sqlite://" + temp_dir() + "/" + name + "-" +
-         std::to_string(static_cast<long long>(
-             std::chrono::steady_clock::now().time_since_epoch().count())) +
-         ".db";
+/// 本进程独占的临时库（pid + 序号，析构即删，见 `db_scratch.h`）。以前这里
+/// 用的是"`steady_clock` 的 tick"—— 名字**不会**和别的进程撞，但清理靠调用方
+/// 手写 `std::remove`，漏一处就在临时目录里留一个库文件。
+std::string sqlite_url(const uvcpp_db_test::scratch_file& file) {
+  return file.url();
 }
 #endif  // UVCPP_DB_SQLITE_ENABLE
 
@@ -127,7 +118,8 @@ void check_param_shape(uvcpp::uvcpp_db_client* db, const std::string& label,
 #if UVCPP_DB_SQLITE_ENABLE
 void check_sqlite() {
   std::cout << "-- SQLite raw --" << std::endl;
-  const std::string url = sqlite_url("uvcpp-db-raw");
+  const uvcpp_db_test::scratch_file file("raw");
+  const std::string url = sqlite_url(file);
   uvcpp::uvcpp_db_client db;
   if (!open_ok(&db, url)) return;
 
@@ -232,7 +224,6 @@ void check_sqlite() {
   }
 #endif
 
-  std::remove(url.substr(std::strlen("sqlite://")).c_str());
 }
 #endif  // UVCPP_DB_SQLITE_ENABLE
 
@@ -341,7 +332,8 @@ void check_optional_blob(const char* env_name, const char* label,
 #if UVCPP_DB_SQLITE_ENABLE
 void check_async_pool() {
   std::cout << "-- 原始结果 · 异步池 --" << std::endl;
-  const std::string url = sqlite_url("uvcpp-db-raw-async");
+  const uvcpp_db_test::scratch_file file("raw-async");
+  const std::string url = sqlite_url(file);
   {
     uvcpp::uvcpp_db_client db;
     if (!open_ok(&db, url)) return;
@@ -400,7 +392,6 @@ void check_async_pool() {
     check(bytes_of(saved.value(0, 1).bytes) == "甲", "异步 raw 第一行内容");
   }
   pool.close();
-  std::remove(url.substr(std::strlen("sqlite://")).c_str());
 }
 #endif  // UVCPP_DB_SQLITE_ENABLE
 

@@ -6,12 +6,15 @@
  * 一行；单行里的大字段仍是完整的 `uvcpp_db_value`，按块读 LOB 是后续阶段。
  */
 
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
 #include <vector>
 
 #include <db/uvcpp_db.h>
+
+#include "db_scratch.h"
 
 namespace {
 
@@ -26,45 +29,29 @@ void check(bool cond, const std::string& what) {
   }
 }
 
-std::string temp_dir() {
-  const char* keys[] = {"TMPDIR", "TEMP", "TMP"};
-  for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); ++i) {
-    const char* v = std::getenv(keys[i]);
-    if (v != nullptr && *v != '\0') {
-      std::string s(v);
-      while (!s.empty() && (s[s.size() - 1] == '/' || s[s.size() - 1] == '\\')) {
-        s.erase(s.size() - 1);
-      }
-      if (!s.empty()) return s;
-    }
-  }
-  return "/tmp";
-}
-
-std::string db_path(const std::string& name) {
-  return temp_dir() + "/uvcpp-db-stream-" + name + ".db";
-}
-
-bool open_fresh(uvcpp::uvcpp_db_client& db, const std::string& name) {
-  const std::string path = db_path(name);
-  std::remove(path.c_str());
-  if (!uvcpp::uvcpp_db_ok(db.open("sqlite://" + path))) {
-    std::fprintf(stderr, "open 失败：%s\n", db.last_error().c_str());
-    return false;
-  }
-  return true;
-}
-
-void remove_db(const std::string& name) { std::remove(db_path(name).c_str()); }
-
+/// 每条子用例一个**本进程独占**的库文件（pid + 序号），析构即删（见
+/// `db_scratch.h`）—— 固定名字会让并发跑的两份进程共用同一张 `stream_t`，
+/// 正好毁掉下面"表里正好 100 万行"这类判据。
 const char* k_create =
     "CREATE TABLE stream_t (id INTEGER PRIMARY KEY, name TEXT, n INTEGER)";
+
+/// 100 万行那一条的**内存上界**。`query_stream()` 的承诺是"一行都不攒"：
+/// 攒了的话 100 万个 `uvcpp_db_value`（每个 144 字节）就是 144 MiB 起，加上
+/// vector 的翻倍扩容会更大；流式的实测峰值是 8 MiB 上下（`docs/db-guide.md`
+/// 记的本机基线 7,720 KiB）。64 MiB 是"离两边都远"的那条线：流式实现要有
+/// 8 倍余量，攒行实现要越过它 2 倍以上 —— 不靠时序、不靠抽样，进程跑完问一次
+/// `uv_getrusage()` 的峰值即可（三个平台的 libuv 都把 `ru_maxrss` 归一到 KiB）。
+const uint64_t kMillionRowsRssLimitKb = 64ull * 1024ull;
 
 /// 1. 100 万行：逐行计数、求和、首尾、NULL/空串。
 int test_million_rows() {
   std::printf("-- 1. 100 万行 --\n");
+  const uvcpp_db_test::scratch_file file("million");
   uvcpp::uvcpp_db_client db;
-  if (!open_fresh(db, "million")) return 1;
+  if (!uvcpp::uvcpp_db_ok(db.open(file.url()))) {
+    std::fprintf(stderr, "open 失败：%s\n", db.last_error().c_str());
+    return 1;
+  }
 
   check(uvcpp::uvcpp_db_ok(db.execute(k_create)), "建表");
   // 用递归 CTE 造 100 万行，不把 100 万个 uvcpp_db_value 先攒在测试进程里。
@@ -119,16 +106,35 @@ int test_million_rows() {
   check(second_null, "第 2 行的 name 是 NULL");
   check(last_ok, "末行值正确");
 
+  // 峰值内存：`query_stream()` 不许把行攒起来。放在 db.close() 之前问，
+  // 这样量到的是整条流式路径的峰值（含递归 CTE 建库那一段）。
+  uv_rusage_t usage;
+  if (uv_getrusage(&usage) == 0) {
+    const uint64_t peak_kb = static_cast<uint64_t>(usage.ru_maxrss);
+    std::printf("    peak_rss=%llu KiB（上界 %llu KiB）\n",
+                static_cast<unsigned long long>(peak_kb),
+                static_cast<unsigned long long>(kMillionRowsRssLimitKb));
+    check(peak_kb < kMillionRowsRssLimitKb,
+          "100 万行流式查询的峰值 RSS 在上界内（" +
+              std::to_string(peak_kb) + " < " +
+              std::to_string(kMillionRowsRssLimitKb) + " KiB）");
+  } else {
+    check(false, "uv_getrusage() 失败 —— 这条内存上界量不到，判据不能算过");
+  }
+
   db.close();
-  remove_db("million");
   return 0;
 }
 
 /// 2. 回调返回 false：提前停止，连接仍可用。
 int test_early_stop() {
   std::printf("-- 2. 提前停止 --\n");
+  const uvcpp_db_test::scratch_file file("stop");
   uvcpp::uvcpp_db_client db;
-  if (!open_fresh(db, "stop")) return 1;
+  if (!uvcpp::uvcpp_db_ok(db.open(file.url()))) {
+    std::fprintf(stderr, "open 失败：%s\n", db.last_error().c_str());
+    return 1;
+  }
 
   check(uvcpp::uvcpp_db_ok(db.execute(k_create)), "建表");
   check(uvcpp::uvcpp_db_ok(db.execute(
@@ -166,15 +172,18 @@ int test_early_stop() {
   check(again == 1, "第二次只回调 1 行");
 
   db.close();
-  remove_db("stop");
   return 0;
 }
 
 /// 3. 参数绑定、空结果、错误。
 int test_params_empty_and_error() {
   std::printf("-- 3. 参数 / 空结果 / 错误 --\n");
+  const uvcpp_db_test::scratch_file file("misc");
   uvcpp::uvcpp_db_client db;
-  if (!open_fresh(db, "misc")) return 1;
+  if (!uvcpp::uvcpp_db_ok(db.open(file.url()))) {
+    std::fprintf(stderr, "open 失败：%s\n", db.last_error().c_str());
+    return 1;
+  }
   check(uvcpp::uvcpp_db_ok(db.execute(k_create)), "建表");
 
   int64_t got = 0;
@@ -216,7 +225,6 @@ int test_params_empty_and_error() {
         "错误文本非空：" + db.last_error());
 
   db.close();
-  remove_db("misc");
   return 0;
 }
 

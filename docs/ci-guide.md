@@ -782,6 +782,45 @@ headers come from `libmongoc-dev` / the MSYS2 `mongo-c-driver` package exactly l
 other client headers. Redis is not in this class at all: it is a built-in RESP client
 with no external library, so every leg compiles it without any package.
 
+#### Why every `db_*` test is serialized (`RUN_SERIAL TRUE` + `RESOURCE_LOCK db_shared`)
+
+The `db_*` / `orm_*` functional tests and `test_capi_db_func` all carry **both** properties. They
+are set in `tests/functional/CMakeLists.txt` (one loop over the registered targets) and in
+`tests/capi/CMakeLists.txt`. The resource-lock name is **the same string in both files** —
+`db_shared` — because two different names would be two different locks and defeat the point.
+
+Why: these tests measure a **shared, fixed resource**, and the test *process* is not the unit of
+isolation. `ctest -j` runs several of them at once; so does a second build tree on the same
+machine. The closer investigation in 2026-12 reproduced a deterministic failure — **the same
+binary run 6× concurrently failed 53 of 60 invocations; 8× concurrently failed 64 of 64** — with
+symptoms like `table uvcpp_db_types already exists`, `no such table: uvcpp_db_savepoint`, and
+`affected_rows` mismatches. Every failure was **exit 1 from an assertion, never a signal** (no
+coredumps; `ulimit -c` is 0 and the hosts use apport): this was the temp-database collision, not a
+thread/handle bug. Two layers now prevent it:
+
+1. **Per-process temp files.** The SQLite tests no longer write fixed names like
+   `/tmp/uvcpp-db-suite.db`. `tests/functional/db_scratch.h` builds
+   `<tmp>/uvcpp-db-<tag>-<pid>-<n>.db` (pid **plus** a counter, so one process's sub-cases are
+   independent too) in an RAII object that deletes the database and its `-journal` / `-wal` /
+   `-shm` sidecars on scope exit. `test_capi_db_func` does the same for its C-side file. After
+   this change the same 6×/8× concurrency stress passes **64/64 and 16/16** with no leftover
+   files — so the serial properties are a second, independent guard rather than the only fix.
+2. **The properties themselves.** `RESOURCE_LOCK db_shared` serializes the db tests *against each
+   other* while other tests keep running in parallel. `RUN_SERIAL TRUE` is stricter — nothing else
+   runs during a db test — because a 2–4 core runner running the 1M-row and 100 MB cases
+   concurrently with the rest of the suite turns "occasional timeout" into the normal case. This
+   is why it is not just the remote backends: for MySQL / PostgreSQL / ODBC there is no
+   "per-process database" at all — every test gets the same `UVCPP_DB_TEST_*_URL` and the table
+   names are hard-coded in the sources (`uvcpp_db_types`, `capi_t`, …). Renaming those tables
+   per pid would also break `test_db_transaction_server_func`, whose whole point is that several
+   connections share one table.
+
+**Do not remove these properties for speed.** With the per-process filenames in place a local
+`ctest -j 8` still passes without them, so their absence is invisible on a fast machine — but the
+remote-backend jobs (`db-servers`, and every `capi`/`db` entry that supplies a URL) will go red
+intermittently, and each red will be a different test on a different run. If a new test needs to
+opt out, it needs a reason written here, not just a faster local run.
+
 ### The `orm` entries
 
 1.12.0 adds one `orm` entry on Ubuntu, macOS and MSVC. It builds the single-table ORM

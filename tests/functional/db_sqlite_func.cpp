@@ -24,6 +24,7 @@
 
 #include <db/uvcpp_db.h>
 
+#include "db_scratch.h"
 #include "db_suite.h"
 
 namespace {
@@ -77,21 +78,10 @@ class sqlite_dialect : public dialect {
   bool savepoint_names_case_insensitive() const { return true; }
 };
 
-/// 测试用的临时目录。CI 的三个平台都有 TMPDIR/TEMP/TMP 之一，兜底给 /tmp。
-std::string temp_dir() {
-  const char* keys[] = {"TMPDIR", "TEMP", "TMP"};
-  for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); ++i) {
-    const char* v = std::getenv(keys[i]);
-    if (v != nullptr && *v != '\0') {
-      std::string s(v);
-      while (!s.empty() && (s[s.size() - 1] == '/' || s[s.size() - 1] == '\\')) {
-        s.erase(s.size() - 1);
-      }
-      if (!s.empty()) return s;
-    }
-  }
-  return "/tmp";
-}
+/// 临时库文件**每进程一个名字**（带 pid + 序号），由 `scratch_file` 在退出时
+/// 删除。固定路径会让同一个二进制并发跑的两份进程（`ctest -j`、两个构建树同时
+/// 跑）落在同一张表上，症状是 `table ... already exists` / `no such table ...`。
+/// 理由与实测见 `db_scratch.h`。
 
 int failures = 0;
 
@@ -107,9 +97,13 @@ void check(bool cond, const std::string& what) {
 /// 判据不只是"open 成功"：还要**真的在磁盘上**看到那个文件，并且再开一次
 /// （第二次父目录已经在了）也成功。只判第一次成功的话，"某个中间层替我们
 /// 建了目录"也能过。
+///
+/// 中间那几层目录也带 pid：这一条**要证的就是"驱动会替调用方建目录"**，
+/// 目录名撞车的话，另一个进程先建好了，这一条就变成在测"目录已经存在"。
 int test_creates_parent_dirs() {
   const std::string base =
-      temp_dir() + "/uvcpp-db-parentdir-test/deep/deeper";
+      uvcpp_db_test::scratch_dir() + "/uvcpp-db-parentdir-test-" +
+      std::to_string(static_cast<long>(uv_os_getpid())) + "/deep/deeper";
   const std::string path = base + "/nested.db";
 
   std::remove(path.c_str());
@@ -130,6 +124,16 @@ int test_creates_parent_dirs() {
   check(uvcpp::uvcpp_db_ok(db.open(url)), "第二次 open（父目录已存在）也要成功");
 
   std::remove(path.c_str());
+
+  // 驱动替我们建的那几层目录也收拾掉（只删本次 pid 那一段），临时目录里
+  // 不留空树。`uv_fs_rmdir` 三个平台都有；非空就失败返回，不用管。
+  const std::string root = uvcpp_db_test::scratch_dir() +
+                           "/uvcpp-db-parentdir-test-" +
+                           std::to_string(static_cast<long>(uv_os_getpid()));
+  uv_fs_t req;
+  uv_fs_rmdir(nullptr, &req, (root + "/deep/deeper").c_str(), nullptr);
+  uv_fs_rmdir(nullptr, &req, (root + "/deep").c_str(), nullptr);
+  uv_fs_rmdir(nullptr, &req, root.c_str(), nullptr);
   return 0;
 }
 
@@ -140,7 +144,8 @@ int test_creates_parent_dirs() {
 /// 再把截断值存进去"的实现也能过。
 int test_uint64_overflow_rejected() {
   uvcpp::uvcpp_db_client db;
-  const std::string url = "sqlite://" + temp_dir() + "/uvcpp-db-uint64.db";
+  const uvcpp_db_test::scratch_file db_file("uint64");
+  const std::string url = db_file.url();
   if (!uvcpp_db_ok(db.open(url))) {
     check(false, "open 失败：" + db.last_error());
     return 1;
@@ -175,7 +180,6 @@ int test_uint64_overflow_rejected() {
   }
 
   db.close();
-  std::remove((temp_dir() + "/uvcpp-db-uint64.db").c_str());
   return 0;
 }
 
@@ -183,15 +187,11 @@ int test_uint64_overflow_rejected() {
 
 int main() {
   sqlite_dialect d;
-  const std::string url = "sqlite://" + temp_dir() + "/uvcpp-db-suite.db";
-
-  // 每一次都从**空库**开始：上一条用例留下的表会让 `affected_rows` 这类
-  // 断言莫名其妙地不成立。
-  std::remove((temp_dir() + "/uvcpp-db-suite.db").c_str());
+  // 共用套件那一份库。名字带 pid + 序号，且由 RAII 在退出时删除（含边车文件）。
+  const uvcpp_db_test::scratch_file suite_db("suite");
+  const std::string url = suite_db.url();
 
   int rc = run_suite(url, d);
-
-  std::remove((temp_dir() + "/uvcpp-db-suite.db").c_str());
 
   std::cout << "-- SQLite 专属 --" << std::endl;
   rc |= test_creates_parent_dirs();

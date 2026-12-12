@@ -361,6 +361,55 @@ endif()
 # 数据库模块的用例
 # ---------------------------------------------------------------------------
 
+# db 用例**彼此串行、并且独占一份"数据库资源"**，原因见 `docs/ci-guide.md`
+# §「The `db` entries · Why every `db_*` test is serialized」。
+#
+# 一句话：它们量的是**同一份固定资源**（SQLite 的临时库、一个 MySQL/PostgreSQL
+# 数据源、一个 reconcile 中的作业表），并发跑时 `DROP TABLE` / `CREATE TABLE` /
+# `BEGIN` 会落在别人正在用的表上，失败长得像断言失败而不是并发问题。本机实测
+# （2026-12）：同一个 `test_db_sqlite_func` 并发 6 份跑 10 轮，**60 次里 53 次
+# 断言失败**；并发 8 份跑 8 轮，**64 次全部 exit 1**。所有失败都是
+# `table uvcpp_db_types already exists` / `no such table: uvcpp_db_savepoint`，
+# **没有一次是信号退出** —— 是临时库撞车，不是崩溃。
+#
+# 为什么不只靠"给每进程一个临时文件名"（那一条也做了，见
+# `tests/functional/db_scratch.h`）：远端后端没有"每进程一个库"这回事 ——
+# MySQL / PostgreSQL / ODBC 用的是同一个 `UVCPP_DB_TEST_*_URL`，表名也在用例
+# 里写死（`uvcpp_db_types`、`capi_t`…）。把表名改成带 pid 也治不好
+# `db_transaction_server_func` 这类**真的在同一个库上测事务**的用例，反而会让
+# 它测不到事务隔离本身。
+#
+# 两种属性都用，分工不同：
+#   * `RESOURCE_LOCK db_shared` —— 所有 db 用例抢同一把锁，**它们之间**串行，
+#     但**不拖住**其它用例（h2 / web / net 照常并行）。
+#   * `RUN_SERIAL` —— 这条更粗：本用例运行时**其它用例一律不许跑**。CI 的
+#     runner 只有 2–4 核，db 用例里 100 万行 / 100 MB 那几条本来就压满 CPU 与
+#     磁盘；让它们和别的重用例抢，会把"偶发超时"变成常态。代价是 db 那几条
+#     拖长一点总时间，换来的是同一个原因（资源争用）不再以第二种形态出现。
+#
+# **别为了"快"删这两条。** 删了之后本机 `ctest -j 8` 依然是绿的（临时文件名
+# 已经不撞了），但 CI 上一个 4 核 runner 上跑远端后端的那几条会随机红 ——
+# 那种红每次重跑都不同，最难查。
+#
+# 匹配方式是 `test_db_*` 与 `test_orm_*`：ORM 的执行层用例（`orm_sqlite_func` /
+# `orm_mysql_func` / `orm_tx_async_func`…）连的是同一份库/同一个数据源，只是
+# 前缀不是 `db`。`test_db_insert_stream_unsupported_func` 只用
+# `sqlite::memory:`，严格说不需要锁；但它也在这一串里，少写一个例外比多写一个
+# 例外便宜，而且它跑一次几毫秒，锁住的代价可以忽略。
+set(_uvcpp_db_tests "")
+foreach(_db_src ${FUNC_SOURCES})
+  get_filename_component(_db_name ${_db_src} NAME_WE)
+  if(TARGET test_${_db_name}
+     AND (_db_name MATCHES "^db_" OR _db_name MATCHES "^orm_"))
+    list(APPEND _uvcpp_db_tests test_${_db_name})
+  endif()
+endforeach()
+if(_uvcpp_db_tests)
+  set_tests_properties(${_uvcpp_db_tests} PROPERTIES
+    RESOURCE_LOCK db_shared
+    RUN_SERIAL TRUE)
+endif()
+
 # 静态库构建下，db 用例必须**自己**把客户端库链上。
 #
 # 根 CMakeLists 给库挂的是 `PRIVATE $<BUILD_INTERFACE:${_db_lib}>`：共享库上

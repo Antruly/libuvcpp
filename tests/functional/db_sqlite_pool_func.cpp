@@ -58,6 +58,7 @@
 #include <handle/uvcpp_loop.h>
 #include <handle/uvcpp_timer.h>
 
+#include "db_scratch.h"
 #include "loop_drain.h"
 
 namespace {
@@ -73,27 +74,11 @@ void check(bool cond, const std::string& what) {
   }
 }
 
-std::string temp_dir() {
-  const char* keys[] = {"TMPDIR", "TEMP", "TMP"};
-  for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); ++i) {
-    const char* v = std::getenv(keys[i]);
-    if (v != nullptr && *v != '\0') {
-      std::string s(v);
-      while (!s.empty() && (s[s.size() - 1] == '/' || s[s.size() - 1] == '\\')) {
-        s.erase(s.size() - 1);
-      }
-      if (!s.empty()) return s;
-    }
-  }
-  return "/tmp";
-}
-
 std::string g_url;
-std::string g_path;
 
-/// 建一个干净的库（文件删掉重来），并塞两行进去给查询用。
+/// 建一个干净的库（本进程独占的临时文件，见 `db_scratch.h`），并塞两行进去
+/// 给查询用。固定路径会让并发跑的两份进程在 `t` 上互相看到对方的行。
 bool prepare_db() {
-  std::remove(g_path.c_str());
   uvcpp::uvcpp_db_client db;
   if (!uvcpp::uvcpp_db_ok(db.open(g_url))) {
     check(false, "准备数据库失败：" + db.last_error());
@@ -336,8 +321,8 @@ int test_pool_destroyed_with_job_in_flight() {
 }  // namespace
 
 int main() {
-  g_path = temp_dir() + "/uvcpp-db-pool.db";
-  g_url = "sqlite://" + g_path;
+  const uvcpp_db_test::scratch_file file("pool");
+  g_url = file.url();
 
   std::cout << "== uvcpp_db_pool · SQLite ==" << std::endl;
   if (!prepare_db()) return 1;
@@ -346,8 +331,6 @@ int main() {
   test_borrowed_connection_starves_pool_thread();
   test_concurrent_borrow_respects_max();
   test_pool_destroyed_with_job_in_flight();
-
-  std::remove(g_path.c_str());
 
   if (failures == 0) {
     std::cout << "db_sqlite_pool_func: 全部通过" << std::endl;
