@@ -117,6 +117,27 @@ ALTER SESSION SET NLS_NUMERIC_CHARACTERS='.,'
 （12c 的 `IDENTITY` 列在本后端的语法下限之外）。要拿新 id 就在 INSERT 里显式取序列
 （`seq.NEXTVAL`）。
 
+### 4.1 逐行流式（`query_stream`）
+
+`query_stream()` 走 `OCIStmtFetch2`（每次一行、`OCI_FETCH_NEXT`），结果集不进
+`uvcpp_db_table`。列描述与输出缓冲的定义和 `query()` 是**同一段**
+（`describe_and_define`），行构造也是同一个函数，两条路的类型/精度规则因此不会
+分叉。回调返回 `false` 时立即停：剩余行不读，语句句柄随作用域释放，返回 `OK`，
+连接照常可用。零列语句（DML/DDL）与 `query()` 同一口径，直接 `OK`。
+
+单格的值仍是**完整值**（字符串通道一次取回，受 `kMaxColumnBytes` 上限约束）——
+按块读 LOB 是 `read_blob`/`write_blob` 那条 API，不在这一条里。
+
+一处有意的限制：流式过程中撞上 `ORA-01406`（值比缓冲长）**不回退重取**。行已经
+交给回调，重来一遍会把同一批行重复投递；`query()` 可以重取（它最终只交一份结果）。
+真碰上这种列（声明宽度超过上限的长列）请改用 `query()`，错误文本里也会这么写。
+
+本机 19c（ORCLPDB）读数：10 万行全部回调（`SUM` 对齐、`ORDER BY id`），"读完
+10 万行"与"100 万行表只读 1 万行"两趟的峰值 RSS 都是 **约 50 MiB**（几次重跑
+落在 50,4xx–50,9xx KiB，差异来自进程基线；两趟的**增长是 0**）—— 行数涨一个
+数量级、峰值不动。`db_acceptance` 的 `stream` 一格从 `SKIP` 变成
+`PASS`。
+
 ## 5. `?` 占位符改写成 `:1..:n`
 
 本模块的统一约定是调用方写 `?`。OCI 的原生占位符是 `:n`，所以 `query()` /

@@ -34,11 +34,14 @@
 #define UVCPP_TESTS_FUNCTIONAL_DB_SUITE_H_
 
 #include <chrono>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <iostream>
 #include <string>
 #include <vector>
+
+#include <uv.h>
 
 #include <db/uvcpp_db.h>
 #include <db/uvcpp_db_pool.h>
@@ -179,6 +182,39 @@ class dialect {
   /// 保存点名字是否大小写不敏感。MySQL、SQL Server 不敏感；PostgreSQL /
   /// SQLite / Oracle 区分（本模块统一加引号，所以名字按原样比较）。
   virtual bool savepoint_names_case_insensitive() const { return false; }
+
+  // ---- 逐行流式（`query_stream`）的方言 ----
+  //
+  // 流式表（两列整型）的建表 DDL 与"灌数"的方式。Oracle 没有 `IF EXISTS`，
+  // 自增/递归 CTE 也不在 11.2 语法下限里，所以这两格不能与别家共用。
+  virtual std::string create_stream_table(const std::string& t) const {
+    return "CREATE TABLE " + t + " (id INTEGER, n INTEGER)";
+  }
+
+  /// 用一条**不经过 `query_stream` 自己**的 SQL 往流式表里灌 `rows` 行
+  /// （`id` 从 `start` 到 `start+rows-1`，`n = id`）。默认用 `execute_batch` +
+  /// `ph()`；Oracle 覆写成 `CONNECT BY` 一条 INSERT —— 10 万次 `execute_batch`
+  /// 在 19c 上要十几秒，而且那测的是批量接口不是流式。
+  ///
+  /// `start` 存在的理由：内存那一组先灌 10 万行、再补 90 万行，两段不能撞 id
+  /// （表上没有主键，撞了不会报错，但"表里 100 万行"那条判据就会假绿）。
+  virtual bool fill_stream_table(uvcpp_db_client& db, const std::string& t,
+                                 int64_t rows, std::string* err,
+                                 int64_t start = 0) const {
+    std::vector<uvcpp_db_params> values;
+    values.reserve(static_cast<size_t>(rows));
+    for (int64_t i = 0; i < rows; ++i) {
+      const int64_t id = start + i;
+      values.push_back({id, id});
+    }
+    if (!uvcpp_db_ok(db.execute_batch("INSERT INTO " + t + " (id, n) VALUES (" +
+                                          ph(1) + ", " + ph(2) + ")",
+                                      values))) {
+      *err = db.last_error();
+      return false;
+    }
+    return true;
+  }
 };
 
 /// 断言与计数的收口。三种计数分开：**失败**、**通过**、**不适用** —— 只有
@@ -1066,6 +1102,220 @@ inline void test_savepoint(harness& h, const std::string& table) {
   }
 
   h.ok(h.db->execute("DROP TABLE IF EXISTS " + table), "清理保存点用例的表");
+}
+
+/// 7.5 逐行流式（`query_stream`）：10 万行、提前停止、连接仍可用。
+///
+/// 三件事各管一边，缺一条就有一类"假的绿"：
+///
+///   * **行数/求和**：回调真拿到 10 万行、值没串行。只判"返回 OK"的话，
+///     一个把结果集攒进 `uvcpp_db_table` 再遍历的实现在这里照样绿。
+///   * **提前停止**：回调第 100 行返回 `false` 之后**只**回调 100 次、返回
+///     `OK`，且随后同连接还能查 —— 这是行级流式区别于"先全取再遍历"的唯一
+///     可观测行为。"停止后连接能不能用"必须**紧接着**判，隔几条别的查询之后
+///     再判就分不清是谁把连接弄坏的。
+///   * **零列语句**：`query_stream` 发一条 DML 也要返回 `OK` 而不是
+///     `ORA-24338`（与 `query()` 的 `fetch_all` 同一口径）。
+///
+/// 峰值内存不在这里量 —— 那一条由 `db_sqlite_stream_func` 的 RSS 上界管，
+/// 本函数只判行数与早停（与 `db_acceptance` 的 `check_stream` 同一分工）。
+inline void test_stream(harness& h) {
+  std::cout << "-- 逐行流式 --" << std::endl;
+
+  const std::string table = "uvcpp_db_stream";
+  const int64_t kRows = 100000;
+
+  // 清理是**尽力而为**：Oracle 11.2 没有 `DROP TABLE IF EXISTS`，表不存在时
+  // 这里必然报 ORA-00942。不判它是为了不逼每个后端各写一条方言 —— 真正的前置
+  // 判据是紧接着的 `CREATE TABLE`（表在的话它才会红）。
+  h.db->execute("DROP TABLE IF EXISTS " + table);
+  h.db->execute("DROP TABLE " + table);
+  h.ok(h.db->execute(h.d->create_stream_table(table)), "建流式表");
+  {
+    std::string why;
+    const bool filled = h.d->fill_stream_table(*h.db, table, kRows, &why);
+    h.check(filled, "灌 10 万行" + (why.empty() ? "" : "：" + why));
+    if (!filled) {
+      h.ok(h.db->execute("DROP TABLE " + table), "清理流式用例的表");
+      return;
+    }
+  }
+
+  int64_t seen = 0;
+  int64_t sum = 0;
+  std::vector<std::string> seen_columns;
+  const uvcpp_db_status st = h.db->query_stream(
+      "SELECT id, n FROM " + table + " ORDER BY id", {},
+      [&](const std::vector<std::string>& columns, const uvcpp_db_row& row) {
+        if (seen == 0) seen_columns = columns;
+        ++seen;
+        sum += row[0].to_int64();
+        return true;
+      });
+  h.ok(st, "query_stream 跑完 10 万行");
+  h.eq_int(static_cast<int64_t>(seen_columns.size()), 2,
+           "列名按 SELECT 顺序给出");
+  h.eq_int(seen, kRows, "回调收到 10 万行");
+  h.eq_int(sum, kRows * (kRows - 1) / 2, "id 求和（0..99999）");
+
+  int64_t stopped = 0;
+  const uvcpp_db_status est = h.db->query_stream(
+      "SELECT id FROM " + table + " ORDER BY id", {},
+      [&](const std::vector<std::string>&, const uvcpp_db_row&) {
+        ++stopped;
+        return stopped < 100;
+      });
+  h.ok(est, "回调返回 false 时 query_stream 返回 OK");
+  h.eq_int(stopped, 100, "早停之后正好 100 行（不是偷偷读完全部）");
+
+  // 紧接着判连接：放在这里，失败就只能是上面那条早停留下的半开语句。
+  {
+    uvcpp_db_table cnt;
+    h.ok(h.db->query("SELECT COUNT(*) FROM " + table, &cnt),
+         "早停之后同连接还能 SELECT COUNT(*)");
+    if (cnt.row_count() == 1) {
+      h.eq_int(cnt.at(0, 0).to_int64(), kRows, "早停之后表里仍是 10 万行");
+    }
+  }
+
+  // 零列语句（DML）没有结果集：不能去 fetch，也不能报 ORA-24338。
+  {
+    int64_t touched = 0;
+    const uvcpp_db_status dst = h.db->query_stream(
+        "DELETE FROM " + table + " WHERE id < 0", {},
+        [&](const std::vector<std::string>&, const uvcpp_db_row&) {
+          ++touched;
+          return true;
+        });
+    h.ok(dst, "零列语句（DELETE 命中 0 行）返回 OK");
+    h.eq_int(touched, 0, "零列语句一次回调都没有");
+  }
+
+  h.ok(h.db->execute("DROP TABLE " + table), "清理流式用例的表");
+}
+
+/// 7.6 逐行流式的**内存上界**：峰值 RSS 不随总行数增长。
+///
+/// 两段路各量一次峰值（`uv_getrusage()` 的 `ru_maxrss`，单位 KiB）：
+///
+///   * 表里 10 万行时**完整读完**（只计数、不攒行），量一次峰值；
+///   * 灌到 100 万行后**读到第 1 万行就叫停**，量第二次峰值。
+///
+/// 表大了一个数量级而峰值**不涨**，就是"不随总行数增长"。攒行实现的两趟会
+/// 差好几倍的量级（10 万行 ~14 MiB、100 万行 ~144 MiB），一次 fetch 一行的
+/// 实现两趟都是几十 KiB 的缓冲、几百 KiB 的波动。
+///
+/// 绝对上界（64 MiB）兜住"两趟都很大但差不多"：万一某家的驱动在连接期就
+/// 吃掉一大块，增长判据仍然绿，但绝对上界会把它拦下。不靠时序，只看进程
+/// 结束前的峰值 —— 这是 SQLite 那条 100 万行用例用的同一种量法。
+inline void test_stream_memory(harness& h) {
+  std::cout << "-- 逐行流式的内存上界 --" << std::endl;
+
+  const std::string table = "uvcpp_db_stream_mem";
+  const int64_t kFillRows = 100000;
+  const int64_t kRows = 1000000;
+  const int64_t kStopAt = 10000;
+  const uint64_t kLimitKb = 64ull * 1024ull;
+  // 两趟峰值之差的上界：一次 OCI fetch 的缓冲是几十 KiB 量级，翻倍扩容的
+  // vector 攒到 10 万行则在 10 MiB 以上 —— 4 MiB 是"离两边都远"的一条线。
+  const uint64_t kGrowthKb = 4ull * 1024ull;
+
+  h.db->execute("DROP TABLE IF EXISTS " + table);
+  h.db->execute("DROP TABLE " + table);
+  h.ok(h.db->execute(h.d->create_stream_table(table)), "建内存判据表");
+  {
+    std::string why;
+    const bool filled = h.d->fill_stream_table(*h.db, table, kFillRows, &why);
+    h.check(filled, "灌 10 万行" + (why.empty() ? "" : "：" + why));
+    if (!filled) {
+      h.ok(h.db->execute("DROP TABLE " + table), "清理内存判据表");
+      return;
+    }
+  }
+
+  // ---- 第一趟：10 万行**读完**，只累加不攒行 ----
+  int64_t full = 0;
+  int64_t full_sum = 0;
+  const uvcpp_db_status fst = h.db->query_stream(
+      "SELECT id FROM " + table + " ORDER BY id", {},
+      [&](const std::vector<std::string>&, const uvcpp_db_row&) {
+        ++full;
+        full_sum += 1;
+        return true;
+      });
+  h.ok(fst, "10 万行流式读完返回 OK");
+  h.eq_int(full, kFillRows, "10 万行全部回调");
+  h.eq_int(full_sum, kFillRows, "10 万行全部计入");
+
+  uv_rusage_t after_full;
+  bool have_full = uv_getrusage(&after_full) == 0;
+
+  // ---- 第二趟：灌到 100 万行，读 1 万行就叫停 ----
+  {
+    std::string why;
+    const bool filled = h.d->fill_stream_table(*h.db, table, kRows - kFillRows,
+                                               &why, kFillRows);
+    h.check(filled, "再灌 90 万行" + (why.empty() ? "" : "：" + why));
+    if (!filled) {
+      h.ok(h.db->execute("DROP TABLE " + table), "清理内存判据表");
+      return;
+    }
+  }
+  {
+    uvcpp_db_table cnt;
+    h.ok(h.db->query("SELECT COUNT(*) FROM " + table, &cnt),
+         "100 万行灌完之后计数");
+    if (cnt.row_count() == 1) {
+      h.eq_int(cnt.at(0, 0).to_int64(), kRows, "表里 100 万行");
+    }
+  }
+
+  int64_t seen = 0;
+  const uvcpp_db_status st = h.db->query_stream(
+      "SELECT id FROM " + table + " ORDER BY id", {},
+      [&](const std::vector<std::string>&, const uvcpp_db_row&) {
+        ++seen;
+        return seen < kStopAt;  // 第 1 万行之后叫停
+      });
+  h.ok(st, "100 万行的表上读到第 1 万行就叫停，返回 OK");
+  h.eq_int(seen, kStopAt, "正好回调 1 万行");
+
+  uv_rusage_t after;
+  if (have_full && uv_getrusage(&after) == 0) {
+    const uint64_t peak_kb = static_cast<uint64_t>(after.ru_maxrss);
+    const uint64_t full_kb = static_cast<uint64_t>(after_full.ru_maxrss);
+    const uint64_t growth_kb = peak_kb > full_kb ? peak_kb - full_kb : 0;
+    std::printf("    读完 10 万行后峰值 RSS=%llu KiB；100 万行表读到 1 万行"
+                "后峰值 RSS=%llu KiB（增长 %llu KiB，增长上界 %llu KiB，"
+                "绝对上界 %llu KiB）\n",
+                static_cast<unsigned long long>(full_kb),
+                static_cast<unsigned long long>(peak_kb),
+                static_cast<unsigned long long>(growth_kb),
+                static_cast<unsigned long long>(kGrowthKb),
+                static_cast<unsigned long long>(kLimitKb));
+    h.check(growth_kb < kGrowthKb,
+            "峰值 RSS 不随总行数增长（10 万行 -> 100 万行表，增长 " +
+                std::to_string(growth_kb) + " < " + std::to_string(kGrowthKb) +
+                " KiB）");
+    h.check(peak_kb < kLimitKb,
+            "100 万行流式查询的峰值 RSS 在上界内（" +
+                std::to_string(peak_kb) + " < " + std::to_string(kLimitKb) +
+                " KiB）");
+  } else {
+    h.check(false, "uv_getrusage() 失败 —— 这条内存上界量不到，判据不能算过");
+  }
+
+  // 叫停之后连接还活着：紧接一条 COUNT 就是判据。
+  {
+    uvcpp_db_table cnt;
+    h.ok(h.db->query("SELECT COUNT(*) FROM " + table, &cnt),
+         "内存判据之后同连接还能 SELECT COUNT(*)");
+    if (cnt.row_count() == 1) {
+      h.eq_int(cnt.at(0, 0).to_int64(), kRows, "表里仍是 100 万行");
+    }
+  }
+
+  h.ok(h.db->execute("DROP TABLE " + table), "清理内存判据表");
 }
 
 /// 8. 外键约束：真的生效吗。

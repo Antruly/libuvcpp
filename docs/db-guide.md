@@ -923,6 +923,7 @@ const uvcpp::uvcpp_db_status st = db.query_stream(
 | MySQL | 真跑 | 真跑 | `mysql_stmt_fetch`；`send_long_data` |
 | PostgreSQL | 真跑 | COPY 真跑 | `PQsetSingleRowMode`；`COPY ... FROM STDIN`（只收无参数 COPY） |
 | ODBC | 真跑 | psqlODBC 真跑 | `SQLFetch`；`SQLParamData` / `SQLPutData` |
+| Oracle | 真跑 | `UNSUPPORTED` | `OCIStmtFetch2` 逐行；describe/define 与 `query()` 同一段 |
 
 SQLite 的字段级 BLOB 是另一组 API：`read_blob(table, column, rowid, ...)` /
 `write_blob(...)`，行必须先用 `zeroblob(total)` 建好；读用
@@ -936,7 +937,10 @@ RSS **6,924 KiB**；reader 提前返回 0 是失败、不补零，读回调返�
 500000500000）；MySQL `insert_stream` 写 100 MiB 后 `LENGTH` = 104857600，最大
 RSS **12,748 KiB**；psqlODBC 的 8 MiB `insert_stream` 回读逐字节一致；PostgreSQL
 COPY 8 MiB 写入后 `octet_length=8388608`、前 8 字节按 hex 对照一致；SQLite 字段级
-BLOB 100 MB 往返 SHA-256 `85a38859…`、最大 RSS 6,924 KiB。`query_stream`
+BLOB 100 MB 往返 SHA-256 `85a38859…`、最大 RSS 6,924 KiB。Oracle 19c
+（ORCLPDB）上 10 万行 `query_stream` 全部回调、读完与"100 万行表只读 1 万行"
+两趟的峰值 RSS 都是 **约 50 MiB**（增长 0 KiB）—— 行数从 10 万涨到 100 万而
+峰值不动，就是"不随总行数增长"。`query_stream`
 的单行大字段仍会整块进内存，这是行级与字段级的分界，不是“100 MB 单字段也只占两个块”。
 
 ### 3.4 C 接口（`include/capi/uvcpp_c_db.h`，1.5.3 起）

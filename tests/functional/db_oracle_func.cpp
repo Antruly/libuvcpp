@@ -30,6 +30,11 @@
  * 行为（连接串、`SELECT 1 FROM dual`、建表、绑定、中文/emoji 往返、DML 影响
  * 行数、事务跨连接可见性、`ping`、`ORA-` 错误文本）。
  *
+ * 例外是**逐行流式**那一组（`test_stream` / `test_stream_memory`）：它的建表与
+ * 灌数已经收进 `dialect` 的两格虚函数，Oracle 只需要覆写这两格，套件本体一行
+ * 都不用改。所以 `test_stream_oracle()` 复用 `db_suite.h` 的那两个函数 —— 与
+ * 另四个后端判的是同一组断言，不吃一份"自己写自己"的假绿。
+ *
  * ## 这个库会被改写
  *
  * 用例会 `DROP TABLE` / `CREATE TABLE`，所以 URL 必须指向一个**一次性的**库。
@@ -49,6 +54,8 @@
 #include <vector>
 
 #include <db/uvcpp_db.h>
+
+#include "db_suite.h"
 
 namespace {
 
@@ -530,6 +537,129 @@ void test_escaping(harness& h) {
   h.db->execute("DROP TABLE " + table);
 }
 
+// ---------------------------------------------------------------------------
+// 逐行流式（`query_stream`）：复用 `db_suite.h` 的 `test_stream()` 与它的
+// harness。本文件的 `harness` 是另一个类型（不跑整套套件，理由见文件头），
+// 所以这里显式写 `uvcpp_db_test::harness`，两边的计数在构件结束处合流。
+// ---------------------------------------------------------------------------
+
+/// Oracle 侧只有两格方言与别家不同：
+///
+///   * 流式表声明成 `NUMBER` 两列（与别家的整型列同一个判据：比的是值）；
+///   * 灌 10 万行不用 `execute_batch`（那是 10 万次往返，测的是批量接口不是
+///     流式），用一条 `CONNECT BY` 的 INSERT。
+///
+/// 其余纯虚函数（建类型表 / 序列表 / 定点列）在这里用不到 —— 这组只跑
+/// `test_stream` 与 `test_stream_memory`，不跑整套套件（理由见文件头）。
+class oracle_stream_dialect : public uvcpp_db_test::dialect {
+ public:
+  const char* name() const { return "oracle"; }
+  std::string ph(size_t) const { return "?"; }
+  std::string create_types_table(const std::string&) const { return ""; }
+  std::string create_serial_table(const std::string&) const { return ""; }
+  std::string serial_pk_type() const { return ""; }
+  std::string decimal_column_decl() const { return ""; }
+  std::string create_stream_table(const std::string& t) const {
+    return "CREATE TABLE " + t + " (id NUMBER, n NUMBER)";
+  }
+  /// `id` 从 `start` 数到 `start+rows-1`、`n = id`，一条 SQL 灌完。
+  bool fill_stream_table(uvcpp::uvcpp_db_client& db, const std::string& t,
+                         int64_t rows, std::string* err,
+                         int64_t start = 0) const {
+    // `CONNECT BY LEVEL <= n` 给 1..n；减 1 落成 0..n-1，再加 `start`。
+    if (!uvcpp::uvcpp_db_ok(db.execute(
+            "INSERT INTO " + t + " (id, n) SELECT LEVEL - 1 + " +
+            std::to_string(start) + ", LEVEL - 1 + " + std::to_string(start) +
+            " FROM dual CONNECT BY LEVEL <= " + std::to_string(rows)))) {
+      *err = db.last_error();
+      return false;
+    }
+    return true;
+  }
+};
+
+/// 跑共用的那一组流式判据（`db_suite.h` 的 `test_stream`），再补两条 Oracle
+/// 特有的：
+///
+///   * 早停之后**紧接着**再发一条流式并让它第 1 行就停 —— 一条语句留下的
+///     半开游标若在下一条查询上炸，会在这里现形；
+///   * 单列值仍是完整值：3000 字节的 `VARCHAR2` 经流式取回来逐字节相等
+///     （行级流式不改变"一行里的字段是整块"这条边界）。
+void test_stream_oracle(harness& outer) {
+  uvcpp_db_client& db = *outer.db;
+  uvcpp_db_test::harness h;
+  h.db = &db;
+
+  oracle_stream_dialect d;
+  h.d = &d;
+
+  uvcpp_db_test::test_stream(h);
+
+  const std::string table = "uvcpp_db_oracle_stream_long";
+  db.execute("DROP TABLE " + table);
+  h.ok(db.execute("CREATE TABLE " + table + " (id NUMBER, v VARCHAR2(4000))"),
+       "建流式长文本表");
+
+  std::string long_text;
+  for (int i = 0; i < 300; ++i) long_text.append("0123456789");
+  h.ok(db.execute("INSERT INTO " + table + " (id, v) VALUES (?, ?)",
+                  {int64_t(1), long_text}),
+       "插 3000 字节文本");
+
+  size_t seen = 0;
+  std::string got;
+  const uvcpp_db_status st = db.query_stream(
+      "SELECT id, v FROM " + table, {},
+      [&](const std::vector<std::string>& columns, const uvcpp::uvcpp_db_row& row) {
+        ++seen;
+        if (columns.size() == 2 && row.size() == 2) got = row[1].to_text();
+        return true;
+      });
+  h.ok(st, "流式取长文本返回 OK");
+  h.eq_int(static_cast<int64_t>(seen), 1, "流式回调收到 1 行");
+  h.eq_int(static_cast<int64_t>(got.size()), 3000,
+           "流式取回的长文本没有被截断");
+  h.check(got == long_text, "流式取回的长文本逐字节相等");
+
+  // 带参数 + 早停：参数绑定与 `?` 改写要和 `query()` 同一条路，停在第 1 行
+  // 也要返回 OK（不是把剩下的读完后假装停在第一行）。
+  {
+    size_t rows = 0;
+    int64_t first = -1;
+    const uvcpp_db_status pst = db.query_stream(
+        "SELECT id FROM " + table + " WHERE id = ?", {int64_t(1)},
+        [&](const std::vector<std::string>&, const uvcpp::uvcpp_db_row& row) {
+          if (rows == 0 && row.size() == 1) first = row[0].to_int64();
+          ++rows;
+          return false;  // 第一行就叫停
+        });
+    h.ok(pst, "参数化流式 + 第 1 行返回 false 仍是 OK");
+    h.eq_int(static_cast<int64_t>(rows), 1, "参数化流式只回调 1 行");
+    h.eq_int(first, 1, "参数绑定正确（id = 1）");
+  }
+
+  db.execute("DROP TABLE " + table);
+
+  // 共用套件那份 harness 是另一个类型（`uvcpp_db_test::harness`），所以构件
+  // 结束处把它的计数**并进**主 harness —— 否则这 20 来条断言在最后那行总数里
+  // 看不见，新增的判据就等于没算过。
+  outer.passed += h.passed;
+  outer.failed += h.failed;
+  std::cout << "  [记] 流式（10 万行 / 早停 / 长文本）：" << h.passed
+            << " 通过 / " << h.failed << " 失败" << std::endl;
+
+  // 100 万行表 + 峰值内存不随行数增长（与 SQLite 那条同一上界）。
+  // 它自带 100 万行的表，干脆放在这个构件里一起收口。
+  uvcpp_db_test::harness mh;
+  mh.db = &db;
+  mh.d = &d;
+  uvcpp_db_test::test_stream_memory(mh);
+  outer.passed += mh.passed;
+  outer.failed += mh.failed;
+  std::cout << "  [记] 流式内存上界：" << mh.passed << " 通过 / " << mh.failed
+            << " 失败" << std::endl;
+}
+
 /// **存储过程 / OUT 参数**（`call()`）。OCI 走 `BEGIN p(:1,:2); END;` +
 /// `OCIBindByPos` 的输出缓冲；本机 19c 上 `indicator=0`、`alen` 就是实际字节数。
 ///
@@ -665,6 +795,7 @@ int main() {
   test_errors(h);
   test_schema(h);
   test_escaping(h);
+  test_stream_oracle(h);
 
   // `last_insert_id()` 必须如实报 `UNSUPPORTED`：编一个 0 出来会让调用方
   // 写出 `WHERE id = 0`，"刚插进去的数据不见了"。

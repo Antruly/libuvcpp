@@ -148,8 +148,8 @@ class UVCPP_API uvcpp_db_client {
   /// 回调返回 `false` 立即停止，剩余行不再读取；这时返回 `OK`，连接仍然
   /// 可用。空 SQL / 空回调是 `MISUSE`，连接没开是 `NOT_CONNECTED`。
   ///
-  /// SQLite / MySQL / PostgreSQL / ODBC 都实现了；单行里的大字段仍是完整值
-  /// —— 按块读 LOB 是另一条 API。
+  /// SQLite / MySQL / PostgreSQL / ODBC / Oracle 都实现了；单行里的大字段仍是
+  /// 完整值 —— 按块读 LOB 是另一条 API。
   uvcpp_db_status query_stream(const std::string& sql,
                                const uvcpp_db_params& params,
                                const uvcpp_db_row_stream_callback& on_row);

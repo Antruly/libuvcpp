@@ -11,7 +11,8 @@
  * - `read_blob` / `write_blob`：按 `chunk_size` 块读/写一个已经存在的 BLOB，
  *   进程里只保留一个块（SQLite 用 `sqlite3_blob_open()` 的增量 I/O）。
  *
- * 两者当前都只有 SQLite 实现；其他后端返回 `UNSUPPORTED`。
+ * 行级流式已覆盖 SQLite / MySQL / PostgreSQL / ODBC / Oracle；字段级 BLOB
+ * 只有 SQLite 实现。没有实现的后端返回 `UNSUPPORTED`，不会假装成功。
  *
  * ## 用法
  *
@@ -31,8 +32,8 @@
  *
  * ## 后端
  *
- * 行级流式已覆盖 SQLite / MySQL / PostgreSQL / ODBC；没有实现的后端返回
- * `UNSUPPORTED`，不会假装返回一个空结果。
+ * 行级流式已覆盖 SQLite / MySQL / PostgreSQL / ODBC / Oracle；没有实现的后端
+ * 返回 `UNSUPPORTED`，不会假装返回一个空结果。
  */
 
 #pragma once

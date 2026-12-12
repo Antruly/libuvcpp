@@ -73,6 +73,13 @@
   8 MiB 真跑；SQLite 字段级 BLOB 100 MB 往返（`read_blob` / `write_blob`，
   `zeroblob` + `sqlite3_blob_read/write`，最大 RSS 6,924 KiB）。参数化 INSERT
   在 PostgreSQL 上仍如实 `UNSUPPORTED`，不先攒整块再假装流式。
+- **Oracle `query_stream()`**：OCI 后端补上逐行流式（`OCIStmtFetch2`，每次一行）。
+  列描述 / 输出缓冲的定义与 `query()` 抽出**同一段**（`describe_and_define`），
+  行构造共用 `build_columns_row`，两条路的类型与精度规则不会分叉；回调返回
+  `false` 立即停、返回 `OK`、连接仍可用，零列语句（DML/DDL）与 `query()` 同一
+  口径直接 `OK`。本机 19c（ORCLPDB）：10 万行全部回调（`ORDER BY id`），
+  "读完 10 万行"与"100 万行表只读 1 万行"两趟峰值 RSS 都是 **约 50 MiB**
+  （增长 0 KiB）。`db_acceptance` 的 `stream` 一格由 `SKIP` 变 `PASS`。
 - **测试**：`db_sqlite_stream_func` / `db_mysql_stream_func` /
   `db_pgsql_stream_func` / `db_odbc_stream_func` 四条逐行用例，以及
   `db_mysql_insert_stream_func` / `db_odbc_insert_stream_func` /
