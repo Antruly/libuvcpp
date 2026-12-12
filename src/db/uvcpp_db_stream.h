@@ -4,15 +4,9 @@
  * @author zhuweiye
  * @version 1.0.0
  *
- * 这一版包含**行级**流式查询和**字段级** BLOB 读写：
- *
- * - `query_stream`：结果集逐行交给回调，内存峰值不再随总行数增长；单行里的
- *   大字段仍是完整的 `uvcpp_db_value`。
- * - `read_blob` / `write_blob`：按 `chunk_size` 块读/写一个已经存在的 BLOB，
- *   进程里只保留一个块（SQLite 用 `sqlite3_blob_open()` 的增量 I/O）。
- *
- * 字段级目前只有 SQLite 实现；其他后端返回 `UNSUPPORTED`。
- * 行级 `query_stream` 已覆盖 SQLite / MySQL / PostgreSQL / ODBC。
+ * 这一版是**行级**流式查询：结果集逐行交给回调，内存峰值不再随总行数增长；
+ * 单行里的 BLOB/TEXT 仍是完整的 `uvcpp_db_value`。按块读/写单个 BLOB 是
+ * `uvcpp_db_stream.h` 里另一组 API，不在 `query_stream` 的承诺里。
  *
  * ## 用法
  *
@@ -32,9 +26,8 @@
  *
  * ## 后端
  *
- * 这一阶段只有 SQLite 实现了行级流式；MySQL / PostgreSQL / ODBC 的驱动
- * 默认返回 `UNSUPPORTED`，错误文本会说明原因。没有实现的后端不会假装
- * 返回一个空结果。
+ * 行级流式已覆盖 SQLite / MySQL / PostgreSQL / ODBC；没有实现的后端返回
+ * `UNSUPPORTED`，不会假装返回一个空结果。
  */
 
 #pragma once

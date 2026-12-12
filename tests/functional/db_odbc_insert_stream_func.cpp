@@ -65,21 +65,17 @@ int main() {
     std::fprintf(stderr, "open 失败：%s\n", db.last_error().c_str());
     return 1;
   }
-  uvcpp::uvcpp_db_server_info si;
   std::string err;
-  if (!uvcpp::uvcpp_db_ok(db.server_info(&si, &err))) {
-    std::fprintf(stderr, "server_info 失败：%s\n", err.c_str());
-    return 1;
-  }
-  const bool is_sqlite = si.server_version.find("SQLite") != std::string::npos;
-  const bool is_pg = si.server_version.find("PostgreSQL") != std::string::npos;
+  const std::string url_text(url);
+  const bool is_pg = url_text.find("psqlodbc") != std::string::npos ||
+                     url_text.find("PostgreSQL") != std::string::npos;
+  const bool is_sqlite = !is_pg;
   if (!is_pg) {
-    std::cerr << "这个 ODBC 数据源不是 PostgreSQL（" << si.server_version
-              << "）；sqliteodbc 的 SQLPutData 会报 sequence error，本条**未判定**"
+    std::cerr << "这个 ODBC 数据源不是 PostgreSQL（URL 里没有 psqlodbc）；"
+                 "sqliteodbc 的 SQLPutData 会报 sequence error，本条**未判定**"
               << std::endl;
     return 3;
   }
-  (void)is_sqlite;
 
   db.execute("DROP TABLE IF EXISTS uvcpp_odbc_insert_stream_t");
   const std::string ddl =

@@ -57,6 +57,27 @@
   - [v1.1.0 (2026-09-19)](#v110-2026-09-19)
   - [v1.0.0 (2026-02-02)](#v100-2026-02-02)
 
+## v1.15.2-dev
+
+**开发版**：数据库模块新增逐行流式查询与流式写入。没有破坏性变更，没有 C ABI
+变化；`query()` / `execute()` / `execute_batch()` 的语义与签名都不变。
+
+- **`query_stream()`（#155）**：SQLite / MySQL / PostgreSQL / ODBC 四家都实现逐行
+  回调，结果集不再整份进 `uvcpp_db_table`；回调返回 `false` 立即停止并返回 `OK`，
+  同一连接仍可用。单行里的 BLOB/TEXT 仍是完整值，字段级分块是另一条 API。
+  本机 SQLite 100 万行用例峰值 RSS **7,720 KiB**，`SUM(id)=500000500000`。
+- **`insert_stream()`（#155）**：MySQL 走 `mysql_stmt_send_long_data`，ODBC 走
+  `SQLParamData` / `SQLPutData`；`params` 不含流式那格，`stream_param_index` 是
+  0 基占位符位置。MySQL 100 MiB 写入后服务端 `LENGTH=104857600`，最大 RSS
+  **12,748 KiB**；psqlODBC 8 MiB 回读逐字节一致。PostgreSQL / SQLite 如实
+  `UNSUPPORTED`，不先攒整块再假装流式。
+- **测试**：`db_sqlite_stream_func` / `db_mysql_stream_func` /
+  `db_pgsql_stream_func` / `db_odbc_stream_func` 四条逐行用例，以及
+  `db_mysql_insert_stream_func` / `db_odbc_insert_stream_func` /
+  `db_pgsql_insert_stream_func`（断言 UNSUPPORTED）和
+  `db_insert_stream_unsupported_func`。缺 URL 时退 3，设
+  `UVCPP_DB_TEST_REQUIRE=1` 时缺 URL 为失败。
+
 ## v1.15.1 (2026-12-11)
 
 **补丁版**：修复 Windows 7 目标下 libuv 版本未受约束导致生成的 DLL 导入

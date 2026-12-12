@@ -893,6 +893,41 @@ SQLite 上逐条 `execute()` 不包事务要 **10.2 s**（每行一次 fsync）�
 省下是第二层** —— 所以文档从来不建议"用 `execute_batch()` 替代事务"，它替代的是
 **事务里的那个循环**。
 
+### 3.3.1 逐行流式与流式写入（`query_stream` / `insert_stream`）
+
+`query()` 把整个结果集收进 `uvcpp_db_table`；行数一多，峰值内存随行数线性增长。
+`query_stream()` 不建表，回调每行一次，`row` 只在回调期间有效，回调返回 `false`
+立即停止并返回 `OK`（连接仍可用）。单行里的 BLOB/TEXT 仍是完整值 —— 按块读
+单个 BLOB 是另一条 API，不是这一条隐含的承诺。
+
+```cpp
+// doc-snippet: fragment — db 来自宿主程序
+const uvcpp::uvcpp_db_status st = db.query_stream(
+    "SELECT id, name FROM events ORDER BY id", {},
+    [](const std::vector<std::string>& cols, const uvcpp::uvcpp_db_row& row) {
+      (void)cols;
+      return row[0].to_int64() < 1000;  // false = 主动停止
+    });
+```
+
+`insert_stream()` 把一条 SQL 里的某一格交给 reader 分块供给；`params` 不含流式
+那一格，`stream_param_index` 是它在占位符里的 0 基位置。reader 返回 0 表示结束，
+驱动只保留一个块。MySQL 走 `mysql_stmt_send_long_data`，ODBC 走
+`SQLParamData` / `SQLPutData`；PostgreSQL / SQLite 这一版返回 `UNSUPPORTED`，
+不把 BLOB 整块攒进内存再假装流式。
+
+| 后端 | `query_stream` | `insert_stream` | 说明 |
+|---|---|---|---|
+| SQLite | 真跑 | `UNSUPPORTED` | 逐行 `sqlite3_step`；字段级 BLOB 另有 `read_blob` / `write_blob` |
+| MySQL | 真跑 | 真跑 | `mysql_stmt_fetch`；`send_long_data` |
+| PostgreSQL | 真跑 | `UNSUPPORTED` | `PQsetSingleRowMode`；COPY 未接 |
+| ODBC | 真跑 | psqlODBC 真跑 | `SQLFetch`；`SQLParamData` / `SQLPutData` |
+
+本机真跑记录：100 万行 SQLite `query_stream` 的峰值 RSS **7,720 KiB**（`SUM(id)` =
+500000500000）；MySQL `insert_stream` 写 100 MiB 后 `LENGTH` = 104857600，最大
+RSS **12,748 KiB**；psqlODBC 的 8 MiB `insert_stream` 回读逐字节一致。`query_stream`
+的单行大字段仍会整块进内存，这是行级与字段级的分界，不是“100 MB 单字段也只占两个块”。
+
 ### 3.4 C 接口（`include/capi/uvcpp_c_db.h`，1.5.3 起）
 
 C# / Rust / Python 的 `ctypes` 用数据库模块**不必**先写一层 C++。这一片是上面几组的

@@ -516,7 +516,7 @@ void encode_params(const std::vector<uvcpp_db_value>& params,
 /// OID → 人读的类型名。只给 `call()` 的 UNSUPPORTED 文案用：OUT 参数的类型
 /// 不支持时，调用方需要知道**服务端实际报的是什么**，而不是只看到一句
 /// "unsupported"。
-std::string pg_type_name(unsigned int oid) {
+std::string pg_type_name_string(unsigned int oid) {
   switch (oid) {
     case kOidBool: return "bool";
     case kOidBytea: return "bytea";
@@ -568,7 +568,7 @@ uvcpp_db_status pg_call_out_value(unsigned int oid, const char* data, int len,
       return uvcpp_db_status::OK;
     default:
       *err = "第 " + std::to_string(index + 1) + " 个 OUT 参数的类型是 " +
-             pg_type_name(oid) +
+             pg_type_name_string(oid) +
              "，本模块的 call() 只支持 int/double/string/NULL（其它类型请改用 "
              "query() 自己 SELECT）";
       return uvcpp_db_status::UNSUPPORTED;

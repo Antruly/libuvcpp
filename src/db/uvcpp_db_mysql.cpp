@@ -1880,7 +1880,6 @@ class mysql_driver : public uvcpp_db_driver {
     if (affected) {
       *affected = static_cast<int64_t>(api().mysql_stmt_affected_rows(stmt));
     }
-    drain_extra_results(stmt);
     if (err) err->clear();
     return uvcpp_db_status::OK;
   }

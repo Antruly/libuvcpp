@@ -541,6 +541,7 @@ class odbc_driver : public uvcpp_db_driver {
     unsigned char bit = 0;
     SQLLEN len = 0;             // 文本/二进制的长度指示器，单位**字节**
     SQLLEN null_ind = SQL_NULL_DATA;
+    SQLLEN data_at_exec = 0;  // SQL_LEN_DATA_AT_EXEC 的指示器（流式 INSERT）
   };
 
  public:
@@ -772,7 +773,7 @@ class odbc_driver : public uvcpp_db_driver {
       row.reserve(cols.size());
       for (size_t i = 0; i < cols.size(); ++i) {
         const uvcpp_db_status st = cell_value(
-            stmt, static_cast<SQLUSMALLINT>(i + 1), cols[i].data_type, &row, err);
+            stmt, static_cast<SQLUSMALLINT>(i + 1), cols[i], &row, err);
         if (!uvcpp_db_ok(st)) {
           api().SQLFreeHandle(SQL_HANDLE_STMT, stmt);
           return st;
@@ -1266,7 +1267,7 @@ class odbc_driver : public uvcpp_db_driver {
       uvcpp_db_row& row = out->add_row();
       for (size_t i = 0; i < cols.size(); ++i) {
         const uvcpp_db_status st = cell_value(
-            stmt, static_cast<SQLUSMALLINT>(i + 1), cols[i].data_type, &row, err);
+            stmt, static_cast<SQLUSMALLINT>(i + 1), cols[i], &row, err);
         if (!uvcpp_db_ok(st)) return st;
       }
     }
