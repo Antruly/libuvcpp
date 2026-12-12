@@ -329,6 +329,9 @@ struct dialect {
   bool lob_supported = false;
   bool call_supported = true;
   bool release_supported = true;
+  /// `''` 与 NULL 是不是同一个值。Oracle 把空串当 NULL 存（官方语义），
+  /// 其余后端分得开 —— 这不是驱动丢值，是服务端本来就没有"空串"这个值。
+  bool empty_is_null = false;
   bool savepoint_overwrite = false;
   bool rollback_to_releases = false;
   nested_begin nested = nested_begin::rejected;
@@ -478,6 +481,7 @@ bool make_dialect(const std::string& scheme, const std::string& url,
     d->bad_url = "oracle://u:p@127.0.0.1:1/x";
     d->stream_supported = false;      // OCI 后端没有 query_stream
     d->release_supported = false;     // Oracle 没有 RELEASE SAVEPOINT
+    d->empty_is_null = true;          // `''` 在 Oracle 里就是 NULL（官方语义）
     d->decimal_decl = "NUMBER(20,6)";
     d->decimal_native = true;
     d->json_decl = "";                // 没有 JSON 类型（VARCHAR2 存文本）
@@ -663,6 +667,7 @@ outcome check_crud(const dialect& d, const std::string& url,
   p.ok(db.open(url), "open");
   if (!db.is_open()) return from_probe(p);
 
+  std::string detail;
   const std::string t = nm("crud");
   drop_table(db, d, t);
   p.ok(db.execute(fill(d.crud_ddl, t)), "建表");
@@ -688,9 +693,12 @@ outcome check_crud(const dialect& d, const std::string& url,
          "按 id 查回来");
     if (r.row_count() == 1) {
       const uvcpp_db_row& row = r.rows()[0];
-      p.eq_text(row["name"].to_text(), cn, "中文逐字节往返");
-      p.eq_int(row["n"].to_int64(), 42, "INT 往返");
-      p.check(row["note"].is_null(), "NULL 读回来还是 NULL");
+      // 按**位置**取：SELECT 列表是这里自己写的，位置是确定的；而列名的大小写
+      // 随后端变（Oracle 把未加引号的标识符存成大写，按 `row["name"]` 精确匹配
+      // 会拿到静态 NULL 值）。不按名字取，就不存在这个坑。
+      p.eq_text(row[1].to_text(), cn, "中文逐字节往返");
+      p.eq_int(row[2].to_int64(), 42, "INT 往返");
+      p.check(row[3].is_null(), "NULL 读回来还是 NULL");
     } else {
       p.check(false, "按 id 查回来：恰好一行");
     }
@@ -703,9 +711,20 @@ outcome check_crud(const dialect& d, const std::string& url,
          "空串那一行查回来");
     if (r.row_count() == 1) {
       const uvcpp_db_row& row = r.rows()[0];
-      p.check(!row["name"].is_null(), "空串**不是** NULL");
-      p.eq_text(row["name"].to_text(), "", "空串的文本是空串");
-      p.eq_text(row["note"].to_text(), cn, "中文列往返（第二行）");
+      if (d.empty_is_null) {
+        // Oracle：`''` 就是 NULL（官方语义：空串与 NULL 不可分）。所以这里
+        // 判的是**这个方言的事实**（读回来是 NULL），而不是别的后端那句
+        // "空串不是 NULL" —— 后者在 Oracle 上永远不成立，判它等于让一个行为
+        // 正确的后端永远红着。detail 把这条差异写进矩阵。
+        p.check(row[0].is_null(),
+                "Oracle 的 '' 读回来是 NULL（官方语义：空串即 NULL）");
+        p.eq_text(row[0].to_text(), "", "NULL 的文本是空串");
+        detail += "空串与 NULL 在 Oracle 上是同一个值（'' 存进去读回来是 NULL）";
+      } else {
+        p.check(!row[0].is_null(), "空串**不是** NULL");
+        p.eq_text(row[0].to_text(), "", "空串的文本是空串");
+      }
+      p.eq_text(row[1].to_text(), cn, "中文列往返（第二行）");
     }
   }
 
@@ -728,7 +747,9 @@ outcome check_crud(const dialect& d, const std::string& url,
 
   drop_table(db, d, t);
   db.close();
-  return from_probe(p);
+  outcome o = from_probe(p);
+  if (!detail.empty()) o.detail = o.detail.empty() ? detail : detail + "；" + o.detail;
+  return o;
 }
 
 // ---------------------------------------------------------------------------
@@ -1091,8 +1112,13 @@ outcome check_out_params(const dialect& d, const std::string& url,
 //    没有 JSON 类型，走 VARCHAR2/NVARCHAR —— 记 SKIP。
 //  * **timestamptz**：只有 PG 的 `TIMESTAMPTZ` 与 SQLite 的声明名约定产出
 //    `TIMESTAMP_TZ`（epoch 微秒 + 偏移分钟）。MySQL 的 TIMESTAMP **没有**偏移
-//    （读成 DATETIME）；Oracle/SQL Server 的带时区列在 OCI/FreeTDS 下走的是
-//    文本通道，**没有**标成 TIMESTAMP_TZ —— 记 SKIP 并给原因。
+//    （读成 DATETIME）；Oracle 的 `TIMESTAMP WITH TIME ZONE` 在 OCI 层**已经**
+//    按 `SQLT_TIMESTAMP_TZ` 认出来并尝试解析，但 Oracle 的 NLS 文本是
+//    `2026-12-12 20:30:00.000000 +08:00`（偏移前有一个空格），共用的
+//    `db_detail::parse_timestamp_tz` 只认紧贴的 `…+08:00`，解析失败后按"不猜"
+//    退回原始文本 —— 这是**已知限制**（解析器的形状没覆盖 Oracle 的 NLS 形态），
+//    不是"后端没有这个能力"；SQL Server 的 `DATETIMEOFFSET` 经 FreeTDS 报不出
+//    类型名，同样落到文本通道。两家都记 SKIP，并在 detail 里写明是哪种原因。
 //  * **数组**：只有 PG 的一维整型数组产出 `ARRAY`，SQLite 的 `INT[]` 声明名
 //    走同一个解析器（但存进去的是文本形态）；MySQL/Oracle/SQL Server 没有数组
 //    类型 —— 记 SKIP。
@@ -1166,10 +1192,14 @@ outcome check_rich_types(const dialect& d, const std::string& url,
   size_t evaluated = 0, skipped = 0;
   if (r.row_count() == 1) {
     const uvcpp_db_row& row = r.rows()[0];
+    // 按**位置**取（不按列名）：列名的大小写随后端变（Oracle 报大写），而
+    // SELECT 列表是上面按 col_names 的顺序拼的，位置是确定的。下标 -> 列名
+    // 的对应关系由下面三个条件与 col_names 的压入顺序一起决定。
+    size_t col = 0;
 
     if (!d.decimal_decl.empty()) {
       ++evaluated;
-      const uvcpp_db_value& v = row["d"];
+      const uvcpp_db_value& v = row[col++];
       if (d.decimal_native) {
         p.check(v.type() == uvcpp::uvcpp_db_type::DECIMAL,
                 "原生定点列读成 DECIMAL（实得 " +
@@ -1190,7 +1220,7 @@ outcome check_rich_types(const dialect& d, const std::string& url,
 
     if (!d.json_decl.empty()) {
       ++evaluated;
-      const uvcpp_db_value& v = row["j"];
+      const uvcpp_db_value& v = row[col++];
       p.check(v.type() == uvcpp::uvcpp_db_type::JSON,
               "JSON 列读成 JSON（实得 " + std::string(v.type_name()) + "）");
       // 原文判据按"去空白后相同"：PG 的 jsonb 会重排键序/空白，本层不改。
@@ -1210,9 +1240,9 @@ outcome check_rich_types(const dialect& d, const std::string& url,
     }
 
     if (!d.tz_decl.empty()) {
+      const uvcpp_db_value& v = row[col++];
       if (d.scheme == "postgres" || d.scheme == "sqlite") {
         ++evaluated;
-        const uvcpp_db_value& v = row["tz"];
         p.check(v.type() == uvcpp::uvcpp_db_type::TIMESTAMP_TZ,
                 "带时区列读成 TIMESTAMP_TZ（实得 " +
                     std::string(v.type_name()) + "）");
@@ -1226,14 +1256,60 @@ outcome check_rich_types(const dialect& d, const std::string& url,
       } else {
         ++skipped;
         if (!detail.empty()) detail += "；";
-        detail += d.display + " 的带时区列走文本通道，不产出 TIMESTAMP_TZ";
+        if (d.scheme == "oracle") {
+          // 已知限制，不是"没这个能力"：OCI 层已经按 `SQLT_TIMESTAMP_TZ` 认出来
+          // 并调了 `parse_timestamp_tz`，失败在**形状**上 —— Oracle 的 NLS 文本
+          // 是 `…HH:MM:SS.FF6 TZH:TZM`，偏移前有一个空格，共用的解析器只认紧贴
+          // 的 `…+08:00`，于是按"不猜"退回原始文本。判据是文本通道本身能不能
+          // 把值原样交回来（它能：`native_type_name()` 是 TIMESTAMP WITH TIME ZONE，
+          // 文本里偏移也在），所以这里判一把，而不是只记 SKIP。
+          ++evaluated;
+          p.check(v.type() == uvcpp::uvcpp_db_type::TEXT,
+                  "Oracle 带时区列按文本返回（实得 " +
+                      std::string(v.type_name()) + "）");
+          p.check(v.native_type_name() == "TIMESTAMP WITH TIME ZONE",
+                  "Oracle 报出的声明名是 TIMESTAMP WITH TIME ZONE（实得 [" +
+                      v.native_type_name() + "]）");
+          p.check(v.to_text().find("+08:00") != std::string::npos,
+                  "Oracle 的文本通道保留了偏移 +08:00（实得 [" +
+                      v.to_text() + "]）");
+          detail += "Oracle 的 TIMESTAMP WITH TIME ZONE 走文本通道：NLS 文本是 "
+                    "`…FF6 TZH:TZM`（偏移前有空格），共用解析器只认紧贴的 "
+                    "`…+08:00`，因此不产出 TIMESTAMP_TZ —— 已知限制，值本身原样"
+                    "返回（已判文本形态与偏移）";
+        } else {
+          // 其余走文本通道的后端：判它**确实**把值原样交回（带偏移），而不是让
+          // 这个分项静默地"没判过"。分流按**实得类型**而不是后端名：
+          // msodbcsql 会把 `datetimeoffset` 报成可识别的类型名、那时 ODBC 层
+          // 产出 `TIMESTAMP_TZ`（上面那条判据说的就是这个）；FreeTDS 报不出
+          // 类型名，只能用文本通道，于是落到下面那支。
+          if (v.type() == uvcpp::uvcpp_db_type::TIMESTAMP_TZ) {
+            ++evaluated;
+            p.check(v.timestamp_us() == 1797078600000000LL,
+                    "带时区列读成 TIMESTAMP_TZ 且 epoch 对得上（实得 " +
+                        std::to_string(v.timestamp_us()) + "）");
+            detail += d.display + " 的带时区列读成 TIMESTAMP_TZ";
+          } else {
+            ++evaluated;
+            p.check(v.type() == uvcpp::uvcpp_db_type::TEXT,
+                    d.display + " 的带时区列按文本返回（实得 " +
+                        std::string(v.type_name()) + "）");
+            p.check(v.to_text().find("+08:00") != std::string::npos,
+                    d.display + " 的文本通道保留了偏移 +08:00（实得 [" +
+                        v.to_text() + "]）");
+            detail += d.display +
+                      " 的带时区列走文本通道（驱动没报出可识别的类型名），"
+                      "值原样返回（已判文本形态与偏移）；该分项不计入 "
+                      "TIMESTAMP_TZ 的断言";
+          }
+        }
       }
     }
 
     if (!d.array_decl.empty()) {
+      const uvcpp_db_value& v = row[col++];
       if (d.scheme == "postgres" || d.scheme == "sqlite") {
         ++evaluated;
-        const uvcpp_db_value& v = row["a"];
         p.check(v.type() == uvcpp::uvcpp_db_type::ARRAY,
                 "数组列读成 ARRAY（实得 " + std::string(v.type_name()) + "）");
         p.eq_int(static_cast<int64_t>(v.array_items().size()), 4,
