@@ -274,6 +274,14 @@ COMMON_STEPS = """\
 
 def write_index(site, url):
     p = os.path.join(site, "index.html")
+    # **不要覆盖已有落地页。** gh-pages 根目录的 index.html 是 Website
+    # workflow 发布的站点首页；这个包仓库脚本只负责 apt/rpm 目录。早期版本
+    # 无条件写 root index，结果每次真发布都会把官网首页换成这份包说明
+    # （2026-12-12 的 v1.15.1 发布就是这样把首页换掉的）。只有首次建仓库、
+    # 根目录还没有 index 时才写一个包说明兜底。
+    if os.path.exists(p):
+        print("  保留已有 index.html（站点首页），不改写")
+        return
     body = COMMON_STEPS.format(url=url)
     # 极简 HTML：这段文字同时是给 `curl` 看的最短说明，页面只用 <pre> 保格式。
     esc = (body.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
