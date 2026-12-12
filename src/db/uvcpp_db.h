@@ -363,6 +363,46 @@ class UVCPP_API uvcpp_db_client {
   uvcpp_db_status commit();
   uvcpp_db_status rollback();
 
+  // ---- 保存点 ----
+  //
+  // 事务**内部**的分段回滚：`rollback_to("A")` 只撤掉 A 之后的改动，事务本身
+  // 还在跑（与 `rollback()` 是两件事）。三家后端都有，语法却在细节上不一样，
+  // 所以这里给的是**同一个接口名 + 各后端如实映射**，不是"同一个语义"。
+  //
+  // 完整对照、同名重复时的行为、以及"哪些差异统一不了"见 `docs/db-guide.md`
+  // 的「保存点」一节。几条硬约束先说在这里：
+  //
+  //   * **名字只能是 `[A-Za-z0-9_]{1,32}`**，否则 `BAD_ARG`，且**一条语句都不
+  //     发给服务端**。限制来自后端：Oracle 的标识符上限是 30 字节，而 32 是
+  //     三家都能接受的一个统一上界（PostgreSQL 与 MySQL 都比它宽松）。不放开
+  //     引号是因为加引号会改掉大小写折叠规则 —— 同一个名字在 Oracle 上会变成
+  //     区分大小写的另一种东西。
+  //   * **必须在事务里**。不在事务里时：SQLite 会**隐式开**一个事务（保存点
+  //     在 SQLite 上本身就是事务边界），PostgreSQL 直接报错，MySQL 报"保存点
+  //     不存在"，Oracle 接受（它的事务是隐式开始的）。这个差异写在文档里，
+  //     本接口**不替调用方拦**：拦了就等于给出一种它做不到的统一保证。
+  //   * `ON DELETE CASCADE` 这类外键动作**绕过**保存点回滚，这是 MySQL 原生的
+  //     行为，不做包装。
+  //
+  // 不支持的后端返回 `UNSUPPORTED`，`last_error()` 写明是哪一层不支持。
+
+  /// 打一个保存点。同名重复打**不报错**，但各后端行为不同：MySQL 覆盖掉旧的
+  /// （旧的那个再也回不去），PostgreSQL / SQLite / Oracle 保留一个栈（`ROLLBACK
+  /// TO` 撤到**最近**打的那一个，再回滚一次才到更早的那个）。这条差异见文档，
+  /// 不在这里假装统一。
+  uvcpp_db_status savepoint(const std::string& name);
+
+  /// 回滚到保存点。**不结束事务**；保存点本身在大多数后端上仍然有效（可以
+  /// 反复回滚到它）。SQL Server 例外：回滚之后那个保存点就没了，再回滚一次会
+  /// 在上一次回滚**之前**的状态上再撤一层 —— 见文档里的方言表。
+  uvcpp_db_status rollback_to(const std::string& name);
+
+  /// 释放保存点。释放之后**不能再回滚到它**（PostgreSQL / MySQL / SQLite）。
+  /// SQL Server 没有对应语法，返回 `UNSUPPORTED`；Oracle **没有**这条语句
+  /// （`RELEASE SAVEPOINT` 不是 Oracle 语法），也返回 `UNSUPPORTED` —— 但 Oracle
+  /// 的保存点在 `COMMIT` 时自然消失，不需要释放。
+  uvcpp_db_status release_savepoint(const std::string& name);
+
   // ---- 元信息 ----
 
   uvcpp_db_status table_names(std::vector<std::string>* out);

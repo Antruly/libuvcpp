@@ -184,6 +184,39 @@ class uvcpp_db_driver {
   virtual uvcpp_db_status commit(std::string* err) = 0;
   virtual uvcpp_db_status rollback(std::string* err) = 0;
 
+  // ---- 保存点 ----
+  //
+  // 与事务三件套一样**按后端方言发 SQL**，但这里给默认实现而不是纯虚：新增
+  // 一个后端时漏写保存点不该让它编不过（"没有这个能力"是一个合法的后端），
+  // 但调用方也不该拿到一个装作成功的 `OK`。默认三个都返回 `UNSUPPORTED`，
+  // 原因写清楚是**哪一层**不支持 —— 调用方据此能分清"这个库不支持保存点"和
+  // "保存点语法在这条连接上用不了"。
+  //
+  // 名字的合法性（`[A-Za-z0-9_]{1,32}`）由 `uvcpp_db_client` 统一校验，驱动
+  // 这一层可以直接拿它去拼方言：三家的名字都不需要额外转义，加了引号反而会
+  // 改变大小写折叠规则（Oracle 尤其如此）。
+
+  /// 打一个保存点。`name` 已通过 `[A-Za-z0-9_]{1,32}` 校验。
+  virtual uvcpp_db_status savepoint(const std::string& /*name*/,
+                                    std::string* err) {
+    if (err) *err = "这个后端不支持保存点（驱动层没有实现 savepoint）";
+    return uvcpp_db_status::UNSUPPORTED;
+  }
+
+  /// 回滚到保存点。**不结束事务**，与 `rollback()` 是两件事。
+  virtual uvcpp_db_status rollback_to(const std::string& /*name*/,
+                                      std::string* err) {
+    if (err) *err = "这个后端不支持保存点（驱动层没有实现 rollback_to）";
+    return uvcpp_db_status::UNSUPPORTED;
+  }
+
+  /// 释放保存点。不支持的后端返回 `UNSUPPORTED`（SQL Server 没有对应语法）。
+  virtual uvcpp_db_status release_savepoint(const std::string& /*name*/,
+                                            std::string* err) {
+    if (err) *err = "这个后端不支持释放保存点（驱动层没有实现 release_savepoint）";
+    return uvcpp_db_status::UNSUPPORTED;
+  }
+
   /// 字面量转义（字符串内容，不含两侧引号）。
   virtual std::string escape(const std::string& text) = 0;
   /// 标识符转义（表名/列名，含两侧引号）。

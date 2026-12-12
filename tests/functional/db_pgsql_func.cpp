@@ -105,6 +105,14 @@ class pgsql_dialect : public dialect {
     // 日期版本的重载要单独删（PG 按签名区分）。
     db.execute("DROP PROCEDURE IF EXISTS " + n + "(integer, date)");
   }
+  /// PostgreSQL 的保存点名字**区分大小写**（名字加双引号之后按原样比较，实测
+  /// `SAVEPOINT "CaseA"` 之后 `ROLLBACK TO SAVEPOINT "casea"` 报
+  /// `savepoint "casea" does not exist`）；同名重复是**栈**，`ROLLBACK TO`
+  /// 不消耗保存点，`RELEASE` 弹栈顶。四格全取默认值 —— 写在这里是为了让
+  /// "PG 在这几格上没有特殊之处"在文件里能看见。
+  // (release_savepoint_supported / rollback_to_releases_savepoint /
+  //  duplicate_savepoint_names_overwrite / savepoint_names_case_insensitive
+  //  全部取基类的默认值)
 };
 
 }  // namespace

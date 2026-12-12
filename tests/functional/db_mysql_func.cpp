@@ -102,6 +102,12 @@ class mysql_dialect : public dialect {
   void drop_call_proc(uvcpp_db_client& db, const std::string& n) const {
     db.execute("DROP PROCEDURE IF EXISTS " + n);
   }
+  /// MySQL 的保存点名字**大小写不敏感**（实测 `SAVEPOINT CaseA` 之后
+  /// `ROLLBACK TO SAVEPOINT casea` 成功），同名重复是**覆盖**（实测：两次
+  /// `SAVEPOINT d` 之后 `RELEASE` 一次，再 `ROLLBACK TO d` 报 1305
+  /// "does not exist"）。`RELEASE` 有，`ROLLBACK TO` 不消耗保存点。
+  bool duplicate_savepoint_names_overwrite() const { return true; }
+  bool savepoint_names_case_insensitive() const { return true; }
 };
 
 }  // namespace

@@ -267,6 +267,21 @@ bool sql_has_placeholder(const std::string& sql) {
   return sql.find('?') != std::string::npos;
 }
 
+/// 保存点名字的引号：反引号，内部反引号翻倍。与 `quote_identifier()` 同一套
+/// 规则，区别只在**不需要连接** —— 保存点这几条语句本身就要发到那条连接上，
+/// 先借一次连接拿引号字符只会多一条用不上的分支。名字的字符集已由
+/// `uvcpp_db_client` 限死成 `[A-Za-z0-9_]{1,32}`，所以"翻倍"这一步在这个
+/// 白名单上从不触发。
+std::string backtick_identifier(const std::string& ident) {
+  std::string out = "`";
+  for (size_t i = 0; i < ident.size(); ++i) {
+    if (ident[i] == '`') out.push_back('`');
+    out.push_back(ident[i]);
+  }
+  out.push_back('`');
+  return out;
+}
+
 /// `mysql_server_init` 每进程只该调一次，而且它**不是线程安全**的
 /// （文档原话：调用它之前不能起别的线程）。用 `std::call_once` 收口。
 ///
@@ -1259,6 +1274,33 @@ class mysql_driver : public uvcpp_db_driver {
     const uvcpp_db_status st = simple_statement("ROLLBACK", err);
     in_transaction_ = false;
     return st;
+  }
+
+  // ---- 保存点 ----
+  //
+  // 语法是标准形状，名字用反引号（MySQL 的标识符引号）。反引号不是必需 ——
+  // 名字的字符集已由调用方限死 —— 但加上之后以数字开头的名字也不会被词法
+  // 分析器读成数值。
+  //
+  // **同名重复打是覆盖**：MySQL 文档的措辞是"旧的那个被删掉、换一个新的"。
+  // 实测也一致 —— 两个同名保存点、`RELEASE` 一次之后第二次 `RELEASE` 报
+  // `SAVEPOINT ... does not exist`，说明从来就只有一条记录。
+  //
+  // `ROLLBACK TO SAVEPOINT` **不会**删掉保存点本身（可以反复回滚到它）；
+  // `RELEASE SAVEPOINT` 删掉它，之后 `ROLLBACK TO` 报"不存在"。
+  uvcpp_db_status savepoint(const std::string& name, std::string* err) {
+    return simple_statement(("SAVEPOINT " + backtick_identifier(name)).c_str(),
+                            err);
+  }
+
+  uvcpp_db_status rollback_to(const std::string& name, std::string* err) {
+    return simple_statement(
+        ("ROLLBACK TO SAVEPOINT " + backtick_identifier(name)).c_str(), err);
+  }
+
+  uvcpp_db_status release_savepoint(const std::string& name, std::string* err) {
+    return simple_statement(
+        ("RELEASE SAVEPOINT " + backtick_identifier(name)).c_str(), err);
   }
 
   std::string escape(const std::string& text) {
