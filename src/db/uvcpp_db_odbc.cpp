@@ -423,6 +423,36 @@ UVCPP_CONSTEXPR size_t kChunk = 2048;
 /// `SQL_WVARCHAR` 送长文本时驱动会报"字符串被截断"。
 UVCPP_CONSTEXPR size_t kMaxPlainChars = 4000;
 
+/// SQL Server 的 `time(n)` 在 ODBC 里是**微软私有类型号**（`SQL_SS_TIME2`），
+/// 不是标准的 `SQL_TYPE_TIME`。FreeTDS 就是这么报的 —— 实测
+/// `SQLDescribeCol` 返回 `-154`、`SQL_DESC_TYPE_NAME` 返回 `"time"`。
+/// msodbcsql 同一个类型报 `SQL_TYPE_TIME`（92），两者都要认。
+///
+/// 值定义抄自 msodbcsql 的 `msodbcsql.h`：`#define SQL_SS_TIME2 (-154)`。
+/// 不写进 `#include` 是因为 unixODBC 的公共头里没有它（那是微软驱动的扩展）。
+UVCPP_CONSTEXPR SQLSMALLINT kSqlSsTime2 = -154;
+
+/// 把 `"HH:MM:SS[.fraction]"` 裁成 `"HH:MM:SS"`。
+///
+/// 为什么要裁：本模块对 TIME 的契约文本是秒级（`docs/db-guide.md` 与
+/// `db_suite.h` 的 `test_temporal()` 都写死 `"HH:MM:SS"`），另三个后端的
+/// TIME 就是这样。但 FreeTDS 把 `time` 列按文本交出来时带 `.0000000`（七位
+/// 小数，SQL Server 的 `time(7)` 默认精度）—— 那不是调用方要的形态，也不是
+/// 值本身的一部分（整秒时小数位全是 0）。裁在**驱动层**而不是套件里放宽断言：
+/// 套件放宽等于承认"同一个值在第五个后端上形状不同"，而这件事不该外泄。
+///
+/// 只裁**小数部分全为 0** 的情形。带非零小数的 `time(7)` 裁掉就是丢数据，
+/// 那种值保持原文 —— 宁可让调用方看到一个带小数的串，也不能把 `12:34:56.789`
+/// 说成 `12:34:56`。
+std::string trim_time_fraction(const std::string& text) {
+  const size_t dot = text.find('.');
+  if (dot == std::string::npos || dot != 8) return text;  // 只认 "HH:MM:SS.…"
+  for (size_t i = dot + 1; i < text.size(); ++i) {
+    if (text[i] != '0') return text;
+  }
+  return text.substr(0, dot);
+}
+
 /// `SQLDescribeCol` 的结果，够本驱动映射值类型用了。
 struct column_desc {
   std::string name;
@@ -922,11 +952,25 @@ class odbc_driver : public uvcpp_db_driver {
       return uvcpp_db_status::NOT_CONNECTED;
     }
 
-    // ODBC 没有统一的 last-insert-id：SQL Server 的 `SCOPE_IDENTITY()`、
-    // SQLite 的 `last_insert_rowid()`、PostgreSQL 的 `lastval()` 互不认。
-    // 按连接串里的驱动族选一条；不用“失败再试”的链 —— 在 PG 事务里一条
-    // 失败语句会中止事务，后续候选即使语法正确也拿不到值。
-    const SQLWCHAR* sql = kScopeIdentity;
+    // ODBC 没有统一的 last-insert-id：SQL Server 的 `@@IDENTITY`、SQLite 的
+    // `last_insert_rowid()`、PostgreSQL 的 `lastval()` 互不认。按连接串里的驱动族
+    // 选一条；不用“失败再试”的链 —— 在 PG 事务里一条失败语句会中止事务，后续
+    // 候选即使语法正确也拿不到值。
+    //
+    // SQL Server 这一格**用 `@@IDENTITY`，不用 `SCOPE_IDENTITY()`**，这是量出来的：
+    // 经 FreeTDS 的**预处理** INSERT（`SQLPrepare` + `SQLExecute`，参数化插入走的
+    // 就是这条）之后，另一条语句里的 `SCOPE_IDENTITY()` 返回的是**上一批**插入的
+    // 值 —— 实测连续插 d1/d2（直接执行）再插 p1（预处理），`SCOPE_IDENTITY()` 报
+    // 2、`@@IDENTITY` 报 3，而表里 `MAX(id)` 是 3。`SCOPE_IDENTITY()` 的可见范围
+    // 是批/模块，FreeTDS 把预处理语句放进它自己的执行批次里，于是批外读到的不是
+    // 这一次的值。`@@IDENTITY` 是会话级，紧跟在 INSERT 之后读就是刚插入的那一行
+    // —— 与 `insert()` 的调用形状（执行完立刻读）对得上。
+    //
+    // 代价写在明处：`@@IDENTITY` 会被**触发器**里的插入改掉（`SCOPE_IDENTITY()`
+    // 正是为避开这一点而存在的）。本模块的 `insert()` 没有把 INSERT 与取 id 合进
+    // 一个批次的能力（那是通用层的 API 形状），所以这里接受这个已知限制；需要
+    // 严格避开触发器影响的调用方应自己用 `OUTPUT INSERTED.<id>` 一条语句取回。
+    const SQLWCHAR* sql = kSessionIdentity;
     if (family() == kOdbcFamilySqlite) {
       sql = kLastInsertRowid;
     } else if (family() == kOdbcFamilyPostgres) {
@@ -2484,6 +2528,24 @@ class odbc_driver : public uvcpp_db_driver {
         }
         break;
       }
+      case kSqlSsTime2: {
+        // 微软私有的 `time(n)`。不用 `SQL_C_TYPE_TIME` 转：整秒的值它能转
+        // （实测 FreeTDS 给 12/34/56），但**带小数**的值直接返回
+        // `SQL_NO_DATA`（实测），而 `SQL_NO_DATA` 与 `SQL_NULL_DATA` 在这一格
+        // 必须分开判 —— 借 `read_fixed()` 会把它读成 NULL。`SQL_SS_TIME2_STRUCT`
+        // 也不能用：unixODBC 的公共头里没有这个结构。
+        //
+        // 所以统一走文本通道，再按 `trim_time_fraction()` 的口径裁小数：
+        // 值本身带非零小数时原样保留（不丢数据），整秒时才裁成 `HH:MM:SS`。
+        bool text_null = false;
+        std::string text;
+        const uvcpp_db_status st =
+            read_text_column(stmt, col, &text, &text_null, err);
+        if (!uvcpp_db_ok(st)) return st;
+        row->push(text_null ? uvcpp_db_value()
+                            : uvcpp_db_value::time(trim_time_fraction(text)));
+        return uvcpp_db_status::OK;
+      }
       case SQL_TYPE_TIMESTAMP:
       case SQL_TIMESTAMP: {
         SQL_TIMESTAMP_STRUCT ts;
@@ -2578,6 +2640,7 @@ class odbc_driver : public uvcpp_db_driver {
       case SQL_NUMERIC: return "numeric";
       case SQL_TYPE_DATE: return "date";
       case SQL_TYPE_TIME: return "time";
+      case kSqlSsTime2: return "time";
       case SQL_TYPE_TIMESTAMP: return "timestamp";
       case SQL_BINARY: return "binary";
       case SQL_VARBINARY: return "varbinary";
@@ -2645,7 +2708,9 @@ class odbc_driver : public uvcpp_db_driver {
   /// `wchar_t`（Linux 上 4 字节），而 `SQLWCHAR` 可能是 2 字节，那正好是文件头
   /// 坑一的翻版：在 unixODBC 上编译得过、跑起来全错。
   static const SQLWCHAR kPing[];
-  static const SQLWCHAR kScopeIdentity[];
+  /// SQL Server 的会话级自增值。**不是** `SCOPE_IDENTITY()` —— 理由见
+  /// `last_insert_id()` 里那段量出来的注释。
+  static const SQLWCHAR kSessionIdentity[];
   static const SQLWCHAR kLastInsertRowid[];
   static const SQLWCHAR kLastval[];
 
@@ -2669,10 +2734,10 @@ class odbc_driver : public uvcpp_db_driver {
 const SQLWCHAR odbc_driver::kPing[] = {'S', 'E', 'L', 'E', 'C', 'T',
                                        ' ', '1', 0};
 
-const SQLWCHAR odbc_driver::kScopeIdentity[] = {
-    'S', 'E', 'L', 'E', 'C', 'T', ' ', 'C', 'A', 'S', 'T', '(', 'S', 'C', 'O',
-    'P', 'E', '_', 'I', 'D', 'E', 'N', 'T', 'I', 'T', 'Y', '(', ')', ' ', 'A',
-    'S', ' ', 'B', 'I', 'G', 'I', 'N', 'T', ')', 0};
+const SQLWCHAR odbc_driver::kSessionIdentity[] = {
+    'S', 'E', 'L', 'E', 'C', 'T', ' ', 'C', 'A', 'S', 'T', '(', '@', '@', 'I',
+    'D', 'E', 'N', 'T', 'I', 'T', 'Y', ' ', 'A', 'S', ' ', 'B', 'I', 'G', 'I',
+    'N', 'T', ')', 0};
 
 const SQLWCHAR odbc_driver::kLastInsertRowid[] = {
     'S', 'E', 'L', 'E', 'C', 'T', ' ', 'l', 'a', 's', 't', '_', 'i', 'n', 's',
