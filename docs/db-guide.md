@@ -43,6 +43,7 @@ SQLite / MySQL / PostgreSQL / ODBC / Oracle 五个后端，SQL 由调用方写�
   - [3.1 连接池](#31-连接池)
   - [3.2 原始结果模式](#32-原始结果模式query_raw)
   - [3.3 批量执行](#33-批量执行execute_batch)
+  - [3.3.2 流式与大字段的支持矩阵](#332-流式与大字段的支持矩阵)
   - [3.4 C 接口](#34-c-接口includecapiuvcpp_c_dbh153-起)
 - [4. 返回码](#4-返回码)
 - [5. 参数绑定与转义](#5-参数绑定与转义)
@@ -938,6 +939,48 @@ RSS **12,748 KiB**；psqlODBC 的 8 MiB `insert_stream` 回读逐字节一致；
 COPY 8 MiB 写入后 `octet_length=8388608`、前 8 字节按 hex 对照一致；SQLite 字段级
 BLOB 100 MB 往返 SHA-256 `85a38859…`、最大 RSS 6,924 KiB。`query_stream`
 的单行大字段仍会整块进内存，这是行级与字段级的分界，不是“100 MB 单字段也只占两个块”。
+
+### 3.3.2 流式与大字段的支持矩阵
+
+上面那张表是按**接口**列的（`query_stream` / `insert_stream`），看不出**哪家支持
+行级、哪家支持字段级、不支持时返回什么**。这一节把这两条轴分开，每格都指到一个
+实现函数 —— 读到这里的人应该能顺着文件名找到"它到底怎么做的"，而不是只能信一句
+"支持"。
+
+| 后端 | 行级 `query_stream` | 字段级 LOB | 不支持时的错误码 |
+|---|---|---|---|
+| SQLite | 支持 —— `src/db/uvcpp_db_sqlite.cpp` 的 `query_stream()`（`sqlite3_step`） | 支持（`sqlite3_blob_*`）—— 同文件的 `read_blob()` / `write_blob()` | — |
+| PostgreSQL | 支持 —— `src/db/uvcpp_db_pgsql.cpp` 的 `query_stream()`（`PQsetSingleRowMode`） | 写入支持（COPY/chunked）—— 同文件的 `insert_stream()` 走 `COPY ... FROM STDIN`；`read_blob()` / `write_blob()` 未实现 | `read_blob` / `write_blob` → `UNSUPPORTED` |
+| MySQL | 支持 —— `src/db/uvcpp_db_mysql.cpp` 的 `query_stream()`（`mysql_stmt_fetch`） | 写入支持（`send_long_data`）—— 同文件的 `insert_stream()`；`read_blob()` / `write_blob()` 未实现 | `read_blob` / `write_blob` → `UNSUPPORTED` |
+| ODBC（SQL Server） | 支持 —— `src/db/uvcpp_db_odbc.cpp` 的 `query_stream()`（`SQLFetch`） | 写入视驱动 —— 同文件的 `insert_stream()`（`SQLParamData` / `SQLPutData`）；`read_blob()` / `write_blob()` 未实现，读取侧 `SQLGetData` 分块但**拼成一整格** | `read_blob` / `write_blob` → `UNSUPPORTED`；驱动不支持 `SQLPutData` 时是 `EXEC_FAILED` + 驱动原话 |
+| Oracle（OCI 11g 子集） | **不支持** —— `src/db/uvcpp_db_oracle.cpp` 的 `oracle_driver` 没有覆盖 `query_stream()`，落回基类默认实现 | **不支持**（11g 兼容禁 `OCILob*`）—— 同文件没有覆盖 `read_blob` / `write_blob` | `query_stream` / `read_blob` / `write_blob` → `UNSUPPORTED` |
+| MongoDB / Redis | 不适用 | 不适用 | 不是 `uvcpp_db_client` 的后端：scheme 走到 `open()` 是 `BAD_URL` |
+
+**这张表按实现写，不按愿望写。** 有几处需要说清楚：
+
+* **Oracle 的行级那一格是"不支持"**，不是"支持"。`src/db/uvcpp_db_driver.h`
+  的基类 `query_stream()` 默认实现写的就是"这个后端不支持逐行流式查询" +
+  `UNSUPPORTED`，`oracle_driver` 没有覆盖它。`docs/db-oracle.md` §4 也写明 11g
+  兼容承诺不碰 `OCILob*`。要让 Oracle 真支持行级，得先有一版走 `OCIStmtFetch2`
+  逐行取结果的实现 —— 那是实现改动，不在文档这一单里。
+* **MongoDB / Redis 不在 `uvcpp_db_client` 的后端清单里**：`uvcpp_db_driver_known()`
+  只认 sqlite / mysql / postgres / odbc / oracle，所以 `mongodb://` / `redis://`
+  在 `open()` 上就是 `BAD_URL`（"scheme 不存在"），根本没有 `query_stream()` 可调。
+  那一行表达的是"这条轴不适用"，不是"调了之后返回 `UNSUPPORTED`"。
+* **"字段级 LOB"一列按 API 拆开读**：SQLite 是唯一同时实现了读（`read_blob`）与
+  写（`write_blob`）的后端；MySQL / PostgreSQL / ODBC 只有**写入侧**的 chunked
+  入口（`insert_stream()`），`read_blob` / `write_blob` 三个都没有 —— 调用它们
+  拿到 `UNSUPPORTED`，回读一个大字段会整格进内存。
+* **`UNSUPPORTED` 的文案一律来自基类 `uvcpp_db_driver`**（"这个后端不支持逐行流式
+  查询" / "……字段级 BLOB 读取" / "……字段级 BLOB 写入"），**不含后端名**。要判
+  "是哪一家"，用 `driver_name()`，不要去解析错误串。`test_stream_support_matrix()`
+  对这一条只打印 `[记]`、不判红：文案里补名字属于实现改动。
+
+用例把这张表钉在 `tests/functional/db_suite.h` 的 `test_stream_support_matrix()`：
+四个 SQL 后端各跑一遍，声明支持行级的真跑一次 1 万行 + 中途停止；声明支持的字段级
+真跑一次 1 MiB 往返；声明不支持的真发一次调用、断言 `UNSUPPORTED` 且没有一行/一块
+被读或被写。Oracle 那条不跑 `db_suite.h` 那一套（理由见 `db_oracle_func.cpp` 文件头），
+它自己的 `UNSUPPORTED` 判据单挂在 `db_oracle_func.cpp` 里。
 
 ### 3.4 C 接口（`include/capi/uvcpp_c_db.h`，1.5.3 起）
 

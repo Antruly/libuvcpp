@@ -44,6 +44,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -674,6 +675,48 @@ int main() {
     h.eq_status(st, uvcpp_db_status::UNSUPPORTED,
                 "last_insert_id -> UNSUPPORTED（Oracle 没有自增值概念）");
     h.check(v.is_null(), "报 UNSUPPORTED 时值是 NULL，不是 0");
+  }
+
+  // 流式与大字段：`docs/db-guide.md` §3.3.2 的支持矩阵把本后端两格都写成
+  // **不支持**（11g 兼容承诺不碰 `OCILob*`，`query_stream` 也没覆盖）。这里
+  // 真发一次调用把它钉住 —— 只看那份矩阵不算验过。
+  {
+    size_t rows = 0;
+    const uvcpp_db_status qst = db.query_stream(
+        "SELECT 1 FROM dual", {},
+        [&](const std::vector<std::string>&, const uvcpp::uvcpp_db_row&) {
+          ++rows;
+          return true;
+        });
+    h.eq_status(qst, uvcpp_db_status::UNSUPPORTED,
+                "query_stream -> UNSUPPORTED（行级流式不在 11g 子集里）");
+    h.check(rows == 0, "UNSUPPORTED 时一行都没回调（实调 " +
+                           std::to_string(rows) + " 次）");
+    h.check(!db.last_error().empty(), "query_stream 的 UNSUPPORTED 要带原因");
+
+    size_t chunks = 0;
+    const uvcpp_db_status rst = db.read_blob(
+        "uvcpp_db_oracle_types", "b_val", 0,
+        [&](const void*, size_t) {
+          ++chunks;
+          return true;
+        });
+    h.eq_status(rst, uvcpp_db_status::UNSUPPORTED,
+                "read_blob -> UNSUPPORTED（字段级 LOB 不在 11g 子集里）");
+    h.check(chunks == 0, "UNSUPPORTED 时一个块都没回调");
+
+    size_t fed = 0;
+    const uvcpp_db_status wst = db.write_blob(
+        "uvcpp_db_oracle_types", "b_val", 0, 16,
+        [&](void* buffer, size_t capacity) -> size_t {
+          std::memset(buffer, 0x5a, capacity);
+          ++fed;
+          return 16;
+        });
+    h.eq_status(wst, uvcpp_db_status::UNSUPPORTED,
+                "write_blob -> UNSUPPORTED（字段级 LOB 不在 11g 子集里）");
+    h.check(fed == 0, "UNSUPPORTED 时 reader 一次都没被调用（实调 " +
+                          std::to_string(fed) + " 次）");
   }
 
   db.close();

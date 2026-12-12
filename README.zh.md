@@ -141,6 +141,8 @@ sudo dnf install libuvcpp-devel
 
 **数据** — [数据库](docs/db-guide.md) · [驱动策略](docs/db-driver-policy.md) · [ORM](docs/orm-guide.md) · [MongoDB](docs/mongodb-guide.md) · [Redis](docs/redis-guide.md) · [JSON](docs/json-guide.md) · [JSON 反射](docs/json-reflect-guide.md) · [内存池](docs/expand-guide.md)
 
+哪家支持行级流式、哪家支持字段级大字段、不支持时返回什么，都在这张表里：[流式与大字段的支持矩阵](docs/db-guide.md#332-流式与大字段的支持矩阵)。
+
 **构建与运维** — [构建](docs/build-guide.md) · [兼容性](docs/compatibility.md) · [测试](docs/testing-guide.md) · [CI](docs/ci-guide.md) · [发布流程](docs/release-process.md) · [基准](docs/benchmark.md) · [基准环境](docs/benchmark-rig.md) · [多循环设计](docs/multiloop-design.md) · [多进程设计](docs/worker-process-design.md)
 
 ## 环境要求

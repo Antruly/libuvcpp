@@ -78,6 +78,14 @@ class mysql_dialect : public dialect {
 
   bool decimal_is_native() const { return true; }
 
+  /// 行级流式：`mysql_stmt_fetch` 逐行、**不** `mysql_stmt_store_result`
+  /// （`src/db/uvcpp_db_mysql.cpp` 的 `query_stream()`）。
+  bool supports_row_stream() const { return true; }
+
+  /// 字段级 LOB（`read_blob` / `write_blob`）在这个后端上**没有**实现：
+  /// 多块写入走 `insert_stream()` 的 `mysql_stmt_send_long_data`，不是这组 API。
+  bool supports_field_lob() const { return false; }
+
   /// `CREATE PROCEDURE` 的**整个 CREATE** 是一条语句（`BEGIN … END` 里的分号
   /// 属于过程体，`execute()` 的 `CLIENT_MULTI_STATEMENTS` 会把它按分号切开 ——
   /// 所以这里**不写** `BEGIN … END`，用单语句体 `SET y = x * 2`。MySQL 允许

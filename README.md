@@ -141,6 +141,8 @@ The project site is at **<https://antruly.github.io/libuvcpp/>**; every guide li
 
 **Data** — [Database](docs/db-guide.md) · [Driver policy](docs/db-driver-policy.md) · [ORM](docs/orm-guide.md) · [MongoDB](docs/mongodb-guide.md) · [Redis](docs/redis-guide.md) · [JSON](docs/json-guide.md) · [JSON reflection](docs/json-reflect-guide.md) · [Memory pool](docs/expand-guide.md)
 
+Which backend streams rows and which one streams large fields — and what it returns when it doesn't — is one table: [streaming and LOB support matrix](docs/db-guide.md#332-流式与大字段的支持矩阵).
+
 **Build & operations** — [Build](docs/build-guide.md) · [Compatibility](docs/compatibility.md) · [Testing](docs/testing-guide.md) · [CI](docs/ci-guide.md) · [Release process](docs/release-process.md) · [Benchmarks](docs/benchmark.md) · [Benchmark rig](docs/benchmark-rig.md) · [Multi-loop design](docs/multiloop-design.md) · [Worker processes](docs/worker-process-design.md)
 
 ## Requirements

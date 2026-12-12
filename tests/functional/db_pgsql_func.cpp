@@ -75,6 +75,14 @@ class pgsql_dialect : public dialect {
 
   bool decimal_is_native() const { return true; }
 
+  /// 行级流式：`PQsetSingleRowMode` 逐行（`src/db/uvcpp_db_pgsql.cpp` 的
+  /// `query_stream()`）。
+  bool supports_row_stream() const { return true; }
+
+  /// 字段级 LOB（`read_blob` / `write_blob`）在这个后端上**没有**实现：
+  /// 大字段的流式入口是 `insert_stream()` 的 `COPY ... FROM STDIN`。
+  bool supports_field_lob() const { return false; }
+
   /// `CREATE PROCEDURE`（PG 11 起）。`LANGUAGE sql` 的过程体里**不能**有
   /// `SET`（SQL 语言的过程只收一条查询），所以 `y := x*2` 写成 `SELECT x*2`
   /// —— 单条查询的结果就是 OUT 参数。本机 17.12 实测：`CALL p(21, NULL)` 回来

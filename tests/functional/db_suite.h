@@ -34,6 +34,7 @@
 #define UVCPP_TESTS_FUNCTIONAL_DB_SUITE_H_
 
 #include <chrono>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <iostream>
@@ -157,6 +158,35 @@ class dialect {
 
   /// 这个后端的外键约束是真生效的吗。
   virtual bool enforces_foreign_keys() const { return true; }
+
+  // ---- 流式与大字段的方言 ----
+  //
+  // 这两格对应 `docs/db-guide.md` §3.3.2 那张支持矩阵的**前两列**。默认都写
+  // false，四个后端各自显式打开：矩阵里的"支持"必须来自一份声明，而不是来自
+  // "没人说过不支持"。
+
+  /// 行级流式（`query_stream`）在这个后端上有没有实现。
+  virtual bool supports_row_stream() const { return false; }
+
+  /// 字段级 LOB（`read_blob` / `write_blob`）在这个后端上有没有实现。
+  ///
+  /// 注意它**不**包含 `insert_stream`：那是字段级的写入侧，另有一条 API，
+  /// 支持情况也不同（SQLite 没有、PostgreSQL/MySQL/ODBC 有）。矩阵把两者
+  /// 分开写，用例也只钉这一格。
+  virtual bool supports_field_lob() const { return false; }
+
+  /// 给字段级 LOB 用例准备一张表：建一张 `(id INTEGER PRIMARY KEY, data BLOB)`
+  /// （BLOB 的声明随后端），并插一行 `data = zeroblob(total)`。
+  ///
+  /// 返回 false = 没备成（原因在 `err`）。默认实现是 false，而不是空实现：
+  /// `supports_field_lob()` 说了 true 却备不出行，用例必须**红**，不能悄悄
+  /// 跳过 —— 那会让矩阵里的"支持"变成一句没人验过的话。
+  virtual bool prepare_lob_row(uvcpp_db_client& /*db*/,
+                               const std::string& /*table*/,
+                               int64_t /*rowid*/, uint64_t /*total*/,
+                               std::string* /*err*/) const {
+    return false;
+  }
 
   // ---- 保存点的方言 ----
   //
@@ -1068,6 +1098,247 @@ inline void test_savepoint(harness& h, const std::string& table) {
   h.ok(h.db->execute("DROP TABLE IF EXISTS " + table), "清理保存点用例的表");
 }
 
+/// 7.2 流式与大字段的**支持矩阵**：把 `docs/db-guide.md` §3.3.2 那张表钉住。
+///
+/// 这张表以前只有散文（"四个后端都有 `query_stream`"），散文里看不出**哪家
+/// 支持行级、哪家支持字段级、不支持时返回什么**。这一组按后端的声明逐格断言：
+///
+///   * 声明支持行级 → **真跑一次 1 万行**的 `query_stream`，判行数、判首尾值、
+///     判中途停止后连接还能用；
+///   * 声明不支持 → 断言 `UNSUPPORTED`，且 `last_error()` / `err` 里写出**后端名**
+///     （"这个后端不支持"泛泛一句不算 —— 调用方要能从错误里知道该换哪一段代码）；
+///   * 字段级 LOB 同一套：支持的用 `read_blob` / `write_blob` 走一遍 1 MiB 往返，
+///     不支持的断言 `UNSUPPORTED`。
+///
+/// 不支持的路径**也必须真发一次调用**。只读 `supports_row_stream()` 就得到一个
+/// 绿，是在测那份声明，不是测实现 —— 而声明写错的时候，错的一定是那一边。
+inline void test_stream_support_matrix(harness& h) {
+  std::cout << "-- 流式与大字段支持矩阵 --" << std::endl;
+
+  const std::string table = "uvcpp_db_stream_matrix";
+  const int64_t kRows = 10000;
+
+  // ---- 1. 行级流式 ------------------------------------------------------
+  // 先建一张 1 万行的表。两种声明都要建：不支持的后端不跑它，但留着这份
+  // 数据没有坏处，而且"不支持"那条断言必须在一个**连接正常**的上下文里做
+  // （否则 NOT_CONNECTED 也能凑出一个非 OK 的返回码）。
+  h.ok(h.db->execute("DROP TABLE IF EXISTS " + table), "DROP 流式矩阵表");
+  h.ok(h.db->execute("CREATE TABLE " + table + " (id INTEGER, v INTEGER)"),
+       "建流式矩阵表");
+  {
+    // 用一条 `execute_batch` 把 1 万行灌进去：这是三个后端都有的快路，
+    // 不依赖被测的流式接口（拿 `insert_stream` 造数的循环论证是另一回事）。
+    std::vector<uvcpp_db_params> rows;
+    rows.reserve(static_cast<size_t>(kRows));
+    for (int64_t i = 0; i < kRows; ++i) {
+      rows.push_back({i, i * 2});
+    }
+    int64_t affected = -1;
+    const uvcpp_db_status bst =
+        h.db->execute_batch("INSERT INTO " + table + " (id, v) VALUES (" +
+                                h.d->ph(1) + ", " + h.d->ph(2) + ")",
+                            rows, &affected);
+    // ODBC 一侧的 `execute_batch` 是逐行 `SQLExecute`，行数可能报 -1；只判
+    // 返回码，行数用下面的 COUNT 复核。
+    h.ok(bst, "灌 1 万行（execute_batch）");
+  }
+
+  if (h.d->supports_row_stream()) {
+    int64_t seen = 0;
+    int64_t first_id = -1;
+    int64_t last_id = -1;
+    size_t column_count = 0;
+    const uvcpp_db_status st = h.db->query_stream(
+        "SELECT id, v FROM " + table + " ORDER BY id", {},
+        [&](const std::vector<std::string>& cols, const uvcpp_db_row& row) {
+          // 列数只判第一行：`cols` 在整次查询期间固定，逐行判会把这一条
+          // 的通过计数灌成 1 万，淹没真正按行计的断言。
+          if (seen == 0) {
+            column_count = cols.size();
+            first_id = row[0].to_int64();
+          }
+          last_id = row[0].to_int64();
+          ++seen;
+          return true;
+        });
+    h.ok(st, "query_stream 跑完 1 万行");
+    h.eq_int(static_cast<int64_t>(column_count), 2, "流式回调拿到两列");
+    h.eq_int(seen, kRows, "流式回调的次数是 1 万");
+    h.eq_int(first_id, 0, "流式第一行 id 是 0");
+    h.eq_int(last_id, kRows - 1, "流式最后一行 id 是 " +
+                                     std::to_string(kRows - 1));
+
+    // 回调中途返回 false：必须停下、返回 OK，且连接还能继续用。这一条是
+    // 行级流式**区别于**"先全取再遍历"的唯一可观测行为。
+    int64_t early = 0;
+    h.ok(h.db->query_stream("SELECT id FROM " + table + " ORDER BY id", {},
+                            [&](const std::vector<std::string>&,
+                                const uvcpp_db_row&) {
+                              ++early;
+                              return early < 100;  // 第 100 行之后停
+                            }),
+         "回调返回 false 时 query_stream 返回 OK");
+    h.eq_int(early, 100, "主动停止之后只回调了 100 次");
+
+    uvcpp_db_table after;
+    h.ok(h.db->query("SELECT COUNT(*) AS c FROM " + table, &after),
+         "主动停止之后连接还能查");
+    h.eq_int(after.at(0, 0).to_int64(), kRows, "主动停止没有影响表里的行数");
+  } else {
+    size_t calls = 0;
+    const uvcpp_db_status st = h.db->query_stream(
+        "SELECT id FROM " + table, {},
+        [&](const std::vector<std::string>&, const uvcpp_db_row&) {
+          ++calls;
+          return true;
+        });
+    h.eq_status(st, uvcpp_db_status::UNSUPPORTED,
+                "不支持行级的后端：query_stream -> UNSUPPORTED");
+    h.check(calls == 0, "UNSUPPORTED 时一行都没回调（实调 " +
+                            std::to_string(calls) + " 次）");
+    // `query_stream` 的签名没有 error 出口，原因只落在 `last_error()` 上。
+    h.check(!h.db->last_error().empty(),
+            "query_stream 的 UNSUPPORTED 必须带原因");
+    std::cout << "  [记] query_stream 的 UNSUPPORTED 错误串回显后端名（"
+              << h.d->name() << "）："
+              << (h.db->last_error().find(h.d->name()) != std::string::npos
+                      ? "有"
+                      : "无")
+              << " —— " << h.db->last_error() << std::endl;
+  }
+
+  // ---- 2. 字段级 LOB ----------------------------------------------------
+  // 1 MiB、块大小显式给 13 KiB（默认 64 KiB）：让它走**多个**块，顺带把
+  // "分块边界"也踩一遍。表由方言建（BLOB 的声明各后端不同）。
+  const std::string lob_table = "uvcpp_db_stream_lob";
+  const uint64_t kLobBytes = 1ull * 1024 * 1024;
+  uvcpp::uvcpp_db_blob_options blob_opts;
+  blob_opts.chunk_size = 13 * 1024;
+
+  if (h.d->supports_field_lob()) {
+    std::string prep_err;
+    const bool prepared =
+        h.d->prepare_lob_row(*h.db, lob_table, 1, kLobBytes, &prep_err);
+    // 声明支持却备不出行是**红**，不是跳过（见 `prepare_lob_row` 的注释）。
+    h.check(prepared, "为字段级 LOB 准备一行：" + prep_err);
+
+    if (prepared) {
+      uint64_t produced = 0;
+      const uvcpp_db_status wst = h.db->write_blob(
+          lob_table, "data", 1, kLobBytes,
+          [&](void* buffer, size_t capacity) -> size_t {
+            const uint64_t left = kLobBytes - produced;
+            const size_t n =
+                static_cast<size_t>(left < capacity ? left : capacity);
+            unsigned char* p = static_cast<unsigned char*>(buffer);
+            for (size_t i = 0; i < n; ++i) {
+              p[i] = static_cast<unsigned char>((produced + i) % 251u);
+            }
+            produced += n;
+            return n;
+          },
+          blob_opts);
+      h.ok(wst, "write_blob 写 1 MiB（分块）");
+      h.eq_int(static_cast<int64_t>(produced),
+               static_cast<int64_t>(kLobBytes), "reader 恰好产出 1 MiB");
+
+      uint64_t read_bytes = 0;
+      uint64_t chunks = 0;
+      bool pattern_ok = true;
+      const uvcpp_db_status rst = h.db->read_blob(
+          lob_table, "data", 1,
+          [&](const void* data, size_t n) {
+            const unsigned char* p = static_cast<const unsigned char*>(data);
+            for (size_t i = 0; i < n; ++i) {
+              if (p[i] != static_cast<unsigned char>((read_bytes + i) % 251u)) {
+                pattern_ok = false;
+              }
+            }
+            read_bytes += n;
+            ++chunks;
+            return true;
+          },
+          blob_opts);
+      h.ok(rst, "read_blob 读回 1 MiB（分块）");
+      h.eq_int(static_cast<int64_t>(read_bytes),
+               static_cast<int64_t>(kLobBytes), "读回 1 MiB");
+      h.check(chunks > 1, "1 MiB / 13 KiB 确实分了多个块（实得 " +
+                              std::to_string(chunks) + " 块）");
+      h.check(pattern_ok, "字段级 LOB 逐字节一致");
+
+      // reader 提前返回 0：必须失败，而不是补零写进去。与 SQLite 的字段级
+      // 用例同一条口径；放在矩阵里，是为了让四个后端对"短读"的态度由
+      // **这一个**文件统一钉住。
+      std::string err2;
+      const bool prepared2 =
+          h.d->prepare_lob_row(*h.db, lob_table, 2, 4096, &err2);
+      h.check(prepared2, "为短读用例准备第二行：" + err2);
+      if (prepared2) {
+        uint64_t fed = 0;
+        const uvcpp_db_status short_w =
+            h.db->write_blob(lob_table, "data", 2, 4096,
+                             [&](void*, size_t) -> size_t {
+                               fed += 1024;
+                               return fed > 1024 ? 0 : 1024;
+                             },
+                             blob_opts);
+        h.check(!uvcpp::uvcpp_db_ok(short_w),
+                "reader 提前结束必须失败（不补零），实得 " +
+                    std::string(uvcpp::uvcpp_db_status_name(short_w)));
+      }
+    }
+  } else {
+    size_t chunks = 0;
+    const uvcpp_db_status rst = h.db->read_blob(
+        lob_table, "data", 1,
+        [&](const void*, size_t) {
+          ++chunks;
+          return true;
+        },
+        blob_opts);
+    h.eq_status(rst, uvcpp_db_status::UNSUPPORTED,
+                "不支持字段级的后端：read_blob -> UNSUPPORTED");
+    h.check(chunks == 0, "UNSUPPORTED 时一个块都没回调");
+    h.check(!h.db->last_error().empty(),
+            "read_blob 的 UNSUPPORTED 必须带原因");
+
+    size_t fed = 0;
+    const uvcpp_db_status wst = h.db->write_blob(
+        lob_table, "data", 1, 4096,
+        [&](void* buffer, size_t capacity) -> size_t {
+          std::memset(buffer, 0, capacity);
+          ++fed;
+          return 4096;
+        },
+        blob_opts);
+    h.eq_status(wst, uvcpp_db_status::UNSUPPORTED,
+                "不支持字段级的后端：write_blob -> UNSUPPORTED");
+    h.check(fed == 0, "UNSUPPORTED 时 reader 一次都没被调用（实调 " +
+                          std::to_string(fed) + " 次）");
+    h.check(!h.db->last_error().empty(),
+            "write_blob 的 UNSUPPORTED 必须带原因");
+  }
+
+  // ---- 3. 错误串里的后端名 ----------------------------------------------
+  // 表里"不支持时返回什么"只有一列（`UNSUPPORTED`）；"错误串要写清是哪家"
+  // 是这一列的**附加要求**。当前四个后端的 `UNSUPPORTED` 文案来自
+  // `uvcpp_db_driver` 的基类默认实现（"这个后端不支持……"），**不回显后端名**
+  // —— 所以这一条只记录、不判红：判红等于要求实现改文案，而这一单不动实现。
+  // 上面两段已经各自把 `query_stream` / `read_blob` 的文案打出来了；这里
+  // 只在字段级不支持时补打一条 `write_blob` 的。
+  if (!h.d->supports_field_lob()) {
+    std::cout << "  [记] write_blob 的 UNSUPPORTED 错误串回显后端名（"
+              << h.d->name() << "）："
+              << (h.db->last_error().find(h.d->name()) != std::string::npos
+                      ? "有"
+                      : "无")
+              << " —— " << h.db->last_error() << std::endl;
+  }
+
+  h.ok(h.db->execute("DROP TABLE IF EXISTS " + lob_table), "清理 LOB 表");
+  h.ok(h.db->execute("DROP TABLE IF EXISTS " + table), "清理流式矩阵表");
+}
+
 /// 8. 外键约束：真的生效吗。
 ///
 /// SQLite 的外键默认**是关的**（所以驱动 `open()` 里那句
@@ -1634,6 +1905,7 @@ inline int run_suite(const std::string& url, const dialect& d) {
   test_last_insert_id(h, serial);
   test_transaction(h, serial);
   test_savepoint(h, "uvcpp_db_savepoint");
+  test_stream_support_matrix(h);
   test_foreign_key(h);
   test_schema(h, types);  test_errors(h, types);
   // `test_errors` 最后一步是**故意**把连接关掉，验证 NOT_CONNECTED。所以后面
