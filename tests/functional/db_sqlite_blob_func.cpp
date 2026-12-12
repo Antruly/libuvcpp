@@ -16,6 +16,8 @@
 
 #include <db/uvcpp_db.h>
 
+#include "db_scratch.h"
+
 namespace {
 
 int failures = 0;
@@ -30,36 +32,9 @@ void check(bool cond, const std::string& what) {
   }
 }
 
-std::string temp_dir() {
-  const char* keys[] = {"TMPDIR", "TEMP", "TMP"};
-  for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); ++i) {
-    const char* v = std::getenv(keys[i]);
-    if (v != nullptr && *v != '\0') {
-      std::string s(v);
-      while (!s.empty() && (s[s.size() - 1] == '/' || s[s.size() - 1] == '\\')) {
-        s.erase(s.size() - 1);
-      }
-      if (!s.empty()) return s;
-    }
-  }
-  return "/tmp";
-}
-
-std::string db_path(const std::string& name) {
-  return temp_dir() + "/uvcpp-db-blob-" + name + ".db";
-}
-
-bool open_fresh(uvcpp::uvcpp_db_client& db, const std::string& name) {
-  const std::string path = db_path(name);
-  std::remove(path.c_str());
-  if (!uvcpp::uvcpp_db_ok(db.open("sqlite://" + path))) {
-    std::fprintf(stderr, "open 失败：%s\n", db.last_error().c_str());
-    return false;
-  }
-  return true;
-}
-
-void remove_db(const std::string& name) { std::remove(db_path(name).c_str()); }
+/// 每条子用例一个**本进程独占**的库文件（pid + 序号），析构即删（见
+/// `db_scratch.h`）。100 MB 那一份跟着起的导出文件也一样 —— 固定名字在并发
+/// 下是**两个进程同时写同一个文件**，得到的 sha256 谁也说不清是谁的。
 
 void fill_pattern(unsigned char* p, size_t n, uint64_t at) {
   for (size_t i = 0; i < n; ++i) {
@@ -85,8 +60,12 @@ uint64_t fnv1a(const unsigned char* p, size_t n, uint64_t h) {
 /// 1. 100 MB 写 + 读，逐字节图案、文件导出、峰值内存只算一个块。
 int test_100mb_roundtrip() {
   std::printf("-- 1. 100 MB BLOB --\n");
+  const uvcpp_db_test::scratch_file file("blob-roundtrip");
   uvcpp::uvcpp_db_client db;
-  if (!open_fresh(db, "roundtrip")) return 1;
+  if (!uvcpp::uvcpp_db_ok(db.open(file.url()))) {
+    std::fprintf(stderr, "open 失败：%s\n", db.last_error().c_str());
+    return 1;
+  }
   // 这条 100 MB 用例度量的是流式路径，不是 SQLite 的页缓存；把缓存压到
   // 256 KiB，避免把数据库自己的缓存算进“单块内存”读数。
   db.execute("PRAGMA cache_size=-256");
@@ -114,9 +93,8 @@ int test_100mb_roundtrip() {
   check(produced == kTotal, "reader 恰好产出 100 MB，实得 " +
                                 std::to_string(produced));
 
-  const std::string out_path =
-      temp_dir() + "/uvcpp-db-blob-100m.bin";
-  std::remove(out_path.c_str());
+  const uvcpp_db_test::scratch_file out_file("blob-export", ".bin");
+  const std::string out_path = out_file.path();
   std::ofstream out(out_path.c_str(), std::ios::binary);
   check(out.good(), "打开导出文件：" + out_path);
 
@@ -143,15 +121,18 @@ int test_100mb_roundtrip() {
               static_cast<unsigned long long>(hash));
 
   db.close();
-  remove_db("roundtrip");
   return 0;
 }
 
 /// 2. 读回调提前停止；同连接继续可用。
 int test_early_stop() {
   std::printf("-- 2. 读回调提前停止 --\n");
+  const uvcpp_db_test::scratch_file file("blob-stop");
   uvcpp::uvcpp_db_client db;
-  if (!open_fresh(db, "stop")) return 1;
+  if (!uvcpp::uvcpp_db_ok(db.open(file.url()))) {
+    std::fprintf(stderr, "open 失败：%s\n", db.last_error().c_str());
+    return 1;
+  }
   check(uvcpp::uvcpp_db_ok(db.execute(
             "CREATE TABLE blob_t (id INTEGER PRIMARY KEY, data BLOB)")),
         "建表");
@@ -174,15 +155,18 @@ int test_early_stop() {
         "停止后同一连接还能 SELECT 1");
 
   db.close();
-  remove_db("stop");
   return 0;
 }
 
 /// 3. 错误面：reader 提前结束、非 BLOB、空 BLOB、非法参数。
 int test_errors_and_empty() {
   std::printf("-- 3. 错误与空 BLOB --\n");
+  const uvcpp_db_test::scratch_file file("blob-errors");
   uvcpp::uvcpp_db_client db;
-  if (!open_fresh(db, "errors")) return 1;
+  if (!uvcpp::uvcpp_db_ok(db.open(file.url()))) {
+    std::fprintf(stderr, "open 失败：%s\n", db.last_error().c_str());
+    return 1;
+  }
   check(uvcpp::uvcpp_db_ok(db.execute(
             "CREATE TABLE blob_t (id INTEGER PRIMARY KEY, data BLOB)")),
         "建表");
@@ -237,7 +221,6 @@ int test_errors_and_empty() {
         "负 rowid → MISUSE");
 
   db.close();
-  remove_db("errors");
   return 0;
 }
 

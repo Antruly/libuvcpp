@@ -191,6 +191,15 @@ tight 30-second hang detector, and this one gets a budget sized to what it actua
 guard is `if(TARGET test_web_app_static_func)`, because with `UVCPP_BUILD_WEBAPP=OFF` the target
 has been filtered out and `set_tests_properties` on a missing test is a configure error.
 
+**Every `db_*` / `orm_*` test — and `test_capi_db_func` — carries `RUN_SERIAL TRUE` and
+`RESOURCE_LOCK db_shared`.** They share one fixed resource (the SQLite temp database, one
+`UVCPP_DB_TEST_*_URL` data source, hard-coded table names), so `ctest -j` used to make them
+collide: the same binary run concurrently failed 53 of 60 and then 64 of 64 invocations, always
+as a **failed assertion** (`table … already exists`, `no such table …`), never a crash. The temp
+filenames are now per-pid via `tests/functional/db_scratch.h`, and the properties are the second
+guard. **Do not delete them to make the run faster** — the reason and the measurements are in
+[`ci-guide.md`](ci-guide.md#the-db-entries), under *Why every `db_*` test is serialized*.
+
 ## Stale binaries: the failure that looks like a pass
 
 This is the single most expensive class of mistake in this repository. ctest runs whatever

@@ -198,10 +198,15 @@ static void mk_two_col_ddl(const db_dialect* d, const char* name, char* out,
 }
 
 /* -------------------------------------------------------------------------
- * 临时目录
+ * 临时目录与临时库文件名
  * -------------------------------------------------------------------------
  * CI 的三个平台都有 TMPDIR / TEMP / TMP 之一，兜底给 /tmp（与
- * `tests/functional/db_sqlite_func.cpp` 的 `temp_dir()` 同一条）。
+ * `tests/functional/db_sqlite_func.cpp` 的 `scratch_dir()` 同一条）。
+ *
+ * 文件名**必须带 pid**：以前这里写死 `uvcpp-capi-db-func.sqlite`，同一个二进制
+ * 并发跑两份（`ctest -j`、两个构建树同时跑）就会共用同一个库 —— 一边的
+ * `DROP TABLE capi_t` 正落在另一边刚建好的表上。C++ 那边这一条是怎么量出来的、
+ * 以及为什么 pid 之外还要一个序号，见 `tests/functional/db_scratch.h`。
  * ------------------------------------------------------------------------- */
 
 static const char* temp_dir(void) {
@@ -1236,11 +1241,11 @@ int main(void) {
     /* SQLite 用临时**文件**，不是 `:memory:`：后者每开一条连接就是另一个空库，
      * 池子与异步那两节会立刻垮掉（池子里每条连接都看不见别人建的表）。 */
     if (tmp_len > 0 && (tmp[tmp_len - 1] == '/' || tmp[tmp_len - 1] == '\\')) {
-      snprintf(sqlite_path, sizeof(sqlite_path), "%suvcpp-capi-db-func.sqlite",
-               tmp);
+      snprintf(sqlite_path, sizeof(sqlite_path),
+               "%suvcpp-capi-db-func-%ld.sqlite", tmp, (long)uv_os_getpid());
     } else {
-      snprintf(sqlite_path, sizeof(sqlite_path), "%s/uvcpp-capi-db-func.sqlite",
-               tmp);
+      snprintf(sqlite_path, sizeof(sqlite_path),
+               "%s/uvcpp-capi-db-func-%ld.sqlite", tmp, (long)uv_os_getpid());
     }
     snprintf(sqlite_url, sizeof(sqlite_url), "sqlite://%s", sqlite_path);
     remove(sqlite_path);

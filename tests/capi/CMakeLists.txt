@@ -141,5 +141,13 @@ if(UVCPP_ENABLE_DB)
   # `capi` 腿都开着 SQLite**（临时库文件，不需要任何服务端），所以那三步里
   # 它必然是真跑的。能落到 3 的只有"连 SQLite 都没开"的构造，而那种构造下
   # `uvcpp_c_db.h` 里那批同步函数本来就是"没有后端可连" —— 那时跳过是如实的。
-  set_tests_properties(test_capi_db_func PROPERTIES SKIP_RETURN_CODE 3)
+  set_tests_properties(test_capi_db_func PROPERTIES
+    SKIP_RETURN_CODE 3
+    # 与 `tests/functional/CMakeLists.txt` 里那串 `db_*` / `orm_*` 用例抢**同一把
+    # 锁**：这条就是同一个模块的 C 面，远端后端用的是同一个
+    # `UVCPP_DB_TEST_*_URL`、表名也是写死的（`capi_t`）。两处的名字必须逐字相同，
+    # 否则锁等于是两把。为什么要锁、为什么锁之外还加 `RUN_SERIAL`，见
+    # `docs/ci-guide.md` §「The `db` entries · Why every `db_*` test is serialized」。
+    RESOURCE_LOCK db_shared
+    RUN_SERIAL TRUE)
 endif()

@@ -42,6 +42,8 @@
 #include <db/uvcpp_db_transaction.h>
 #include <handle/uvcpp_loop.h>
 
+#include "db_scratch.h"
+
 using namespace uvcpp;
 
 namespace {
@@ -57,25 +59,14 @@ void check(bool ok, const std::string& what) {
   }
 }
 
-std::string temp_dir() {
-  const char* keys[] = {"TMPDIR", "TEMP", "TMP"};
-  for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); ++i) {
-    const char* v = std::getenv(keys[i]);
-    if (v != nullptr && *v != '\0') {
-      std::string s(v);
-      while (!s.empty() && (s[s.size() - 1] == '/' || s[s.size() - 1] == '\\')) {
-        s.erase(s.size() - 1);
-      }
-      if (!s.empty()) return s;
-    }
-  }
-  return "/tmp";
-}
-
 /// 建一个干净的库并建好 `account` 表。
-bool fresh_pool(uvcpp_db_pool& pool, const std::string& name) {
-  const std::string path = temp_dir() + "/uvcpp-db-tx-" + name + ".db";
-  std::remove(path.c_str());
+///
+/// 库文件由调用方给的 `scratch_file` 持有（**本进程独占**的名字，析构即删）：
+/// 固定名字会让并发跑的两份进程同时写同一张 `account`，症状是对方的事务回滚
+/// 我们的行。理由与实测见 `db_scratch.h`。
+bool fresh_pool(uvcpp_db_pool& pool,
+                const uvcpp_db_test::scratch_file& file) {
+  const std::string path = file.path();
   // SQLite 下 max=1：写事务串行，避免多个连接同时写时 SQLITE_BUSY 的干扰。
   if (!uvcpp_db_ok(pool.init("sqlite://" + path, 1, 1))) {
     std::cerr << "pool init: " << pool.last_error() << std::endl;
@@ -129,7 +120,8 @@ bool pump_until(uvcpp_loop& loop, const std::function<bool()>& done,
 void test_commit_and_affinity() {
   std::cout << "-- 成功提交 / 连接亲和 --" << std::endl;
   uvcpp_db_pool pool;
-  if (!fresh_pool(pool, "commit")) { check(false, "准备库"); return; }
+  const uvcpp_db_test::scratch_file file("tx-commit");
+  if (!fresh_pool(pool, file)) { check(false, "准备库"); return; }
   const uvcpp_db_tx_stats before = pool.tx_stats();
 
   uvcpp_loop loop;
@@ -178,7 +170,8 @@ void test_commit_and_affinity() {
 void test_statement_error_rolls_back() {
   std::cout << "-- 语句失败 → 回滚 --" << std::endl;
   uvcpp_db_pool pool;
-  if (!fresh_pool(pool, "stmt-error")) { check(false, "准备库"); return; }
+  const uvcpp_db_test::scratch_file file("tx-stmt-error");
+  if (!fresh_pool(pool, file)) { check(false, "准备库"); return; }
   const uvcpp_db_tx_stats before = pool.tx_stats();
 
   uvcpp_loop loop;
@@ -219,7 +212,8 @@ void test_statement_error_rolls_back() {
 void test_exception_rolls_back() {
   std::cout << "-- 事务体抛异常 → 回滚 --" << std::endl;
   uvcpp_db_pool pool;
-  if (!fresh_pool(pool, "throw")) { check(false, "准备库"); return; }
+  const uvcpp_db_test::scratch_file file("tx-throw");
+  if (!fresh_pool(pool, file)) { check(false, "准备库"); return; }
 
   uvcpp_loop loop;
   std::atomic<int> calls(0);
@@ -252,7 +246,8 @@ void test_exception_rolls_back() {
 void test_explicit_rollback() {
   std::cout << "-- 显式 rollback --" << std::endl;
   uvcpp_db_pool pool;
-  if (!fresh_pool(pool, "explicit")) { check(false, "准备库"); return; }
+  const uvcpp_db_test::scratch_file file("tx-explicit");
+  if (!fresh_pool(pool, file)) { check(false, "准备库"); return; }
 
   uvcpp_loop loop;
   std::atomic<int> calls(0);
@@ -280,7 +275,8 @@ void test_explicit_rollback() {
 void test_timeout() {
   std::cout << "-- 总超时 → 回滚 + 归还 --" << std::endl;
   uvcpp_db_pool pool;
-  if (!fresh_pool(pool, "timeout")) { check(false, "准备库"); return; }
+  const uvcpp_db_test::scratch_file file("tx-timeout");
+  if (!fresh_pool(pool, file)) { check(false, "准备库"); return; }
   const uvcpp_db_tx_stats before = pool.tx_stats();
 
   uvcpp_loop loop;
@@ -319,7 +315,8 @@ void test_timeout() {
 void test_submit_failures() {
   std::cout << "-- 投递失败：回调不来 --" << std::endl;
   uvcpp_db_pool pool;
-  if (!fresh_pool(pool, "submit")) { check(false, "准备库"); return; }
+  const uvcpp_db_test::scratch_file file("tx-submit");
+  if (!fresh_pool(pool, file)) { check(false, "准备库"); return; }
 
   std::atomic<int> calls(0);
   auto cb = [&](uvcpp_db_status, const std::string&) { ++calls; };
@@ -339,9 +336,8 @@ void test_submit_failures() {
 void test_many_transactions() {
   std::cout << "-- 100 个并发事务 --" << std::endl;
   uvcpp_db_pool pool;
-  const std::string path = temp_dir() + "/uvcpp-db-tx-many.db";
-  std::remove(path.c_str());
-  if (!uvcpp_db_ok(pool.init("sqlite://" + path, 1, 1))) {
+  const uvcpp_db_test::scratch_file file("tx-many");
+  if (!uvcpp_db_ok(pool.init(file.url(), 1, 1))) {
     check(false, "准备池");
     return;
   }
