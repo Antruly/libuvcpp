@@ -71,6 +71,36 @@ class sqlite_dialect : public dialect {
 
   /// SQLite 没有存储过程；`test_call()` 会走"必须报 UNSUPPORTED"那一条分支。
   bool supports_call() const { return false; }
+
+  /// 行级流式：`sqlite3_step` 逐行（`src/db/uvcpp_db_sqlite.cpp` 的
+  /// `query_stream()`）。
+  bool supports_row_stream() const { return true; }
+
+  /// 字段级 LOB：`sqlite3_blob_open()` 的增量 I/O（同一个文件的
+  /// `read_blob()` / `write_blob()`）。行必须先 `zeroblob(total)`。
+  bool supports_field_lob() const { return true; }
+
+  bool prepare_lob_row(uvcpp_db_client& db, const std::string& t, int64_t id,
+                       uint64_t total, std::string* err) const {
+    if (!uvcpp_db_ok(db.execute("DROP TABLE IF EXISTS " + t))) {
+      *err = db.last_error();
+      return false;
+    }
+    if (!uvcpp_db_ok(db.execute("CREATE TABLE " + t +
+                                " (id INTEGER PRIMARY KEY, data BLOB)"))) {
+      *err = db.last_error();
+      return false;
+    }
+    uvcpp_db_params p;
+    p.add(id).add(static_cast<int64_t>(total));
+    if (!uvcpp_db_ok(db.execute("INSERT INTO " + t +
+                                    " (id, data) VALUES (?, zeroblob(?))",
+                                p))) {
+      *err = db.last_error();
+      return false;
+    }
+    return true;
+  }
   /// SQLite 的保存点名字**大小写不敏感**（实测：`SAVEPOINT "CaseA"` 之后
   /// `ROLLBACK TO SAVEPOINT "casea"` 成功 —— 加不加引号都一样，SQLite 的
   /// 保存点名按 `sqlite3_stricmp` 比），同名重复是一个**栈**，`ROLLBACK TO`

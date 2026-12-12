@@ -184,6 +184,15 @@ class odbc_sqlite_dialect : public dialect {
   /// 与直连 SQLite 同一个语义 —— 名字按标识符规则不区分大小写、同名叠栈、
   /// `ROLLBACK TO` 不消耗保存点、有 `RELEASE`。
   bool savepoint_names_case_insensitive() const { return true; }
+
+  /// 行级流式：`SQLFetch` 逐行（`src/db/uvcpp_db_odbc.cpp` 的
+  /// `query_stream()`）。
+  bool supports_row_stream() const { return true; }
+
+  /// 字段级 LOB（`read_blob` / `write_blob`）在这个后端上**没有**实现：
+  /// 大字段的流式写入入口是 `insert_stream()` 的 `SQLParamData` /
+  /// `SQLPutData`；读取侧走 `SQLGetData` 分块但**拼成一整格**交给回调。
+  bool supports_field_lob() const { return false; }
 };
 
 /// SQL Server，经由 `msodbcsql*`。
@@ -266,6 +275,13 @@ class odbc_mssql_dialect : public dialect {
   bool rollback_to_releases_savepoint() const { return true; }
   bool savepoint_names_case_insensitive() const { return true; }
   bool release_savepoint_supported() const { return false; }
+
+  /// 行级流式：与 sqliteodbc 那一支同一条路 —— `SQLFetch` 逐行。
+  bool supports_row_stream() const { return true; }
+
+  /// 字段级 LOB：ODBC 后端没有实现 `read_blob` / `write_blob`（见上一份方言
+  /// 的注释）。
+  bool supports_field_lob() const { return false; }
 };
 
 // ---------------------------------------------------------------------------
