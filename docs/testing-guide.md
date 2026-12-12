@@ -11,10 +11,18 @@ why several of the conventions here exist — most of them were paid for once al
 | `tests/functional/` | **one executable per `.cpp`**, from a `file(GLOB)` | root `CMakeLists.txt`, inside `if(UVCPP_BUILD_FUNCTIONAL)` |
 | `tests/expand/` | one executable, the memory pool | root `CMakeLists.txt`, inside `if(UVCPP_BUILD_EXPAND)` |
 | `tests/capi/` | one executable per `.c`, **compiled as C** | `tests/capi/CMakeLists.txt`, added from the root inside `if(UVCPP_ENABLE_CAPI)` |
+| `tests/tools/` | developer tools that are **not** ctest cases | `tests/CMakeLists.txt` → `add_subdirectory(tools)` |
 
-`tests/CMakeLists.txt` is eight lines long and adds **only** `unit`. The other two directories
-are added from the root file, because they depend on switches the root file owns. Adding a test
-directory means editing the root `CMakeLists.txt`, not `tests/CMakeLists.txt`.
+`tests/CMakeLists.txt` adds `unit` and `tools`. The other directories are added from the root
+file, because they depend on switches the root file owns. Adding a test directory means editing
+the root `CMakeLists.txt`, not `tests/CMakeLists.txt`.
+
+`tests/tools/` holds things that should never become ctest cases because their result depends on
+something the machine may not have. The one C++ tool there is `db_acceptance` — a cross-backend
+acceptance matrix over SQLite / MySQL / PostgreSQL (five checks, `--json`, exit code `1` on any
+`FAIL`). It is built only when `UVCPP_ENABLE_DB=ON` and is **not** registered with `add_test`:
+a missing server must not turn into a green test. See
+[`verification/db-acceptance.md`](verification/db-acceptance.md).
 
 `tests/expand` does not have a switch of its own — it follows `UVCPP_BUILD_EXPAND`.
 

@@ -487,7 +487,11 @@ class UVCPP_API uvcpp_db_client {
   // ---- 事务 ----
 
   /// 开事务。SQLite 上就是 `BEGIN`，MySQL/PG 上是 `START TRANSACTION` / `BEGIN`。
-  /// 不嵌套：重复 `begin()` 由后端报错（不判红是因为 MySQL 会静默提交前一个）。
+  /// **不嵌套**：已经开着一个由 `begin()` 起的、还没 `commit()`/`rollback()` 的
+  /// 事务时，再调它是 `MISUSE`，且**一条语句都不发给服务端**。这条判据在客户端
+  /// 这一层做（`uvcpp_db_driver::in_transaction()`），不交给后端 —— 各家嵌套
+  /// `BEGIN` 的后果不一样（MySQL 会**静默提交外层**），那种歧义不该由调用方去记。
+  /// 调用方自己 `execute("BEGIN")` 起的事务不在这条判据里。
   uvcpp_db_status begin();
   uvcpp_db_status commit();
   uvcpp_db_status rollback();

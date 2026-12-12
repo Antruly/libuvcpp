@@ -1275,8 +1275,12 @@ uvcpp::uvcpp_db_status transfer(uvcpp::uvcpp_db_client& db) {
 }
 ```
 
-* 三家都是同一个形状，**不嵌套**：重复 `begin()` 由后端报错（不在这里拦，
-  因为 MySQL 会静默提交前一个 —— 拦了反而给出一种它做不到的保证）。
+* 三家都是同一个形状，**不嵌套**：已经开着一个由 `begin()` 起、还没收尾的事务时，
+  再调 `begin()` 返回 `MISUSE`，且**一条语句都不发给服务端**。这条拦在客户端这
+  一层（`uvcpp_db_driver::in_transaction()`）：交给后端判的话三家后果不同 ——
+  SQLite 报错、PostgreSQL 只给一句 WARNING、MySQL 的 `START TRANSACTION` 会
+  **静默提交外层**，那等于让调用方以为内层 `rollback()` 只撤了内层。
+  调用方自己 `execute("BEGIN")` 起的事务不在这条判据里（驱动不知道它）。
 * `reconnect()` 在事务里调 = **放弃那个事务**。
 * **MySQL 的死锁/锁等待超时在事务里不重试。** InnoDB 报 `ER_LOCK_DEADLOCK`
   （1213）时会**回滚整个事务** —— 那时重放这一条语句只会写进一个"已经不在事务

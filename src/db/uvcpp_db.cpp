@@ -1094,6 +1094,22 @@ uvcpp_db_status uvcpp_db_client::begin() {
     impl_->last_error = "连接没打开";
     return uvcpp_db_status::NOT_CONNECTED;
   }
+  // 嵌套事务在**客户端**这一层拦下，一条语句都不发给服务端。
+  //
+  // 不交给后端判是因为同一句话在几家上的后果不同：SQLite 报错、PostgreSQL 只给
+  // 一句 WARNING、MySQL 的 `START TRANSACTION` 会**静默提交外层**。静默提交之后
+  // 内层 `rollback()` 撤掉的是内层，而调用方以为自己还在一笔完整交易里 —— 那是
+  // 数据丢失级别的歧义，与 `execute_batch(atomic=true)` 那条守卫同一个理由
+  // （见它的注释），所以两边给同一个返回码。
+  //
+  // `in_transaction()` 覆盖的是**由 `begin()` 开的、还没收尾的**事务；调用方自己
+  // `execute("BEGIN")` 开的事务不在这条判据里（驱动不知道）。
+  if (impl_->driver->in_transaction()) {
+    impl_->last_error =
+        "事务已经开着，本模块不支持嵌套事务；先 commit()/rollback() 再 begin()";
+    impl_->log_line("begin failed | MISUSE | 嵌套事务");
+    return uvcpp_db_status::MISUSE;
+  }
   std::string err;
   const uvcpp_db_status st = impl_->driver->begin(&err);
   if (!uvcpp_db_ok(st)) {
