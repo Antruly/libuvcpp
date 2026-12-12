@@ -173,6 +173,36 @@ class uvcpp_db_driver {
     return uvcpp_db_status::UNSUPPORTED;
   }
 
+  /// **批量导入**：按「表 + 列名 + 行值」而不是一条 SQL 来灌数据。
+  ///
+  /// 契约与 `execute_batch()` 的驱动层同一套：
+  ///
+  ///  * 停在第一个失败行（后端能停的话；PostgreSQL 的 COPY 是整条语句原子，
+  ///    失败时一行都不落 —— 这一点在 `uvcpp_db.h` 的 `bulk_load()` 里写明）；
+  ///  * `affected` 写**已成功落库**的行数（失败时也写，供调用方回报）；
+  ///  * `failed_index` 写失败行的下标（**从 0 数**，与 `rows` 对齐）；没失败写 -1；
+  ///  * 事务边界**不归这里管** —— 由 `uvcpp_db_client::bulk_load()` 按 `atomic`
+  ///    决定 begin/commit/rollback。
+  ///
+  /// `columns` 是数据表列名（标识符，各驱动自己加引号），`rows[i]` 的值按
+  /// **列序**排列，个数必须与 `columns` 相等；多给/少给是这一行坏，不是 SQL 坏。
+  ///
+  /// 默认实现返回 `UNSUPPORTED`：新后端不会因为漏写它而编译失败，调用方也不会
+  /// 拿到一个"看似成功、其实逐条插"的实现。支持的后端各自说明它到底快在哪：
+  /// PostgreSQL 走 `COPY ... FROM STDIN`、MySQL 走 `LOAD DATA LOCAL INFILE`、
+  /// SQLite 转成一条准备好的 INSERT 交给 `execute_batch()`。
+  virtual uvcpp_db_status bulk_load(
+      const std::string& /*table*/,
+      const std::vector<std::string>& /*columns*/,
+      const std::vector<uvcpp_db_params>& /*rows*/, int64_t* /*affected*/,
+      int64_t* /*failed_index*/, std::string* err) {
+    if (err) {
+      *err = "这个后端没有批量导入的快路（bulk_load）；支持的是 SQLite / "
+             "MySQL / PostgreSQL";
+    }
+    return uvcpp_db_status::UNSUPPORTED;
+  }
+
   /// 这条连接上有没有一个**由 `begin()` 开的、还没收尾的**事务。
   ///
   /// 给 `execute_batch(atomic=true)` 用：它要自己开事务，而嵌套 `BEGIN` 在各家

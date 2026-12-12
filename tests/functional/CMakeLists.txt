@@ -466,7 +466,7 @@ foreach(_db_remote test_db_mysql_func test_db_pgsql_func
         test_db_odbc_stream_func test_db_mysql_stream_func
         test_db_mysql_insert_stream_func
         test_db_odbc_insert_stream_func test_db_pgsql_insert_stream_func
-        test_db_pgsql_copy_func)
+        test_db_pgsql_copy_func test_db_bulk_load_func)
   if(TARGET ${_db_remote})
     set_tests_properties(${_db_remote} PROPERTIES SKIP_RETURN_CODE 3)
   endif()

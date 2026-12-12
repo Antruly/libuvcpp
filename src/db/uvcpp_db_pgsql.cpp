@@ -492,6 +492,7 @@ const char* pq_error_text(PGconn* conn, PGresult* res) {
   return conn ? api().PQerrorMessage(conn) : "连接已关闭";
 }
 
+
 /// 把绑定参数编成 libpq 要的**文本**形态。
 ///
 /// `storage` 里的每个串必须比 `values` 活得久 —— `values[i]` 是它的 `c_str()`。
@@ -513,8 +514,85 @@ void encode_params(const std::vector<uvcpp_db_value>& params,
   }
 }
 
-/// OID → 人读的类型名。只给 `call()` 的 UNSUPPORTED 文案用：OUT 参数的类型
-/// 不支持时，调用方需要知道**服务端实际报的是什么**，而不是只看到一句
+/// `COPY` 文本格式（`COPY ... FROM STDIN`，**默认的 text 形态**）的字段转义。
+///
+/// 文本格式认的转义表（`COPY` 文档 "Text Format" 一节）：
+///
+///   `\t` `\n` `\r` `\\` `\b` `\f` `\v` —— 制表、换行、回车、反斜杠、退格、
+///   换页、纵向制表；`\N` —— NULL；`\.` —— 数据结束（只有**行首**那两个字符
+///   才算，而且我们不会往字段里塞 `.` 行首，所以不用处理）。
+///
+/// 不做转义的话：值里一个 `\t` 会把这一行拆成两列，一个 `\n` 会把一行拆成两行
+/// —— PG 在 **CSV/text 的字段数不匹配**时报错（`missing data for column` /
+/// `extra data after last expected column`），连带 `line N`，所以不转义的后果
+/// 是"整批失败"而不是静默错数据；但这仍然让含制表符的正常文本根本导不进去。
+///
+/// BLOB（BYTEA）走 `\\x<hex>`：这是 `bytea` 的 hex 输入形态，与
+/// `encode_bytea()` 同一套 —— 它在 `COPY` 的文本格式里也是对的（服务端对
+/// `bytea` 列按 `\x…` 解析）。其它类型一律 `to_text()`。
+void append_copy_field(std::string* out, const uvcpp_db_value& v) {
+  if (v.is_null()) {
+    out->append("\\N");
+    return;
+  }
+  if (v.type() == uvcpp_db_type::BLOB) {
+    const std::string hex = encode_bytea(v.bytes());
+    for (size_t i = 0; i < hex.size(); ++i) {
+      if (hex[i] == '\\') out->append("\\\\");
+      else out->push_back(hex[i]);
+    }
+    return;
+  }
+  const std::string text = v.to_text();
+  for (size_t i = 0; i < text.size(); ++i) {
+    const char c = text[i];
+    switch (c) {
+      case '\\': out->append("\\\\"); break;
+      case '\t': out->append("\\t"); break;
+      case '\n': out->append("\\n"); break;
+      case '\r': out->append("\\r"); break;
+      case '\b': out->append("\\b"); break;
+      case '\f': out->append("\\f"); break;
+      case '\v': out->append("\\v"); break;
+      default: out->push_back(c); break;
+    }
+  }
+}
+
+/// 把一批行编成 `COPY ... FROM STDIN` 的文本格式。字段数与 `columns.size()`
+/// 对不上时不写这一行、把下标写进 `bad_index` 并返回 false —— 与 MySQL 那条
+/// 路同一个口径（这一行坏，不是 SQL 坏）。
+bool encode_copy_rows(const std::vector<std::string>& columns,
+                      const std::vector<uvcpp_db_params>& rows,
+                      std::string* out, int64_t* bad_index) {
+  out->clear();
+  out->reserve(rows.size() * (columns.size() * 16 + 1));
+  for (size_t r = 0; r < rows.size(); ++r) {
+    if (rows[r].size() != columns.size()) {
+      if (bad_index) *bad_index = static_cast<int64_t>(r);
+      return false;
+    }
+    for (size_t c = 0; c < columns.size(); ++c) {
+      if (c != 0) out->push_back('\t');
+      append_copy_field(out, rows[r][c]);
+    }
+    out->push_back('\n');
+  }
+  return true;
+}
+
+/// 从 COPY 失败的 CONTEXT（`COPY uvcpp_x, line 3: "3	gamma"`）里抠出 `line N`
+/// 的 N。抠不到给 -1。**N 是 1 基**，调用方负责减 1 换成 `rows` 的下标。
+long parse_copy_line(const std::string& context) {
+  const size_t at = context.find("line ");
+  if (at == std::string::npos) return -1;
+  const size_t num = at + 5;
+  char* end = nullptr;
+  const long v = std::strtol(context.c_str() + num, &end, 10);
+  return end == context.c_str() + num ? -1 : v;
+}
+
+/// OID → 人读的类型名。只给 `call()` 的 UNSUPPORTED 文案用：OUT 参数的类型/// 不支持时，调用方需要知道**服务端实际报的是什么**，而不是只看到一句
 /// "unsupported"。
 std::string pg_type_name_string(unsigned int oid) {
   switch (oid) {
@@ -823,6 +901,18 @@ bool start_async_query(PGconn* conn, uvcpp_loop* loop, int timeout_ms,
                        uvcpp_db_async_done done, bool raw, std::string* err);
 
 }  // namespace
+
+/// `COPY` 失败时错误结果的 CONTEXT（`COPY t, line 3: "..."`）。没有就返回空串。
+///
+/// 为什么单独取：`bulk_load()` 的验收判据是"错误串里带行号"，而 libpq 把行号
+/// 放在 CONTEXT 里，`PQresultErrorMessage()` **没有**它（本机 PG 17.12 实测：
+/// 前者是 `missing data for column "v"`，后者是 `COPY uvcpp_x, line 3: "…"`）。
+/// `PQ_DIAG_CONTEXT` 是一个宏（`'C'`），`PQresultErrorField` 是已有的符号。
+std::string pg_copy_context(PGresult* res) {
+  if (res == nullptr) return std::string();
+  const char* ctx = api().PQresultErrorField(res, PG_DIAG_CONTEXT);
+  return ctx ? std::string(ctx) : std::string();
+}
 
 namespace {
 
@@ -1268,6 +1358,137 @@ class pgsql_driver : public uvcpp_db_driver {
     deallocate(name);
     if (affected) *affected = total;
     return uvcpp_db_status::OK;
+  }
+
+  /// **批量导入**：`COPY ... FROM STDIN`（文本格式）。
+  ///
+  /// 快在哪：`COPY` 是 PG 专门收表数据的入口，服务端**不走执行器**，把行直接
+  /// 灌进堆表（本机 100 万行实测见 `docs/db-guide.md` §3.3.2）。
+  ///
+  /// 与 `insert_stream()` 那条 COPY 的区别：这里**自己拼 SQL**（表名 + 列名），
+  /// 调用方给的是"表 + 列 + 行值"，不是一条现成的 COPY 语句；编码也由这里按
+  /// COPY 的文本格式做（`\t` / `\n` / `\\` / `\N`）。
+  ///
+  /// **整条 COPY 原子**：PG 在第二个值/字段数不对时报错并**丢掉整条 COPY** 的
+  /// 全部行（不是停在坏行之前）。错误串里带 `COPY …, line N` —— libpq 把它放在
+  /// 错误结果的 CONTEXT 字段里（不在 `PQresultErrorMessage()` 里），由
+  /// `pg_copy_context()` 取出来。这里的 `failed_index` 因此给 `N - 1`：`COPY`
+  /// 的行号是 **1 基**，而 `rows` 的下标是 0 基。
+  ///
+  /// 列数不匹配的行在**本地**就拦下（`encode_copy_rows`）：交给 PG 只会得到一句
+  /// 字段数不匹配的错，而调用方要的是"第几行"。
+  uvcpp_db_status bulk_load(const std::string& table,
+                            const std::vector<std::string>& columns,
+                            const std::vector<uvcpp_db_params>& rows,
+                            int64_t* affected, int64_t* failed_index,
+                            std::string* err) {
+    if (affected) *affected = -1;
+    if (failed_index) *failed_index = -1;
+    if (!conn_) {
+      *err = "PostgreSQL 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    if (table.empty() || columns.empty()) {
+      *err = "bulk_load() 的表名或列名是空的";
+      return uvcpp_db_status::MISUSE;
+    }
+
+    std::string payload;
+    int64_t bad_row = -1;
+    if (!encode_copy_rows(columns, rows, &payload, &bad_row)) {
+      if (failed_index) *failed_index = bad_row;
+      *err = "第 " + std::to_string(bad_row) + " 行的字段数是 " +
+             std::to_string(rows[static_cast<size_t>(bad_row)].size()) + "，表 " +
+             table + " 要 " + std::to_string(columns.size()) +
+             " 列；这一批没有发出任何 COPY";
+      return uvcpp_db_status::BIND_FAILED;
+    }
+
+    // `COPY "表" ("列", …) FROM STDIN`：表名与列名都是标识符，走
+    // `quote_identifier()`（连接在，所以是 PQescapeIdentifier）。
+    std::string sql = "COPY " + quote_identifier(table) + " (";
+    for (size_t i = 0; i < columns.size(); ++i) {
+      if (i != 0) sql += ", ";
+      sql += quote_identifier(columns[i]);
+    }
+    sql += ") FROM STDIN";
+
+    PGresult* head = api().PQexec(conn_, sql.c_str());
+    if (head == nullptr) {
+      *err = std::string("PostgreSQL COPY 启动失败：") +
+             api().PQerrorMessage(conn_);
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+    if (api().PQresultStatus(head) != PGRES_COPY_IN) {
+      *err = std::string("PostgreSQL COPY 没有进入输入模式：") +
+             pq_error_text(conn_, head);
+      api().PQclear(head);
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+    api().PQclear(head);
+
+    // 整批一次送进去。分块只在**行数/数据量**大到需要时才有意义；这里的
+    // `payload` 本来就是整批拼好的（与 MySQL 那条路同一个取舍），一次
+    // `PQputCopyData` 少一次循环、也少一次协议帧。
+    //
+    // libpq 的 `PQputCopyData` 在输出缓冲满时会**阻塞等 socket**（同步连接）。
+    // 100 万行 / 几十 MB 的批量在这个尺度上仍然能一口气发完；真遇到需要在发
+    // 的中途轮询的场合，那条路是 `insert_stream()`（它按块读 reader）。
+    bool put_ok = true;
+    if (!payload.empty()) {
+      put_ok = api().PQputCopyData(conn_, payload.data(),
+                                   static_cast<int>(payload.size())) == 1;
+      if (!put_ok) {
+        *err = std::string("PostgreSQL COPY 写入失败：") +
+               api().PQerrorMessage(conn_);
+      }
+    }
+    if (api().PQputCopyEnd(conn_, put_ok ? nullptr : "bulk_load aborted") != 1 &&
+        put_ok) {
+      put_ok = false;
+      *err = std::string("PostgreSQL COPY 收尾失败：") +
+             api().PQerrorMessage(conn_);
+    }
+    if (!put_ok) {
+      // 收尾之后仍要把结果读干净，否则连接停在 COPY_IN 状态，下一条语句必挂。
+      while (PGresult* r = api().PQgetResult(conn_)) api().PQclear(r);
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+
+    int64_t landed = 0;
+    uvcpp_db_status st = uvcpp_db_status::OK;
+    for (;;) {
+      PGresult* res = api().PQgetResult(conn_);
+      if (res == nullptr) break;
+      const ExecStatusType rs = api().PQresultStatus(res);
+      if (rs == PGRES_COMMAND_OK) {
+        const char* tuples = api().PQcmdTuples(res);
+        if (tuples && *tuples) landed = std::strtoll(tuples, nullptr, 10);
+      } else if (st == uvcpp_db_status::OK) {
+        st = uvcpp_db_status::EXEC_FAILED;
+        const std::string context = pg_copy_context(res);
+        *err = "PostgreSQL COPY 失败：" + std::string(pq_error_text(conn_, res));
+        if (!context.empty()) *err += "（" + context + "）";
+        // 行号：CONTEXT 里的 `line N` 是 1 基，换成 `rows` 的下标。
+        const long line = parse_copy_line(context);
+        if (failed_index && line > 0) {
+          *failed_index = static_cast<int64_t>(line - 1);
+          *err = "第 " + std::to_string(line - 1) + " 行失败：" + *err;
+        }
+      }
+      api().PQclear(res);
+    }
+    if (st == uvcpp_db_status::OK) {
+      if (affected) *affected = landed;
+      if (landed != static_cast<int64_t>(rows.size())) {
+        // `PQcmdTuples` 报的是**整条 COPY 落库的行数**；对不上说明服务端
+        // 少收了几行（理论上不会发生，但静默少数据比报错更坏）。
+        *err = "PostgreSQL 的 COPY 只落库 " + std::to_string(landed) + " / " +
+               std::to_string(rows.size()) + " 行";
+        return uvcpp_db_status::EXEC_FAILED;
+      }
+    }
+    return st;
   }
 
   /// **存储过程**：`CALL proc($1, …, NULL, …)`。

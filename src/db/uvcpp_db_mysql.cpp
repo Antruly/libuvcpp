@@ -21,7 +21,7 @@
 #if UVCPP_DB_ENABLE && UVCPP_DB_MYSQL_ENABLE
 
 // `mysql.h` 本身（含"各家发行版装在哪儿"那两级查找）与**要哪些符号**都在这个头
-// 里 —— 那份 33 个符号的清单这个文件与它各用一半：这边展开成绑定/初始化，
+// 里 —— 那份 39 个符号的清单这个文件与它各用一半：这边展开成绑定/初始化，
 // 那边展开成结构体成员。理由写在 `uvcpp_db_mysql_api.h` 的开头。
 #include "db/uvcpp_db_mysql_api.h"
 #include "db/uvcpp_db_raw_internal.h"
@@ -31,6 +31,7 @@
 #endif
 
 #include <cctype>
+#include <cerrno>
 #include <chrono>
 #include <map>
 #include <cstdio>
@@ -44,15 +45,21 @@
 #include <type_traits>
 #include <vector>
 
+#if !defined(_WIN32)
+#include <fcntl.h>
+#include <sys/types.h>
+#include <unistd.h>
+#endif
+
 namespace uvcpp {
 namespace db_detail {
 
 // ---------------------------------------------------------------------------
-// 那 33 个符号从哪来：两条形态，一个调用点
+// 那 39 个符号从哪来：两条形态，一个调用点
 // ---------------------------------------------------------------------------
 // 不开 `UVCPP_DB_RUNTIME_LOAD`（默认）时就是**直接链接**：表在编译期填好，每个
 // 成员都是指向链接器解析过的符号的地址常量，落在 `.data.rel.ro` 里 —— 没有运行时
-// 初始化，`nm -u` 里那 33 个符号照旧由链接行提供，今天的行为一个字没变。
+// 初始化，`nm -u` 里那 39 个符号照旧由链接行提供，今天的行为一个字没变。
 //
 // 开了之后改成**运行时加载**：先打开一份客户端库，再逐个取符号填表。收益不在库里，
 // 在**用这份预编译包的人**身上：`DT_NEEDED` 是**加载期**解析的，链上
@@ -60,7 +67,7 @@ namespace db_detail {
 // 代码都不跑、只用 HTTP 也一样。改成运行时加载之后，那种机器上除了"真去连 MySQL"
 // 之外一切照常，而真去连时拿到的是一句写清了试过哪些名字的话。
 //
-// 代价是**少了一层链接器兜底**：这条路上那 33 个符号一个都不出现在 `nm -u` 里，
+// 代价是**少了一层链接器兜底**：这条路上那 39 个符号一个都不出现在 `nm -u` 里，
 // 所以"清单少写一个成员"不会有链接错误替你抓，第一次调用它就是跳到空指针。
 // 这正是上面那份清单只写一遍、由 X 宏展开到三处的唯一理由。
 #if UVCPP_DB_RUNTIME_LOAD
@@ -226,6 +233,20 @@ const unsigned int kErrLockWaitTimeout = 1205;
 /// 版本，所以**这条路没有实测覆盖**，别把它当成"跑过"。
 const unsigned int kErrUnsupportedPs = 1295;
 
+/// `LOAD DATA LOCAL INFILE` 的两条"这个能力没开"的错误号。两个都要单独认，
+/// 因为它们的**责任方不同**、给调用方的出路也不同（见 `bulk_load()` 的文案）：
+///
+///   * 3948 —— MySQL 8.4 起服务端 `local_infile` 默认 OFF，由 **DBA** 打开；
+///   * 2000 —— 客户端库拒了这次 LOCAL 传输（`MYSQL_OPT_LOCAL_INFILE=0`，或
+///     这份客户端库把 LOCAL 编译掉了），由**构建/配置**决定。
+///
+/// MariaDB 11.8 上是服务端关着时报 **4166**（"server or client has disabled the
+/// local infile capability"），本机实测；它同样归到"服务端未开启"那一句里，
+/// 因为客户端侧我们两处都设了。
+const unsigned int kErrLocalInfileDisabled = 3948;
+const unsigned int kErrLocalInfileForbidden = 2000;
+const unsigned int kErrLocalInfileMariaDisabled = 4166;
+
 const int kMaxRetries = 3;
 const int kRetryBaseDelayMs = 50;
 
@@ -341,7 +362,6 @@ bool is_zero_time(const MYSQL_TIME& t) {
 
 
 /// 丢弃当前语句之后剩余的**所有**结果集。
-///
 /// `CLIENT_MULTI_STATEMENTS` 打开后，一次 `mysql_query()` 里的分号后面的语句
 /// 会各自产生结果集。协议要求客户端把每一个都读完（`mysql_store_result` +
 /// `mysql_free_result`），再用 `mysql_next_result()` 前进；否则连接停在
@@ -358,6 +378,7 @@ static int drain_remaining_results(MYSQL* conn) {
   }
   return extra;
 }
+
 
 /// 文本协议（`mysql_store_result`）回来的是**字符串**，按列的声明类型还原。
 /// 这是 MySQL 文本协议与二进制协议的区别：二进制协议里 `MYSQL_TIME` 是结构体、
@@ -735,6 +756,253 @@ uvcpp_db_status read_prepared_raw(MYSQL_STMT* stmt, uvcpp_db_raw_result* out,
   return uvcpp_db_status::OK;
 }
 
+// ---------------------------------------------------------------------------
+// `bulk_load()` 的文本形态：`LOAD DATA LOCAL INFILE` 的字段转义
+// ---------------------------------------------------------------------------
+//
+// MySQL 的 LOAD DATA 默认格式（`FIELDS TERMINATED BY '\t' ENCLOSED BY ''
+// ESCAPED BY '\\' LINES TERMINATED BY '\n'`）认这几条：
+//
+//   `\N`             —— NULL（**只有**这两个字符、整个字段就是它时才认）
+//   `\t` `\n` `\\`   —— 制表符、换行、反斜杠本身
+//   `\b` `\r` `\0`   —— 退格、回车、NUL
+//   `\Z`             —— Ctrl-Z（Windows 的文本 EOF）
+//
+// 不转义的话，值里一个 `\t` 会把这一行的列数撑坏、一个 `\n` 会把一行切成两行；
+// 而这两种变形在服务端是 **warning**（本方法把 warning 当失败，见
+// `bulk_load()`），所以不转义的后果不是静默错数据，而是导入整个失败 —— 仍然
+// 必须转义，否则含制表符的正常文本根本导不进去。
+//
+// 转义顺序就是 one-pass 逐字符查表：不存在"先转 `\` 再转别的"那种二次转义问题。
+
+/// 一格的文本形态。NULL 给 `\N`（两个字符），其余走转义表。
+/// 数值/日期/定点/JSON 的 `to_text()` 不带这几个字符，所以它们走的是快路径，
+/// 每格只做一次扫描。
+void append_load_field(std::string* out, const uvcpp_db_value& v) {
+  if (v.is_null()) {
+    out->append("\\N");
+    return;
+  }
+  const std::string text = v.to_text();
+  for (size_t i = 0; i < text.size(); ++i) {
+    const char c = text[i];
+    switch (c) {
+      case '\\': out->append("\\\\"); break;
+      case '\t': out->append("\\t"); break;
+      case '\n': out->append("\\n"); break;
+      case '\r': out->append("\\r"); break;
+      case '\0': out->append("\\0"); break;
+      case '\x1a': out->append("\\Z"); break;  // Ctrl-Z
+      default: out->push_back(c); break;
+    }
+  }
+}
+
+/// 把一批行按 LOAD DATA 的文本格式写进 `out`。
+///
+/// 一行的字段数与 `columns.size()` 对不上时**不写这一行**，把下标写进
+/// `bad_index` 并返回 false —— 列数不匹配是"这一行坏"，不是"SQL 坏"，和
+/// `execute_batch()` 的 `[row N]` 同一个口径。这种行交给服务端的话，MySQL 只
+/// 会给一条 `1261 Row N doesn't contain data for all columns` 的 warning，而
+/// 调用方要的是**哪一行、为什么**，本地就能说得更准。
+bool encode_load_rows(const std::vector<std::string>& columns,
+                      const std::vector<uvcpp_db_params>& rows,
+                      std::string* out, int64_t* bad_index) {
+  out->clear();
+  // 粗估一下：每格平均 16 字节 + 每行一个分隔符。估小了只是多几次扩容。
+  out->reserve(rows.size() * (columns.size() * 16 + 1));
+  for (size_t r = 0; r < rows.size(); ++r) {
+    if (rows[r].size() != columns.size()) {
+      if (bad_index) *bad_index = static_cast<int64_t>(r);
+      return false;
+    }
+    for (size_t c = 0; c < columns.size(); ++c) {
+      if (c != 0) out->push_back('\t');
+      append_load_field(out, rows[r][c]);
+    }
+    out->push_back('\n');
+  }
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// `bulk_load()` 的临时文件：写在 `<tmpdir>/uvcpp-load-<pid>-<seq>.tsv`
+// ---------------------------------------------------------------------------
+//
+// 为什么非要落盘：`LOAD DATA **LOCAL** INFILE` 的名字听起来像"服务端读文件"，
+// 而 LOCAL 的意思恰恰相反 —— 客户端把文件内容按协议送给服务端，**服务端从不
+// 打开这个路径**。所以拿一个"服务端看得到"的路径没有意义，要的是**客户端**能
+// 读、并且**别人**读不到的一份短暂数据。
+//
+// 三条硬规矩，每一条都对应一个真实的失败方式：
+//
+//  1. **`O_CREAT|O_EXCL|O_WRONLY` + `0600`**。`O_EXCL` 挡的是"同名文件已经
+//     在"（撞名时宁可换一个名字，也不覆盖别人正在读的东西）；`0600` 挡的是
+//     同机上别的用户在这几毫秒里读到一份业务数据。`fopen("w")` 会把权限交给
+//     umask，077 的机器上那就是 0644。
+//  2. **写完立刻 `unlink`**。目录项没了之后，已经打开的句柄照样能读（POSIX 的
+//     语义），所以"服务端读不到"这件事不成立 —— 它读的从来不是路径。盘上不会
+//     留一份数据副本，进程中途崩掉也一样（`O_EXCL` 的文件没有"删除"这一步要
+//     补，只是目录项还留着的话，下一次启动会撞名 —— 名字里带 pid 与序号，
+//     撞不上）。
+//  3. **拼进 SQL 之前不许有引号/反斜杠**：路径前缀来自 `TMPDIR`，那个可以由
+//     用户设成任意值。`LOAD DATA ... INFILE '<path>'` 是**文本 SQL**（LOCAL
+//     INFILE 的路径不能参数化），所以路径里的 `'` 必须先转义，否则一条
+//     `TMPDIR=/tmp/it's` 就是语法错，而报出来的是"SQL 写错了"。
+//
+// 返回 false 时 `err` 里是**人读**的原因（磁盘满、目录只读、名字被占满……），
+// 调用方原样往上抛。
+bool write_load_temp_file(const std::string& content, std::string* path,
+                          std::string* err) {
+#if defined(_WIN32)
+  // Windows 没有 `unlink` 一个仍打开着的文件的语义（`FILE_SHARE_DELETE` 要自己
+  // 申请）。这条后端在 Windows 上照样能编译，但 `bulk_load()` 明确返回
+  // `UNSUPPORTED`（见 `mysql_driver::bulk_load()`）—— 宁可不支持，也不在这里
+  // 假装一套"删不掉就等下一个人清理"的语义。
+  (void)content;
+  (void)path;
+  if (err) *err = "Windows 上没有实现 LOAD DATA LOCAL INFILE 的临时文件路径";
+  return false;
+#else
+  const char* dirs[] = {"TMPDIR", "TEMP", "TMP"};
+  std::string dir;
+  for (size_t i = 0; i < sizeof(dirs) / sizeof(dirs[0]); ++i) {
+    const char* v = std::getenv(dirs[i]);
+    if (v != nullptr && *v != '\0') {
+      dir = v;
+      break;
+    }
+  }
+  if (dir.empty()) dir = "/tmp";
+  while (dir.size() > 1 && dir[dir.size() - 1] == '/') dir.erase(dir.size() - 1);
+
+  const long pid = static_cast<long>(::getpid());
+  static unsigned long seq = 0;
+
+  int fd = -1;
+  std::string file;
+  for (int attempt = 0; attempt < 64; ++attempt) {
+    // `seq` 只增不减：同一个进程里两次导入不会互相踩；`pid` 隔开不同进程。
+    // `attempt` 让"这个名字被占着"（上一次崩溃留下的目录项）也能绕过去，
+    // 而不是让一整次导入失败。
+    file = dir + "/uvcpp-load-" + std::to_string(pid) + "-" +
+           std::to_string(++seq) + "-" + std::to_string(attempt) + ".tsv";
+    fd = ::open(file.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0600);
+    if (fd >= 0) break;
+    if (errno != EEXIST) {
+      if (err) {
+        *err = "创建 LOAD DATA 的临时文件失败（" + file + "）：" +
+               std::strerror(errno);
+      }
+      return false;
+    }
+  }
+  if (fd < 0) {
+    if (err) {
+      *err = "创建 LOAD DATA 的临时文件失败（" + dir +
+             " 下试了 64 个名字都被占用）";
+    }
+    return false;
+  }
+
+  size_t written = 0;
+  while (written < content.size()) {
+    const ssize_t n = ::write(fd, content.data() + written,
+                              content.size() - written);
+    if (n < 0) {
+      if (errno == EINTR) continue;
+      if (err) {
+        *err = "写 LOAD DATA 的临时文件失败（" + file + "）：" +
+               std::strerror(errno);
+      }
+      ::close(fd);
+      ::unlink(file.c_str());
+      return false;
+    }
+    written += static_cast<size_t>(n);
+  }
+  if (::close(fd) != 0) {
+    if (err) {
+      *err = "关闭 LOAD DATA 的临时文件失败（" + file + "）：" +
+             std::strerror(errno);
+    }
+    ::unlink(file.c_str());
+    return false;
+  }
+  // 目录项立刻拿掉：文件句柄已经关了，服务端读的是**这份内容**（LOCAL 的语义
+  // 是客户端读文件、把字节送过去），所以"删了就没得读"在这里不成立。留着目录项
+  // 只会让一次崩溃之后的临时目录里多一份业务数据。
+  //
+  // 但 MySQL 的 LOCAL 协议**是客户端在收到请求之后才读文件的** —— 也就是说
+  // `mysql_query()` 返回之前，客户端要按服务端发来的文件名去打开它。所以这里
+  // **不能**先删：删了之后客户端库打不开，服务端拿到的是"文件不存在"。
+  // 正确顺序在调用点：`mysql_query()` 返回后**立刻**删。这个函数只负责写到
+  // 盘上，删由调用点负责（`bulk_load()` 的 `remove_temp`）。
+  if (path) *path = file;
+  return true;
+#endif
+}
+
+/// 删掉 `write_load_temp_file()` 写下的那个文件。失败**不报** —— 它只是在
+/// 清理，报出来会把一次成功的导入变成失败。
+void remove_load_temp_file(const std::string& path) {
+#if !defined(_WIN32)
+  if (!path.empty()) ::unlink(path.c_str());
+#else
+  (void)path;
+#endif
+}
+
+/// `LOAD DATA ... INFILE '<path>'` 里的路径：单引号与反斜杠都要转义。
+///
+/// MySQL 的字符串字面量里 `\` 是转义符（除非 `NO_BACKSLASH_ESCAPES` 开着，
+/// 那是会话级设置），所以两样都要处理。路径本身来自 `TMPDIR` / `TEMP` / `TMP`
+/// —— 调用方能把它们设成任何东西，包括带引号的。
+std::string quote_load_path(const std::string& path) {
+  std::string out;
+  out.reserve(path.size() + 2);
+  for (size_t i = 0; i < path.size(); ++i) {
+    if (path[i] == '\'' || path[i] == '\\') out.push_back('\\');
+    out.push_back(path[i]);
+  }
+  return "'" + out + "'";
+}
+
+/// 从 `mysql_info()` 的 `Records: N  Deleted: N  Skipped: N  Warnings: N` 里
+/// 取出 `Skipped` 的个数（解析不了给 -1 = 不知道）。
+///
+/// 为什么不只看 `mysql_warning_count()`：`Skipped` 是**被跳过的行**（唯一键
+/// 冲突、`IGNORE`），它不一定同时记一条 warning；而 `Warnings` 那一格是服务端
+/// 自己的计数。两个都看，判据是"有一行没落库就是失败"，不管它落在哪一格里。
+long parse_info_count(const char* info, const char* key) {
+  if (info == nullptr) return -1;
+  const std::string text(info);
+  const std::string needle = std::string(key) + ":";
+  const size_t at = text.find(needle);
+  if (at == std::string::npos) return -1;
+  const size_t num = at + needle.size();
+  char* end = nullptr;
+  const long v = std::strtol(text.c_str() + num, &end, 10);
+  return end == text.c_str() + num ? -1 : v;
+}
+
+/// `LOAD DATA` 之后服务端说的第一句人读的 warning / error 原文（没有就给空串）。
+///
+/// 服务端的 `SHOW WARNINGS` 第一行就是最有信息量的那一句（`Incorrect integer
+/// value: 'x' for column 'v' at row 2` / `Row 2 doesn't contain data for all
+/// columns` / `Duplicate entry '1' for key 'PRIMARY'`），行号它自己会带。
+/// 一次 `SHOW WARNINGS` 而已，只在**已经判定失败**的路径上调。
+std::string first_load_warning(MYSQL* conn) {
+  if (api().mysql_query(conn, "SHOW WARNINGS") != 0) return std::string();
+  MYSQL_RES* res = api().mysql_store_result(conn);
+  if (res == nullptr) return std::string();
+  std::string out;
+  MYSQL_ROW row = api().mysql_fetch_row(res);
+  if (row != nullptr && row[2] != nullptr) out = row[2];
+  api().mysql_free_result(res);
+  return out;
+}
+
 }  // namespace
 
 class mysql_driver : public uvcpp_db_driver {
@@ -800,12 +1068,27 @@ class mysql_driver : public uvcpp_db_driver {
     api().mysql_options(conn_, MYSQL_OPT_READ_TIMEOUT, &io_timeout);
     api().mysql_options(conn_, MYSQL_OPT_WRITE_TIMEOUT, &io_timeout);
 
+    // `bulk_load()` 走 `LOAD DATA LOCAL INFILE`，它要客户端侧**两件事**同时成立：
+    //   1. `MYSQL_OPT_LOCAL_INFILE` 非 0 —— 客户端库在这里统一闸门，0 就是
+    //      "本地文件一律不发"（MariaDB 的默认值，MySQL 8 的默认值也随发行版）；
+    //   2. 连接 flag 里带 `CLIENT_LOCAL_FILES` —— **服务端**据此才知道可以发
+    //      "我要这个文件"的请求。少了它，服务端按"这条连接不支持 local infile"
+    //      处理，报出来的是一句与服务端开关无关的话。
+    // 两件都设，代价为零：不调 `bulk_load()` 的连接上它们什么也不做。
+    {
+      unsigned int local_infile = 1;
+      api().mysql_options(conn_, MYSQL_OPT_LOCAL_INFILE, &local_infile);
+    }
+
     // CLIENT_MULTI_STATEMENTS：一次 execute() 里能放多条以分号隔开的语句。
     // 开着它是**便利**也是**风险**（拼接的 SQL 能注入第二条语句），所以
     // `docs/db-guide.md` 里明写：拼接 SQL 时必须参数化。
+    // CLIENT_LOCAL_FILES：`bulk_load()` 的 `LOAD DATA LOCAL INFILE` 要它（见上面
+    // `MYSQL_OPT_LOCAL_INFILE` 那段）。两条都是**连接级**的能力位，不调对应 API
+    // 时它们只是"允许"，不改变任何既有语句的行为。
     // ---- SSL ----
     // ?sslmode=... 控制加密；未给时保持历史行为（驱动默认，通常 prefer）。
-    unsigned long client_flags = CLIENT_MULTI_STATEMENTS;
+    unsigned long client_flags = CLIENT_MULTI_STATEMENTS | CLIENT_LOCAL_FILES;
     {
       const auto opt = parse_ssl_options(url.options);
       auto get = [&](const char* k) -> std::string {
@@ -1042,6 +1325,157 @@ class mysql_driver : public uvcpp_db_driver {
     }
     if (affected) *affected = total;
     return uvcpp_db_status::OK;
+  }
+
+  /// **批量导入**：本地 TSV + `LOAD DATA LOCAL INFILE`。
+  ///
+  /// 快在哪：`LOAD DATA` 是服务端**专门收表数据**的入口，一次解析表结构、
+  /// 一整段文本流灌进去；批量 INSERT 是逐行走执行器，即便只 prepare 一次，每行
+  /// 仍有一次语句执行与（在事务里）一次 undo 记录。本机 100 万行实测见
+  /// `docs/db-guide.md` §3.3.2。
+  ///
+  /// **warning 是失败**（见 `uvcpp_db.h` 的 `bulk_load()` 注释）：`LOCAL` 的
+  /// `LOAD DATA` 在服务端把坏行降级成 warning 并继续，连 `STRICT_ALL_TABLES`
+  /// 也一样（MySQL 8.4 与 MariaDB 11.8 本机实测）。所以这里在 `mysql_query()`
+  /// 成功之后还要看 `mysql_warning_count()` 与 `mysql_info()` 的 `Skipped`：
+  /// 有任何一个非 0 就报 `EXEC_FAILED`，`err` 里带服务端 `SHOW WARNINGS` 的
+  /// 首行（它自带 `at row N`）与"已落库 N 行"的事实。
+  ///
+  /// 列数在本行对不上时**本地就拦下**（`encode_load_rows`）：这种行为交给服务端
+  /// 只会得到一条 `1261` 的 warning，而调用方要的是"第几行、为什么"。
+  uvcpp_db_status bulk_load(const std::string& table,
+                            const std::vector<std::string>& columns,
+                            const std::vector<uvcpp_db_params>& rows,
+                            int64_t* affected, int64_t* failed_index,
+                            std::string* err) {
+    if (affected) *affected = -1;
+    if (failed_index) *failed_index = -1;
+    if (!conn_) {
+      *err = "MySQL 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+#if defined(_WIN32)
+    // 理由见 `write_load_temp_file()` 的那条 `#if`：Windows 上删一个仍被打开的
+    // 文件要自己申请 `FILE_SHARE_DELETE`，这里没有实现。如实说不支持。
+    *err = "MySQL 的 bulk_load 在 Windows 上还没有实现（LOAD DATA LOCAL INFILE "
+           "的临时文件要能写完就删，那条路径没接）；用 execute_batch()";
+    return uvcpp_db_status::UNSUPPORTED;
+#else
+    if (table.empty() || columns.empty()) {
+      *err = "bulk_load() 的表名或列名是空的";
+      return uvcpp_db_status::MISUSE;
+    }
+
+    // ---- 1. 编码 ---------------------------------------------------------
+    // 列数不匹配的行在本地拦下，顺便记下它的下标。这是"第几行坏"，不是
+    // "SQL 坏"，所以返回码用 BIND_FAILED（与 execute_batch 的同类判断一致），
+    // 失败行下标交给调用方拼 `[row N]`。
+    std::string payload;
+    int64_t bad_row = -1;
+    if (!encode_load_rows(columns, rows, &payload, &bad_row)) {
+      if (failed_index) *failed_index = bad_row;
+      *err = "第 " + std::to_string(bad_row) + " 行的字段数是 " +
+             std::to_string(rows[static_cast<size_t>(bad_row)].size()) + "，表 " +
+             table + " 要 " + std::to_string(columns.size()) +
+             " 列；这一批没有发出任何 LOAD DATA";
+      return uvcpp_db_status::BIND_FAILED;
+    }
+
+    // ---- 2. 落盘 ---------------------------------------------------------
+    std::string path;
+    if (!write_load_temp_file(payload, &path, err)) {
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+    // 从这一刻起每一条出口都要删掉它（含成功路径与异常路径）。
+    struct temp_guard {
+      std::string* p;
+      ~temp_guard() { remove_load_temp_file(*p); }
+    } guard = {&path};
+
+    // ---- 3. 发 LOAD DATA -------------------------------------------------
+    // 列名是**标识符**（反引号），路径是**字面量**（单引号 + 转义）。两者都
+    // 不能参数化：`LOAD DATA` 的路径与列名都不接受 `?`。
+    std::string sql = "LOAD DATA LOCAL INFILE " + quote_load_path(path) +
+                      " INTO TABLE " + quote_identifier(table) + " (";
+    for (size_t i = 0; i < columns.size(); ++i) {
+      if (i != 0) sql += ", ";
+      sql += quote_identifier(columns[i]);
+    }
+    sql += ")";
+
+    if (api().mysql_query(conn_, sql.c_str()) != 0) {
+      const unsigned int code = api().mysql_errno(conn_);
+      if (code == kErrLocalInfileDisabled ||
+          code == kErrLocalInfileMariaDisabled) {
+        // 服务端关着 `local_infile`（MySQL 8.4 起这个开关默认就是 OFF）。这是
+        // **DBA 的事**，库能做的是说清楚，不静默退回逐条插入。
+        *err =
+            "服务端未开启 local_infile（MySQL 报 " + std::to_string(code) +
+            "：Loading local data is disabled）。bulk_load() 需要服务端 "
+            "`local_infile=ON` —— 让 DBA 执行 `SET GLOBAL local_infile=1`（配置"
+            "文件里是 `[mysqld] local-infile=1`），然后重连。本方法不会退回逐条"
+            "插入";
+        return uvcpp_db_status::EXEC_FAILED;
+      }
+      if (code == kErrLocalInfileForbidden) {
+        // 客户端库拒了这次 LOCAL 传输：`MYSQL_OPT_LOCAL_INFILE` 被设成 0，或者
+        // 这份构建的客户端库把 LOCAL 编译掉了。极少数情况下是"驱动/服务端的
+        // 开关状态不一致"。同样不降级。
+        *err =
+            std::string("MySQL 客户端拒绝了 LOCAL INFILE（2000：Load data local "
+                        "infile forbidden）：") +
+            api().mysql_error(conn_);
+        return uvcpp_db_status::EXEC_FAILED;
+      }
+      *err = std::string("MySQL 执行 LOAD DATA 失败：") + api().mysql_error(conn_);
+      return raw_channel_status(code);
+    }
+    // 结果集/警告状态必须在**下一次语句之前**读（`SHOW WARNINGS` 自己也会覆盖
+    // 它）。`mysql_info()` 是 LOAD DATA 的 `Records:/Skipped:/Warnings:` 汇总；
+    // `mysql_affected_rows()` 是真正落库的行数。
+    const my_ulonglong affected_n = api().mysql_affected_rows(conn_);
+    const unsigned int warnings = api().mysql_warning_count(conn_);
+    const char* info = api().mysql_info(conn_);
+    const long skipped = parse_info_count(info, "Skipped");
+    const long warned = parse_info_count(info, "Warnings");
+    // 把结果集消费掉（LOAD DATA 没有结果集，`mysql_store_result` 返回 nullptr
+    // 且 errno 为 0；多语句那一支也顺带收尾）。
+    MYSQL_RES* res = api().mysql_store_result(conn_);
+    if (res != nullptr) api().mysql_free_result(res);
+    drain_remaining_results(conn_);
+
+    const int64_t landed =
+        affected_n == static_cast<my_ulonglong>(-1)
+            ? -1
+            : static_cast<int64_t>(affected_n);
+    if (affected) *affected = landed;
+
+    // 坏行在这条路上是 **warning**，不是错误（见方法头）。任何一个 warning 或
+    // 被跳过的行都算失败 —— 否则调用方拿到的是一次"成功"而数据少了几行。
+    if (warnings != 0 || (skipped > 0) || (warned > 0)) {
+      const std::string why = first_load_warning(conn_);
+      *err = "MySQL 的 LOAD DATA 有 " + std::to_string(warnings) +
+             " 条 warning";
+      if (skipped >= 0) *err += "、" + std::to_string(skipped) + " 行被跳过";
+      if (!why.empty()) *err += "；服务端原话：" + why;
+      if (landed >= 0) {
+        *err += "（已落库 " + std::to_string(landed) + " 行）";
+      }
+      // 失败行号：服务端那句 warning 里的 `at row N` 是**1 基**（且是数据行
+      // 还是文件行随版本不同），这里不猜 —— `failed_index` 留 -1，行号靠
+      // `err` 里的服务端原话；`uvcpp_db_client::bulk_load()` 会在前面加上
+      // `[row N]` 只要这里给了下标，而给错的下标比不给更坏。
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+    if (landed >= 0 && landed != static_cast<int64_t>(rows.size())) {
+      // 一个 warning 都没有却少落了几行：不该发生，但发生了就别装成功。
+      *err = "MySQL 的 LOAD DATA 没有 warning，但只落库 " +
+             std::to_string(landed) + " / " + std::to_string(rows.size()) +
+             " 行（服务端 info：" + (info ? info : "") + "）";
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+    return uvcpp_db_status::OK;
+#endif  // _WIN32
   }
 
   /// **存储过程**：`CALL proc(?, …, @uvcpp_out_N, …)`。

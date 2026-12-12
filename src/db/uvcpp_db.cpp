@@ -677,8 +677,137 @@ uvcpp_db_status uvcpp_db_client::execute_batch(
   return uvcpp_db_status::OK;
 }
 
-bool uvcpp_db_client::execute_batch_async(
-    uvcpp_loop* loop, const std::string& sql,
+uvcpp_db_status uvcpp_db_client::bulk_load(
+    const std::string& table, const std::vector<std::string>& columns,
+    const std::vector<uvcpp_db_params>& rows,
+    const uvcpp_db_batch_options& options, int64_t* affected) {
+  std::lock_guard<std::recursive_mutex> lock(impl_->mutex);
+  if (affected) *affected = -1;
+  if (table.empty()) {
+    impl_->last_error = "bulk_load() 的表名是空的";
+    return uvcpp_db_status::MISUSE;
+  }
+  if (columns.empty()) {
+    impl_->last_error = "bulk_load() 的列名表是空的";
+    return uvcpp_db_status::MISUSE;
+  }
+  if (rows.empty()) {
+    // 与 `execute_batch()` 同一条：空批不是失败。
+    if (affected) *affected = 0;
+    impl_->last_error.clear();
+    return uvcpp_db_status::OK;
+  }
+  if (!impl_->driver || !impl_->driver->is_open()) {
+    impl_->last_error = "连接没打开";
+    return uvcpp_db_status::NOT_CONNECTED;
+  }
+  if (options.atomic && impl_->driver->in_transaction()) {
+    // 与 `execute_batch()` 同一条：不在别人的事务里再开一个。
+    impl_->last_error =
+        "bulk_load(atomic=true) 不能在已经开着的事务里跑（各家嵌套 BEGIN 的"
+        "后果不一：MySQL 会静默提交外层）；先 commit/rollback，或者传 "
+        "atomic=false 自己管边界";
+    return uvcpp_db_status::MISUSE;
+  }
+
+  // 列数在这里统一校验：三个后端本地拦下时的口径必须一样（`[row N]` + 一行都
+  // 不发出），而不是 SQLite 那条转成"参数个数对不上"、另两家说"字段数不对"。
+  for (size_t i = 0; i < rows.size(); ++i) {
+    if (rows[i].size() == columns.size()) continue;
+    impl_->last_error = "[row " + std::to_string(i) + "] 第 " + std::to_string(i) +
+                        " 行的字段数是 " + std::to_string(rows[i].size()) +
+                        "，表 " + table + " 要 " + std::to_string(columns.size()) +
+                        " 列；这一批没有发出任何导入语句";
+    if (affected) *affected = 0;
+    impl_->log_line("bulk_load failed | BIND_FAILED | row " +
+                    std::to_string(i) + " | " + impl_->last_error);
+    return uvcpp_db_status::BIND_FAILED;
+  }
+
+  const auto t0 = std::chrono::steady_clock::now();
+  uvcpp_db_status st = uvcpp_db_status::OK;
+  std::string err;
+  int64_t failed_index = -1;
+  int64_t done = 0;
+  bool began = false;
+
+  if (options.atomic) {
+    st = impl_->driver->begin(&err);
+    if (!uvcpp_db_ok(st)) {
+      if (affected) *affected = 0;
+      impl_->last_error = "批量导入开事务失败：" + err;
+      impl_->log_lazy([&] {
+        return std::string("bulk_load failed | ") +
+               uvcpp_db_status_name(st) + " | begin | " + err;
+      });
+      return st;
+    }
+    began = true;
+  }
+
+  const uvcpp_db_status load_st = impl_->driver->bulk_load(
+      table, columns, rows, &done, &failed_index, &err);
+
+  if (!uvcpp_db_ok(load_st) && began) {
+    // 回滚的失败不能盖掉原来那条失败（与 `execute_batch()` 同一条理由）。
+    std::string rb_err;
+    if (!uvcpp_db_ok(impl_->driver->rollback(&rb_err))) {
+      err += "（且回滚失败：" + rb_err + "）";
+    }
+    if (affected) *affected = 0;
+    done = 0;
+    st = load_st;
+  } else {
+    if (began) {
+      std::string commit_err;
+      const uvcpp_db_status cst = impl_->driver->commit(&commit_err);
+      if (!uvcpp_db_ok(cst)) {
+        // 提交失败时这一批的落库状态未知 —— 不写 `done`（那是撒谎）。
+        if (affected) *affected = -1;
+        impl_->last_error = "批量导入提交失败：" + commit_err;
+        impl_->log_lazy([&] {
+          return std::string("bulk_load failed | ") +
+                 uvcpp_db_status_name(cst) + " | commit | " + commit_err;
+        });
+        return cst;
+      }
+    }
+    if (affected) *affected = done;
+    st = load_st;
+  }
+
+  const long ms = static_cast<long>(
+      std::chrono::duration_cast<std::chrono::milliseconds>(
+          std::chrono::steady_clock::now() - t0)
+          .count());
+
+  if (!uvcpp_db_ok(st)) {
+    // 行号放在最前面，与 `execute_batch()` 同一条（`[row N]`，N 从 0 数）。
+    // 驱动已经写进 `err` 里的行号（MySQL/PG 的服务端原话自带 `at row N` /
+    // `line N`）不再重复拼 —— 但前缀那一条统一由这里加。
+    if (failed_index >= 0) {
+      err = "[row " + std::to_string(failed_index) + "] " +
+            (err.empty() ? uvcpp_db_status_name(st) : err);
+    }
+    impl_->last_error = err.empty() ? uvcpp_db_status_name(st) : err;
+    impl_->log_lazy([&] {
+      return std::string("bulk_load failed | ") + uvcpp_db_status_name(st) +
+             " | " + std::to_string(ms) + " ms | " +
+             std::to_string(failed_index) + "/" + std::to_string(rows.size()) +
+             " 行 | " + table + " | " + impl_->last_error;
+    });
+    return st;
+  }
+
+  impl_->log_lazy([&] {
+    return "bulk_load ok | " + std::to_string(rows.size()) + " 行 | 影响 " +
+           std::to_string(affected ? *affected : -1) + " 行 | " +
+           std::to_string(ms) + " ms | " + table;
+  });
+  return uvcpp_db_status::OK;
+}
+
+bool uvcpp_db_client::execute_batch_async(    uvcpp_loop* loop, const std::string& sql,
     const std::vector<uvcpp_db_params>& rows,
     std::function<void(uvcpp_db_status, int64_t)> done,
     const uvcpp_db_batch_options& options) {

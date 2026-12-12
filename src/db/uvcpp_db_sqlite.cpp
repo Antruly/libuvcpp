@@ -918,6 +918,45 @@ class sqlite_driver : public uvcpp_db_driver {
     return uvcpp_db_status::OK;
   }
 
+  /// **批量导入**：SQLite 没有服务端的批量入口（`COPY` / `LOAD DATA` 那一层），
+  /// 所以这里就转成一条准备好的 `INSERT INTO t (列…) VALUES (?, …)`，再走
+  /// `execute_batch()` 同一条 prepare-once / bind-many 的路。
+  ///
+  /// 说清楚它**不是**一条快一个数量级的路：它在 SQLite 上的收益与
+  /// `execute_batch()` 完全一样（省掉每行的 prepare）。存在的意义是让
+  /// `bulk_load()` 在三个后端上是**同一个接口**，调用方不必为 SQLite 写分支。
+  ///
+  /// 表名/列名走 `quote_identifier()`（双引号 + 内部翻倍）—— 名字来自调用方，
+  /// 不能当作可信的 SQL 文本拼进去。
+  uvcpp_db_status bulk_load(const std::string& table,
+                            const std::vector<std::string>& columns,
+                            const std::vector<uvcpp_db_params>& rows,
+                            int64_t* affected, int64_t* failed_index,
+                            std::string* err) {
+    if (affected) *affected = -1;
+    if (failed_index) *failed_index = -1;
+    if (!db_) {
+      *err = "SQLite 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    if (table.empty() || columns.empty()) {
+      *err = "bulk_load() 的表名或列名是空的";
+      return uvcpp_db_status::MISUSE;
+    }
+    std::string sql = "INSERT INTO " + quote_identifier(table) + " (";
+    for (size_t i = 0; i < columns.size(); ++i) {
+      if (i != 0) sql += ", ";
+      sql += quote_identifier(columns[i]);
+    }
+    sql += ") VALUES (";
+    for (size_t i = 0; i < columns.size(); ++i) {
+      if (i != 0) sql += ", ";
+      sql += "?";
+    }
+    sql += ")";
+    return execute_batch(sql, rows, affected, failed_index, err);
+  }
+
   uvcpp_db_status last_insert_id(uvcpp_db_value* out, std::string* err) {    if (out) out->set_null();
     if (!db_) {
       *err = "SQLite 连接没打开";
