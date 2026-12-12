@@ -516,7 +516,7 @@ void encode_params(const std::vector<uvcpp_db_value>& params,
 /// OID → 人读的类型名。只给 `call()` 的 UNSUPPORTED 文案用：OUT 参数的类型
 /// 不支持时，调用方需要知道**服务端实际报的是什么**，而不是只看到一句
 /// "unsupported"。
-std::string pg_type_name(unsigned int oid) {
+std::string pg_type_name_string(unsigned int oid) {
   switch (oid) {
     case kOidBool: return "bool";
     case kOidBytea: return "bytea";
@@ -568,7 +568,7 @@ uvcpp_db_status pg_call_out_value(unsigned int oid, const char* data, int len,
       return uvcpp_db_status::OK;
     default:
       *err = "第 " + std::to_string(index + 1) + " 个 OUT 参数的类型是 " +
-             pg_type_name(oid) +
+             pg_type_name_string(oid) +
              "，本模块的 call() 只支持 int/double/string/NULL（其它类型请改用 "
              "query() 自己 SELECT）";
       return uvcpp_db_status::UNSUPPORTED;
@@ -983,6 +983,184 @@ class pgsql_driver : public uvcpp_db_driver {
       return fill_table_from(conn_, res.get(), out, err);
     }
     return exec_params(sql, params, out, nullptr, err);
+  }
+
+  /// PostgreSQL 的逐行流式：`PQsendQueryParams` + `PQsetSingleRowMode`。
+  /// libpq 仍在内部缓冲当前行，但调用方不会拿到整份 `PGresult`；每行构造完
+  /// 立刻回调，回调返回 false 后把剩余结果 drain 掉再返回 OK。
+  uvcpp_db_status query_stream(
+      const std::string& sql, const std::vector<uvcpp_db_value>& params,
+      const uvcpp_db_row_stream_callback& on_row, std::string* err) {
+    if (!conn_) {
+      if (err) *err = "PostgreSQL 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    if (!on_row) {
+      if (err) *err = "query_stream() 的回调是空的";
+      return uvcpp_db_status::MISUSE;
+    }
+
+    std::vector<std::string> storage;
+    std::vector<const char*> values;
+    encode_params(params, &storage, &values);
+    if (!api().PQsendQueryParams(
+            conn_, sql.c_str(), static_cast<int>(params.size()), nullptr,
+            values.empty() ? nullptr : &values[0], nullptr, nullptr, 0)) {
+      if (err) {
+        *err = std::string("PQsendQueryParams 失败：") +
+               api().PQerrorMessage(conn_);
+      }
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+    if (api().PQsetSingleRowMode(conn_) != 1) {
+      while (PGresult* r = api().PQgetResult(conn_)) api().PQclear(r);
+      if (err) *err = "PostgreSQL 打开单行模式失败";
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+
+    std::vector<std::string> names;
+    std::vector<unsigned int> types;
+    bool have_header = false;
+    for (;;) {
+      PGresult* raw = api().PQgetResult(conn_);
+      if (raw == nullptr) break;
+      pg_result res(raw);
+      const ExecStatusType status = api().PQresultStatus(raw);
+      if (status == PGRES_SINGLE_TUPLE || status == PGRES_TUPLES_OK) {
+        const int ncols = api().PQnfields(raw);
+        if (!have_header) {
+          names.clear();
+          types.clear();
+          names.reserve(static_cast<size_t>(ncols));
+          types.reserve(static_cast<size_t>(ncols));
+          for (int c = 0; c < ncols; ++c) {
+            const char* n = api().PQfname(raw, c);
+            names.push_back(n ? n : "");
+            types.push_back(api().PQftype(raw, c));
+          }
+          have_header = true;
+        }
+        const int nrows = api().PQntuples(raw);
+        for (int r = 0; r < nrows; ++r) {
+          uvcpp_db_row row;
+          row.reserve(static_cast<size_t>(ncols));
+          for (int c = 0; c < ncols; ++c) {
+            if (api().PQgetisnull(raw, r, c)) {
+              row.push(uvcpp_db_value());
+            } else {
+              row.push(value_from_pg(
+                  types[static_cast<size_t>(c)], api().PQgetvalue(raw, r, c),
+                  api().PQgetlength(raw, r, c)));
+            }
+          }
+          if (!on_row(names, row)) {
+            // 主动停止也要把连接读干净，否则下一条查询会读到这条的尾巴。
+            while (PGresult* rest = api().PQgetResult(conn_)) {
+              api().PQclear(rest);
+            }
+            if (err) err->clear();
+            return uvcpp_db_status::OK;
+          }
+        }
+        continue;
+      }
+      if (status == PGRES_COMMAND_OK) {
+        continue;  // 无结果集的语句
+      }
+      if (err) {
+        const char* msg = api().PQresultErrorMessage(raw);
+        *err = std::string("PostgreSQL 流式查询失败：") +
+               (msg ? msg : api().PQerrorMessage(conn_));
+      }
+      while (PGresult* rest = api().PQgetResult(conn_)) api().PQclear(rest);
+      return status == PGRES_FATAL_ERROR && api().PQstatus(conn_) != CONNECTION_OK
+                 ? uvcpp_db_status::NOT_CONNECTED
+                 : uvcpp_db_status::EXEC_FAILED;
+    }
+    if (err) err->clear();
+    return uvcpp_db_status::OK;
+  }
+
+  /// PostgreSQL 的流式写入走 `COPY ... FROM STDIN`：`insert_stream()` 只接受
+  /// 无参数、以 `COPY ` 开头的 SQL，reader 提供的字节按原样送进 COPY 流。
+  /// 参数化 INSERT 没有服务端的增量协议入口，继续返回 `UNSUPPORTED`。
+  uvcpp_db_status insert_stream(
+      const std::string& sql, const std::vector<uvcpp_db_value>& params,
+      size_t stream_param_index, const uvcpp_db_blob_chunk_reader& reader,
+      int64_t* affected, const uvcpp_db_blob_options& options,
+      std::string* err) {
+    if (affected) *affected = -1;
+    if (!conn_) {
+      if (err) *err = "PostgreSQL 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    if (sql.size() < 5 || sql.compare(0, 5, "COPY ") != 0 ||
+        !params.empty() || stream_param_index != 0 || !reader) {
+      if (err) {
+        *err = "PostgreSQL 的 insert_stream 只支持无参数、以 COPY 开头的 "
+               "COPY ... FROM STDIN；参数化 INSERT 没有增量协议入口";
+      }
+      return uvcpp_db_status::UNSUPPORTED;
+    }
+
+    PGresult* head = api().PQexec(conn_, sql.c_str());
+    if (head == nullptr) {
+      if (err) *err = std::string("PostgreSQL COPY 启动失败：") + api().PQerrorMessage(conn_);
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+    if (api().PQresultStatus(head) != PGRES_COPY_IN) {
+      if (err) *err = std::string("PostgreSQL COPY 没有进入输入模式：") +
+                     pq_error_text(conn_, head);
+      api().PQclear(head);
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+    api().PQclear(head);
+
+    const size_t chunk = options.chunk_size ? options.chunk_size : 64 * 1024;
+    std::vector<char> buf(chunk > 1024 * 1024 ? 1024 * 1024 : chunk);
+    bool copy_failed = false;
+    for (;;) {
+      const size_t n = reader(buf.data(), buf.size());
+      if (n == 0) break;
+      if (n > buf.size()) {
+        copy_failed = true;
+        if (err) *err = "insert_stream() 的 reader 返回了超过容量的字节数";
+        break;
+      }
+      if (api().PQputCopyData(conn_, buf.data(), static_cast<int>(n)) != 1) {
+        copy_failed = true;
+        if (err) *err = std::string("PostgreSQL COPY 写入失败：") +
+                       api().PQerrorMessage(conn_);
+        break;
+      }
+    }
+    if (api().PQputCopyEnd(conn_, copy_failed ? "insert_stream aborted" : nullptr) != 1 &&
+        !copy_failed) {
+      copy_failed = true;
+      if (err) *err = std::string("PostgreSQL COPY 收尾失败：") +
+                     api().PQerrorMessage(conn_);
+    }
+
+    int64_t rows = 0;
+    uvcpp_db_status st = uvcpp_db_status::OK;
+    for (;;) {
+      PGresult* res = api().PQgetResult(conn_);
+      if (res == nullptr) break;
+      const ExecStatusType rs = api().PQresultStatus(res);
+      if (rs == PGRES_COMMAND_OK && !copy_failed) {
+        const char* tuples = api().PQcmdTuples(res);
+        if (tuples && *tuples) rows = std::strtoll(tuples, nullptr, 10);
+      } else if (rs != PGRES_COMMAND_OK && st == uvcpp_db_status::OK) {
+        st = uvcpp_db_status::EXEC_FAILED;
+        if (err) *err = std::string("PostgreSQL COPY 失败：") +
+                       pq_error_text(conn_, res);
+      }
+      api().PQclear(res);
+    }
+    if (copy_failed) st = uvcpp_db_status::EXEC_FAILED;
+    if (st == uvcpp_db_status::OK && affected) *affected = rows;
+    if (st == uvcpp_db_status::OK && err) err->clear();
+    return st;
   }
 
   /// 原始结果。走**同一条** `PQexec`/`PQexecParams` 通道，区别只在最后一步：

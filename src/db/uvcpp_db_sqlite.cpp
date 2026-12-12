@@ -17,6 +17,7 @@
 
 #include <cctype>
 #include <cstring>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -165,6 +166,155 @@ std::string double_quote(const std::string& ident) {
   return out;
 }
 
+/// `sqlite3_blob_open()` 对 TEXT/NULL 列也可能“成功”，但字段级 API 只接受
+/// 真正的 BLOB。先用 `typeof()` 判一次，避免把文本按原始字节读出来。
+bool blob_column_ok(sqlite3* db, const std::string& schema,
+                    const std::string& table, const std::string& column,
+                    int64_t rowid, std::string* err) {
+  std::string sql = "SELECT typeof(" + double_quote(column) + ") FROM ";
+  if (!schema.empty()) sql += double_quote(schema) + ".";
+  sql += double_quote(table) + " WHERE rowid = ?";
+  sqlite3_stmt* stmt = nullptr;
+  int rc = sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, nullptr);
+  if (rc != SQLITE_OK) {
+    if (err) *err = std::string("检查 BLOB 列失败：") + sqlite3_errmsg(db);
+    return false;
+  }
+  rc = sqlite3_bind_int64(stmt, 1, rowid);
+  if (rc == SQLITE_OK) rc = sqlite3_step(stmt);
+  bool ok = false;
+  if (rc == SQLITE_ROW) {
+    const unsigned char* t = sqlite3_column_text(stmt, 0);
+    const std::string type = t ? reinterpret_cast<const char*>(t) : "";
+    if (type == "blob") {
+      ok = true;
+    } else if (err) {
+      *err = "列 " + table + "." + column + " 的 rowid " +
+             std::to_string(rowid) + " 不是 BLOB（typeof=" + type + "）";
+    }
+  } else if (err) {
+    *err = "找不到 rowid " + std::to_string(rowid) + " 的 BLOB 行";
+  }
+  sqlite3_finalize(stmt);
+  return ok;
+}
+
+std::string ascii_lower(std::string text) {
+  for (size_t i = 0; i < text.size(); ++i) {
+    text[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(text[i])));
+  }
+  return text;
+}
+
+std::string ascii_upper(std::string text) {
+  for (size_t i = 0; i < text.size(); ++i) {
+    text[i] = static_cast<char>(std::toupper(static_cast<unsigned char>(text[i])));
+  }
+  return text;
+}
+
+/// 名字里去掉字符串常量与带引号的标识符再找 `(` / `)`。SQLite 的声明类型
+/// （`DECIMAL(10, 2)`、`VARCHAR(30)`）是单层括号；去掉引号里的内容是为了避开
+/// `"weird(type)"` 这种列名。
+std::string::size_type find_type_paren(const std::string& type, char ch) {
+  char quote = '\0';
+  for (size_t i = 0; i < type.size(); ++i) {
+    const char c = type[i];
+    if (quote) {
+      if (c == quote) quote = '\0';
+      continue;
+    }
+    if (c == '"' || c == '\'' || c == '`') {
+      quote = c;
+      continue;
+    }
+    if (c == ch) return i;
+  }
+  return std::string::npos;
+}
+
+/// 把 `(a, b, c)` 拆开 —— 只按顶层逗号切，括号里的逗号不切（`DECIMAL(10,2)`
+/// 不会出现在这里，但列名里可能有逗号吗？没有；保守起见仍然按顶层切）。
+std::vector<std::string> split_top_level(const std::string& text) {
+  std::vector<std::string> out;
+  std::string cur;
+  int depth = 0;
+  for (size_t i = 0; i < text.size(); ++i) {
+    const char c = text[i];
+    if (c == '(') {
+      ++depth;
+      cur.push_back(c);
+    } else if (c == ')') {
+      if (depth > 0) --depth;
+      cur.push_back(c);
+    } else if (c == ',' && depth == 0) {
+      out.push_back(cur);
+      cur.clear();
+    } else {
+      cur.push_back(c);
+    }
+  }
+  out.push_back(cur);
+  return out;
+}
+
+/// 去掉两端空白（SQLite 没有 `std::string::trim`，C++11 也没有）。
+std::string trim(const std::string& text) {
+  size_t b = 0;
+  size_t e = text.size();
+  while (b < e && std::isspace(static_cast<unsigned char>(text[b]))) ++b;
+  while (e > b && std::isspace(static_cast<unsigned char>(text[e - 1]))) --e;
+  return text.substr(b, e - b);
+}
+
+/// 从声明类型里拆出长度 / 精度 / 小数位。只认括号里的**数字**（可有空白）；
+/// 括号里是别的（`VARCHAR(MAX)` 之类，SQLite 不会有，但保守）时全部留 `-1`。
+void parse_type_numbers(const std::string& native_type, int* length, int* precision,
+                        int* scale) {
+  *length = -1;
+  *precision = -1;
+  *scale = -1;
+  const std::string::size_type open = find_type_paren(native_type, '(');
+  if (open == std::string::npos) return;
+  const std::string::size_type close = find_type_paren(native_type, ')');
+  if (close == std::string::npos || close <= open) return;
+  const std::string inner = native_type.substr(open + 1, close - open - 1);
+  const std::vector<std::string> parts = split_top_level(inner);
+  if (parts.empty()) return;
+
+  const std::string base = ascii_lower(trim(native_type.substr(0, open)));
+  // 数值宽度的写法：`DECIMAL(10, 2)` / `NUMERIC(10,2)` / `FLOAT(24)`。SQLite 的
+  // 类型亲和性会把它们当成 NUMERIC / REAL，长度没有意义，这里只报精度 / 小数位。
+  const bool is_decimal = base.find("decimal") != std::string::npos ||
+                          base.find("numeric") != std::string::npos;
+  if (is_decimal) {
+    int prec = 0;
+    if (parts.size() >= 1 && !trim(parts[0]).empty()) {
+      char* end = nullptr;
+      const long v = std::strtol(trim(parts[0]).c_str(), &end, 10);
+      if (end != nullptr && *end == '\0' && v >= 0 && v <= 1000000) prec = static_cast<int>(v);
+      else return;
+    } else {
+      return;
+    }
+    *precision = prec;
+    if (parts.size() >= 2 && !trim(parts[1]).empty()) {
+      char* end = nullptr;
+      const long v = std::strtol(trim(parts[1]).c_str(), &end, 10);
+      if (end != nullptr && *end == '\0' && v >= 0 && v <= 1000000) *scale = static_cast<int>(v);
+    }
+    return;
+  }
+
+  // 其余（VARCHAR / CHAR / BLOB / TEXT …）括号里第一个数字是长度。
+  if (parts.empty() || trim(parts[0]).empty()) return;
+  char* end = nullptr;
+  const long v = std::strtol(trim(parts[0]).c_str(), &end, 10);
+  if (end != nullptr && *end == '\0' && v >= 0 && v <= 1000000) {
+    *length = static_cast<int>(v);
+  }
+}
+
 }  // namespace
 
 class sqlite_driver : public uvcpp_db_driver {
@@ -309,6 +459,216 @@ class sqlite_driver : public uvcpp_db_driver {
     sqlite3_finalize(stmt);
 
     out->set_affected_rows(rows);
+    return uvcpp_db_status::OK;
+  }
+
+  /// 逐行流式查询：`sqlite3_step` 每取到一行就交给回调，不把整个结果集
+  /// 收进 `uvcpp_db_table`。行里的值仍是完整拷贝；按块读 BLOB 是后续阶段。
+  uvcpp_db_status query_stream(
+      const std::string& sql, const std::vector<uvcpp_db_value>& params,
+      const uvcpp_db_row_stream_callback& on_row, std::string* err) {
+    if (!db_) {
+      if (err) *err = "SQLite 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    if (!on_row) {
+      if (err) *err = "query_stream() 的回调是空的";
+      return uvcpp_db_status::MISUSE;
+    }
+
+    sqlite3_stmt* stmt = nullptr;
+    const int rc = sqlite3_prepare_v2(db_, sql.c_str(),
+                                      static_cast<int>(sql.size()), &stmt,
+                                      nullptr);
+    if (rc != SQLITE_OK) {
+      if (err) *err = std::string("SQLite 准备语句失败：") + sqlite3_errmsg(db_);
+      return uvcpp_db_status::PREPARE_FAILED;
+    }
+    if (!stmt) {
+      if (err) *err = "SQLite 准备出来是空语句（只有注释或空串？）";
+      return uvcpp_db_status::PREPARE_FAILED;
+    }
+    const uvcpp_db_status bst = bind_all(stmt, params, err);
+    if (!uvcpp_db_ok(bst)) {
+      sqlite3_finalize(stmt);
+      return bst;
+    }
+
+    const int column_count = sqlite3_column_count(stmt);
+    std::vector<std::string> names;
+    names.reserve(static_cast<size_t>(column_count));
+    for (int i = 0; i < column_count; ++i) {
+      const char* n = sqlite3_column_name(stmt, i);
+      names.push_back(n ? n : "");
+    }
+
+    for (;;) {
+      const int step = sqlite3_step(stmt);
+      if (step == SQLITE_DONE) {
+        sqlite3_finalize(stmt);
+        if (err) err->clear();
+        return uvcpp_db_status::OK;
+      }
+      if (step != SQLITE_ROW) {
+        if (err) *err = std::string("SQLite 取结果失败：") + sqlite3_errmsg(db_);
+        sqlite3_finalize(stmt);
+        return uvcpp_db_status::EXEC_FAILED;
+      }
+
+      uvcpp_db_row row;
+      row.reserve(static_cast<size_t>(column_count));
+      for (int i = 0; i < column_count; ++i) {
+        row.push(column_value(stmt, i));
+      }
+      // 回调返回 false 是主动停止，不是失败：finalize 后连接照常可用。
+      if (!on_row(names, row)) {
+        sqlite3_finalize(stmt);
+        if (err) err->clear();
+        return uvcpp_db_status::OK;
+      }
+    }
+  }
+
+  /// 字段级 BLOB 读：`sqlite3_blob_open()` + `sqlite3_blob_read()`，只在
+  /// 进程里保留一个 `chunk_size` 缓冲。回调返回 false 停止，返回 OK。
+  uvcpp_db_status read_blob(
+      const std::string& schema, const std::string& table,
+      const std::string& column, int64_t rowid,
+      const uvcpp_db_blob_chunk_writer& on_chunk,
+      const uvcpp_db_blob_options& options, std::string* err) {
+    if (!db_) {
+      if (err) *err = "SQLite 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    if (!on_chunk) {
+      if (err) *err = "read_blob() 的块回调是空的";
+      return uvcpp_db_status::MISUSE;
+    }
+    if (!blob_column_ok(db_, schema, table, column, rowid, err)) {
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+
+    const char* sch = schema.empty() ? "main" : schema.c_str();
+    sqlite3_blob* blob = nullptr;
+    int rc = sqlite3_blob_open(db_, sch, table.c_str(), column.c_str(), rowid,
+                               0, &blob);
+    if (rc != SQLITE_OK) {
+      if (err) *err = std::string("SQLite 打开 BLOB 失败：") + sqlite3_errmsg(db_);
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+
+    const int total = sqlite3_blob_bytes(blob);
+    if (total < 0) {
+      sqlite3_blob_close(blob);
+      if (err) *err = "SQLite 报出的 BLOB 长度不合法";
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+    size_t chunk = options.chunk_size == 0 ? 64 * 1024 : options.chunk_size;
+    if (chunk > 1024 * 1024) chunk = 1024 * 1024;
+    std::vector<unsigned char> buf(chunk);
+
+    int offset = 0;
+    while (offset < total) {
+      const int want = std::min(static_cast<int>(chunk), total - offset);
+      rc = sqlite3_blob_read(blob, buf.data(), want, offset);
+      if (rc != SQLITE_OK) {
+        if (err) *err = std::string("SQLite 读 BLOB 失败：") + sqlite3_errmsg(db_);
+        sqlite3_blob_close(blob);
+        return uvcpp_db_status::EXEC_FAILED;
+      }
+      if (!on_chunk(buf.data(), static_cast<size_t>(want))) {
+        sqlite3_blob_close(blob);
+        if (err) err->clear();
+        return uvcpp_db_status::OK;
+      }
+      offset += want;
+    }
+
+    rc = sqlite3_blob_close(blob);
+    if (rc != SQLITE_OK) {
+      if (err) *err = std::string("SQLite 关闭 BLOB 失败：") + sqlite3_errmsg(db_);
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+    if (err) err->clear();
+    return uvcpp_db_status::OK;
+  }
+
+  /// 字段级 BLOB 写：行必须先有 `zeroblob(total_bytes)`；reader 提前返回 0
+  /// 是失败（不补零），否则按块 `sqlite3_blob_write()`。
+  uvcpp_db_status write_blob(
+      const std::string& schema, const std::string& table,
+      const std::string& column, int64_t rowid, uint64_t total_bytes,
+      const uvcpp_db_blob_chunk_reader& reader,
+      const uvcpp_db_blob_options& options, std::string* err) {
+    if (!db_) {
+      if (err) *err = "SQLite 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    if (!reader) {
+      if (err) *err = "write_blob() 的块读取器是空的";
+      return uvcpp_db_status::MISUSE;
+    }
+    if (!blob_column_ok(db_, schema, table, column, rowid, err)) {
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+    if (total_bytes > static_cast<uint64_t>(std::numeric_limits<int>::max())) {
+      if (err) *err = "SQLite BLOB 超过 2 GiB 上限";
+      return uvcpp_db_status::UNSUPPORTED;
+    }
+
+    const char* sch = schema.empty() ? "main" : schema.c_str();
+    sqlite3_blob* blob = nullptr;
+    int rc = sqlite3_blob_open(db_, sch, table.c_str(), column.c_str(), rowid,
+                               1, &blob);
+    if (rc != SQLITE_OK) {
+      if (err) *err = std::string("SQLite 打开 BLOB 失败：") + sqlite3_errmsg(db_);
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+    const int actual = sqlite3_blob_bytes(blob);
+    if (static_cast<uint64_t>(actual) != total_bytes) {
+      sqlite3_blob_close(blob);
+      if (err) {
+        *err = "SQLite BLOB 长度是 " + std::to_string(actual) + "，调用方要写 " +
+               std::to_string(total_bytes) +
+               "；行必须先 zeroblob(total_bytes)";
+      }
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+
+    size_t chunk = options.chunk_size == 0 ? 64 * 1024 : options.chunk_size;
+    if (chunk > 1024 * 1024) chunk = 1024 * 1024;
+    std::vector<unsigned char> buf(chunk);
+
+    uint64_t done = 0;
+    while (done < total_bytes) {
+      const size_t want = static_cast<size_t>(
+          std::min<uint64_t>(chunk, total_bytes - done));
+      const size_t got = reader(buf.data(), want);
+      if (got == 0) {
+        sqlite3_blob_close(blob);
+        if (err) {
+          *err = "BLOB reader 在 " + std::to_string(done) + " / " +
+                 std::to_string(total_bytes) + " 字节处提前结束";
+        }
+        return uvcpp_db_status::EXEC_FAILED;
+      }
+      const size_t take = got < want ? got : want;
+      rc = sqlite3_blob_write(blob, buf.data(), static_cast<int>(take),
+                              static_cast<int>(done));
+      if (rc != SQLITE_OK) {
+        if (err) *err = std::string("SQLite 写 BLOB 失败：") + sqlite3_errmsg(db_);
+        sqlite3_blob_close(blob);
+        return uvcpp_db_status::EXEC_FAILED;
+      }
+      done += take;
+    }
+
+    rc = sqlite3_blob_close(blob);
+    if (rc != SQLITE_OK) {
+      if (err) *err = std::string("SQLite 关闭 BLOB 失败：") + sqlite3_errmsg(db_);
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+    if (err) err->clear();
     return uvcpp_db_status::OK;
   }
 

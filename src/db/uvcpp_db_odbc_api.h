@@ -154,7 +154,9 @@ namespace db_detail {
   X(SQLMoreResults)              \
   X(SQLNumParams)                \
   X(SQLNumResultCols)            \
+  X(SQLParamData)                \
   X(SQLPrepareW)                 \
+  X(SQLPutData)                  \
   X(SQLPrimaryKeysW)             \
   X(SQLRowCount)                 \
   X(SQLSetConnectAttr)           \

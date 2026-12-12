@@ -40,6 +40,7 @@
 #include <db/uvcpp_db_params.h>
 #include <db/uvcpp_db_raw.h>
 #include <db/uvcpp_db_status.h>
+#include <db/uvcpp_db_stream.h>
 #include <db/uvcpp_db_table.h>
 #include <db/uvcpp_db_value.h>
 namespace uvcpp {
@@ -107,6 +108,46 @@ class uvcpp_db_driver {
   virtual uvcpp_db_status query(const std::string& sql,
                                 const std::vector<uvcpp_db_value>& params,
                                 uvcpp_db_table* out, std::string* err) = 0;
+
+  /// 逐行流式查询。默认 `UNSUPPORTED` 并写原因 —— 新增后端不会因为漏写它
+  /// 而编译失败，调用方也不会拿到“看起来成功的空结果”。
+  virtual uvcpp_db_status query_stream(
+      const std::string& /*sql*/,
+      const std::vector<uvcpp_db_value>& /*params*/,
+      const uvcpp_db_row_stream_callback& /*on_row*/, std::string* err) {
+    if (err) *err = "这个后端不支持逐行流式查询";
+    return uvcpp_db_status::UNSUPPORTED;
+  }
+
+  /// 字段级 BLOB 读/写。默认 `UNSUPPORTED`，与 query_stream 同一条规矩。
+  virtual uvcpp_db_status read_blob(
+      const std::string& /*schema*/, const std::string& /*table*/,
+      const std::string& /*column*/, int64_t /*rowid*/,
+      const uvcpp_db_blob_chunk_writer& /*on_chunk*/,
+      const uvcpp_db_blob_options& /*options*/, std::string* err) {
+    if (err) *err = "这个后端不支持字段级 BLOB 读取";
+    return uvcpp_db_status::UNSUPPORTED;
+  }
+
+  virtual uvcpp_db_status write_blob(
+      const std::string& /*schema*/, const std::string& /*table*/,
+      const std::string& /*column*/, int64_t /*rowid*/,
+      uint64_t /*total_bytes*/, const uvcpp_db_blob_chunk_reader& /*reader*/,
+      const uvcpp_db_blob_options& /*options*/, std::string* err) {
+    if (err) *err = "这个后端不支持字段级 BLOB 写入";
+    return uvcpp_db_status::UNSUPPORTED;
+  }
+
+  /// 流式 INSERT。默认 `UNSUPPORTED`，与 read_blob / write_blob 同一条规矩。
+  virtual uvcpp_db_status insert_stream(
+      const std::string& /*sql*/,
+      const std::vector<uvcpp_db_value>& /*params*/,
+      size_t /*stream_param_index*/,
+      const uvcpp_db_blob_chunk_reader& /*reader*/, int64_t* /*affected*/,
+      const uvcpp_db_blob_options& /*options*/, std::string* err) {
+    if (err) *err = "这个后端不支持流式 INSERT";
+    return uvcpp_db_status::UNSUPPORTED;
+  }
 
   /// 增删改。`affected` 可为空；后端报不出影响行数时写 -1。
   virtual uvcpp_db_status execute(const std::string& sql,

@@ -541,6 +541,7 @@ class odbc_driver : public uvcpp_db_driver {
     unsigned char bit = 0;
     SQLLEN len = 0;             // 文本/二进制的长度指示器，单位**字节**
     SQLLEN null_ind = SQL_NULL_DATA;
+    SQLLEN data_at_exec = 0;  // SQL_LEN_DATA_AT_EXEC 的指示器（流式 INSERT）
   };
 
  public:
@@ -697,6 +698,187 @@ class odbc_driver : public uvcpp_db_driver {
     return rst;
   }
 
+  /// ODBC 的行级流式：与 `query` 共用 `exec_on` / `cell_value`，只是不把
+  /// 行塞进 `uvcpp_db_table`，每行直接回调。ODBC 的大字段仍由 `SQLGetData`
+  /// 分块取出后完整落进这一行（字段级 LOB 是后续阶段）。
+  uvcpp_db_status query_stream(
+      const std::string& sql, const std::vector<uvcpp_db_value>& params,
+      const uvcpp_db_row_stream_callback& on_row, std::string* err) {
+    if (!dbc_) {
+      if (err) *err = "ODBC 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    if (!on_row) {
+      if (err) *err = "query_stream() 的回调是空的";
+      return uvcpp_db_status::MISUSE;
+    }
+    if (sql.empty()) {
+      if (err) *err = "SQL 是空串";
+      return uvcpp_db_status::MISUSE;
+    }
+
+    SQLHSTMT stmt = nullptr;
+    const uvcpp_db_status ast = alloc_stmt(&stmt, err);
+    if (!uvcpp_db_ok(ast)) return ast;
+    const uvcpp_db_status est = exec_on(stmt, sql, params, err);
+    if (!uvcpp_db_ok(est)) {
+      api().SQLFreeHandle(SQL_HANDLE_STMT, stmt);
+      return est;
+    }
+
+    SQLSMALLINT column_count = 0;
+    SQLRETURN rc = api().SQLNumResultCols(stmt, &column_count);
+    if (!SQL_SUCCEEDED(rc)) {
+      if (err) *err = "ODBC 取结果列数失败：" + odbc_diag(SQL_HANDLE_STMT, stmt);
+      api().SQLFreeHandle(SQL_HANDLE_STMT, stmt);
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+
+    std::vector<column_desc> cols(static_cast<size_t>(column_count));
+    std::vector<std::string> names;
+    names.reserve(static_cast<size_t>(column_count));
+    for (SQLSMALLINT i = 0; i < column_count; ++i) {
+      SQLWCHAR name_buf[256];
+      SQLSMALLINT name_len = 0;
+      SQLSMALLINT data_type = SQL_UNKNOWN_TYPE;
+      SQLULEN column_size = 0;
+      SQLSMALLINT decimal_digits = 0;
+      SQLSMALLINT nullable = SQL_NULLABLE_UNKNOWN;
+      rc = api().SQLDescribeColW(
+          stmt, static_cast<SQLUSMALLINT>(i + 1), name_buf,
+          static_cast<SQLSMALLINT>(sizeof(name_buf) / sizeof(name_buf[0]) - 1),
+          &name_len, &data_type, &column_size, &decimal_digits, &nullable);
+      if (!SQL_SUCCEEDED(rc)) {
+        if (err) *err = "ODBC 取列描述失败：" + odbc_diag(SQL_HANDLE_STMT, stmt);
+        api().SQLFreeHandle(SQL_HANDLE_STMT, stmt);
+        return uvcpp_db_status::EXEC_FAILED;
+      }
+      column_desc& ci = cols[static_cast<size_t>(i)];
+      ci.name = to_utf8(name_buf, static_cast<size_t>(name_len));
+      ci.data_type = data_type;
+      ci.nullable = nullable;
+      ci.size = column_size;
+      names.push_back(ci.name);
+    }
+
+    for (;;) {
+      rc = api().SQLFetch(stmt);
+      if (rc == SQL_NO_DATA) break;
+      if (!SQL_SUCCEEDED(rc)) {
+        if (err) *err = "ODBC 取行失败：" + odbc_diag(SQL_HANDLE_STMT, stmt);
+        api().SQLFreeHandle(SQL_HANDLE_STMT, stmt);
+        return uvcpp_db_status::EXEC_FAILED;
+      }
+      uvcpp_db_row row;
+      row.reserve(cols.size());
+      for (size_t i = 0; i < cols.size(); ++i) {
+        const uvcpp_db_status st = cell_value(
+            stmt, static_cast<SQLUSMALLINT>(i + 1), cols[i], &row, err);
+        if (!uvcpp_db_ok(st)) {
+          api().SQLFreeHandle(SQL_HANDLE_STMT, stmt);
+          return st;
+        }
+      }
+      if (!on_row(names, row)) {
+        api().SQLFreeHandle(SQL_HANDLE_STMT, stmt);
+        if (err) err->clear();
+        return uvcpp_db_status::OK;
+      }
+    }
+
+    while (SQL_SUCCEEDED(api().SQLMoreResults(stmt))) {
+      // 丢掉后续结果集，与 fetch_all 同一口径。
+    }
+    api().SQLFreeHandle(SQL_HANDLE_STMT, stmt);
+    if (err) err->clear();
+    return uvcpp_db_status::OK;
+  }
+
+  uvcpp_db_status insert_stream(
+      const std::string& sql, const std::vector<uvcpp_db_value>& params,
+      size_t stream_param_index, const uvcpp_db_blob_chunk_reader& reader,
+      int64_t* affected, const uvcpp_db_blob_options& options,
+      std::string* err) {
+    if (!dbc_) {
+      if (err) *err = "ODBC 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    if (sql.empty() || !reader) {
+      if (err) *err = "insert_stream() 的 SQL 或 reader 是空的";
+      return uvcpp_db_status::MISUSE;
+    }
+    if (stream_param_index > params.size()) {
+      if (err) *err = "insert_stream() 的 stream_param_index 越界";
+      return uvcpp_db_status::MISUSE;
+    }
+
+    std::vector<uvcpp_db_value> bound_values = params;
+    bound_values.insert(bound_values.begin() +
+                            static_cast<std::ptrdiff_t>(stream_param_index),
+                        uvcpp_db_value::blob(std::string()));
+
+    SQLHSTMT stmt = nullptr;
+    const uvcpp_db_status ast = alloc_stmt(&stmt, err);
+    if (!uvcpp_db_ok(ast)) return ast;
+    wstr wsql(sql);
+    SQLRETURN rc = api().SQLPrepareW(stmt, wsql.p(), wsql.len());
+    if (!SQL_SUCCEEDED(rc)) {
+      if (err) *err = "ODBC 准备流式语句失败：" + odbc_diag(SQL_HANDLE_STMT, stmt);
+      api().SQLFreeHandle(SQL_HANDLE_STMT, stmt);
+      return uvcpp_db_status::PREPARE_FAILED;
+    }
+    const uvcpp_db_status bst =
+        bind_all(stmt, bound_values, err, stream_param_index);
+    if (!uvcpp_db_ok(bst)) {
+      api().SQLFreeHandle(SQL_HANDLE_STMT, stmt);
+      return bst;
+    }
+
+    rc = api().SQLExecute(stmt);
+    std::vector<char> chunk(options.chunk_size ? options.chunk_size : 64 * 1024);
+    size_t sent = 0;
+    while (rc == SQL_NEED_DATA) {
+      SQLPOINTER token = nullptr;
+      rc = api().SQLParamData(stmt, &token);
+      if (rc != SQL_NEED_DATA) break;
+      for (;;) {
+        const size_t n = reader(chunk.data(), chunk.size());
+        if (n == 0) break;
+        if (n > chunk.size()) {
+          api().SQLFreeHandle(SQL_HANDLE_STMT, stmt);
+          if (err) *err = "insert_stream() 的 reader 返回了超过容量的字节数";
+          return uvcpp_db_status::MISUSE;
+        }
+        if (!SQL_SUCCEEDED(api().SQLPutData(stmt, chunk.data(), n))) {
+          if (err) {
+            *err = "ODBC 流式写失败：" + odbc_diag(SQL_HANDLE_STMT, stmt);
+          }
+          api().SQLFreeHandle(SQL_HANDLE_STMT, stmt);
+          return uvcpp_db_status::EXEC_FAILED;
+        }
+        sent += n;
+      }
+    }
+    // 有些驱动对“空流”也要求一次零长度 SQLPutData；只在确实没发过数据时补。
+    if (SQL_SUCCEEDED(rc) && sent == 0) {
+      // 已经完成了就不补；这里保留 sent 用于判断，不做额外动作。
+    }
+    if (!SQL_SUCCEEDED(rc)) {
+      if (err) *err = "ODBC 执行流式语句失败：" + odbc_diag(SQL_HANDLE_STMT, stmt);
+      api().SQLFreeHandle(SQL_HANDLE_STMT, stmt);
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+    if (affected) {
+      SQLLEN rows = 0;
+      if (SQL_SUCCEEDED(api().SQLRowCount(stmt, &rows)) && rows >= 0) {
+        *affected = static_cast<int64_t>(rows);
+      }
+    }
+    api().SQLFreeHandle(SQL_HANDLE_STMT, stmt);
+    if (err) err->clear();
+    return uvcpp_db_status::OK;
+  }
+
   uvcpp_db_status execute(const std::string& sql,
                           const std::vector<uvcpp_db_value>& params,
                           int64_t* affected, std::string* err) {
@@ -841,6 +1023,13 @@ class odbc_driver : public uvcpp_db_driver {
     if (!dbc_) {
       *err = "ODBC 连接没打开";
       return uvcpp_db_status::NOT_CONNECTED;
+    }
+    // 存储过程调用只在 SQL Server 那一族上实现；SQLite / PostgreSQL 的 ODBC
+    // 驱动没有可移植的 `{CALL ...}` 语义。别把 CALL 当普通 SQL 发下去——那会
+    // 得到一个语法错误（EXEC_FAILED），而契约是明确的 UNSUPPORTED。
+    if (family_of(connection_text_) != kOdbcFamilySqlServer) {
+      *err = "ODBC 后端（odbc，非 SQL Server 数据源）不支持存储过程调用";
+      return uvcpp_db_status::UNSUPPORTED;
     }
     if (!out) {
       *err = "call 的 out 是空的";
@@ -1085,7 +1274,7 @@ class odbc_driver : public uvcpp_db_driver {
       uvcpp_db_row& row = out->add_row();
       for (size_t i = 0; i < cols.size(); ++i) {
         const uvcpp_db_status st = cell_value(
-            stmt, static_cast<SQLUSMALLINT>(i + 1), cols[i].data_type, &row, err);
+            stmt, static_cast<SQLUSMALLINT>(i + 1), cols[i], &row, err);
         if (!uvcpp_db_ok(st)) return st;
       }
     }
@@ -1879,7 +2068,8 @@ class odbc_driver : public uvcpp_db_driver {
   ///    被砍掉一半（`floor(n/2)`）："张三" 存进去变成 "张"，`n` 个字符存 `n/2` 个。
   uvcpp_db_status bind_all(SQLHSTMT stmt,
                            const std::vector<uvcpp_db_value>& params,
-                           std::string* err) {
+                           std::string* err,
+                           size_t stream_index = static_cast<size_t>(-1)) {
     // ★ 一次 resize 到位，然后在下面**只写元素、不增删**：`SQLBindParameter` 交出去
     // 的是 `&bound_[i]` 里那些成员的地址，绑定中途再分配会把它们全变成野指针。
     bound_.clear();
@@ -1891,7 +2081,14 @@ class odbc_driver : public uvcpp_db_driver {
       const SQLUSMALLINT index = static_cast<SQLUSMALLINT>(i + 1);
       SQLRETURN rc = SQL_SUCCESS;
 
-      if (v.is_null()) {
+      if (i == stream_index) {
+        // `insert_stream()` 的那一格：告诉驱动“执行到这里会来要数据”，
+        // 真正的字节在 `SQLParamData` / `SQLPutData` 里送。
+        b.data_at_exec = static_cast<SQLLEN>(SQL_LEN_DATA_AT_EXEC(0));
+        rc = api().SQLBindParameter(
+            stmt, index, SQL_PARAM_INPUT, SQL_C_BINARY, SQL_LONGVARBINARY, 0, 0,
+            nullptr, 0, &b.data_at_exec);
+      } else if (v.is_null()) {
         // 空值的两个条件：C 类型随便（不读缓冲），长度指示器必须是 SQL_NULL_DATA。
         rc = api().SQLBindParameter(stmt, index, SQL_PARAM_INPUT, SQL_C_CHAR,
                               SQL_VARCHAR, 0, 0, nullptr, 0, &b.null_ind);
