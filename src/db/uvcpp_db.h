@@ -289,6 +289,73 @@ class UVCPP_API uvcpp_db_client {
       std::function<void(uvcpp_db_status, int64_t)> done,
       const uvcpp_db_batch_options& options = uvcpp_db_batch_options());
 
+  /// **批量导入**：把很多行灌进一张**已存在**的表，按「表名 + 列名 + 行值」说，
+  /// 而不是像 `execute_batch()` 那样给一条 SQL。`options.atomic` 与
+  /// `execute_batch()` 同一个口径（默认整批一个事务）。
+  ///
+  /// ```cpp
+  /// std::vector<uvcpp::uvcpp_db_params> rows;
+  /// for (int i = 0; i < 1000000; ++i) rows.push_back({i, std::string("n")});
+  /// int64_t affected = 0;
+  /// db.bulk_load("users", {"id", "name"}, rows, uvcpp_db_batch_options(),
+  ///              &affected);
+  /// ```
+  ///
+  /// ## 为什么不是 `execute_batch()`
+  ///
+  /// 两者的**语义**几乎一样（同一条路的两种形状），差别在**服务端收数据的方式**。
+  /// PostgreSQL 的 `COPY ... FROM STDIN` 与 MySQL 的 `LOAD DATA LOCAL INFILE` 都是
+  /// 服务端原生的大批量入口：走协议把一整段文本流灌进去，不逐条执行语句。同样
+  /// 100 万行，这两个入口通常比批量 INSERT 快一个数量级（本机读数见
+  /// `docs/db-guide.md` §3.3.2）。`execute_batch()` 保留给"必须是一条 SQL"的场合
+  /// （带 `ON CONFLICT`、表达式、多表插入……）—— `bulk_load()` **只**是
+  /// 「插入一批值」这一个形状的快路。
+  ///
+  /// ## 各后端
+  ///
+  /// | 后端 | 实际做法 | 失败粒度 |
+  /// |---|---|---|
+  /// | PostgreSQL | `COPY ... FROM STDIN`，文本格式（`\t` / `\n` / `\\` / `\N`） | 整条 COPY 原子：坏行 → 一行不落，错误串带 `COPY …, line N` |
+  /// | MySQL | 本地临时 TSV + `LOAD DATA LOCAL INFILE`（字段转义按 MySQL 规则） | 服务端把坏行降级成 warning —— 本方法**把 warning 当失败**（见下） |
+  /// | SQLite | 拼一条 `INSERT INTO t (...) VALUES (?, …)` 交给准备好的批量路径 | 与 `execute_batch()` 相同（停在第一个失败行） |
+  /// | ODBC / Oracle / MongoDB / Redis | `UNSUPPORTED`，`last_error()` 写明原因 | —— |
+  ///
+  /// ## 第几行失败
+  ///
+  /// 失败时 `last_error()` 以 `[row N]` 起头（**N 从 0 数**，与 `rows` 的下标
+  /// 一致），后面接后端自己的原话，与 `execute_batch()` 同一条规矩。
+  ///
+  /// ★ **MySQL 的 warning 是失败**：`LOAD DATA LOCAL` 在服务端把"列数不匹配 /
+  /// 类型不对 / NOT NULL 收到 NULL"一律降级成 warning 并继续（本机 MySQL 8.4 与
+  /// MariaDB 11.8 实测，`STRICT_ALL_TABLES` 也一样）。静默降级等于让调用方以为
+  /// 数据完整落库了，所以本方法在 `LOAD DATA` 之后读 `mysql_warning_count()` /
+  /// `mysql_info()`：有 warning 或有跳过的行就**报失败**，错误串里带服务端那句
+  /// 原话（`SHOW WARNINGS` 的首行，自己就带 `at row N`）。这时表里已经落了一部分
+  /// 行 —— `atomic=true` 会整批回滚，`atomic=false` 留着（与 `execute_batch()`
+  /// 的 `atomic` 语义一致）。
+  ///
+  /// ## MySQL 的两道开关
+  ///
+  /// 客户端侧：连接带 `CLIENT_LOCAL_FILES` 且 `MYSQL_OPT_LOCAL_INFILE=1`（`open()`
+  /// 就设好了）。服务端侧：`local_infile=ON`。服务端关着时返回 `EXEC_FAILED`，
+  /// `last_error()` 里写明「服务端未开启 local_infile」并给两条出路 ——
+  /// **不会**退回逐条插入。
+  ///
+  /// 临时文件：`<tmpdir>/uvcpp-load-<pid>-<seq>.tsv`，权限 `0600`，写完立刻
+  /// `unlink`（删掉目录项，已打开的句柄继续可读）—— 盘上不会留一份数据副本。
+  ///
+  /// ## 不支持的后端
+  ///
+  /// ODBC / Oracle / MongoDB / Redis 返回 `UNSUPPORTED`，`last_error()` 写明是
+  /// 哪个后端、以及为什么（`daemon` 没有批量入口 / OCI 11g 的批量绑定是另一条
+  /// 路）。**不会**静默退回 `execute_batch()`：那样 `affected` 与失败行的口径
+  /// 会跟着变，而调用方正是冲着"快一个数量级"来的。
+  uvcpp_db_status bulk_load(
+      const std::string& table, const std::vector<std::string>& columns,
+      const std::vector<uvcpp_db_params>& rows,
+      const uvcpp_db_batch_options& options = uvcpp_db_batch_options(),
+      int64_t* affected = nullptr);
+
   /// **调用存储过程**：拿 OUT 参数与结果集。形状照着 JDBC 的
   /// `CallableStatement`，但**只做到下面写明的这些** —— 这不是 JDBC 的等价物，
   /// 别按 JDBC 的心智模型去用它。

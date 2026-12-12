@@ -84,6 +84,7 @@ namespace db_detail {
   X(mysql_fetch_lengths)           \
   X(mysql_fetch_row)               \
   X(mysql_free_result)             \
+  X(mysql_info)                    \
   X(mysql_init)                    \
   X(mysql_insert_id)               \
   X(mysql_num_fields)              \
@@ -112,6 +113,7 @@ namespace db_detail {
   X(mysql_stmt_store_result)       \
   X(mysql_store_result)            \
   X(mysql_next_result)             \
+  X(mysql_warning_count)           \
   X(mysql_more_results)
 
 /// 函数表。成员名 = 符号名；类型一律 `decltype(&::符号)`，**不手抄函数签名** ——

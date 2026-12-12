@@ -84,6 +84,17 @@ struct pgsql_api {
 #undef UVCPP_DB_PGSQL_DECLARE
 };
 
+/// `bulk_load()` 的 COPY 失败要带**行号**：libpq 把 `COPY ..., line N: ...` 放在
+/// 错误结果的 CONTEXT 字段里，**不在** `PQresultErrorMessage()` 里（本机 PG
+/// 17.12 实测：`PQresultErrorMessage()` 只有 `missing data for column "v"`，
+/// 行号那句在 `PQresultErrorField(res, PG_DIAG_CONTEXT)` 里）。
+///
+/// 定义在 `.cpp` 里（两种加载形态共用同一份）：`PQresultErrorField` 是一个已经
+/// 在符号表里的函数，`PG_DIAG_CONTEXT` 是一个编译期宏 —— 这件事不需要新符号，
+/// 只需要"把 CONTEXT 取出来"这一个动作。没有 CONTEXT 时返回空串（比如"表不
+/// 存在"，它根本没有行号可言）。
+std::string pg_copy_context(PGresult* res);
+
 #if UVCPP_DB_RUNTIME_LOAD
 
 /// 取函数表。永不返回空，理由见 `uvcpp_db_mysql_api.h` 里同一处。
