@@ -1024,6 +1024,13 @@ class odbc_driver : public uvcpp_db_driver {
       *err = "ODBC 连接没打开";
       return uvcpp_db_status::NOT_CONNECTED;
     }
+    // 存储过程调用只在 SQL Server 那一族上实现；SQLite / PostgreSQL 的 ODBC
+    // 驱动没有可移植的 `{CALL ...}` 语义。别把 CALL 当普通 SQL 发下去——那会
+    // 得到一个语法错误（EXEC_FAILED），而契约是明确的 UNSUPPORTED。
+    if (family_of(connection_text_) != kOdbcFamilySqlServer) {
+      *err = "ODBC 后端（odbc，非 SQL Server 数据源）不支持存储过程调用";
+      return uvcpp_db_status::UNSUPPORTED;
+    }
     if (!out) {
       *err = "call 的 out 是空的";
       return uvcpp_db_status::MISUSE;

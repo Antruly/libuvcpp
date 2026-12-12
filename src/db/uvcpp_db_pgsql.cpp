@@ -1081,6 +1081,88 @@ class pgsql_driver : public uvcpp_db_driver {
     return uvcpp_db_status::OK;
   }
 
+  /// PostgreSQL 的流式写入走 `COPY ... FROM STDIN`：`insert_stream()` 只接受
+  /// 无参数、以 `COPY ` 开头的 SQL，reader 提供的字节按原样送进 COPY 流。
+  /// 参数化 INSERT 没有服务端的增量协议入口，继续返回 `UNSUPPORTED`。
+  uvcpp_db_status insert_stream(
+      const std::string& sql, const std::vector<uvcpp_db_value>& params,
+      size_t stream_param_index, const uvcpp_db_blob_chunk_reader& reader,
+      int64_t* affected, const uvcpp_db_blob_options& options,
+      std::string* err) {
+    if (affected) *affected = -1;
+    if (!conn_) {
+      if (err) *err = "PostgreSQL 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    if (sql.size() < 5 || sql.compare(0, 5, "COPY ") != 0 ||
+        !params.empty() || stream_param_index != 0 || !reader) {
+      if (err) {
+        *err = "PostgreSQL 的 insert_stream 只支持无参数、以 COPY 开头的 "
+               "COPY ... FROM STDIN；参数化 INSERT 没有增量协议入口";
+      }
+      return uvcpp_db_status::UNSUPPORTED;
+    }
+
+    PGresult* head = api().PQexec(conn_, sql.c_str());
+    if (head == nullptr) {
+      if (err) *err = std::string("PostgreSQL COPY 启动失败：") + api().PQerrorMessage(conn_);
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+    if (api().PQresultStatus(head) != PGRES_COPY_IN) {
+      if (err) *err = std::string("PostgreSQL COPY 没有进入输入模式：") +
+                     pq_error_text(conn_, head);
+      api().PQclear(head);
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+    api().PQclear(head);
+
+    const size_t chunk = options.chunk_size ? options.chunk_size : 64 * 1024;
+    std::vector<char> buf(chunk > 1024 * 1024 ? 1024 * 1024 : chunk);
+    bool copy_failed = false;
+    for (;;) {
+      const size_t n = reader(buf.data(), buf.size());
+      if (n == 0) break;
+      if (n > buf.size()) {
+        copy_failed = true;
+        if (err) *err = "insert_stream() 的 reader 返回了超过容量的字节数";
+        break;
+      }
+      if (api().PQputCopyData(conn_, buf.data(), static_cast<int>(n)) != 1) {
+        copy_failed = true;
+        if (err) *err = std::string("PostgreSQL COPY 写入失败：") +
+                       api().PQerrorMessage(conn_);
+        break;
+      }
+    }
+    if (api().PQputCopyEnd(conn_, copy_failed ? "insert_stream aborted" : nullptr) != 1 &&
+        !copy_failed) {
+      copy_failed = true;
+      if (err) *err = std::string("PostgreSQL COPY 收尾失败：") +
+                     api().PQerrorMessage(conn_);
+    }
+
+    int64_t rows = 0;
+    uvcpp_db_status st = uvcpp_db_status::OK;
+    for (;;) {
+      PGresult* res = api().PQgetResult(conn_);
+      if (res == nullptr) break;
+      const ExecStatusType rs = api().PQresultStatus(res);
+      if (rs == PGRES_COMMAND_OK && !copy_failed) {
+        const char* tuples = api().PQcmdTuples(res);
+        if (tuples && *tuples) rows = std::strtoll(tuples, nullptr, 10);
+      } else if (rs != PGRES_COMMAND_OK && st == uvcpp_db_status::OK) {
+        st = uvcpp_db_status::EXEC_FAILED;
+        if (err) *err = std::string("PostgreSQL COPY 失败：") +
+                       pq_error_text(conn_, res);
+      }
+      api().PQclear(res);
+    }
+    if (copy_failed) st = uvcpp_db_status::EXEC_FAILED;
+    if (st == uvcpp_db_status::OK && affected) *affected = rows;
+    if (st == uvcpp_db_status::OK && err) err->clear();
+    return st;
+  }
+
   /// 原始结果。走**同一条** `PQexec`/`PQexecParams` 通道，区别只在最后一步：
   /// 把 `PGresult` 整块交给结果对象（零拷贝），而不是逐格构造
   /// `uvcpp_db_value`。

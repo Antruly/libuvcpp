@@ -181,8 +181,9 @@ class odbc_sqlite_dialect : public dialect {
   /// 2022 容器，本机 2026-12-12）：`@d DATE OUTPUT` 读回来是 `"2026-12-12"`。
   bool call_reports_declared_types() const { return false; }
   /// 经 ODBC 到 SQLite：保存点走标准语法（后端里那一支按驱动族分派），
-  /// 与直连 SQLite 同一个语义 —— 名字区分大小写、同名叠栈、`ROLLBACK TO`
-  /// 不消耗保存点、有 `RELEASE`。
+  /// 与直连 SQLite 同一个语义 —— 名字按标识符规则不区分大小写、同名叠栈、
+  /// `ROLLBACK TO` 不消耗保存点、有 `RELEASE`。
+  bool savepoint_names_case_insensitive() const { return true; }
 };
 
 /// SQL Server，经由 `msodbcsql*`。

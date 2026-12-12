@@ -913,19 +913,30 @@ const uvcpp::uvcpp_db_status st = db.query_stream(
 `insert_stream()` 把一条 SQL 里的某一格交给 reader 分块供给；`params` 不含流式
 那一格，`stream_param_index` 是它在占位符里的 0 基位置。reader 返回 0 表示结束，
 驱动只保留一个块。MySQL 走 `mysql_stmt_send_long_data`，ODBC 走
-`SQLParamData` / `SQLPutData`；PostgreSQL / SQLite 这一版返回 `UNSUPPORTED`，
-不把 BLOB 整块攒进内存再假装流式。
+`SQLParamData` / `SQLPutData`；PostgreSQL 走无参数的
+`COPY ... FROM STDIN`；SQLite 返回 `UNSUPPORTED`，不把 BLOB 整块攒进内存再
+假装流式。
 
 | 后端 | `query_stream` | `insert_stream` | 说明 |
 |---|---|---|---|
 | SQLite | 真跑 | `UNSUPPORTED` | 逐行 `sqlite3_step`；字段级 BLOB 另有 `read_blob` / `write_blob` |
 | MySQL | 真跑 | 真跑 | `mysql_stmt_fetch`；`send_long_data` |
-| PostgreSQL | 真跑 | `UNSUPPORTED` | `PQsetSingleRowMode`；COPY 未接 |
+| PostgreSQL | 真跑 | COPY 真跑 | `PQsetSingleRowMode`；`COPY ... FROM STDIN`（只收无参数 COPY） |
 | ODBC | 真跑 | psqlODBC 真跑 | `SQLFetch`；`SQLParamData` / `SQLPutData` |
+
+SQLite 的字段级 BLOB 是另一组 API：`read_blob(table, column, rowid, ...)` /
+`write_blob(...)`，行必须先用 `zeroblob(total)` 建好；读用
+`sqlite3_blob_read()`、写用 `sqlite3_blob_write()`，进程里只保留一个
+`chunk_size` 缓冲。其它后端返回 `UNSUPPORTED`。本机 100 MB 往返 SHA-256
+`85a38859acdd54fd3381d9f1e0d4c8ad8158f2c66c0a496d1756585056ebed76`，最大
+RSS **6,924 KiB**；reader 提前返回 0 是失败、不补零，读回调返回 false 是
+主动停止并返回 `OK`。
 
 本机真跑记录：100 万行 SQLite `query_stream` 的峰值 RSS **7,720 KiB**（`SUM(id)` =
 500000500000）；MySQL `insert_stream` 写 100 MiB 后 `LENGTH` = 104857600，最大
-RSS **12,748 KiB**；psqlODBC 的 8 MiB `insert_stream` 回读逐字节一致。`query_stream`
+RSS **12,748 KiB**；psqlODBC 的 8 MiB `insert_stream` 回读逐字节一致；PostgreSQL
+COPY 8 MiB 写入后 `octet_length=8388608`、前 8 字节按 hex 对照一致；SQLite 字段级
+BLOB 100 MB 往返 SHA-256 `85a38859…`、最大 RSS 6,924 KiB。`query_stream`
 的单行大字段仍会整块进内存，这是行级与字段级的分界，不是“100 MB 单字段也只占两个块”。
 
 ### 3.4 C 接口（`include/capi/uvcpp_c_db.h`，1.5.3 起）

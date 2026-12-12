@@ -69,8 +69,10 @@
 - **`insert_stream()`（#155）**：MySQL 走 `mysql_stmt_send_long_data`，ODBC 走
   `SQLParamData` / `SQLPutData`；`params` 不含流式那格，`stream_param_index` 是
   0 基占位符位置。MySQL 100 MiB 写入后服务端 `LENGTH=104857600`，最大 RSS
-  **12,748 KiB**；psqlODBC 8 MiB 回读逐字节一致。PostgreSQL / SQLite 如实
-  `UNSUPPORTED`，不先攒整块再假装流式。
+  **12,748 KiB**；psqlODBC 8 MiB 回读逐字节一致；PostgreSQL `COPY ... FROM STDIN`
+  8 MiB 真跑；SQLite 字段级 BLOB 100 MB 往返（`read_blob` / `write_blob`，
+  `zeroblob` + `sqlite3_blob_read/write`，最大 RSS 6,924 KiB）。参数化 INSERT
+  在 PostgreSQL 上仍如实 `UNSUPPORTED`，不先攒整块再假装流式。
 - **测试**：`db_sqlite_stream_func` / `db_mysql_stream_func` /
   `db_pgsql_stream_func` / `db_odbc_stream_func` 四条逐行用例，以及
   `db_mysql_insert_stream_func` / `db_odbc_insert_stream_func` /
