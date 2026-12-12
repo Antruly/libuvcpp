@@ -329,6 +329,8 @@ struct dialect {
   bool lob_supported = false;
   bool call_supported = true;
   bool release_supported = true;
+  /// 空串落库即 NULL（Oracle 的 `''` 就是 NULL，不是"长度为 0 的字符串"）。
+  bool empty_is_null = false;
   bool savepoint_overwrite = false;
   bool rollback_to_releases = false;
   nested_begin nested = nested_begin::rejected;
@@ -476,6 +478,7 @@ bool make_dialect(const std::string& scheme, const std::string& url,
     d->stream_ddl = "CREATE TABLE %s (id NUMBER, n NUMBER)";
     d->select_one = "SELECT 1 FROM dual";
     d->bad_url = "oracle://u:p@127.0.0.1:1/x";
+    d->empty_is_null = true;          // Oracle：'' 落库即 NULL（11g 起的老规矩）
     d->stream_supported = false;      // OCI 后端没有 query_stream
     d->release_supported = false;     // Oracle 没有 RELEASE SAVEPOINT
     d->decimal_decl = "NUMBER(20,6)";
@@ -688,9 +691,9 @@ outcome check_crud(const dialect& d, const std::string& url,
          "按 id 查回来");
     if (r.row_count() == 1) {
       const uvcpp_db_row& row = r.rows()[0];
-      p.eq_text(row["name"].to_text(), cn, "中文逐字节往返");
-      p.eq_int(row["n"].to_int64(), 42, "INT 往返");
-      p.check(row["note"].is_null(), "NULL 读回来还是 NULL");
+      p.eq_text(row[1].to_text(), cn, "中文逐字节往返");
+      p.eq_int(row[2].to_int64(), 42, "INT 往返");
+      p.check(row[3].is_null(), "NULL 读回来还是 NULL");
     } else {
       p.check(false, "按 id 查回来：恰好一行");
     }
@@ -703,9 +706,14 @@ outcome check_crud(const dialect& d, const std::string& url,
          "空串那一行查回来");
     if (r.row_count() == 1) {
       const uvcpp_db_row& row = r.rows()[0];
-      p.check(!row["name"].is_null(), "空串**不是** NULL");
-      p.eq_text(row["name"].to_text(), "", "空串的文本是空串");
-      p.eq_text(row["note"].to_text(), cn, "中文列往返（第二行）");
+      if (d.empty_is_null) {
+        // Oracle 把 `''` 当 NULL 存：这里断言的是**方言语义**，不是缺陷。
+        p.check(row[0].is_null(), "空串落库即 NULL（Oracle 方言）");
+      } else {
+        p.check(!row[0].is_null(), "空串**不是** NULL");
+        p.eq_text(row[0].to_text(), "", "空串的文本是空串");
+      }
+      p.eq_text(row[1].to_text(), cn, "中文列往返（第二行）");
     }
   }
 
@@ -1166,10 +1174,27 @@ outcome check_rich_types(const dialect& d, const std::string& url,
   size_t evaluated = 0, skipped = 0;
   if (r.row_count() == 1) {
     const uvcpp_db_row& row = r.rows()[0];
+    // 按**下标**取：`uvcpp_db_row::operator[](名字)` 是精确匹配，Oracle 未加引号的
+    // 列名是大写，按小写名取会拿到 NULL（这是之前 crud/rich_types 假红的唯一原因）。
+    const std::vector<std::string>& sel_cols = r.columns();
+    auto idx_of = [&sel_cols](const char* want) -> size_t {
+      std::string w(want);
+      for (size_t i = 0; i < sel_cols.size(); ++i) {
+        if (sel_cols[i].size() != w.size()) continue;
+        bool same = true;
+        for (size_t k = 0; k < w.size(); ++k) {
+          const char a = static_cast<char>(
+              std::tolower(static_cast<unsigned char>(sel_cols[i][k])));
+          if (a != w[k]) { same = false; break; }
+        }
+        if (same) return i;
+      }
+      return 0;
+    };
 
     if (!d.decimal_decl.empty()) {
       ++evaluated;
-      const uvcpp_db_value& v = row["d"];
+      const uvcpp_db_value& v = row[idx_of("d")];
       if (d.decimal_native) {
         p.check(v.type() == uvcpp::uvcpp_db_type::DECIMAL,
                 "原生定点列读成 DECIMAL（实得 " +
@@ -1190,7 +1215,7 @@ outcome check_rich_types(const dialect& d, const std::string& url,
 
     if (!d.json_decl.empty()) {
       ++evaluated;
-      const uvcpp_db_value& v = row["j"];
+      const uvcpp_db_value& v = row[idx_of("j")];
       p.check(v.type() == uvcpp::uvcpp_db_type::JSON,
               "JSON 列读成 JSON（实得 " + std::string(v.type_name()) + "）");
       // 原文判据按"去空白后相同"：PG 的 jsonb 会重排键序/空白，本层不改。
@@ -1212,7 +1237,7 @@ outcome check_rich_types(const dialect& d, const std::string& url,
     if (!d.tz_decl.empty()) {
       if (d.scheme == "postgres" || d.scheme == "sqlite") {
         ++evaluated;
-        const uvcpp_db_value& v = row["tz"];
+        const uvcpp_db_value& v = row[idx_of("tz")];
         p.check(v.type() == uvcpp::uvcpp_db_type::TIMESTAMP_TZ,
                 "带时区列读成 TIMESTAMP_TZ（实得 " +
                     std::string(v.type_name()) + "）");
@@ -1233,7 +1258,7 @@ outcome check_rich_types(const dialect& d, const std::string& url,
     if (!d.array_decl.empty()) {
       if (d.scheme == "postgres" || d.scheme == "sqlite") {
         ++evaluated;
-        const uvcpp_db_value& v = row["a"];
+        const uvcpp_db_value& v = row[idx_of("a")];
         p.check(v.type() == uvcpp::uvcpp_db_type::ARRAY,
                 "数组列读成 ARRAY（实得 " + std::string(v.type_name()) + "）");
         p.eq_int(static_cast<int64_t>(v.array_items().size()), 4,
