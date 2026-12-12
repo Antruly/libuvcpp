@@ -61,6 +61,15 @@ class dialect {
   /// 驱动名，同时也是 `uvcpp_db_drivers()` 里必须出现的那一项。
   virtual const char* name() const = 0;
 
+  /// 日志里怎么称呼这一族。默认与 `name()` 相同（MySQL / PostgreSQL / SQLite
+  /// 那条路本来就是"一个后端一个数据源"）。
+  ///
+  /// ODBC 不一样：`name()` 恒为 `"odbc"`（它必须是驱动名，见
+  /// `test_driver_and_url()` 的第一条断言），但日志里只写 `odbc` 看不出这一趟
+  /// 连的是 SQL Server 还是 SQLite。所以方言可以在这里给一个更准的名字 ——
+  /// **只影响日志**，不参与任何断言。
+  virtual std::string display_name() const { return name(); }
+
   /// 第 n 个（从 **1** 数）参数的占位符。SQLite/MySQL 恒为 `?`，
   /// PostgreSQL 是 `$n`。本模块把 SQL **原样**交给驱动，**不换算** —— 所以
   /// 这个函数是方言的一部分，不是"调用方的偏好"。
@@ -179,6 +188,38 @@ class dialect {
   /// 保存点名字是否大小写不敏感。MySQL、SQL Server 不敏感；PostgreSQL /
   /// SQLite / Oracle 区分（本模块统一加引号，所以名字按原样比较）。
   virtual bool savepoint_names_case_insensitive() const { return false; }
+
+  /// **另一种**占位符写法（`test_placeholder_dialect()` 里那个 `$1` / `?`
+  /// 的对立面）在这个后端/驱动上失败成什么状态码。
+  ///
+  /// 默认 `PREPARE_FAILED`：SQL 本身就解析不了，准备阶段就该拒。MySQL 与
+  /// PostgreSQL 实测如此。FreeTDS 到 SQL Server 是个例外 —— 实测 `$1` 在
+  /// `SQLPrepare` 这一步**过得去**（驱动不校验列名），随后 `SQLNumParams`
+  /// 报 0 个占位符，于是本模块在绑定前按"参数个数对不上"拒掉，得到的是
+  /// `BIND_FAILED`。两个码都不是 `OK`，但指向的修法不同：前者改 SQL 写法，
+  /// 后者改参数个数。所以这一格按后端分开声明，而不是把某一家放宽。
+  virtual uvcpp_db_status wrong_placeholder_status() const {
+    return uvcpp_db_status::PREPARE_FAILED;
+  }
+
+  /// 连接池那一段用的"建一张最小探测表"的语句。默认是标准写法
+  /// `CREATE TABLE IF NOT EXISTS`。SQL Server **没有** `CREATE TABLE IF NOT
+  /// EXISTS`（T-SQL 要用 `IF OBJECT_ID(...) IS NULL CREATE TABLE ...`），
+  /// 所以这一格也是方言。
+  virtual std::string create_probe_table_sql(const std::string& t) const {
+    return "CREATE TABLE IF NOT EXISTS " + t + " (v INTEGER)";
+  }
+
+  /// 外键子表里那一列（引用 `<serial>` 表主键）的**类型声明**。
+  ///
+  /// 默认 `BIGINT`：MySQL 的 `BIGINT AUTO_INCREMENT` / PostgreSQL 的
+  /// `BIGSERIAL` / SQLite 的 `INTEGER` 都是 64 位（SQLite 甚至不做类型检查），
+  /// 所以一列 `BIGINT` 能引用它们。SQL Server 是个例外：它的 `INT IDENTITY`
+  /// 是 **32 位**，用 `BIGINT` 引用会报
+  /// `Column 'x.id' is not the same data type as referencing column`（实测
+  /// FreeTDS + SQL Server 2022，42000）—— 外键两边的类型必须**逐字**相同，
+  /// 不做隐式放宽。所以这一格也进方言。
+  virtual std::string fk_reference_column_type() const { return "BIGINT"; }
 };
 
 /// 断言与计数的收口。三种计数分开：**失败**、**通过**、**不适用** —— 只有
@@ -952,19 +993,45 @@ inline void test_savepoint(harness& h, const std::string& table) {
        "存活：插 s3");
 
   if (h.d->rollback_to_releases_savepoint()) {
-    // SQL Server：回滚之后 S 已经没了。第二次 ROLLBACK TO S 在"第一次回滚
-    // 之前"的状态上再撤一层，把 s1 也撤掉；第三次就报 "没有这个名字"
-    // （Msg 6401），而**事务不受影响**（实测：报完还能继续插、还能提交）。
-    h.ok(h.db->rollback_to("S"), "存活：SQL Server 第二次回滚到 S 仍能执行");
+    // SQL Server：`ROLLBACK TRANSACTION [S]` **消耗**保存点。这里只打了一次 S，
+    // 所以第一次回滚之后 S 就没了 —— 再插 s3、再 `ROLLBACK TRANSACTION [S]`
+    // **必须失败**，而不是"再撤一层"。
+    //
+    // 实测（FreeTDS + SQL Server 2022）：
+    //
+    //   INSERT s1 → SAVE TRANSACTION [S] → INSERT s2
+    //   → ROLLBACK TRANSACTION [S]   （撤掉 s2，S 被消耗）
+    //   → INSERT s3 → ROLLBACK TRANSACTION [S]
+    //   → `[25000] Cannot roll back S. No transaction or savepoint of that
+    //      name was found.`，表里是 s1/s3 两行，事务没被结束。
+    //
+    // 注意这**不是**第 3 段同名重复 D 的情形：那里叠了两个同名 D，所以第二次
+    // 回滚退到更早那个 D（r2 被撤），计数 1；这里只有一个 S。两处分支判的
+    // 是不同的东西，别把一处读数套到另一处。
+    //
+    // "失败"还不够 —— 必须断言**是哪一种失败**。吞掉失败（比如返回 OK 但一行
+    // 没动）会让调用方以为保存点还在，下一次回滚的数据就对不上。SQL Server 的
+    // 原话是 `Cannot roll back S. No transaction or savepoint of that name was
+    // found.`（SQLSTATE 25000）：判"错误串里同时有保存点名字与找不到语义"，
+    // 而不是判整句 —— 驱动改措辞不该让这条红，"换成一个完全无关的失败"（连接
+    // 断了之类）应该红。
+    const uvcpp_db_status second = h.db->rollback_to("S");
+    h.check(!uvcpp::uvcpp_db_ok(second),
+            "存活：保存点被消耗后第二次回滚必须失败（实得 " +
+                std::string(uvcpp::uvcpp_db_status_name(second)) + "）");
+    {
+      const std::string msg = h.db->last_error();
+      h.check(msg.find("S") != std::string::npos &&
+                  (msg.find("No transaction") != std::string::npos ||
+                   msg.find("savepoint") != std::string::npos),
+              "存活：第二次回滚的 last_error 说明是「这个保存点没了」（实得：" +
+                  msg + "）");
+    }
     h.ok(h.db->query("SELECT COUNT(*) AS c FROM " + table, &t),
-         "存活：SQL Server 第二次回滚后计数");
-    h.eq_int(t.at(0, 0).to_int64(), 0,
-             "存活：SQL Server 的 ROLLBACK TO 消耗了保存点，再撤一层到 s1 之前");
-    const uvcpp_db_status third = h.db->rollback_to("S");
-    h.check(!uvcpp::uvcpp_db_ok(third),
-            "存活：SQL Server 保存点被消耗后第三次回滚必须失败（实得 " +
-                std::string(uvcpp::uvcpp_db_status_name(third)) + "）");
-    h.check(h.db->is_open(), "存活：第三次回滚失败之后连接还在");
+         "存活：第二次回滚失败后计数");
+    h.eq_int(t.at(0, 0).to_int64(), 2,
+             "存活：第二次回滚失败，s1/s3 都还在（保存点早被第一次回滚消耗掉）");
+    h.check(h.db->is_open(), "存活：第二次回滚失败之后连接还在");
   } else {
     h.ok(h.db->rollback_to("S"), "存活：第二次回滚到 S（回滚不动那个保存点）");
     h.ok(h.db->query("SELECT COUNT(*) AS c FROM " + table, &t),
@@ -1007,11 +1074,17 @@ inline void test_savepoint(harness& h, const std::string& table) {
             "UNSUPPORTED 时必须写明是哪个后端没有这条语法");
     // 没有 RELEASE 也不该让数据错位：R 仍然在，回滚它只撤掉 rel2 —— **第一次**
     // 回滚是这样。第二次回滚就走到了 SQL Server 那条"保存点被消耗"的路上
-    // （对象已经没了，报 Msg 6401），所以这一支只回滚一次。
+    // （对象已经没了），所以这一支只回滚一次。
     h.ok(h.db->rollback_to("R"), "无 RELEASE 的后端仍能回滚到 R");
     h.ok(h.db->query("SELECT COUNT(*) AS c FROM " + table, &t),
          "无 RELEASE 后端回滚后计数");
     h.eq_int(t.at(0, 0).to_int64(), 1, "无 RELEASE 后端回滚撤掉 rel2，只剩 rel1");
+    // **事务必须在这里收掉。** 这一支原先漏了这一句：RELEASE 不支持的路径
+    // （SQL Server）走完之后事务还开着，下一段 `BEGIN（大小写）` 于是撞上
+    // 「事务已经开着」（ODBC 的 `begin()` 自己拦这种嵌套，实测红在这一条上，
+    // 而不是红在真正要测的大小写语义上）。收尾后表里只剩 rel1 —— 这一段
+    // 本来就是 `DELETE` 开头，但第 6 段自己会再清一次，所以这里不额外删除。
+    h.ok(h.db->rollback(), "无 RELEASE 的后端：回滚收尾事务");
   }
   // 上面已经按后端行为收尾：回滚成功或 RELEASE 已提交。
 
@@ -1083,10 +1156,10 @@ inline void test_foreign_key(harness& h) {  if (!h.d->enforces_foreign_keys()) {
   h.ok(h.db->execute("DROP TABLE IF EXISTS " + parent), "DROP 父表");
   h.ok(h.db->execute(h.d->create_serial_table(parent)), "建父表");
   h.ok(h.db->execute("CREATE TABLE " + child + " (id " +
-                         h.d->serial_pk_type() +
-                         ", parent_id BIGINT, FOREIGN KEY (parent_id)"
-                         " REFERENCES " +
-                         parent + "(id))"),
+                         h.d->serial_pk_type() + ", parent_id " +
+                         h.d->fk_reference_column_type() +
+                         ", FOREIGN KEY (parent_id) REFERENCES " + parent +
+                         "(id))"),
        "建带外键的子表");
 
   const uvcpp_db_status st = h.db->execute(
@@ -1387,7 +1460,7 @@ inline void test_pool(harness& h, const std::string& url) {
 
   // 事务钉在**同一条**借出的连接上。
   h.eq_status(c1->begin(), uvcpp_db_status::OK, "借出的连接上 begin");
-  h.eq_status(c1->execute("CREATE TABLE IF NOT EXISTS uvcpp_db_pool_probe (v INTEGER)"),
+  h.eq_status(c1->execute(h.d->create_probe_table_sql("uvcpp_db_pool_probe")),
               uvcpp_db_status::OK, "借出的连接上建表");
   h.eq_status(c1->rollback(), uvcpp_db_status::OK, "借出的连接上 rollback");
 
@@ -1480,9 +1553,12 @@ inline void test_placeholder_dialect(harness& h) {
             "SQLite 用 `$1` 取回的是同一行 —— 正因如此，"
             "**只测 SQLite 看不出写法错**");
   } else {
-    h.eq_status(st, uvcpp_db_status::PREPARE_FAILED,
-                "另一种写法（" + other + "）必须在**准备阶段**就失败，"
-                "报 PREPARE_FAILED");
+    // 失败**状态码**是方言的：SQL 解析不了的后端报 `PREPARE_FAILED`；而
+    // FreeTDS 到 SQL Server 在准备阶段放行 `$1`（驱动不校验列名），随后本模块
+    // 按「占位符个数对不上」在绑定前拒掉，得到 `BIND_FAILED`。两种都算"这个写法
+    // 在这里不成立"，但指向的修法不同（改写法 vs 改参数个数），所以按方言判。
+    h.eq_status(st, h.d->wrong_placeholder_status(),
+                "另一种写法（" + other + "）必须失败，失败点在方言该落的那一步");
     h.check(t2.row_count() == 0, "失败时结果集是空的（不是半个结果）");
   }
 }
@@ -1606,7 +1682,7 @@ inline void test_call(harness& h) {
 
 /// 把上面所有组跑一遍。`url` 是已经打开好的那一个。
 inline int run_suite(const std::string& url, const dialect& d) {
-  std::cout << "== 后端 " << d.name() << " ==" << std::endl;
+  std::cout << "== 后端 " << d.display_name() << " ==" << std::endl;
 
   uvcpp_db_client db;
   harness h;
@@ -1616,7 +1692,7 @@ inline int run_suite(const std::string& url, const dialect& d) {
   h.ok(db.open(url), "open(" + url + ")");
   if (!db.is_open()) {
     std::cerr << "打不开，后面的组全部没法跑：" << db.last_error() << std::endl;
-    std::cout << "== " << d.name() << "：0 通过 / 1 失败 ==" << std::endl;
+    std::cout << "== " << d.display_name() << "：0 通过 / 1 失败 ==" << std::endl;
     return 1;
   }
 
@@ -1659,7 +1735,7 @@ inline int run_suite(const std::string& url, const dialect& d) {
 
   db.close();
 
-  std::cout << "== " << d.name() << "：" << h.passed << " 通过 / " << h.failed
+  std::cout << "== " << d.display_name() << "：" << h.passed << " 通过 / " << h.failed
             << " 失败 / " << h.not_applicable << " 不适用 ==" << std::endl;
   return h.failed == 0 ? 0 : 1;
 }

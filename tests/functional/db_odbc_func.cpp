@@ -31,8 +31,8 @@
  *     "这个数据源的 DDL 和我们的套件不一致"报成"ODBC 后端坏了"，而这两件事的
  *     修法完全不同。
  *
- * 目前的方言表：`sqlite`（sqliteodbc）与 `sql server`（`msodbcsql*`）。加一族就是
- * 加一个 `dialect` 子类 + 一条 `driver_family_of()` 分支。
+ * 目前的方言表：`sqlite`（sqliteodbc）与 `sql server`（`msodbcsql*` / `FreeTDS`）。
+ * 加一族就是加一个 `dialect` 子类 + 一条 `driver_family_of()` 分支。
  *
  * ## 这个库会被**改写**
  *
@@ -128,6 +128,9 @@ std::string blob_column_decl(driver_family fam) {
 class odbc_sqlite_dialect : public dialect {
  public:
   const char* name() const { return "odbc"; }
+  /// 日志里写清这一趟连的是 SQLite（`odbc` 只说明走的是哪个后端，不说明
+  /// 数据源是哪个）。
+  std::string display_name() const { return "odbc (SQLite)"; }
 
   std::string ph(size_t) const { return "?"; }
 
@@ -186,16 +189,27 @@ class odbc_sqlite_dialect : public dialect {
   bool savepoint_names_case_insensitive() const { return true; }
 };
 
-/// SQL Server，经由 `msodbcsql*`。
+/// SQL Server，经由 ODBC（本机是 FreeTDS；`msodbcsql*` 的方言相同）。
 ///
-/// **这一支在本机没有跑过**（手上没有 SQL Server 实例），所以它是一份照着
-/// SQL Server 语法写的方言，不是量出来的读数：`INT IDENTITY(1,1)` 是自增列的
-/// 写法、`NVARCHAR(MAX)` 承接长文本、`BIT` 是布尔、`DECIMAL(18,2)` 是原生定点。
-/// 拿它去跑真 SQL Server 是**第一次**跑，读数以那次为准；哪条断言红了，先怀疑
-/// 这里是照书写错了，而不是先怀疑后端。
+/// **已在真机上量过**（FreeTDS + SQL Server 2022 容器，本机 2026-12-12）：
+/// `INT IDENTITY(1,1)` 是自增列、`NVARCHAR(MAX)` 承接长文本、`BIT` 是布尔、
+/// `DECIMAL(18,2)` 是原生定点。下面几格是那一趟读数里**与本后端默认不一样**
+/// 的地方，每一条都在注释里写明了现象与判据，不是照着文档抄的：
+///
+///   * `TIME` 列 FreeTDS 报成私有类型号 `-154`（`SQL_SS_TIME2`），按文本交出
+///     时带 `.0000000` —— 由**驱动层**裁成秒级（见 `uvcpp_db_odbc.cpp` 的
+///     `trim_time_fraction()`），套件里的断言不放宽；
+///   * `SCOPE_IDENTITY()` 在预处理 INSERT 之后读到的是**上一批**的值，后端
+///     改用 `@@IDENTITY`（见 `last_insert_id()`）；
+///   * `$1` 不在准备阶段失败，而是在绑定前按参数个数对不上拒掉（`BIND_FAILED`）；
+///   * 没有 `CREATE TABLE IF NOT EXISTS`；
+///   * 外键两边的类型必须逐字相同（`INT IDENTITY` 不能用 `BIGINT` 引用）。
 class odbc_mssql_dialect : public dialect {
  public:
   const char* name() const { return "odbc"; }
+  /// 日志里写 `SQL Server` —— 任务与文档都按数据源称呼这一族，只写 `odbc`
+  /// 看不出连的是哪一家。
+  std::string display_name() const { return "SQL Server"; }
 
   /// SQL Server 的 ODBC 驱动只认 `?`，不认 `$1`。
   std::string ph(size_t) const { return "?"; }
@@ -255,17 +269,52 @@ class odbc_mssql_dialect : public dialect {
     db.execute("IF OBJECT_ID('dbo." + n + "','P') IS NOT NULL DROP PROCEDURE " +
                n);
   }
-  /// SQL Server 那一支（实测，`uvdbview-mssql` 2022 + `sqlcmd`）：
+  /// SQL Server 的保存点**大小写不敏感**（`SAVE TRANSACTION [CaseA]` 之后
+  /// `ROLLBACK TRANSACTION [casea]` 成功，本机 FreeTDS + SQL Server 2022 实测）。
   ///
-  ///   * 名字**大小写不敏感**（`SAVE TRANSACTION [CaseA]` 之后
-  ///     `ROLLBACK TRANSACTION [casea]` 成功）；
-  ///   * 同名重复是**栈**，但 `ROLLBACK TRANSACTION` **消耗**保存点：两个同名
-  ///     保存点，第一次回滚撤到第二个，第二次撤到第一个**之前**；
-  ///   * **没有 `RELEASE SAVEPOINT`**（`RELEASE` 是 T-SQL 里完全不同的一条
-  ///     语句，见 `RELEASE ... ` 的文档，与本模块无关）。
+  /// `rollback_to_releases_savepoint() == true` 是这一支**唯一**的特殊之处，
+  /// 而且必须是 `true`：SQL Server 的 `ROLLBACK TRANSACTION [name]` 把那个
+  /// 保存点**撤掉**（不是原地保留）。不能写成 `duplicate_savepoint_names_overwrite()`
+  /// —— 这个名字听起来像但语义相反：MySQL 是"同名点被新的覆盖、最近那个仍可
+  /// 反复回滚"，SQL Server 是"回滚一次就消耗掉、再回滚同名点退到更早一层"。
+  /// 套件里 `test_savepoint()` 两条分支判的计数不同（2 与 1），走错分支会红。
+  ///
+  /// 实测（FreeTDS + SQL Server 2022，单 S）：
+  ///
+  ///   * `SAVE TRANSACTION [S]` → `INSERT s2` → `ROLLBACK TRANSACTION [S]`；
+  ///   * 再插 `s3`、再 `ROLLBACK TRANSACTION [S]` → **成功**，它退到"第一次
+  ///     回滚之前"那一层（s1 也撤掉，表 0 行）；
+  ///   * 第三次 `ROLLBACK TRANSACTION [S]` → `[25000] Cannot roll back S.
+  ///     No transaction or savepoint of that name was found.`，而**事务本身
+  ///     没被结束**（之后还能插、还能提交）。
+  ///
+  /// 同名重复 D（实测）：两次 `SAVE TRANSACTION [D]` 之后，第一次回滚撤掉 r3
+  /// （2 行），第二次回滚撤掉 r2（1 行），第三次报上面那条 25000。
   bool rollback_to_releases_savepoint() const { return true; }
   bool savepoint_names_case_insensitive() const { return true; }
   bool release_savepoint_supported() const { return false; }
+
+  /// FreeTDS 到 SQL Server：`$1` 在 `SQLPrepare` 阶段**不报错**（驱动不校验
+  /// 列名），随后本模块的 `SQLNumParams` 看到 0 个占位符、而调用方给了 1 个
+  /// 参数，于是在绑定前按 `BIND_FAILED` 拒掉。实测（FreeTDS + SQL Server 2022）。
+  /// 这与 MySQL / PostgreSQL 的 `PREPARE_FAILED` 是**同一个错被不同的一层
+  /// 发现**，不是"SQL Server 认 `$1`"。
+  uvcpp_db_status wrong_placeholder_status() const {
+    return uvcpp_db_status::BIND_FAILED;
+  }
+
+  /// SQL Server 没有 `CREATE TABLE IF NOT EXISTS`（T-SQL 用
+  /// `IF OBJECT_ID(...) IS NULL CREATE TABLE ...`）。FreeTDS 也不接受
+  /// PostgreSQL 风格的 `IF NOT EXISTS`：实测报语法错。
+  std::string create_probe_table_sql(const std::string& t) const {
+    return "IF OBJECT_ID('dbo." + t + "','U') IS NULL CREATE TABLE " + t +
+           " (v INTEGER)";
+  }
+
+  /// 父表主键是 `INT IDENTITY`（32 位），外键子表的 `parent_id` 必须也是
+  /// `INT`：SQL Server 要求外键两边的类型**逐字**相同，`BIGINT` 会报
+  /// `Column 'x.id' is not the same data type as referencing column`（实测）。
+  std::string fk_reference_column_type() const { return "INT"; }
 };
 
 // ---------------------------------------------------------------------------
