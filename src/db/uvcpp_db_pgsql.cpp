@@ -434,6 +434,90 @@ void encode_params(const std::vector<uvcpp_db_value>& params,
   }
 }
 
+/// OID → 人读的类型名。只给 `call()` 的 UNSUPPORTED 文案用：OUT 参数的类型
+/// 不支持时，调用方需要知道**服务端实际报的是什么**，而不是只看到一句
+/// "unsupported"。
+std::string pg_type_name(unsigned int oid) {
+  switch (oid) {
+    case kOidBool: return "bool";
+    case kOidBytea: return "bytea";
+    case kOidInt8: return "int8";
+    case kOidInt2: return "int2";
+    case kOidInt4: return "int4";
+    case kOidOid: return "oid";
+    case kOidFloat4: return "float4";
+    case kOidFloat8: return "float8";
+    case kOidNumeric: return "numeric";
+    case kOidDate: return "date";
+    case kOidTime: return "time";
+    case kOidTimestamp: return "timestamp";
+    case kOidTimestamptz: return "timestamptz";
+    default: break;
+  }
+    switch (oid) {
+    case 25: return "text";
+    case 1043: return "varchar";
+    case 1042: return "bpchar";
+    case 19: return "name";
+    default: break;
+  }
+  return "oid " + std::to_string(oid);
+}
+
+/// `call()` 的 OUT 列：只认 int/double/text 三类（外加 NULL）。
+///
+/// **不**复用 `value_from_pg` 的"认不出来就当文本"：在网络那头被声明成 `date`
+/// 的 OUT 参数当作字符串交给调用方，等于让它以为调用成功了 —— 而它拿到的是一段
+/// 日期文本，类型标签却是 TEXT。这里的判据是白名单，认不出来的报 `UNSUPPORTED`
+/// 并把 OID 的名字写进原因。
+uvcpp_db_status pg_call_out_value(unsigned int oid, const char* data, int len,
+                                  size_t index, uvcpp_db_value* out,
+                                  std::string* err) {
+  switch (oid) {
+    case kOidInt2:
+    case kOidInt4:
+    case kOidInt8:
+    case kOidOid:
+    case kOidFloat4:
+    case kOidFloat8:
+    case kOidNumeric:
+    case 25:    // text
+    case 1042:  // bpchar
+    case 1043:  // varchar
+    case 19:    // name
+      *out = value_from_pg(oid, data, len);
+      return uvcpp_db_status::OK;
+    default:
+      *err = "第 " + std::to_string(index + 1) + " 个 OUT 参数的类型是 " +
+             pg_type_name(oid) +
+             "，本模块的 call() 只支持 int/double/string/NULL（其它类型请改用 "
+             "query() 自己 SELECT）";
+      return uvcpp_db_status::UNSUPPORTED;
+  }
+}
+
+/// `call()` 的 IN 参数：只认 int/double/string/NULL。
+///
+/// 与 OUT 那一侧对称（见 `pg_call_out_value`）：BLOB 不在最小公倍数里。不做
+/// 这个检查的话，`uvcpp_db_value::blob(...)` 会经 `to_text()` 变成一串原始字节
+/// 发出去，在文本协议下**看起来像成功**，而服务端存进去的是另一回事。
+inline uvcpp_db_status check_call_in_value(const uvcpp_db_value& v,
+                                         size_t index, std::string* err) {
+  switch (v.type()) {
+    case uvcpp_db_type::NIL:
+    case uvcpp_db_type::INT64:
+    case uvcpp_db_type::UINT64:
+    case uvcpp_db_type::DOUBLE:
+    case uvcpp_db_type::TEXT:
+      return uvcpp_db_status::OK;
+    default:
+      *err = "第 " + std::to_string(index + 1) + " 个 IN 参数的类型是 " +
+             v.type_name() +
+             "，本模块的 call() 只支持 int/double/string/NULL";
+      return uvcpp_db_status::BIND_FAILED;
+  }
+}
+
 /// `PGresult` 的行 → `uvcpp_db_table`。
 void fill_rows_into(PGresult* res, uvcpp_db_table* out) {
   const pgsql_api& a = api();
@@ -889,6 +973,113 @@ class pgsql_driver : public uvcpp_db_driver {
     }
     deallocate(name);
     if (affected) *affected = total;
+    return uvcpp_db_status::OK;
+  }
+
+  /// **存储过程**：`CALL proc($1, …, NULL, …)`。
+  ///
+  /// PG 11 起 `CALL` 收 OUT 参数时**必须**给占位（写 `NULL`），而且结果的形状
+  /// 是一个**结果行**（`PGRES_TUPLES_OK`），列就是 OUT 参数，按声明次序 ——
+  /// 本机 17.12 实测：`CALL p(14, NULL)` 回来的是 `y=42` 一行一列。这一点比
+  /// 另两家都干净，所以这里不造结果集：`CALL` 的结果行全部读成 `out_values`。
+  ///
+  /// 参数一律以**文本**形态走 `PQexecParams`（与 `exec_params` 同一条口径），
+  /// 类型让服务端从过程的签名推断。
+  ///
+  /// 过程内部 `SELECT` 出来的东西**不会**回到客户端：PG 的过程模型如此
+  /// （`CALL` 只有 OUT 行）。想拿结果集请用函数 + `SELECT * FROM f(...)` 走
+  /// `query()` —— 那是 PG 自己的形态，本方法不去猜。
+  uvcpp_db_status call(const std::string& proc,
+                       const std::vector<uvcpp_db_value>& in, size_t out_count,
+                       uvcpp_db_call_result* out, std::string* err) {
+    if (!conn_) {
+      *err = "PostgreSQL 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    if (!out) {
+      *err = "call 的 out 是空的";
+      return uvcpp_db_status::MISUSE;
+    }
+    if (proc.empty()) {
+      *err = "过程名是空的";
+      return uvcpp_db_status::MISUSE;
+    }
+
+    // IN 只走最小公倍数（int/double/string/NULL）。判断放**发语句之前**：
+    // 一个 BLOB 被当文本送过去，服务端要么报一个难懂的类型错，要么（更坏）
+    // 当成字符串存下。
+    for (size_t i = 0; i < in.size(); ++i) {
+      const uvcpp_db_status vst = check_call_in_value(in[i], i, err);
+      if (!uvcpp_db_ok(vst)) return vst;
+    }
+
+    // `CALL proc($1, …, $n, NULL, …)`：IN 在前、OUT 在后各占一个位置。
+    // OUT 那一段写 `NULL` —— PG 的 `CALL` 要求 OUT 实参存在，但值会被忽略。
+    std::string sql = "CALL " + proc + "(";
+    for (size_t i = 0; i < in.size(); ++i) {
+      if (i != 0) sql += ", ";
+      sql += "$" + std::to_string(i + 1);
+    }
+    for (size_t i = 0; i < out_count; ++i) {
+      if (!in.empty() || i != 0) sql += ", ";
+      sql += "NULL";
+    }
+    sql += ")";
+
+    std::vector<std::string> storage;
+    std::vector<const char*> values;
+    encode_params(in, &storage, &values);
+    pg_result res(api().PQexecParams(
+        conn_, sql.c_str(), static_cast<int>(in.size()), nullptr,
+        values.empty() ? nullptr : &values[0], nullptr, nullptr, 0));
+
+    if (res.status() != PGRES_TUPLES_OK && res.status() != PGRES_COMMAND_OK) {
+      *err = std::string("PostgreSQL 调用存储过程失败：") +
+             pq_error_text(conn_, res.get()) + "（SQL：" + sql + "）";
+      return sqlstate_status(
+          api().PQresultErrorField(res.get(), PG_DIAG_SQLSTATE));
+    }
+    if (out_count == 0) {
+      // 没有 OUT 的过程只有一条 `CALL` 命令标签，没有结果行。
+      if (res.status() == PGRES_COMMAND_OK) {
+        const char* tuples = api().PQcmdTuples(res.get());
+        if (tuples && tuples[0]) out->affected = std::strtoll(tuples, nullptr, 10);
+      }
+      return uvcpp_db_status::OK;
+    }
+    if (res.status() != PGRES_TUPLES_OK) {
+      *err = "过程 " + proc + " 没有返回 OUT 参数（声明里有 " +
+             std::to_string(out_count) + " 个 OUT，但 CALL 没有结果行）";
+      return uvcpp_db_status::UNSUPPORTED;
+    }
+
+    const int ncols = api().PQnfields(res.get());
+    if (static_cast<size_t>(ncols) != out_count) {
+      *err = "过程 " + proc + " 的 OUT 参数个数对不上：声明 " +
+             std::to_string(out_count) + " 个，服务端回来了 " +
+             std::to_string(ncols) + " 列";
+      return uvcpp_db_status::BIND_FAILED;
+    }
+    if (api().PQntuples(res.get()) != 1) {
+      *err = "过程 " + proc + " 的 CALL 结果不是一行（实得 " +
+             std::to_string(api().PQntuples(res.get())) + " 行）";
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+
+    out->out_values.reserve(out_count);
+    for (int c = 0; c < ncols; ++c) {
+      uvcpp_db_value v;
+      if (api().PQgetisnull(res.get(), 0, c)) {
+        v.set_null();
+      } else {
+        const uvcpp_db_status vst = pg_call_out_value(
+            api().PQftype(res.get(), c), api().PQgetvalue(res.get(), 0, c),
+            api().PQgetlength(res.get(), 0, c), static_cast<size_t>(c), &v,
+            err);
+        if (!uvcpp_db_ok(vst)) return vst;
+      }
+      out->out_values.push_back(std::move(v));
+    }
     return uvcpp_db_status::OK;
   }
 

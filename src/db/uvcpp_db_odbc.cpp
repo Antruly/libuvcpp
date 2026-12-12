@@ -458,6 +458,24 @@ SQLWCHAR kEmptyWide = 0;
 }  // namespace
 
 class odbc_driver : public uvcpp_db_driver {
+ private:
+  /// 一个参数的**私有**绑定存储。
+  ///
+  /// `SQLBindParameter` 只记指针（`StrLen_or_IndPtr` 记的也是指针），而 `SQLExecute`
+  /// 发生在**所有**参数都绑完之后 —— 所以每个参数都得有自己的一份存储。用成员变量
+  /// 共用一份的症状是**静默**的：`(?, ?, ?, ?)` 逐行绑 (1,2,'t0','uu0')、(11,12,…)
+  /// 实测四列全变成最后一个参数的值，一个错都不报（见 `bind_all`）。
+  struct bound_param {
+    std::basic_string<SQLWCHAR> text;  // SQL_C_WCHAR 的字符缓冲
+    std::string bin;                   // SQL_C_BINARY 的字节缓冲
+    int64_t i64 = 0;
+    uint64_t u64 = 0;
+    double dbl = 0.0;
+    unsigned char bit = 0;
+    SQLLEN len = 0;             // 文本/二进制的长度指示器，单位**字节**
+    SQLLEN null_ind = SQL_NULL_DATA;
+  };
+
  public:
   odbc_driver() {}
   ~odbc_driver() { close(); }
@@ -732,7 +750,318 @@ class odbc_driver : public uvcpp_db_driver {
   uvcpp_db_status rollback(std::string* err) {
     return end_tran(SQL_ROLLBACK, err);
   }
+  /// **存储过程**：ODBC 的 `{CALL proc (?, …)}` 转义 + `SQL_PARAM_OUTPUT`。
+  ///
+  /// 三条 ODBC 特有的规矩，都是在本机 FreeTDS（SQL Server）上量出来的：
+  ///
+  ///   1. 调用语句要写成 **`{CALL proc (?, ?, …)}`**（ODBC 的逃逸序列）。直接写
+  ///      `CALL proc(?, ?)` 在 FreeTDS 上也过得去，但别的驱动不一定认；转义序列
+  ///      是所有驱动都该实现的。
+  ///   2. OUT 参数用 `SQL_PARAM_OUTPUT` 绑，缓冲要给**定长**（`SQL_C_WCHAR` 那
+  ///      一侧的长度指示器单位仍是字节，见文件头坑四）。
+  ///   3. **OUT 值只有在读完所有结果集之后才有效**：SQL Server 的 TDS 协议把
+  ///      OUTPUT 参数放在最后一条应答里，`SQLExecute` 刚回来时缓冲还是空的
+  ///      （实测：`Robot` 那条 OUT 在 execute 之后是 0 字节，`SQLMoreResults`
+  ///      走到 `SQL_NO_DATA` 之后才变成 `42`）。所以这里先把结果集**全收**进
+  ///      `result_sets`，再回头读 OUT。
+  ///
+  /// `SQLDescribeParam` 不用：它在 FreeTDS 上对 `{CALL …}` 报的两种参数都是
+  /// `SQL_INTEGER`（实测），信它会替调用方决定 OUT 的类型。本方法按**调用方传
+  /// 进来的值**定 IN 的类型，OUT 一律按 `SQL_C_WCHAR` 取文本再还原 —— 与
+  /// `cell_value()` 的"文本兜底"同一条口径。
+  ///
+  /// 类型白名单在**绑定之前**：IN 只认 int/double/string/NULL；OUT 读回来之后
+  /// 按文本内容判：整数形态 → INT64、带小数点/指数 → DOUBLE、其余 → TEXT。
+  /// 这是唯一不依赖 `SQLDescribeParam`、又不会把日期时间悄悄当文本交出去的做法
+  /// —— 日期时间的文本形态与普通文本无法区分，所以**明确不做**：ODBC 的 OUT
+  /// 参数类型由驱动 / 数据源决定，本方法不猜。
+  uvcpp_db_status call(const std::string& proc,
+                       const std::vector<uvcpp_db_value>& in, size_t out_count,
+                       uvcpp_db_call_result* out, std::string* err) {
+    if (!dbc_) {
+      *err = "ODBC 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    if (!out) {
+      *err = "call 的 out 是空的";
+      return uvcpp_db_status::MISUSE;
+    }
+    if (proc.empty()) {
+      *err = "过程名是空的";
+      return uvcpp_db_status::MISUSE;
+    }
+
+    SQLHSTMT stmt = nullptr;
+    const uvcpp_db_status ast = alloc_stmt(&stmt, err);
+    if (!uvcpp_db_ok(ast)) return ast;
+    struct stmt_guard {
+      SQLHSTMT s;
+      ~stmt_guard() { api().SQLFreeHandle(SQL_HANDLE_STMT, s); }
+    } guard = {stmt};
+
+    std::string sql = "{CALL " + proc + " (";
+    for (size_t i = 0; i < in.size() + out_count; ++i) {
+      if (i != 0) sql += ", ";
+      sql += "?";
+    }
+    sql += ")}";
+    wstr wsql(sql);
+    SQLRETURN rc = api().SQLPrepareW(stmt, wsql.p(), wsql.len());
+    if (!SQL_SUCCEEDED(rc)) {
+      *err = "ODBC 准备 CALL 失败：" + odbc_diag(SQL_HANDLE_STMT, stmt) +
+             "（SQL：" + sql_brief(sql) + "）";
+      return uvcpp_db_status::PREPARE_FAILED;
+    }
+    SQLSMALLINT want = 0;
+    rc = api().SQLNumParams(stmt, &want);
+    if (SQL_SUCCEEDED(rc) &&
+        static_cast<size_t>(want) != in.size() + out_count) {
+      *err = "参数个数对不上：SQL 里 " + std::to_string(want) + " 个占位符，传了 " +
+             std::to_string(in.size()) + " 个 IN + " +
+             std::to_string(out_count) + " 个 OUT";
+      return uvcpp_db_status::BIND_FAILED;
+    }
+
+    // 绑定缓冲全部放在**这个函数自己的局部**里，比 `bound_` 更直接：
+    // `SQLBindParameter` 只记指针，而这些缓冲在 `SQLExecute` 与后续的
+    // `SQLMoreResults` 期间都要活着 —— 函数体就是它们的生命周期，足够。
+    struct out_buf {
+      std::basic_string<SQLWCHAR> text;
+      SQLLEN len = 0;
+      bool is_null = false;
+      std::string type_name;
+    };
+    std::vector<bound_param> inputs(in.size());
+    std::vector<out_buf> outputs(out_count);
+    for (size_t i = 0; i < in.size(); ++i) {
+      const uvcpp_db_status bst = bind_call_input(stmt, i + 1, in[i], &inputs[i], err);
+      if (!uvcpp_db_ok(bst)) return bst;
+    }
+    for (size_t i = 0; i < out_count; ++i) {
+      out_buf& ob = outputs[i];
+      // 4000 个字符 = SQL Server 的 `nvarchar(max)` 之前的普适上限；超过它
+      // 的那类 OUT 参数（`varchar(max)` / LOB）不在最小公倍数里，驱动会报
+      // 字符串截断，那时 `len` 是完整长度、而缓冲只有这一截 —— 这里按截断
+      // 报 UNSUPPORTED 而不是交半截值（见下面的检查）。
+      ob.text.assign(kMaxPlainChars, 0);
+      const SQLUSMALLINT index = static_cast<SQLUSMALLINT>(in.size() + i + 1);
+      rc = api().SQLBindParameter(
+          stmt, index, SQL_PARAM_OUTPUT, SQL_C_WCHAR, SQL_WVARCHAR, kMaxPlainChars,
+          0, &ob.text[0], static_cast<SQLLEN>(ob.text.size() * sizeof(SQLWCHAR)),
+          &ob.len);
+      if (!SQL_SUCCEEDED(rc)) {
+        *err = "绑定第 " + std::to_string(index) + " 个 OUT 参数失败：" +
+               odbc_diag(SQL_HANDLE_STMT, stmt);
+        return uvcpp_db_status::BIND_FAILED;
+      }
+    }
+
+    rc = api().SQLExecute(stmt);
+    if (!exec_succeeded(rc)) {
+      *err = "ODBC 执行 CALL 失败：" + odbc_diag(SQL_HANDLE_STMT, stmt);
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+
+    // 先收所有结果集。收集过程与 `fetch_all()` 同形，只是不限"第一张"。
+    for (;;) {
+      SQLSMALLINT ncols = 0;
+      rc = api().SQLNumResultCols(stmt, &ncols);
+      if (!SQL_SUCCEEDED(rc)) {
+        *err = "ODBC 取 CALL 结果列数失败：" + odbc_diag(SQL_HANDLE_STMT, stmt);
+        return uvcpp_db_status::EXEC_FAILED;
+      }
+      if (ncols > 0) {
+        uvcpp_db_table table;
+        const uvcpp_db_status fst = fetch_current_result(stmt, &table, err);
+        if (!uvcpp_db_ok(fst)) return fst;
+        out->result_sets.push_back(std::move(table));
+      }
+      const SQLRETURN mr = api().SQLMoreResults(stmt);
+      if (mr == SQL_NO_DATA) break;
+      if (!SQL_SUCCEEDED(mr)) {
+        *err = "ODBC 前进到下一张结果集失败：" +
+               odbc_diag(SQL_HANDLE_STMT, stmt);
+        return uvcpp_db_status::EXEC_FAILED;
+      }
+    }
+
+    SQLLEN rows = 0;
+    if (SQL_SUCCEEDED(api().SQLRowCount(stmt, &rows)) && rows >= 0) {
+      out->affected = static_cast<int64_t>(rows);
+    }
+
+    // OUT 现在才有效（见上面第 3 条）。
+    out->out_values.reserve(out_count);
+    for (size_t i = 0; i < out_count; ++i) {
+      out_buf& ob = outputs[i];
+      if (ob.len == SQL_NULL_DATA) {
+        out->out_values.push_back(uvcpp_db_value());
+        continue;
+      }
+      if (ob.len < 0 || static_cast<size_t>(ob.len) > ob.text.size() * sizeof(SQLWCHAR)) {
+        *err = "第 " + std::to_string(i + 1) +
+               " 个 OUT 参数超过 4000 个字符，本模块的 call() 不收；"
+               "要取这么长的值请改用 query() 自己 SELECT";
+        return uvcpp_db_status::UNSUPPORTED;
+      }
+      const size_t chars = static_cast<size_t>(ob.len) / sizeof(SQLWCHAR);
+      const std::string text = to_utf8(ob.text.data(), chars);
+      out->out_values.push_back(call_out_value_from_text(text));
+    }
+    return uvcpp_db_status::OK;
+  }
+
   bool in_transaction() const { return in_transaction_; }
+
+  /// `call()` 的 IN 参数：类型白名单 + 逐个绑定。
+  ///
+  /// 与 `bind_all()` 的区别只有两处：一是不碰 `bound_`（`call()` 的缓冲在函数
+  /// 自己的栈上，生命周期刚好够），二是白名单（int/double/string/NULL）——
+  /// 最小公倍数的规矩在公开头里写着。
+  uvcpp_db_status bind_call_input(SQLHSTMT stmt, size_t index,
+                                  const uvcpp_db_value& v, bound_param* b,
+                                  std::string* err) {
+    const SQLUSMALLINT pos = static_cast<SQLUSMALLINT>(index);
+    SQLRETURN rc = SQL_SUCCESS;
+    switch (v.type()) {
+      case uvcpp_db_type::NIL:
+        rc = api().SQLBindParameter(stmt, pos, SQL_PARAM_INPUT, SQL_C_CHAR,
+                                    SQL_VARCHAR, 0, 0, nullptr, 0,
+                                    &b->null_ind);
+        break;
+      case uvcpp_db_type::INT64:
+        b->i64 = v.to_int64();
+        rc = api().SQLBindParameter(stmt, pos, SQL_PARAM_INPUT, SQL_C_SBIGINT,
+                                    SQL_BIGINT, 0, 0, &b->i64, 0, nullptr);
+        break;
+      case uvcpp_db_type::UINT64:
+        // 与 `bind_all()` 同一条：超 INT64_MAX 拒绝，不截断成负数。
+        b->u64 = v.to_uint64();
+        if (b->u64 > static_cast<uint64_t>(INT64_MAX)) {
+          *err = "第 " + std::to_string(index) +
+                 " 个 IN 参数是无符号数且超过 int64 上限，本模块不支持";
+          return uvcpp_db_status::BIND_FAILED;
+        }
+        rc = api().SQLBindParameter(stmt, pos, SQL_PARAM_INPUT, SQL_C_UBIGINT,
+                                    SQL_BIGINT, 0, 0, &b->u64, 0, nullptr);
+        break;
+      case uvcpp_db_type::DOUBLE:
+        b->dbl = v.to_double();
+        rc = api().SQLBindParameter(stmt, pos, SQL_PARAM_INPUT, SQL_C_DOUBLE,
+                                    SQL_DOUBLE, 0, 0, &b->dbl, 0, nullptr);
+        break;
+      case uvcpp_db_type::TEXT: {
+        b->text = to_sqlwchar(v.bytes());
+        std::basic_string<SQLWCHAR>& w = b->text;
+        b->len = static_cast<SQLLEN>(w.size() * sizeof(SQLWCHAR));
+        rc = api().SQLBindParameter(
+            stmt, pos, SQL_PARAM_INPUT, SQL_C_WCHAR, SQL_WVARCHAR,
+            static_cast<SQLULEN>(w.size()), 0,
+            w.empty() ? static_cast<SQLPOINTER>(&kEmptyWide)
+                      : static_cast<SQLPOINTER>(&w[0]),
+            static_cast<SQLLEN>(w.size() * sizeof(SQLWCHAR)), &b->len);
+        break;
+      }
+      default:
+        *err = "第 " + std::to_string(index) + " 个 IN 参数的类型是 " +
+               v.type_name() +
+               "，本模块的 call() 只支持 int/double/string/NULL";
+        return uvcpp_db_status::BIND_FAILED;
+    }
+    if (!SQL_SUCCEEDED(rc)) {
+      *err = "绑定第 " + std::to_string(index) + " 个 IN 参数失败：" +
+             odbc_diag(SQL_HANDLE_STMT, stmt);
+      return uvcpp_db_status::BIND_FAILED;
+    }
+    return uvcpp_db_status::OK;
+  }
+
+  /// 读**当前**那张结果集（`fetch_all()` 的主体，但不前进到下一张）。
+  ///
+  /// 抽出来是给 `call()` 用的：那里要一张一张地收过程内部的 `SELECT`，而
+  /// `fetch_all()` 的契约是"只取第一张、其余丢掉" —— 两者对结果集的态度相反。
+  uvcpp_db_status fetch_current_result(SQLHSTMT stmt, uvcpp_db_table* out,
+                                       std::string* err) {
+    SQLSMALLINT column_count = 0;
+    SQLRETURN rc = api().SQLNumResultCols(stmt, &column_count);
+    if (!SQL_SUCCEEDED(rc)) {
+      *err = "ODBC 取结果列数失败：" + odbc_diag(SQL_HANDLE_STMT, stmt);
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+    std::vector<column_desc> cols(static_cast<size_t>(column_count));
+    std::vector<std::string> names;
+    names.reserve(static_cast<size_t>(column_count));
+    for (SQLSMALLINT i = 0; i < column_count; ++i) {
+      SQLWCHAR name_buf[256];
+      SQLSMALLINT name_len = 0;
+      SQLSMALLINT data_type = SQL_UNKNOWN_TYPE;
+      SQLULEN column_size = 0;
+      SQLSMALLINT decimal_digits = 0;
+      SQLSMALLINT nullable = SQL_NULLABLE_UNKNOWN;
+      rc = api().SQLDescribeColW(
+          stmt, static_cast<SQLUSMALLINT>(i + 1), name_buf,
+          static_cast<SQLSMALLINT>(sizeof(name_buf) / sizeof(name_buf[0]) - 1),
+          &name_len, &data_type, &column_size, &decimal_digits, &nullable);
+      if (!SQL_SUCCEEDED(rc)) {
+        *err = "ODBC 取列描述失败：" + odbc_diag(SQL_HANDLE_STMT, stmt);
+        return uvcpp_db_status::EXEC_FAILED;
+      }
+      column_desc& ci = cols[static_cast<size_t>(i)];
+      ci.name = to_utf8(name_buf, static_cast<size_t>(name_len));
+      ci.data_type = data_type;
+      ci.nullable = nullable;
+      ci.size = column_size;
+      names.push_back(ci.name);
+    }
+    out->reset_columns(std::move(names));
+
+    for (;;) {
+      rc = api().SQLFetch(stmt);
+      if (rc == SQL_NO_DATA) break;
+      if (!SQL_SUCCEEDED(rc)) {
+        *err = "ODBC 取行失败：" + odbc_diag(SQL_HANDLE_STMT, stmt);
+        return uvcpp_db_status::EXEC_FAILED;
+      }
+      uvcpp_db_row& row = out->add_row();
+      for (size_t i = 0; i < cols.size(); ++i) {
+        const uvcpp_db_status st = cell_value(
+            stmt, static_cast<SQLUSMALLINT>(i + 1), cols[i].data_type, &row, err);
+        if (!uvcpp_db_ok(st)) return st;
+      }
+    }
+    return uvcpp_db_status::OK;
+  }
+
+  /// `call()` 的 OUT 文本 → 值。
+  ///
+  /// **只**按文本内容分类（整数形态 → INT64、带小数点/指数 → DOUBLE、其余 →
+  /// TEXT）。这就是"只走最小公倍数"落在 ODBC 上的样子：这里拿不到可靠的类型
+  /// （`SQLDescribeParam` 在 FreeTDS 上对 OUT 参数报的和真类型对不上），而
+  /// 日期时间与普通文本在文本形态下无法区分 —— 所以 OUT 参数的类型由**值**
+  /// 决定，不是由声明决定。这条限制写进了 `docs/db-guide.md`。
+  static uvcpp_db_value call_out_value_from_text(const std::string& text) {
+    if (text.empty()) return uvcpp_db_value(std::string());
+    // 整段是不是一个整数？注意前导/尾随空白：有的驱动会补。
+    size_t b = 0, e = text.size();
+    while (b < e && (text[b] == ' ' || text[b] == '\t')) ++b;
+    while (e > b && (text[e - 1] == ' ' || text[e - 1] == '\t')) --e;
+    const std::string trimmed = text.substr(b, e - b);
+    if (trimmed.empty()) return uvcpp_db_value(std::string());
+    if (trimmed.find_first_of(".eE") == std::string::npos) {
+      errno = 0;
+      char* end = nullptr;
+      const long long v = std::strtoll(trimmed.c_str(), &end, 10);
+      if (errno == 0 && end && *end == '\0') {
+        return uvcpp_db_value(static_cast<int64_t>(v));
+      }
+    } else {
+      errno = 0;
+      char* end = nullptr;
+      const double d = std::strtod(trimmed.c_str(), &end);
+      if (errno == 0 && end && *end == '\0') return uvcpp_db_value(d);
+    }
+    return uvcpp_db_value(text);
+  }
 
   /// 批量：`SQLPrepareW` **一次**，之后每行 `SQLBindParameter` + `SQLExecute`。
   ///
@@ -1882,23 +2211,6 @@ class odbc_driver : public uvcpp_db_driver {
   std::string quote_ = "\"";
   /// 打开时的连接串；用于按驱动族选择 last-insert-id 的 SQL。
   std::string connection_text_;
-
-  /// 一个参数的**私有**绑定存储。
-  ///
-  /// `SQLBindParameter` 只记指针（`StrLen_or_IndPtr` 记的也是指针），而 `SQLExecute`
-  /// 发生在**所有**参数都绑完之后 —— 所以每个参数都得有自己的一份存储。用成员变量
-  /// 共用一份的症状是**静默**的：`(?, ?, ?, ?)` 逐行绑 (1,2,'t0','uu0')、(11,12,…)
-  /// 实测四列全变成最后一个参数的值，一个错都不报（见 `bind_all`）。
-  struct bound_param {
-    std::basic_string<SQLWCHAR> text;  // SQL_C_WCHAR 的字符缓冲
-    std::string bin;                   // SQL_C_BINARY 的字节缓冲
-    int64_t i64 = 0;
-    uint64_t u64 = 0;
-    double dbl = 0.0;
-    unsigned char bit = 0;
-    SQLLEN len = 0;             // 文本/二进制的长度指示器，单位**字节**
-    SQLLEN null_ind = SQL_NULL_DATA;
-  };
 
   /// 绑定缓冲。是成员而不是局部变量，因为 `SQLBindParameter` 只记指针、数据要活到
   /// `SQLExecute`。**先 `resize` 再绑**，绑定期间不许再让它重新分配（不要 `push_back`）

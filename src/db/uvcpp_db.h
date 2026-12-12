@@ -60,6 +60,7 @@
 #include <string>
 #include <vector>
 
+#include <db/uvcpp_db_call.h>
 #include <db/uvcpp_db_params.h>
 #include <db/uvcpp_db_raw.h>
 #include <db/uvcpp_db_status.h>
@@ -225,6 +226,88 @@ class UVCPP_API uvcpp_db_client {
       const std::vector<uvcpp_db_params>& rows,
       std::function<void(uvcpp_db_status, int64_t)> done,
       const uvcpp_db_batch_options& options = uvcpp_db_batch_options());
+
+  /// **调用存储过程**：拿 OUT 参数与结果集。形状照着 JDBC 的
+  /// `CallableStatement`，但**只做到下面写明的这些** —— 这不是 JDBC 的等价物，
+  /// 别按 JDBC 的心智模型去用它。
+  ///
+  /// ```cpp
+  /// uvcpp::uvcpp_db_call_result r;
+  /// db.call("p_double", {21}, 1, &r);          // p_double(IN x, OUT y)
+  /// r.out_values[0].to_int64();                  // 42
+  /// ```
+  ///
+  /// ## 参数
+  ///
+  ///  * `proc`：过程名，**原样**拼进调用语句（它是标识符，不是值 —— 不经过参数
+  ///    绑定；需要时用 `escape_identifier()`，并且名字来自外部输入时先过白名单）。
+  ///  * `in`：IN/INOUT 参数的值，按位置。SQL 里不用写占位符 —— 本方法自己按
+  ///    `in.size() + out_count` 拼出调用语句。
+  ///  * `out_count`：**末尾**有几个 OUT 参数。IN 在前、OUT 在后，这是 OCI
+  ///    `OCIBindByPos` 与 ODBC `SQLBindParameter` 的共同前提；MySQL / PG 的
+  ///    形态也按"OUT 在尾部"来构造。
+  ///  * `out`：不能为空。成功时 `out_values.size() == out_count`。
+  ///
+  /// ## 每家的形态（**这是文档里最该看的一节**）
+  ///
+  /// | 后端 | 实际发出的语句 | OUT 怎么取 |
+  /// |---|---|---|
+  /// | PostgreSQL | `CALL proc($1, …, NULL, …)` | `CALL` 的结果行就是 OUT（PG 14+ 的 `CALL` 会返回 OUT 行） |
+  /// | MySQL | `CALL proc(?, …, @uvcpp_out_N, …)` | 出来的**最后一个**结果集是 OUT（MariaDB 把 OUT 作为结果集返回） |
+  /// | Oracle | `BEGIN proc(:1, …, :n); END;` | `OCIBindByPos` + 输出缓冲；IN 用 `SQLT_CHR` |
+  /// | ODBC | `{CALL proc (?, …)}` | `SQL_PARAM_OUTPUT` 绑定，**读完所有结果集之后**才是有效值 |
+  /// | SQLite | —— | 没有存储过程，`UNSUPPORTED` |
+  ///
+  /// "OUT 在末尾"不是本库的发明：MySQL 的 `CALL` 允许把 OUT 放在任意位置，但
+  /// **只有放在末尾**时出来的结果集列序与 `out_values` 一一对应。中间夹 OUT
+  /// 会让"第几个结果集列是第几个 OUT"变得依赖服务端版本 —— 宁可要求一种写法，
+  /// 也不猜。
+  ///
+  /// **PG 的函数不是过程**：`CALL` 只认 `CREATE PROCEDURE`，函数要用
+  /// `SELECT * FROM f(...)`。本方法不替你判断 `proc` 是函数还是过程；PG 上
+  /// 调函数会得到 `PREPARE_FAILED`（`42883 procedure … does not exist`）。
+  ///
+  /// ## 结果集
+  ///
+  /// 过程内部 `SELECT` 出来的东西进 `result_sets`，按产生次序：
+  ///
+  ///  * MySQL：**每一张**都收（`mysql_stmt_next_result` 逐条取）；
+  ///  * ODBC：**每一张**都收（`SQLMoreResults` 逐条取）；
+  ///  * PG：`CALL` 只有一行 OUT，过程内部的 `SELECT` 不会回到客户端（PG 的
+  ///    过程模型如此），所以 `result_sets` 是空的 —— 想拿结果集就用函数 +
+  ///    `SELECT * FROM f(...)` 走 `query()`；
+  ///  * Oracle：`BEGIN …; END;` 只有 OUT，隐式结果集（`OPEN cursor`）**没有接**
+  ///    —— 那是 `OCI_ATTR_IMPLICIT_RESULT_COUNT` 那一套，本后端没有实现它。
+  ///
+  /// ## 类型：只走最小公倍数
+  ///
+  /// OUT 值的类型由**服务端报回来的类型**决定，本模块**不做**统一的类型声明：
+  ///
+  ///  * 数值 → `INT64`（整数形态）/ `DOUBLE`（带小数点）；
+  ///  * 文本 → `TEXT`；
+  ///  * SQL NULL → `NIL`。
+  ///
+  /// 其余类型（日期时间、BLOB、定点、各家私有类型）一律报
+  /// **`UNSUPPORTED`**，`last_error()` 里带上**实际类型名**（以 ODBC 为例：
+  /// `SQL_TYPE_TIMESTAMP`；Oracle：`DATA_TYPE=NUMBER/DATE`）。之所以不做，是因为
+  /// "OUT 参数能声明成什么类型"各家差得远（OCIDate、MYSQL_TIME、SQL_DATE_STRUCT
+  /// 各一套），硬做一张转表只会让"看起来支持了"变成新的坑。
+  ///
+  /// ## 不支持的形态
+  ///
+  /// 没有该能力的后端返回 `UNSUPPORTED`，**不会**被静默当成普通
+  /// `query`/`execute` 跑掉：SQLite 就是这一条。IN 参数的类型同样只走
+  /// int/double/string/null，别的类型 `BIND_FAILED` 并说明是哪种。
+  ///
+  /// ## `affected`
+  ///
+  /// 后端报得出时是过程里最后一条 DML 的影响行数（MySQL 的
+  /// `mysql_stmt_affected_rows`、ODBC 的 `SQLRowCount`、Oracle 的
+  /// `OCI_ATTR_ROW_COUNT`）；报不出时是 -1。**不要**拿它判断"过程成功与否"——
+  /// 返回码才是那个判据。
+  uvcpp_db_status call(const std::string& proc,
+                       const std::vector<uvcpp_db_value>& in, size_t out_count,
+                       uvcpp_db_call_result* out);
 
   /// 最近一次 INSERT 的自增值；拿不到时是 NULL 值。
   uvcpp_db_value last_insert_id();

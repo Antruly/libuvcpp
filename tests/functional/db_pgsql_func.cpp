@@ -74,6 +74,37 @@ class pgsql_dialect : public dialect {
   std::string decimal_column_decl() const { return "dec_val NUMERIC(18,2)"; }
 
   bool decimal_is_native() const { return true; }
+
+  /// `CREATE PROCEDURE`（PG 11 起）。`LANGUAGE sql` 的过程体里**不能**有
+  /// `SET`（SQL 语言的过程只收一条查询），所以 `y := x*2` 写成 `SELECT x*2`
+  /// —— 单条查询的结果就是 OUT 参数。本机 17.12 实测：`CALL p(21, NULL)` 回来
+  /// 是 `y=42` 一行一列。
+  bool create_call_proc(uvcpp_db_client& db, const std::string& n) const {
+    return uvcpp::uvcpp_db_ok(
+        db.execute("CREATE OR REPLACE PROCEDURE " + n +
+                   "(IN x integer, OUT y integer) LANGUAGE sql AS "
+                   "$$ SELECT x * 2 $$"));
+  }
+
+  bool create_null_call_proc(uvcpp_db_client& db, const std::string& n) const {
+    return uvcpp::uvcpp_db_ok(
+        db.execute("CREATE OR REPLACE PROCEDURE " + n +
+                   "(IN x integer, OUT y integer) LANGUAGE sql AS "
+                   "$$ SELECT NULL::integer $$"));
+  }
+
+  bool create_date_call_proc(uvcpp_db_client& db, const std::string& n) const {
+    return uvcpp::uvcpp_db_ok(
+        db.execute("CREATE OR REPLACE PROCEDURE " + n +
+                   "(IN x integer, OUT d date) LANGUAGE sql AS "
+                   "$$ SELECT current_date $$"));
+  }
+
+  void drop_call_proc(uvcpp_db_client& db, const std::string& n) const {
+    db.execute("DROP PROCEDURE IF EXISTS " + n + "(integer, integer)");
+    // 日期版本的重载要单独删（PG 按签名区分）。
+    db.execute("DROP PROCEDURE IF EXISTS " + n + "(integer, date)");
+  }
 };
 
 }  // namespace

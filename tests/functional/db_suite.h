@@ -119,6 +119,42 @@ class dialect {
   /// 但**语义**不同（见 `test_last_insert_id()` 里的注释）。
   virtual bool supports_last_insert_id() const { return true; }
 
+  /// 这个后端有没有存储过程。PG / MySQL 有，SQLite 没有。
+  virtual bool supports_call() const { return true; }
+
+  /// 建一个 `proc(IN x, OUT y)`，`y := x * 2`。`false` = 建失败（原因在
+  /// `db.last_error()`）。
+  ///
+  /// 三条 SQL 各有各的方言：PG 是 `CREATE PROCEDURE … LANGUAGE sql`、MySQL 是
+  /// `CREATE PROCEDURE … BEGIN SET …; END`、Oracle 是 `CREATE OR REPLACE PROCEDURE`。
+  /// 写在这里而不是测试体里，理由与别的 `dialect` 函数同一条。
+  virtual bool create_call_proc(uvcpp_db_client& /*db*/,
+                                const std::string& /*name*/) const {
+    return false;
+  }
+  /// `proc(IN x, OUT y)`，`y := NULL`。用来钉"NULL 不是 0"。
+  virtual bool create_null_call_proc(uvcpp_db_client& /*db*/,
+                                     const std::string& /*name*/) const {
+    return false;
+  }
+  /// `proc(IN x, OUT d)`，`d` 是**日期**类型。用来钉"最小公倍数之外的类型
+  /// 必须 UNSUPPORTED 并回显类型名"。
+  virtual bool create_date_call_proc(uvcpp_db_client& /*db*/,
+                                     const std::string& /*name*/) const {
+    return false;
+  }
+  /// 删过程（`DROP … IF EXISTS` 的方言版本）。失败静默 —— 清理不报红。
+  virtual void drop_call_proc(uvcpp_db_client& /*db*/,
+                              const std::string& /*name*/) const {}
+
+  /// `call()` 的 OUT 类型是不是**按服务端声明**判的。
+  ///
+  /// PG / MySQL 能拿到声明类型（OID / `MYSQL_FIELD.type`），所以 DATE 的 OUT
+  /// 会报 `UNSUPPORTED`。ODBC / Oracle 只能走文本通道，日期与普通文本在文本
+  /// 形态下无法区分，所以它们的 DATE OUT 会以 `TEXT` 交出去 —— 这不是"支持了
+  /// 日期"，而是"按值判类型"的后果，见 `docs/db-guide.md` §3.5 那一节。
+  virtual bool call_reports_declared_types() const { return true; }
+
   /// 这个后端的外键约束是真生效的吗。
   virtual bool enforces_foreign_keys() const { return true; }
 };
@@ -1150,6 +1186,123 @@ inline void test_placeholder_dialect(harness& h) {
   }
 }
 
+/// 16. **存储过程与 OUT 参数**（`uvcpp_db_client::call()`）。
+///
+/// 这一组只钉共用套件够得着的共同形态：一个 `IN` + 一个 `OUT` 的过程、返回值
+/// 对得上、`out_values` 的顺序与个数对得上、NULL 不会变成 0/空串，以及
+/// "后端没有这个能力时必须是 `UNSUPPORTED` 而不是静默当 query 跑掉"。
+///
+/// 各家建过程与调用形态不同（PG 的 `CALL` 回一行、MySQL 的 OUT 是最后一张结果
+/// 集、Oracle 走 PL/SQL 块），这些差异**只**出现在 `dialect::call_*()` 里 ——
+/// 与别的组同一条规矩：断言里不写 `if (backend == ...)`。
+///
+/// MySQL 的 OUT 结果集是本组最容易被"看起来成功"骗过的地方：`call()` 返回 OK
+/// 但 `out_values` 是空的、或者值是 0，都不会报错。所以这里逐条判**值**。
+inline void test_call(harness& h) {
+  std::cout << "-- 存储过程 / OUT 参数 --" << std::endl;
+
+  if (!h.d->supports_call()) {
+    // SQLite：必须**明确**报 UNSUPPORTED，而不是把 CALL 当普通 SQL 发过去。
+    uvcpp::uvcpp_db_call_result r;
+    const uvcpp_db_status st = h.db->call("uvcpp_no_such_proc", {}, 1, &r);
+    h.eq_status(st, uvcpp_db_status::UNSUPPORTED,
+                "没有存储过程的后端 -> UNSUPPORTED");
+    h.check(!h.db->last_error().empty(),
+            "UNSUPPORTED 必须留下原因（实得空串）");
+    h.check(h.db->last_error().find(h.d->name()) != std::string::npos,
+            std::string("原因里要有后端名（") + h.d->name() + "），实得：" +
+                h.db->last_error());
+    h.check(r.out_values.empty(), "失败时 out_values 是空的");
+    return;
+  }
+
+  // ---- 建过程 ------------------------------------------------------------
+  const std::string p = "uvcpp_db_call_proc";
+  h.d->drop_call_proc(*h.db, p);
+  h.check(h.d->create_call_proc(*h.db, p),
+          "建过程 " + p + "(IN x, OUT y)：失败原因 " + h.db->last_error());
+
+  // ---- 正常路径 ----------------------------------------------------------
+  uvcpp::uvcpp_db_call_result r;
+  h.ok(h.db->call(p, {int64_t(21)}, 1, &r), "call(p, {21}, 1)");
+  h.eq_int(static_cast<int64_t>(r.out_values.size()), 1,
+           "out_values 有 1 个（与 out_count 一致）");
+  if (r.out_values.size() == 1) {
+    h.eq_int(r.out_values[0].to_int64(), 42, "OUT y = 21 * 2 == 42");
+  }
+  h.check(r.affected >= -1, "affected 是 >= -1 的数（-1 = 报不出）");
+
+  // 换一个输入，确认 OUT 不是被上一次的结果污染的（连接级状态）。
+  uvcpp::uvcpp_db_call_result r2;
+  h.ok(h.db->call(p, {int64_t(100)}, 1, &r2), "call(p, {100}, 1)");
+  if (r2.out_values.size() == 1) {
+    h.eq_int(r2.out_values[0].to_int64(), 200, "第二次 OUT y = 200");
+  } else {
+    h.fail("第二次 OUT y = 200", "out_values 不是 1 个");
+  }
+
+  // ---- OUT 是 NULL 时不能变成 0 -----------------------------------------
+  // 这是"只走最小公倍数"里 NULL 那一条的见证：用 0 顶 NULL 的实现会在这里红。
+  const std::string pn = "uvcpp_db_call_null";
+  h.d->drop_call_proc(*h.db, pn);
+  h.check(h.d->create_null_call_proc(*h.db, pn),
+          "建返回 NULL 的过程 " + pn + "：失败原因 " + h.db->last_error());
+  uvcpp::uvcpp_db_call_result rn;
+  h.ok(h.db->call(pn, {int64_t(7)}, 1, &rn), "call(NULL 版本)");
+  if (rn.out_values.size() == 1) {
+    h.check(rn.out_values[0].is_null(), "OUT 是 NULL（不是 0、不是空串）");
+  } else {
+    h.fail("OUT 是 NULL", "out_values 不是 1 个");
+  }
+
+  // ---- 最小公倍数之外的类型：必须 UNSUPPORTED，且回显实际类型名 ---------
+  // DATE 是"三家都有、但最小公倍数里没有"的代表：把它当普通文本交出去会
+  // 让调用方以为类型是 TEXT，而它拿到的东西在别的后端上不是同一个意思。
+  const std::string pd = "uvcpp_db_call_date";
+  h.d->drop_call_proc(*h.db, pd);
+  const bool made_date = h.d->create_date_call_proc(*h.db, pd);
+  h.check(made_date, "建日期 OUT 的过程 " + pd + "：失败原因 " + h.db->last_error());
+  if (made_date) {
+    uvcpp::uvcpp_db_call_result rd;
+    const uvcpp_db_status dst = h.db->call(pd, {int64_t(1)}, 1, &rd);
+    if (h.d->call_reports_declared_types()) {
+      h.eq_status(dst, uvcpp_db_status::UNSUPPORTED,
+                  "日期 OUT -> UNSUPPORTED（不在最小公倍数里）");
+      h.check(!h.db->last_error().empty(),
+              "UNSUPPORTED 必须说明是哪种类型（实得空串）");
+      h.check(rd.out_values.empty(), "UNSUPPORTED 时 out_values 是空的");
+    } else {
+      // 只会走文本通道的后端：日期与普通文本无法区分，按值判成 TEXT。
+      // 这是文档 §3.5 写明的差异，不是"支持了日期类型"。
+      h.ok(dst, "日期 OUT 在只走文本通道的后端上按 TEXT 交出去");
+      h.check(rd.out_values.size() == 1 &&
+                  rd.out_values[0].type() == uvcpp::uvcpp_db_type::TEXT,
+              "日期 OUT 是 TEXT（按值判，不按声明）");
+    }
+    h.d->drop_call_proc(*h.db, pd);
+  }
+
+  // ---- 用法错误 ----------------------------------------------------------
+  uvcpp::uvcpp_db_call_result bad;
+  h.eq_status(h.db->call("", {}, 1, &bad), uvcpp_db_status::MISUSE,
+              "空过程名 -> MISUSE");
+  h.eq_status(h.db->call(p, {int64_t(1)}, 1, static_cast<uvcpp::uvcpp_db_call_result*>(nullptr)),
+              uvcpp_db_status::MISUSE, "空结果指针 -> MISUSE");
+
+  // **通不过的例子**：过程不存在。返回码不能是 OK —— 静默"跑了个普通查询"
+  // 会让调用方拿着一个空结果当成功。
+  uvcpp::uvcpp_db_call_result ghost;
+  const uvcpp_db_status gst =
+      h.db->call("uvcpp_db_no_such_proc_xyz", {int64_t(1)}, 1, &ghost);
+  h.check(!uvcpp::uvcpp_db_ok(gst),
+          std::string("不存在的过程必须失败（实得 ") +
+              uvcpp::uvcpp_db_status_name(gst) + "）");
+  h.check(ghost.out_values.empty(), "不存在的过程不会编出一个 OUT 值");
+
+  h.d->drop_call_proc(*h.db, p);
+  h.d->drop_call_proc(*h.db, pn);
+}
+
 /// 把上面所有组跑一遍。`url` 是已经打开好的那一个。
 inline int run_suite(const std::string& url, const dialect& d) {
   std::cout << "== 后端 " << d.name() << " ==" << std::endl;
@@ -1190,6 +1343,7 @@ inline int run_suite(const std::string& url, const dialect& d) {
   test_export(h, types);
   test_placeholder_dialect(h);
   test_batch(h, "uvcpp_db_batch");
+  test_call(h);
 
   test_factory_and_options(h, url);
 

@@ -955,6 +955,28 @@
 
 ### 数据库（`src/db/`）
 
+- **存储过程与 OUT 参数（`call`）**（`1.15.2-dev`，#156）：
+  `uvcpp_db_client::call(proc, in, out_count, out)` 配
+  `uvcpp_db_call_result { out_values, result_sets, affected }`，一口气拿到 OUT
+  参数与过程内部产生的结果集。各家形态**不一样**，文档里逐条写明、不承诺
+  JDBC 等价：
+  * PostgreSQL 发 `CALL proc($1, …, NULL, …)`，`CALL` 的结果行就是 OUT
+    （PG 11+）；过程内部的 `SELECT` 拿不到（PG 的过程模型如此），`result_sets`
+    为空。函数不是过程，`call()` 调函数会得到 `PREPARE_FAILED`。
+  * MySQL 发 `CALL proc(?, …)`（IN 与 OUT 都写 `?`），最后一张结果集就是 OUT
+    （MariaDB 11.8 / MySQL 8.4 实测），中间的 `SELECT` 全收进 `result_sets`。
+    写成用户变量 `@x` 时服务端**不发** OUT 结果集，这条踩过。
+  * Oracle 发 `BEGIN proc(:1, …); END;` + `OCIBindByPos` 输出缓冲
+    （`SQLT_CHR`）；隐式结果集（`OPEN cursor`）没有接。
+  * ODBC 发 `{CALL proc (?, …)}` + `SQL_PARAM_OUTPUT`；OUT 值要**读完所有结果
+    集之后**才有效（TDS 把 OUTPUT 放在最后一条应答里）。
+  * SQLite 没有存储过程，明确报 `UNSUPPORTED`（不静默当普通 SQL 跑）。
+  OUT/IN 类型只走最小公倍数 int/double/string/NULL；其余报 `UNSUPPORTED` 并
+  回显实际类型名。PG / MySQL 按服务端声明的类型判，ODBC / Oracle 只走文本通道、
+  按值判 —— 这一差异在 `docs/db-guide.md` §3.5 里写明。共用套件
+  （`db_suite.h` 的 `test_call()`，PG / MySQL / SQLite 各跑一遍）与
+  `db_oracle_func.cpp`、`db_odbc_func.cpp` 各加了对应判据。
+
 - **ODBC 默认连接恢复可写，只读改成显式申请（`1.15.2-dev`）**：1.15.1 及以前，
   `open()` 在连接建立前无条件设 `SQL_ATTR_ACCESS_MODE = SQL_MODE_READ_ONLY`。
   SQL Server（FreeTDS）忽略它，所以共用套件里的写用例一直是绿的；Oracle 驱动却

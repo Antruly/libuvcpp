@@ -67,8 +67,14 @@
 namespace uvcpp {
 namespace db_detail {
 
-/// 这张库要用的**全部** MySQL C API 符号（33 个，含 `mysql_server_init`）。
+/// 这张库要用的**全部** MySQL C API 符号（含 `mysql_server_init`）。
 /// 顺序与 `nm -u …uvcpp_db_mysql.cpp.o | sort` 一致，方便逐行对照。
+///
+/// `mysql_stmt_next_result` / `mysql_stmt_more_results` 是给 `call()` 用的：
+/// MariaDB 与 MySQL 都把存储过程的 OUT 参数作为**最后一个结果集**发回来，要逐条
+/// 前进才拿得到。MySQL 8 的客户端库有 `mysql_stmt_next_result` 但**没有**
+/// `mysql_stmt_more_results`（本机核过 `objdump -T`），所以后者只能用前者顶
+/// （它返回非 0 就是"没有下一条"），见 `uvcpp_db_mysql.cpp` 里 `call()` 的写法。
 #define UVCPP_DB_MYSQL_SYMBOLS(X)  \
   X(mysql_affected_rows)           \
   X(mysql_close)                   \
@@ -98,6 +104,7 @@ namespace db_detail {
   X(mysql_stmt_fetch)              \
   X(mysql_stmt_fetch_column)       \
   X(mysql_stmt_init)               \
+  X(mysql_stmt_next_result)        \
   X(mysql_stmt_param_count)        \
   X(mysql_stmt_prepare)            \
   X(mysql_stmt_result_metadata)    \
