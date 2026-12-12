@@ -880,6 +880,50 @@ class oracle_driver : public uvcpp_db_driver {
 
   bool in_transaction() const { return in_transaction_; }
 
+  // ---- 大字段分块 ----
+  //
+  // **本版本不做，而且 11g 兼容这条约束下也不该顺手做**：Oracle 的 LOB
+  // 分块读写是 `OCILobRead` / `OCILobWrite` 那一套（以及 `OCILobOpen` /
+  // `OCILobGetLength` / `OCILobTrim`），它们要的是 **LOB locator**
+  // （`OCILobLocator*`），而 locator 的分配（`OCIDescriptorAlloc`）与
+  // 绑定（`SQLT_BLOB` / `SQLT_CLOB` 的 `OCIBindByPos`）是一条独立的数据
+  // 通道 —— 与本后端现有的"字符串通道 + `SQLT_CHR` 绑定"不是同一条。
+  //
+  // 更关键的是版本：本后端的承诺是 **11g 兼容**，而 11g 的
+  // `OCILob*` 在 `OCIEnv` 初始化模式、locator 生命周期（`OCILobOpen` 之
+  // 后必须 `OCILobClose`，否则游标泄漏）与 `LOB` 的最大值（4G vs 旧
+  // `LONG RAW` 的 2G）上都与 12c/19c 有差别。把它做进这条"只认 11g 清单"
+  // 的通道里，等于给一个没在 11g 上验过的能力贴上"支持"的标签 —— 本仓
+  // `docs/db-oracle.md` 的「LOB 二期」一条说的就是它。
+  //
+  // 所以这里**显式拒绝**，并且写清楚不是"忘了"。
+  uvcpp_db_status query_stream(const std::string& /*sql*/,
+                               const std::vector<uvcpp_db_value>& /*params*/,
+                               const uvcpp_db_stream_options& /*options*/,
+                               const uvcpp_db_stream_sink& /*sink*/,
+                               std::string* err) {
+    if (err) {
+      *err = "Oracle 的流式读没有实现：本版本只提供 SQLite / PostgreSQL 的流式"
+             "路径；Oracle 上要走 OCILobRead 那套 locator 通道，而本后端承诺"
+             "11g 兼容、不使用 OCILob*（11g 的 locator 生命周期与 12c+ 不同，"
+             "没在 11g 上验过的能力不贴「支持」标签）。请用 query() 整块读";
+    }
+    return uvcpp_db_status::UNSUPPORTED;
+  }
+
+  uvcpp_db_status write_stream(const std::string& /*sql*/,
+                               const std::vector<uvcpp_db_value>& /*params*/,
+                               const uvcpp_db_stream_options& /*options*/,
+                               const uvcpp_db_stream_source& /*source*/,
+                               std::string* err) {
+    if (err) {
+      *err = "Oracle 的流式写没有实现：本版本只提供 SQLite / PostgreSQL 的流式"
+             "路径；Oracle 上要走 OCILobWrite 那套 locator 通道，而本后端承诺"
+             "11g 兼容、不使用 OCILob*。请用 execute() 整块写";
+    }
+    return uvcpp_db_status::UNSUPPORTED;
+  }
+
   uvcpp_db_status last_insert_id(uvcpp_db_value* out, std::string* err) {    if (!out) {
       *err = "last_insert_id 的 out 是空的";
       return uvcpp_db_status::MISUSE;

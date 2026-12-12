@@ -64,6 +64,7 @@
 #include <db/uvcpp_db_params.h>
 #include <db/uvcpp_db_raw.h>
 #include <db/uvcpp_db_status.h>
+#include <db/uvcpp_db_stream.h>
 #include <db/uvcpp_db_table.h>
 #include <db/uvcpp_db_value.h>
 
@@ -152,6 +153,126 @@ class UVCPP_API uvcpp_db_client {
   uvcpp_db_status query_raw(const std::string& sql,
                             const uvcpp_db_params& params,
                             uvcpp_db_raw_result* out, std::string* err);
+
+  /// **大字段分块读**：把 SQL 选出来的**一列二进制**按块交给 `sink`，内存
+  /// 峰值 ≈ 块大小，与字段长度无关。`query()` 会把整格装进内存 —— 32 MiB 的
+  /// BLOB 就是 32 MiB 的表，这一条路不那样。
+  ///
+  /// ```cpp
+  /// uvcpp::uvcpp_db_stream_options opt;
+  /// opt.table = "files";          // SQLite 上必填（见 uvcpp_db_stream.h）
+  /// opt.column = "payload";
+  /// std::size_t total = 0;
+  /// db.query_stream(
+  ///     "SELECT rowid FROM files WHERE id = ?", {7}, opt,
+  ///     [&](const char* data, std::size_t len, bool last) {
+  ///       if (len) total += len;           // data 只在这次回调里有效
+  ///     });
+  /// ```
+  ///
+  /// ## 契约
+  ///
+  ///  * `sink` 不能为空；成功时**至少**被调一次，最后一次的 `last == true`。
+  ///    空 LOB / SQL NULL 时是一次 `(nullptr, 0, true)`。
+  ///  * 返回 `OK` = 数据已经完整交付。中途失败（读错误、连接断）时返回非 OK，
+  ///    **但那之前的块已经交给 `sink` 了** —— 回调式接口没法收回，调用方要么
+  ///    先写临时文件再改名，要么接受"半截流 + 错误码"。
+  ///  * 与 `query()` 同一把锁：`sink` 在**发起调用的那条线程**上跑，且期间
+  ///    client 的互斥量在手上 —— 所以回调里**不要**再用同一个 client 发查询，
+  ///    也不要阻塞（阻塞 = 这条连接上的别的线程跟着停）。
+  ///
+  /// ## SQLite 的额外要求
+  ///
+  /// SQLite 的 `sqlite3_blob_open()` 要 (表, 列, rowid)，而一条 SQL 给不出
+  /// rowid 又不整块物化 BLOB，所以：
+  ///
+  ///  * `options.table` / `options.column` **必填**，缺了返回 `BAD_ARG`；
+  ///  * SQL 只负责定位行：`SELECT rowid FROM t WHERE …`，**恰好一行一列**。
+  ///    零行或多行返回 `MISUSE`（一条流只发一次，选多行没有意义）。
+  ///
+  /// PostgreSQL 忽略 `table` / `column`，SQL 直接选出要流的那一列。`bytea`
+  /// 的文本形态（`\x…`）在这里**先解码再交付**：块边界按**解码后的字节**
+  /// 切，不会把一个十六进制对切成两半。
+  ///
+  /// ## 后端
+  ///
+  /// 只有 SQLite 与 PostgreSQL 有这条路。MySQL / ODBC / Oracle 返回
+  /// `UNSUPPORTED`，并且**不会**退化成"整块读出来再切"（那等于把这条路的
+  /// 意义抹掉，还让调用方以为内存是平的）。
+  uvcpp_db_status query_stream(const std::string& sql,
+                               const uvcpp_db_params& params,
+                               const uvcpp_db_stream_options& options,
+                               const uvcpp_db_stream_sink& sink);
+
+  /// 无参数的重载，`options` 照样必须给（SQLite 上 table/column 必填）。
+  uvcpp_db_status query_stream(const std::string& sql,
+                               const uvcpp_db_stream_options& options,
+                               const uvcpp_db_stream_sink& sink);
+
+  /// **大字段分块写**：反复调 `source` 取数据，直到它返回 0，再一次性落库。
+  ///
+  /// ```cpp
+  /// std::size_t sent = 0;
+  /// const std::string payload = make_payload();   // 32 MiB
+  /// db.write_stream(
+  ///     "INSERT INTO files (name, payload) VALUES (?, ?)", {"a.bin"},
+  ///     uvcpp::uvcpp_db_stream_options(),
+  ///     [&](char* buf, std::size_t cap) {
+  ///       const std::size_t n = std::min(cap, payload.size() - sent);
+  ///       std::memcpy(buf, payload.data() + sent, n);
+  ///       sent += n;
+  ///       return n;
+  ///     });
+  /// ```
+  ///
+  /// ## 契约
+  ///
+  ///  * `params` 是 SQL 的绑定参数表；LOB 本身**不**走参数，它由驱动按后端
+  ///    的方式落到 SQL 选出的目标上：SQLite 是先按 `zeroblob(:uvcpp_lob_size)`
+  ///    分配、再用 `sqlite3_blob_write` 分块填；PostgreSQL 是把块收成一个
+  ///    bytea 参数。
+  ///  * `source` 不能为空；返回 `> chunk_size` 是 `BAD_ARG`。
+  ///  * `source` 返回 0 之后 SQL 才执行：执行失败返回非 OK，**表里不会有
+  ///    半截值**（SQLite 的 `zeroblob` 与分块填之间还有一步 rowid 定位，
+  ///    那一步失败时已经写进去的是"整块零"，不是半个负载）。
+  ///  * 与 `query_stream()` 同一条线程/锁的约束。
+  ///
+  /// ## SQLite 上的写法（`options.table` / `options.column` 必填）
+  ///
+  /// 目标列在 SQL 里写成 `zeroblob(:uvcpp_lob_size)`：总字节数由驱动绑到那个
+  /// **具名**占位符上（调用方不用给 —— `params` 里其余 `?` 照常按位置给）。
+  /// 具名而不是追加到参数表末尾，是为了 `UPDATE … WHERE …` 也能用：那里的
+  /// `?` 在具名参数之后，按位置追加会顶错地方。两种形态：
+  ///
+  /// ```sql
+  /// INSERT INTO files (name, payload) VALUES (?, zeroblob(:uvcpp_lob_size))
+  /// UPDATE files SET payload = zeroblob(:uvcpp_lob_size) WHERE id = ?
+  /// ```
+  ///
+  /// 写完之后驱动用 rowid + 表/列名 `sqlite3_blob_open(..., readwrite=1)` 分块
+  /// 填。`zeroblob(...)` 这一形态是**必须**的：它让 SQLite 事先分配好 N 字节
+  /// 的零块，而不是在 `sqlite3_step()` 那一刻把整块参数拼进内存。
+  ///
+  /// `INSERT` 的 rowid 由驱动从 `last_insert_rowid()` 取；`UPDATE` 拿不到它，
+  /// 必须在 `options.rowid` 里显式给目标行（不给是 `BAD_ARG` —— 驱动不猜）。
+  ///
+  /// PostgreSQL 不需要这些：SQL 里照常写一个 `$n` 占位符，驱动把分块收进一个
+  /// bytea 参数再发（文本协议下内存是 2× 总长 —— 见文档里的"PG 上内存不是
+  /// 完全平的"那一条）。
+  ///
+  /// ## 后端
+  ///
+  /// 同样只有 SQLite 与 PostgreSQL；其余（MySQL / ODBC / Oracle）返回
+  /// `UNSUPPORTED`，文案写明只提供这两家。
+  uvcpp_db_status write_stream(const std::string& sql,
+                               const uvcpp_db_params& params,
+                               const uvcpp_db_stream_options& options,
+                               const uvcpp_db_stream_source& source);
+
+  /// 无参数的重载。
+  uvcpp_db_status write_stream(const std::string& sql,
+                               const uvcpp_db_stream_options& options,
+                               const uvcpp_db_stream_source& source);
 
   /// 增删改。`affected` 可为空。SQL 里**不要**带尾分号（各家处理不一），
   /// 本模块不替你去掉。

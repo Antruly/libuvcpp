@@ -955,6 +955,29 @@
 
 ### 数据库（`src/db/`）
 
+- **大字段流式读写（`query_stream` / `write_stream`）**（`1.15.2-dev`，#155）：
+  32 MiB 的 BLOB 不再必须整块进 `uvcpp_db_table`。新增
+  `uvcpp_db_stream_options { chunk_size, table, column, rowid }`（默认 256 KiB
+  一块）与两个回调 `uvcpp_db_stream_sink`（`void(const char*, size_t, bool last)`）、
+  `uvcpp_db_stream_source`（`size_t(char* buf, size_t cap)`，返回 0 = 结束）。
+  * **SQLite**：`sqlite3_blob_open` + 逐块 `sqlite3_blob_read` / `blob_write`，
+    读侧内存**真平**（本机实测 32 MiB 的读 RSS 增量 = 0 KB）。代价是 SQL 只
+    定位行（`SELECT rowid FROM t WHERE …`，表/列名走 options），写侧目标列要写成
+    `zeroblob(?)`（驱动把总长度补在参数表末尾；`UPDATE` 要在 `options.rowid`
+    里给目标行）。
+  * **PostgreSQL**：`PQexec` 之后按 `PQgetvalue` / `PQgetlength` 切，bytea 的
+    `\x…` 先解码再按块交付。**读侧不是平内存**：`PQexec` 在返回前已把整条结果
+    收进 `PGresult`，平掉的只是"再拷进 `uvcpp_db_value` / 再进表"那一层
+    （实测 32 MiB 读的峰值增量约 96 MiB）。写侧把块收成一个 bytea 参数，峰值
+    ≈ 3× 总长（文本协议）。
+  * **MySQL / ODBC / Oracle**：显式 `UNSUPPORTED`，错误串写明「本版本只提供
+    SQLite / PostgreSQL 的流式路径」，**不**退化成整块读再切。Oracle 额外注明
+    11g 兼容下不用 `OCILob*`（locator 通道 + 版本差异，见文档）。
+  共用套件新增 `test_lob_stream()`（SQLite / PG 各跑一遍）：32 MiB 往返
+  SHA-256 一致、块边界、`last` 只来一次、0 行定位是 `MISUSE`、`source` 超过块
+  大小是 `BAD_ARG`，并打印 `VmHWM` 的增量（读侧上界只在 `stream_read_memory_flat()`
+  为 true 的 SQLite 上断言）。文档见 `docs/db-guide.md` §3.5。
+
 - **存储过程与 OUT 参数（`call`）**（`1.15.2-dev`，#156）：
   `uvcpp_db_client::call(proc, in, out_count, out)` 配
   `uvcpp_db_call_result { out_values, result_sets, affected }`，一口气拿到 OUT

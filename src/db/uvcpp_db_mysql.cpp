@@ -1240,6 +1240,40 @@ class mysql_driver : public uvcpp_db_driver {
 
   bool in_transaction() const { return in_transaction_; }
 
+  // ---- 大字段分块 ----
+  //
+  // MySQL 这一版**没有**流式路径。拒绝是**显式**的，不让默认实现去说一句
+  // 笼统的话：调用方需要知道是"本版本没做"，而不是"这个后端永远没有"。
+  //
+  // 为什么不顺手用 `mysql_stmt_fetch_column()` 切块：它要求先 `exec` 出一条
+  // 结果、行的 BLOB 已经进了 `MYSQL_BIND` 的缓冲（或至少 malloc 了一份全长
+  // 缓冲）—— 也就是说"切"发生在**已经整块读过之后**，内存行为与 `query()`
+  // 一样。真正的流式要 `mysql_use_result` + 逐行取，而它会占住连接、与
+  // "一条连接一次一个结果集"的模型冲突。这一单不做。
+  uvcpp_db_status query_stream(const std::string& /*sql*/,
+                               const std::vector<uvcpp_db_value>& /*params*/,
+                               const uvcpp_db_stream_options& /*options*/,
+                               const uvcpp_db_stream_sink& /*sink*/,
+                               std::string* err) {
+    if (err) {
+      *err = "MySQL 的流式读没有实现：本版本只提供 SQLite / PostgreSQL 的流式"
+             "路径；MySQL 上请用 query()（整块读），它不会假装是流式";
+    }
+    return uvcpp_db_status::UNSUPPORTED;
+  }
+
+  uvcpp_db_status write_stream(const std::string& /*sql*/,
+                               const std::vector<uvcpp_db_value>& /*params*/,
+                               const uvcpp_db_stream_options& /*options*/,
+                               const uvcpp_db_stream_source& /*source*/,
+                               std::string* err) {
+    if (err) {
+      *err = "MySQL 的流式写没有实现：本版本只提供 SQLite / PostgreSQL 的流式"
+             "路径；MySQL 上请用 execute()（整块参数），它不会假装是流式";
+    }
+    return uvcpp_db_status::UNSUPPORTED;
+  }
+
   uvcpp_db_status last_insert_id(uvcpp_db_value* out, std::string* err) {    if (out) out->set_null();
     if (!conn_) {
       *err = "MySQL 连接没打开";

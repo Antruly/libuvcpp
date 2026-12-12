@@ -513,36 +513,6 @@ void encode_params(const std::vector<uvcpp_db_value>& params,
   }
 }
 
-/// OID → 人读的类型名。只给 `call()` 的 UNSUPPORTED 文案用：OUT 参数的类型
-/// 不支持时，调用方需要知道**服务端实际报的是什么**，而不是只看到一句
-/// "unsupported"。
-std::string pg_type_name(unsigned int oid) {
-  switch (oid) {
-    case kOidBool: return "bool";
-    case kOidBytea: return "bytea";
-    case kOidInt8: return "int8";
-    case kOidInt2: return "int2";
-    case kOidInt4: return "int4";
-    case kOidOid: return "oid";
-    case kOidFloat4: return "float4";
-    case kOidFloat8: return "float8";
-    case kOidNumeric: return "numeric";
-    case kOidDate: return "date";
-    case kOidTime: return "time";
-    case kOidTimestamp: return "timestamp";
-    case kOidTimestamptz: return "timestamptz";
-    default: break;
-  }
-    switch (oid) {
-    case 25: return "text";
-    case 1043: return "varchar";
-    case 1042: return "bpchar";
-    case 19: return "name";
-    default: break;
-  }
-  return "oid " + std::to_string(oid);
-}
-
 /// `call()` 的 OUT 列：只认 int/double/text 三类（外加 NULL）。
 ///
 /// **不**复用 `value_from_pg` 的"认不出来就当文本"：在网络那头被声明成 `date`
@@ -825,6 +795,26 @@ bool start_async_query(PGconn* conn, uvcpp_loop* loop, int timeout_ms,
 }  // namespace
 
 namespace {
+
+/// 按 `chunk` 字节把一段已解码的字节交给 sink。空串也**至少**调一次
+/// `(nullptr, 0, true)` —— 与契约一致（"成功时至少一次，最后一次 last"）。
+void emit_chunks(const std::string& bytes, std::size_t chunk,
+                 const uvcpp_db_stream_sink& sink) {
+  if (bytes.empty()) {
+    sink(nullptr, 0, true);
+    return;
+  }
+  std::size_t offset = 0;
+  while (offset < bytes.size()) {
+    const std::size_t n = (bytes.size() - offset) < chunk
+                              ? (bytes.size() - offset)
+                              : chunk;
+    offset += n;
+    const bool last = (offset >= bytes.size());
+    sink(bytes.data() + offset - n, n, last);
+    if (last) break;
+  }
+}
 
 /// 保存点名字的引号。**不走 `quote_identifier()`**：那条路要连接（`PQescapeIdentifier`
 /// 需要连接上的编码信息），而保存点这几条语句本身就要发到那条连接上 —— 先在
@@ -1199,6 +1189,128 @@ class pgsql_driver : public uvcpp_db_driver {
     return uvcpp_db_status::OK;
   }
 
+  /// **分块读**：`PQexec` 之后按 `PQgetvalue` / `PQgetlength` 切。
+  ///
+  /// 这里必须说清楚"流式"在 PG 上的真实含义：**`PQexec` 是同步的，整条结果
+  /// 在返回之前已经收进 `PGresult` 了**。所以平的是"不再为整格再拷一份
+  /// `uvcpp_db_value` / 不再进表"，**不是**网络层的分块（那是
+  /// `PQsetSingleRowMode` 的事，本模块没有接）。文档里「大字段」一节就是
+  /// 这么写的 —— 不把这条说成"内存 O(块大小)"。
+  ///
+  /// `bytea` 在连接上被设成 `bytea_output = 'hex'`，所以文本形态是 `\x…`；
+  /// 这里**先解码再交付**，块边界按解码后的字节切（一个十六进制对不会被切成
+  /// 两半）。其它类型原样按文本交出去 —— 这条接口收的是字节，不做类型转换。
+  uvcpp_db_status query_stream(const std::string& sql,
+                               const std::vector<uvcpp_db_value>& params,
+                               const uvcpp_db_stream_options& options,
+                               const uvcpp_db_stream_sink& sink,
+                               std::string* err) {
+    if (!conn_) {
+      *err = "PostgreSQL 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    if (!sink) {
+      *err = "query_stream 的 sink 是空的";
+      return uvcpp_db_status::MISUSE;
+    }
+    const std::size_t chunk = options.chunk_size ? options.chunk_size : 262144u;
+
+    pg_result res(run_stream_query(sql, params));
+    if (res.status() != PGRES_TUPLES_OK) {
+      *err = std::string("PostgreSQL 流式查询失败：") +
+             pq_error_text(conn_, res.get());
+      return res.get() ? sqlstate_status(
+                             api().PQresultErrorField(res.get(), PG_DIAG_SQLSTATE))
+                       : uvcpp_db_status::EXEC_FAILED;
+    }
+    if (api().PQnfields(res.get()) < 1) {
+      *err = "PostgreSQL 的流式读要求结果至少有一列，这条 SQL 没有列";
+      return uvcpp_db_status::MISUSE;
+    }
+    if (api().PQntuples(res.get()) < 1) {
+      *err = "PostgreSQL 的流式读要求结果恰好一行，实得 0 行";
+      return uvcpp_db_status::MISUSE;
+    }
+    if (api().PQntuples(res.get()) > 1) {
+      *err = "PostgreSQL 的流式读要求结果恰好一行，实得 " +
+             std::to_string(api().PQntuples(res.get())) + " 行";
+      return uvcpp_db_status::MISUSE;
+    }
+
+    if (api().PQgetisnull(res.get(), 0, 0)) {
+      sink(nullptr, 0, true);
+      return uvcpp_db_status::OK;
+    }
+
+    const unsigned int oid = api().PQftype(res.get(), 0);
+    const char* data = api().PQgetvalue(res.get(), 0, 0);
+    const int len = api().PQgetlength(res.get(), 0, 0);
+    if (oid == kOidBytea) {
+      // 解码 → 按块交付。`\x` 前缀与奇数长度的尾字节都要处理：宁可交出一段
+      // 看得出来的 ASCII（`decode_bytea` 的原样返回），也不猜字节。
+      emit_chunks(decode_bytea(std::string(data, static_cast<std::size_t>(len))),
+                  chunk, sink);
+      return uvcpp_db_status::OK;
+    }
+    emit_chunks(std::string(data, static_cast<std::size_t>(len)), chunk, sink);
+    return uvcpp_db_status::OK;
+  }
+
+  /// **分块写**：把 `source` 的块收进一个 bytea 参数，再走一次
+  /// `PQexecParams`。SQL 里写一个 `$n` 占位符，LOB 作为**最后一个**参数
+  /// 追加 —— 驱动不解析 SQL 去找它在第几个，所以这条约定写死在公开头里。
+  ///
+  /// 内存：文本协议下 bytea 要编成 `\x…`（2× 数据），加上原数据本身，峰值
+  /// ≈ 3× 总长。这不是"平"的，文档里如实写着 —— PG 的二进制 COPY 才是真正
+  /// 平的那条路，本模块没有接。
+  uvcpp_db_status write_stream(const std::string& sql,
+                               const std::vector<uvcpp_db_value>& params,
+                               const uvcpp_db_stream_options& options,
+                               const uvcpp_db_stream_source& source,
+                               std::string* err) {
+    if (!conn_) {
+      *err = "PostgreSQL 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    if (!source) {
+      *err = "write_stream 的 source 是空的";
+      return uvcpp_db_status::MISUSE;
+    }
+    const std::size_t chunk = options.chunk_size ? options.chunk_size : 262144u;
+
+    std::string data;
+    for (;;) {
+      const std::size_t old = data.size();
+      data.resize(old + chunk);
+      const std::size_t got = source(&data[0] + old, chunk);
+      if (got > chunk) {
+        data.resize(old);
+        *err = "write_stream 的 source 返回了 " + std::to_string(got) +
+               " 字节，超过块大小 " + std::to_string(chunk);
+        return uvcpp_db_status::BAD_ARG;
+      }
+      data.resize(old + got);
+      if (got == 0) break;
+    }
+
+    // LOB 作为最后一个参数追加 —— 调用方的 `params` 按原位置绑定。
+    std::vector<uvcpp_db_value> args = params;
+    args.push_back(uvcpp_db_value::blob(data));
+    std::vector<std::string> storage;
+    std::vector<const char*> values;
+    encode_params(args, &storage, &values);
+    pg_result res(api().PQexecParams(
+        conn_, sql.c_str(), static_cast<int>(args.size()), nullptr,
+        values.empty() ? nullptr : &values[0], nullptr, nullptr, 0));
+    if (res.status() != PGRES_COMMAND_OK && res.status() != PGRES_TUPLES_OK) {
+      *err = std::string("PostgreSQL 流式写入失败：") +
+             pq_error_text(conn_, res.get());
+      return sqlstate_status(
+          api().PQresultErrorField(res.get(), PG_DIAG_SQLSTATE));
+    }
+    return uvcpp_db_status::OK;
+  }
+
   uvcpp_db_status last_insert_id(uvcpp_db_value* out, std::string* err) {    if (out) out->set_null();
     if (!conn_) {
       *err = "PostgreSQL 连接没打开";
@@ -1373,6 +1485,21 @@ class pgsql_driver : public uvcpp_db_driver {
   }
 
  private:
+  /// 流式读的那一条 "执行 + 拿 PGresult" 入口：`params` 空时走裸 `PQexec`
+  /// （与 `query()` 的同一条理由），否则 `PQexecParams`。返回值所有权交给
+  /// 调用方的 `pg_result`。写侧不用它 —— 它要追加一个 bytea 参数。
+  PGresult* run_stream_query(const std::string& sql,
+                             const std::vector<uvcpp_db_value>& params) {
+    if (params.empty()) return api().PQexec(conn_, sql.c_str());
+    std::vector<std::string> storage;
+    std::vector<const char*> values;
+    encode_params(params, &storage, &values);
+    return api().PQexecParams(conn_, sql.c_str(),
+                              static_cast<int>(params.size()), nullptr,
+                              values.empty() ? nullptr : &values[0], nullptr,
+                              nullptr, 0);
+  }
+
   /// `PQexecParams`。`out` 与 `affected` 至少有一个非空（调用方保证）。
   ///
   /// 参数一律以**文本**形式传（`paramFormats` 传 nullptr ⇒ 全文本），类型

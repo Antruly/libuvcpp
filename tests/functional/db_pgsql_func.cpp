@@ -105,6 +105,30 @@ class pgsql_dialect : public dialect {
     // 日期版本的重载要单独删（PG 按签名区分）。
     db.execute("DROP PROCEDURE IF EXISTS " + n + "(integer, date)");
   }
+  // ---- 大字段流式 ----
+  //
+  // PG 的流式读是"`PQexec` 之后按 `PQgetvalue` 切"：结果整条已经在
+  // `PGresult` 里，平掉的是"再拷进 uvcpp_db_value / 再进表"那一层。写侧把
+  // 块收进一个 bytea 参数，峰值 ≈ 3× 总长（文本协议）。这两条不对称写在
+  // `docs/db-guide.md` 的「大字段」一节，不假装 PG 上内存是平的。
+  bool supports_lob_stream() const { return true; }
+
+  std::string create_lob_table(const std::string& t) const {
+    return "CREATE TABLE " + t +
+           " (id BIGSERIAL PRIMARY KEY, name TEXT NOT NULL, payload BYTEA)";
+  }
+
+  std::string lob_insert_sql(const std::string& t) const {
+    return "INSERT INTO " + t + " (name, payload) VALUES ($1, $2)";
+  }
+
+  std::string lob_select_sql(const std::string& t) const {
+    return "SELECT payload FROM " + t + " WHERE name = $1";
+  }
+
+  /// PostgreSQL 按**列**选出 bytea，不需要表/列名（那两个字段在 PG 上被忽略）。
+  bool stream_needs_table_column() const { return false; }
+
   /// PostgreSQL 的保存点名字**区分大小写**（名字加双引号之后按原样比较，实测
   /// `SAVEPOINT "CaseA"` 之后 `ROLLBACK TO SAVEPOINT "casea"` 报
   /// `savepoint "casea" does not exist`）；同名重复是**栈**，`ROLLBACK TO`

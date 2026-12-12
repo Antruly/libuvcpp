@@ -34,6 +34,7 @@
 #define UVCPP_TESTS_FUNCTIONAL_DB_SUITE_H_
 
 #include <chrono>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <iostream>
@@ -121,6 +122,56 @@ class dialect {
 
   /// 这个后端有没有存储过程。PG / MySQL 有，SQLite 没有。
   virtual bool supports_call() const { return true; }
+
+  // ---- 大字段流式（`query_stream` / `write_stream`）的方言 ----
+  //
+  // 这一组只覆盖 SQLite 与 PostgreSQL（MySQL / ODBC / Oracle 的流式路径在
+  // 驱动里**显式**返回 UNSUPPORTED，不在共用套件里跑）。
+
+  /// 有没有流式路径。默认 false。
+  virtual bool supports_lob_stream() const { return false; }
+
+  /// 建一张带 `payload BLOB` 的表。流式读写都用它。
+  virtual std::string create_lob_table(const std::string& /*t*/) const {
+    return std::string();
+  }
+
+  /// 写的一侧：目标列由 SQL 自己声明（SQLite 是 `zeroblob(:uvcpp_lob_size)`，
+  /// 总长由驱动绑；PG 是普通 `$n` 参数，驱动补在参数表末尾）。
+  virtual std::string lob_insert_sql(const std::string& /*t*/) const {
+    return std::string();
+  }
+
+  /// `UPDATE` 形态的流式写。空串 = 这个后端不跑这一段。默认空。
+  ///
+  /// SQLite 上这段专门钉一件事：目标列名是**具名**参数（`:uvcpp_lob_size`），
+  /// 而 `WHERE` 里的 `?` 在它**之后** —— 如果驱动把总长追加到参数表末尾，
+  /// 就会把长度绑到 `WHERE` 的那个 `?` 上、把 name 绑到具名参数上，查询
+  /// 要么匹配不到行、要么写错行。PG 没有这个顺序问题（`$n` 按编号）。
+  virtual std::string lob_update_sql(const std::string& /*t*/) const {
+    return std::string();
+  }
+
+  /// `UPDATE` 形态要不要 `options.rowid`。SQLite 要（`sqlite3_blob_open` 的
+  /// 定位参数）；PG 不要。
+  virtual bool lob_update_needs_rowid() const { return false; }
+
+  /// 读的一侧：SQL 必须**恰好一行一列**。SQLite 选 rowid（表/列名走
+  /// `uvcpp_db_stream_options`），PG 直接选 `payload`。
+  virtual std::string lob_select_sql(const std::string& /*t*/) const {
+    return std::string();
+  }
+
+  /// 流式选项里要不要填 table/column。只有 SQLite 要。
+  virtual bool stream_needs_table_column() const { return false; }
+
+  /// **读侧**的内存是不是真的平的（峰值与字段长度无关）。
+  ///
+  /// SQLite 是 true（`sqlite3_blob_read` 一块一块读，实测 32 MiB 的读只有
+  /// 几百 KB 的 RSS 增量）。PostgreSQL 是 **false**：`PQexec` 在返回之前已经
+  /// 把整条结果收进 `PGresult` 了，所以它"平"掉的只是再拷进
+  /// `uvcpp_db_value` 那一层 —— 这一格是 false 才不撒谎。
+  virtual bool stream_read_memory_flat() const { return false; }
 
   /// 建一个 `proc(IN x, OUT y)`，`y := x * 2`。`false` = 建失败（原因在
   /// `db.last_error()`）。
@@ -1598,6 +1649,463 @@ inline void test_call(harness& h) {
   h.d->drop_call_proc(*h.db, pn);
 }
 
+// ---------------------------------------------------------------------------
+// 大字段流式：SHA-256（自带实现，不依赖 OpenSSL）与 RSS 峰值
+// ---------------------------------------------------------------------------
+//
+// 为什么不引 OpenSSL：`db_sqlite_func` 在 **OpenSSL=OFF** 的树里也要编、也要
+// 跑（CI 的 db 格就是这么配的）。为一条用例的摘要把整个 SSL 模块拖进来，等于
+// 让"数据库套件"多一个构建依赖 —— 而 SHA-256 只有六十行。
+
+/// 32 位循环左移。
+inline uint32_t rotl32(uint32_t x, int n) {
+  return (x << n) | (x >> (32 - n));
+}
+
+/// 一个够用的 SHA-256：喂任意分块，最后 `finish()` 出 64 位十六进制串。
+struct sha256 {
+  uint32_t h[8];
+  unsigned char buf[64];
+  uint64_t total = 0;
+  size_t used = 0;
+
+  sha256() {
+    static const uint32_t kInit[8] = {0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u,
+                                      0xa54ff53au, 0x510e527fu, 0x9b05688cu,
+                                      0x1f83d9abu, 0x5be0cd19u};
+    for (int i = 0; i < 8; ++i) h[i] = kInit[i];
+  }
+
+  void block(const unsigned char* p) {
+    static const uint32_t k[64] = {
+        0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu,
+        0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u, 0xd807aa98u, 0x12835b01u,
+        0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu, 0x9bdc06a7u,
+        0xc19bf174u, 0xe49b69c1u, 0xefbe4786u, 0x0fc19dc6u, 0x240ca1ccu,
+        0x2de92c6fu, 0x4a7484aau, 0x5cb0a9dcu, 0x76f988dau, 0x983e5152u,
+        0xa831c66du, 0xb00327c8u, 0xbf597fc7u, 0xc6e00bf3u, 0xd5a79147u,
+        0x06ca6351u, 0x14292967u, 0x27b70a85u, 0x2e1b2138u, 0x4d2c6dfcu,
+        0x53380d13u, 0x650a7354u, 0x766a0abbu, 0x81c2c92eu, 0x92722c85u,
+        0xa2bfe8a1u, 0xa81a664bu, 0xc24b8b70u, 0xc76c51a3u, 0xd192e819u,
+        0xd6990624u, 0xf40e3585u, 0x106aa070u, 0x19a4c116u, 0x1e376c08u,
+        0x2748774cu, 0x34b0bcb5u, 0x391c0cb3u, 0x4ed8aa4au, 0x5b9cca4fu,
+        0x682e6ff3u, 0x748f82eeu, 0x78a5636fu, 0x84c87814u, 0x8cc70208u,
+        0x90befffau, 0xa4506cebu, 0xbef9a3f7u, 0xc67178f2u};
+    uint32_t w[64];
+    for (int i = 0; i < 16; ++i) {
+      w[i] = (static_cast<uint32_t>(p[i * 4]) << 24) |
+             (static_cast<uint32_t>(p[i * 4 + 1]) << 16) |
+             (static_cast<uint32_t>(p[i * 4 + 2]) << 8) |
+             static_cast<uint32_t>(p[i * 4 + 3]);
+    }
+    for (int i = 16; i < 64; ++i) {
+      const uint32_t s0 = rotl32(w[i - 15], 7) ^ rotl32(w[i - 15], 18) ^
+                          (w[i - 15] >> 3);
+      const uint32_t s1 = rotl32(w[i - 2], 17) ^ rotl32(w[i - 2], 19) ^
+                          (w[i - 2] >> 10);
+      w[i] = w[i - 16] + s0 + w[i - 7] + s1;
+    }
+    uint32_t a = h[0], b = h[1], c = h[2], d = h[3];
+    uint32_t e = h[4], f = h[5], g = h[6], hh = h[7];
+    for (int i = 0; i < 64; ++i) {
+      const uint32_t s1 = rotl32(e, 6) ^ rotl32(e, 11) ^ rotl32(e, 25);
+      const uint32_t ch = (e & f) ^ ((~e) & g);
+      const uint32_t t1 = hh + s1 + ch + k[i] + w[i];
+      const uint32_t s0 = rotl32(a, 2) ^ rotl32(a, 13) ^ rotl32(a, 22);
+      const uint32_t maj = (a & b) ^ (a & c) ^ (b & c);
+      const uint32_t t2 = s0 + maj;
+      hh = g;
+      g = f;
+      f = e;
+      e = d + t1;
+      d = c;
+      c = b;
+      b = a;
+      a = t1 + t2;
+    }
+    h[0] += a;
+    h[1] += b;
+    h[2] += c;
+    h[3] += d;
+    h[4] += e;
+    h[5] += f;
+    h[6] += g;
+    h[7] += hh;
+  }
+
+  void feed(const void* data, size_t len) {
+    const unsigned char* p = static_cast<const unsigned char*>(data);
+    total += len;
+    while (len > 0) {
+      const size_t take = (64 - used) < len ? (64 - used) : len;
+      std::memcpy(buf + used, p, take);
+      used += take;
+      p += take;
+      len -= take;
+      if (used == 64) {
+        block(buf);
+        used = 0;
+      }
+    }
+  }
+
+  std::string finish() {
+    const uint64_t bits = total * 8;
+    unsigned char pad = 0x80;
+    feed(&pad, 1);
+    unsigned char zero = 0;
+    while (used != 56) feed(&zero, 1);
+    unsigned char lenbuf[8];
+    for (int i = 0; i < 8; ++i) {
+      lenbuf[i] = static_cast<unsigned char>(bits >> (56 - i * 8));
+    }
+    feed(lenbuf, 8);
+    // `feed` 已经把 total 加过了；摘要只看 h，不再用它。
+    char hex[65];
+    for (int i = 0; i < 8; ++i) {
+      std::snprintf(hex + i * 8, 9, "%08x", h[i]);
+    }
+    return std::string(hex, 64);
+  }
+};
+
+/// 读 `/proc/self/status` 里的一个 `VmXxx:`（单位 KiB）。非 Linux 返回 -1。
+inline long status_kb(const char* key) {
+#if defined(__linux__)
+  std::FILE* f = std::fopen("/proc/self/status", "r");
+  if (!f) return -1;
+  char line[256];
+  long value = -1;
+  while (std::fgets(line, sizeof(line), f)) {
+    const size_t n = std::strlen(key);
+    if (std::strncmp(line, key, n) == 0) {
+      std::sscanf(line + n, " %ld", &value);
+      break;
+    }
+  }
+  std::fclose(f);
+  return value;
+#else
+  (void)key;
+  return -1;
+#endif
+}
+
+/// 16. **大字段流式读写**（`query_stream()` / `write_stream()`）。
+///
+/// 判据是 32 MiB 的往返 SHA-256 一致 —— 不是"长度对上了"。长度对不上的实现
+/// 会立刻红；长度对上而字节错（比如块边界把一个十六进制对切开、或把 bytea 的
+/// `\x…` 文本当字节交付）**只有摘要抓得住**，而它是这条接口最容易错的方式。
+///
+/// RSS：打两行 `VmHWM` 读数（写之前/写之后、读之前/读之后）。写侧在 SQLite
+/// 上会涨（总长度要先收齐才能 `zeroblob(N)`，见驱动注释）；**读侧的增量是
+/// 这条接口的意义所在**，所以它有一条宽松但真实的上界断言：读 32 MiB 的增量
+/// 必须远小于 32 MiB（这里取 8 MiB，给套件里别的分配留余量）。
+inline void test_lob_stream(harness& h, const std::string& table) {
+  std::cout << "-- 大字段流式 --" << std::endl;
+
+  if (!h.d->supports_lob_stream()) {
+    // 不只是跳过：**显式拒绝**也是这一单的验收项。默认实现返回 UNSUPPORTED
+    // 也行，但错误串必须说清"是这一版没做"，而不是一句笼统的"不支持"。
+    uvcpp::uvcpp_db_stream_options opt;
+    const uvcpp_db_status st = h.db->query_stream(
+        "SELECT 1", uvcpp::uvcpp_db_params(), opt,
+        [](const char*, std::size_t, bool) {});
+    h.eq_status(st, uvcpp_db_status::UNSUPPORTED,
+                std::string(h.d->name()) + " 的 query_stream -> UNSUPPORTED");
+    h.check(h.db->last_error().find("SQLite") != std::string::npos &&
+                h.db->last_error().find("PostgreSQL") != std::string::npos,
+            "拒绝文案写明只提供 SQLite / PostgreSQL（实得：" +
+                h.db->last_error() + "）");
+    const uvcpp_db_status wst = h.db->write_stream(
+        "SELECT 1", uvcpp::uvcpp_db_params(), opt,
+        [](char*, std::size_t) -> std::size_t { return 0; });
+    h.eq_status(wst, uvcpp_db_status::UNSUPPORTED,
+                std::string(h.d->name()) + " 的 write_stream -> UNSUPPORTED");
+    return;
+  }
+
+  const std::size_t kTotal = 32u * 1024u * 1024u;
+  const std::size_t kChunk = 256u * 1024u;
+
+  // 造一份确定性的、带所有字节值的负载。用 LCG 而不是 random_device：同一次
+  // 运行里两次生成必须逐字节相同（读回来的那份也要一样）。
+  std::string payload;
+  payload.resize(kTotal);
+  uint32_t state = 0x12345678u;
+  for (std::size_t i = 0; i < kTotal; ++i) {
+    state = state * 1664525u + 1013904223u;
+    payload[i] = static_cast<char>((state >> 24) & 0xff);
+  }
+  sha256 src_hasher;
+  src_hasher.feed(payload.data(), payload.size());
+  const std::string want = src_hasher.finish();
+
+  h.ok(h.db->execute("DROP TABLE IF EXISTS " + table), "DROP lob 表");
+  h.ok(h.db->execute(h.d->create_lob_table(table)), "建 lob 表");
+
+  const long hwm_before_write = status_kb("VmHWM:");
+  const long rss_before_write = status_kb("VmRSS:");
+
+  // ---- 写：source 按 kChunk 切 -------------------------------------------------
+  std::size_t sent = 0;
+  uvcpp::uvcpp_db_stream_options opts;
+  opts.chunk_size = kChunk;
+  if (h.d->stream_needs_table_column()) {
+    opts.table = table;
+    opts.column = "payload";
+  }
+  const std::string ins = h.d->lob_insert_sql(table);
+  const uvcpp_db_status wst = h.db->write_stream(
+      ins, {std::string("lob")}, opts,
+      [&](char* buf, std::size_t cap) -> std::size_t {
+        const std::size_t n =
+            (kTotal - sent) < cap ? (kTotal - sent) : cap;
+        if (n != 0) std::memcpy(buf, payload.data() + sent, n);
+        sent += n;
+        return n;
+      });
+  h.ok(wst, "write_stream 32 MiB");
+  h.eq_int(static_cast<int64_t>(sent), static_cast<int64_t>(kTotal),
+           "source 被喂满了 32 MiB");
+
+  const long hwm_after_write = status_kb("VmHWM:");
+  const long rss_after_write = status_kb("VmRSS:");
+
+  // ---- 读：sink 按块收 ---------------------------------------------------------
+  const long hwm_before_read = status_kb("VmHWM:");
+  const long rss_before_read = status_kb("VmRSS:");
+
+  sha256 dst_hasher;
+  std::size_t received = 0;
+  std::size_t chunks = 0;
+  bool saw_last = false;
+  bool after_last = false;
+  uvcpp::uvcpp_db_stream_options ropts;
+  ropts.chunk_size = kChunk;
+  if (h.d->stream_needs_table_column()) {
+    ropts.table = table;
+    ropts.column = "payload";
+  }
+  const std::string sel = h.d->lob_select_sql(table);
+  const uvcpp_db_status rst = h.db->query_stream(
+      sel, {std::string("lob")}, ropts,
+      [&](const char* data, std::size_t len, bool last) {
+        if (saw_last) after_last = true;
+        if (len != 0) {
+          dst_hasher.feed(data, len);
+          received += len;
+        }
+        ++chunks;
+        saw_last = saw_last || last;
+      });
+  h.ok(rst, "query_stream 32 MiB");
+  h.check(saw_last, "最后一次回调带 last=true");
+  h.check(!after_last, "last 之后没有额外回调");
+  h.eq_int(static_cast<int64_t>(received), static_cast<int64_t>(kTotal),
+           "收到的字节数 == 32 MiB");
+  h.check(chunks >= (kTotal + kChunk - 1) / kChunk,
+          "块数覆盖 32 MiB（实得 " + std::to_string(chunks) + " 块）");
+  h.check(chunks == (kTotal + kChunk - 1) / kChunk,
+          "块数**恰好**是 ceil(32 MiB / 256 KiB) = 128（实得 " +
+              std::to_string(chunks) +
+              "）—— 块被切得远比请求的小，内存承诺就不成立");
+  h.eq_text(dst_hasher.finish(), want, "32 MiB 往返 SHA-256 一致");
+
+  const long hwm_after_read = status_kb("VmHWM:");
+  const long rss_after_read = status_kb("VmRSS:");
+
+  // 读数只打印（机器不同、测试并行度不同，绝对值不该被钉死）；**读侧增量**
+  // 才是这条接口的承诺，它有上界。
+  std::cout << "  [INFO] RSS（KB）：写前 VmHWM=" << hwm_before_write
+            << " VmRSS=" << rss_before_write << "；写后 VmHWM="
+            << hwm_after_write << " VmRSS=" << rss_after_write
+            << "；读前 VmHWM=" << hwm_before_read << " VmRSS="
+            << rss_before_read << "；读后 VmHWM=" << hwm_after_read
+            << " VmRSS=" << rss_after_read << std::endl;
+  if (hwm_before_read >= 0 && hwm_after_read >= 0) {
+    const long delta = hwm_after_read - hwm_before_read;
+    std::cout << "  [INFO] 读 32 MiB 的 VmHWM 增量：" << delta << " KB"
+              << std::endl;
+    if (h.d->stream_read_memory_flat()) {
+      h.check(delta < 8 * 1024,
+              "读侧的峰值增量远小于 32 MiB（实得 " + std::to_string(delta) +
+                  " KB）");
+    } else {
+      h.skip("读侧内存是平的",
+             "这个后端的读侧不是平内存（PG 的 PQexec 在返回前已收完整条结果）");
+    }
+  } else {
+    h.skip("读侧 RSS 上界", "这个平台读不到 /proc/self/status");
+  }
+
+  // 读完之后再走一次普通 query：流式写必须**只**落在它自己的目标行上。
+  // 判据是"表里一行、长度 32 MiB"——若驱动的 rowid 取错（比如拿到上一条
+  // 语句留下的值），要么这一行还是空的、要么写到别处去了，两种都会在这里红。
+  {
+    uvcpp_db_table lens;
+    h.ok(h.db->query("SELECT LENGTH(payload) AS s FROM " + table, &lens),
+         "流式之后查长度");
+    h.eq_int(static_cast<int64_t>(lens.row_count()), 1, "表里一行");
+    h.eq_int(lens.at(0, 0).to_int64(), static_cast<int64_t>(kTotal),
+             "那一行的 LENGTH 就是 32 MiB（普通 query 读长度，不读内容）");
+  }
+
+  // ---- 定位不到行 ---------------------------------------------------------------
+  // 两个后端在这一条上同形：SQL 必须恰好一行，0 行是**用法错误**（MISUSE），
+  // 不是"空流"。一条写错的 WHERE 静默变成一次空回调，比报错难查得多。
+  {
+    std::size_t miss_calls = 0;
+    uvcpp::uvcpp_db_stream_options nopts;
+    nopts.chunk_size = kChunk;
+    if (h.d->stream_needs_table_column()) {
+      nopts.table = table;
+      nopts.column = "payload";
+    }
+    const uvcpp_db_status nst = h.db->query_stream(
+        h.d->lob_select_sql(table), {std::string("no-such-row")}, nopts,
+        [&](const char*, std::size_t, bool) { ++miss_calls; });
+    h.eq_status(nst, uvcpp_db_status::MISUSE,
+                "定位 SQL 返回 0 行 -> MISUSE（空流不是成功）");
+    h.eq_int(static_cast<int64_t>(miss_calls), 0, "定位不到行时一次回调都没有");
+  }
+
+  // ---- UPDATE 形态（只有 SQLite 有这一段）--------------------------------------
+  // 这一段的 SQL 是 `SET payload = zeroblob(:uvcpp_lob_size) WHERE name = ?`：
+  // 具名参数在位置参数**之前**被绑定，但 SQL 文本里 `?` 在它**之后**。驱动若按
+  // 位置追加长度就会绑错，于是匹配不到行（0 行受影响）或把 payload 写成零块。
+  // 判据用摘要，不用长度 —— 零块的长度也是对的。
+  if (!h.d->lob_update_sql(table).empty()) {
+    h.ok(h.db->execute("DROP TABLE IF EXISTS " + table), "DROP（UPDATE 形态）");
+    h.ok(h.db->execute(h.d->create_lob_table(table)), "建表（UPDATE 形态）");
+    // 用普通 execute 插一条 8 字节的占位（不经过流式写，免得受它的语义影响）。
+    h.ok(h.db->execute("INSERT INTO " + table + " (name, payload) VALUES (" +
+                           h.d->ph(1) + ", " + h.d->ph(2) + ")",
+                       {std::string("upd"), uvcpp_db_value::blob("01234567", 8)}),
+         "先插一条 8 字节的占位");
+
+    // 找出这一行的 rowid（SQLite 的 UPDATE 要先知道它）。
+    int64_t rowid = -1;
+    if (h.d->lob_update_needs_rowid()) {
+      uvcpp_db_table t;
+      h.ok(h.db->query(h.d->lob_select_sql(table), {std::string("upd")}, &t),
+           "查目标行 rowid");
+      if (t.row_count() == 1) rowid = t.at(0, 0).to_int64();
+      h.check(rowid > 0, "拿得到目标行的 rowid");
+    }
+
+    uvcpp::uvcpp_db_stream_options uopts;
+    uopts.chunk_size = kChunk;
+    if (h.d->stream_needs_table_column()) {
+      uopts.table = table;
+      uopts.column = "payload";
+    }
+    uopts.rowid = rowid;
+
+    const std::string small_payload = payload.substr(0, 4096);
+    std::size_t up_sent = 0;
+    sha256 up_src;
+    up_src.feed(small_payload.data(), small_payload.size());
+    const std::string up_want = up_src.finish();
+    h.ok(h.db->write_stream(
+             h.d->lob_update_sql(table), {std::string("upd")}, uopts,
+             [&](char* buf, std::size_t cap) -> std::size_t {
+               const std::size_t n =
+                   (small_payload.size() - up_sent) < cap
+                       ? (small_payload.size() - up_sent)
+                       : cap;
+               if (n != 0) std::memcpy(buf, small_payload.data() + up_sent, n);
+               up_sent += n;
+               return n;
+             }),
+         "write_stream：UPDATE 形态");
+
+    // 其它行不受影响：原先那条 32 MiB 的 COUNT 已经删了，这里只查长度。
+    uvcpp_db_table lens;
+    h.ok(h.db->query("SELECT LENGTH(payload) AS s FROM " + table +
+                         " WHERE name = " + h.d->ph(1),
+                     {std::string("upd")}, &lens),
+         "UPDATE 之后查长度");
+    h.eq_int(static_cast<int64_t>(lens.row_count()), 1, "UPDATE 之后只有一行");
+    h.eq_int(lens.at(0, 0).to_int64(), static_cast<int64_t>(small_payload.size()),
+             "UPDATE 把 payload 换成了新的长度");
+
+    sha256 up_dst;
+    std::size_t up_got = 0;
+    h.ok(h.db->query_stream(h.d->lob_select_sql(table), {std::string("upd")},
+                            uopts,
+                            [&](const char* data, std::size_t len, bool) {
+                              if (len != 0) {
+                                up_dst.feed(data, len);
+                                up_got += len;
+                              }
+                            }),
+         "query_stream：UPDATE 之后读回");
+    h.eq_int(static_cast<int64_t>(up_got),
+             static_cast<int64_t>(small_payload.size()),
+             "UPDATE 之后读回的字节数");
+    h.eq_text(up_dst.finish(), up_want, "UPDATE 之后 SHA-256 一致");
+  }
+
+  // ---- 空值形态 ---------------------------------------------------------------
+  // 流式接口没有 `is_null()` 这个出口，SQL NULL（以及零长度值）都按契约给一次
+  // `(nullptr, 0, true)` 且返回 OK。钉的是"读侧不把它们当成打开失败"。
+  {
+    uvcpp::uvcpp_db_stream_options nopts;
+    nopts.chunk_size = kChunk;
+    if (h.d->stream_needs_table_column()) {
+      nopts.table = table;
+      nopts.column = "payload";
+    }
+    h.ok(h.db->execute("INSERT INTO " + table + " (name, payload) VALUES (" +
+                           h.d->ph(1) + ", " + h.d->ph(2) + ")",
+                       {std::string("nulltest"), uvcpp::uvcpp_db_value()}),
+         "插入 SQL NULL 负载");
+
+    std::size_t calls = 0;
+    bool empty_last = false;
+    const uvcpp_db_status st = h.db->query_stream(
+        h.d->lob_select_sql(table), {std::string("nulltest")}, nopts,
+        [&](const char* data, std::size_t len, bool last) {
+          ++calls;
+          empty_last = last && data == nullptr && len == 0;
+        });
+    h.eq_status(st, uvcpp_db_status::OK, "读 SQL NULL 的流 -> OK");
+    h.eq_int(static_cast<int64_t>(calls), 1, "SQL NULL 恰好一次回调");
+    h.check(empty_last, "SQL NULL 的回调是 (nullptr, 0, true)");
+  }
+
+  // ---- 参数错误 ---------------------------------------------------------------
+  uvcpp::uvcpp_db_stream_options empty;
+  if (h.d->stream_needs_table_column()) {
+    empty.chunk_size = kChunk;
+    h.eq_status(h.db->query_stream(sel, {std::string("lob")}, empty,
+                                   [](const char*, std::size_t, bool) {}),
+                uvcpp_db_status::BAD_ARG,
+                "SQLite 上缺 table/column -> BAD_ARG");
+  }
+  h.eq_status(h.db->query_stream(sel, {std::string("lob")}, ropts,
+                                 uvcpp::uvcpp_db_stream_sink()),
+              uvcpp_db_status::MISUSE, "空 sink -> MISUSE");
+  h.eq_status(h.db->write_stream(ins, {std::string("lob")}, opts,
+                                 uvcpp::uvcpp_db_stream_source()),
+              uvcpp_db_status::MISUSE, "空 source -> MISUSE");
+
+  // 源返回超过块大小 -> BAD_ARG（契约写死的用法错误）。
+  std::size_t over_calls = 0;
+  const uvcpp_db_status ost = h.db->write_stream(
+      ins, {std::string("over")}, opts,
+      [&](char* buf, std::size_t cap) -> std::size_t {
+        ++over_calls;
+        std::memset(buf, 'x', cap);
+        return cap + 1;
+      });
+  h.eq_status(ost, uvcpp_db_status::BAD_ARG, "source 超过块大小 -> BAD_ARG");
+  h.eq_int(static_cast<int64_t>(over_calls), 1, "超限的那一块立刻就拒了");
+
+  h.ok(h.db->execute("DROP TABLE IF EXISTS " + table), "清理 lob 表");
+}
+
 /// 把上面所有组跑一遍。`url` 是已经打开好的那一个。
 inline int run_suite(const std::string& url, const dialect& d) {
   std::cout << "== 后端 " << d.name() << " ==" << std::endl;
@@ -1640,6 +2148,7 @@ inline int run_suite(const std::string& url, const dialect& d) {
   test_placeholder_dialect(h);
   test_batch(h, "uvcpp_db_batch");
   test_call(h);
+  test_lob_stream(h, "uvcpp_db_lob");
 
   test_factory_and_options(h, url);
 

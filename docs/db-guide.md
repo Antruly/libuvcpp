@@ -44,6 +44,7 @@ SQLite / MySQL / PostgreSQL / ODBC / Oracle 五个后端，SQL 由调用方写�
   - [3.2 原始结果模式](#32-原始结果模式query_raw)
   - [3.3 批量执行](#33-批量执行execute_batch)
   - [3.4 C 接口](#34-c-接口includecapiuvcpp_c_dbh153-起)
+  - [3.5 大字段（LOB / BLOB）](#35-大字段lob--blob)
 - [4. 返回码](#4-返回码)
 - [5. 参数绑定与转义](#5-参数绑定与转义)
 - [6. 三个后端：钉住的一致，与如实列出的三处不同](#6-三个后端钉住的一致与如实列出的三处不同)
@@ -937,6 +938,74 @@ C 这一侧有四条与 C++ 不同、**必须**知道的：
 `tests/functional/` 那几条 db 用例是同一个约定）。本机 `build-capi-all` 上 296 条断言，
 三个后端都给连接串时 792 条。
 
+### 3.5 大字段（LOB / BLOB）
+
+`query()` 会把整个结果集装进 `uvcpp_db_table`：一个 32 MiB 的 BLOB 就是 32 MiB 的
+表，读两行就是 64 MiB。大字段走 `query_stream()` / `write_stream()`，一次只处理
+`chunk_size` 个字节（默认 **256 KiB**，`uvcpp_db_stream_options::chunk_size` 可改）。
+
+```cpp
+// doc-snippet: fragment — 形状摘录；`db` 是已打开的 uvcpp_db_client
+#include <db/uvcpp_db.h>
+
+uvcpp::uvcpp_db_stream_options opt;      // chunk_size 默认 256 KiB
+opt.table = "files";                     // SQLite 必填；PG 忽略
+opt.column = "payload";                  // SQLite 必填；PG 忽略
+
+std::size_t total = 0;
+db.query_stream("SELECT rowid FROM files WHERE id = ?", {7}, opt,
+                [&](const char* data, std::size_t len, bool last) {
+                  if (len) total += len;   // data 只在这次回调里有效
+                });
+```
+
+**支持哪几家**：只有 **SQLite** 与 **PostgreSQL**。MySQL / ODBC / Oracle 上的
+`query_stream()` / `write_stream()` 返回 `UNSUPPORTED`，`last_error()` 写的是
+「本版本只提供 SQLite / PostgreSQL 的流式路径」—— 它们**不会**退化成"整块读出来
+再切"，因为那样内存行为与 `query()` 完全一样，而调用方会以为自己拿到了流式。
+MongoDB / Redis 不是 `uvcpp_db_client` 的后端，本接口不覆盖（各自的指南里另说）。
+
+**内存行为：两家不一样，别混着说。**
+
+| 后端 | 读 | 写 |
+|---|---|---|
+| SQLite | **真平**：`sqlite3_blob_open` + 逐块 `sqlite3_blob_read`，峰值 ≈ 块大小。本机实测 32 MiB 的读只涨几百 KB | 峰值 ≈ 总长度：`zeroblob(N)` 的 N 必须先知道，所以驱动先把源收齐再填 |
+| PostgreSQL | **不是平的**：`PQexec` 在返回之前已经把整条结果收进 `PGresult`。平掉的只是"再拷进 `uvcpp_db_value` / 再进表"那一层（本机实测读 32 MiB 的峰值增量约 96 MiB） | 峰值 ≈ 3× 总长：块收成一个 bytea 参数，文本协议下还要编成 `\x…` |
+
+共用套件里这一格是 `dialect::stream_read_memory_flat()`：SQLite 为 true，那条
+"读 32 MiB 的 VmHWM 增量 < 8 MiB"的断言只在它上面跑；PG 上如实记为**不适用**。
+
+**SQLite 的形状**（`sqlite3_blob_open` 要 表/列/rowid，一条 SQL 给不出 rowid 又不
+整块物化 BLOB —— SQLite 在 `sqlite3_step()` 那一刻就把选中的 BLOB 读进结果寄存器
+了，本机实测 32 MiB 的列 step 之后 RSS 立刻 +32 MiB）：
+
+* 读：SQL **只定位行**（`SELECT rowid FROM t WHERE …`，恰好一行一列），表/列名放
+  `options.table` / `options.column`；缺了返回 `BAD_ARG`；
+* 写：目标列写成 `zeroblob(:uvcpp_lob_size)`，总字节数由驱动绑到那个**具名**
+  占位符上（调用方其余 `?` 照常按位置给）：`INSERT … VALUES (?, zeroblob(:uvcpp_lob_size))`。
+  具名而不是追加到参数表末尾，是为了 `UPDATE … WHERE ?` 也能用。`INSERT` 的
+  rowid 由驱动从 `last_insert_rowid()` 取；`UPDATE` 拿不到它，要在
+  `options.rowid` 里显式给目标行（不给是 `BAD_ARG`，驱动不猜 rowid）。
+
+**回调契约**：`sink` 成功时至少被调一次，最后一次 `last == true`；空 LOB / SQL NULL
+是一次 `(nullptr, 0, true)`。定位 SQL 返回 0 行或多行是 **`MISUSE`**（一条流只发一
+次，选多行没有意义 —— 静默只流第一行会让写错的 JOIN 更难查）。`source` 返回
+`> chunk_size` 是 `BAD_ARG`。
+
+**线程与锁**：回调在**发起调用的那条线程**上跑，期间 client 的互斥量在手上。所以
+回调里**不要**再用同一个 client 发查询（PostgreSQL 的应答还没读完，塞第二条会把
+协议流读串），也不要阻塞。这一版没有异步版：连接只有一条，分块回调本来就是一次
+阻塞调用的内部循环。
+
+**Oracle 为什么不做**：Oracle 的 LOB 分块是 `OCILobRead` / `OCILobWrite` 那套
+（外加 `OCILobOpen` / `OCILobGetLength` / `OCILobTrim`），要的是 **LOB locator**
+（`OCILobLocator*`）：`OCIDescriptorAlloc` 分配、`SQLT_BLOB`/`SQLT_CLOB` 绑定，
+是一条与本后端现有"字符串通道 + `SQLT_CHR`"**完全不同**的数据通道。更要紧的是
+版本：本后端的承诺是 **11g 兼容**，而 11g 的 `OCILob*` 在 `OCIEnv` 初始化模式、
+locator 生命周期（`OCILobOpen` 之后必须 `OCILobClose`）与 LOB 上限（4G vs 旧
+`LONG RAW` 的 2G）上都与 12c/19c 有差别。没在 11g 上验过的能力不贴"支持"标签 ——
+见 [`db-oracle.md`](db-oracle.md) 的「LOB 二期」。用 `query()` 整块读/写。
+
 ---
 
 ## 4. 返回码
@@ -1459,6 +1528,11 @@ Windows 上走的是 `UVCPP_DB_SQLITE_FROM_SOURCE`（MSYS2 若装了
   同一组形状"，不涉及跨批复用。要循环插入时用事务 + `execute_batch()`，
   别再写"事务里逐条 execute"。
 * **`DECIMAL` 的定点类型**（见 [§8](#8-类型与精度decimal-的钱会丢)）。
+* **大字段流式只到 SQLite / PostgreSQL。** MySQL / ODBC / Oracle 的
+  `query_stream()` / `write_stream()` 显式返回 `UNSUPPORTED`（见
+  [§3.5](#35-大字段lob--blob)）。没有异步流式版：连接只有一条，分块回调本来就是
+  一次阻塞调用的内部循环。PostgreSQL 的读侧也不是平内存（`PQexec` 在返回前已收完
+  整条结果）—— 真要平就得接 `PQsetSingleRowMode` 或 COPY，不在这一版。
 * **SQLite 上的日期时间语义。** 它是文本，`date()` / `datetime()` 这些函数能用，
   但本模块不替你做时区换算 —— 存进去什么字符串，取出来就是什么字符串。
 * **`UINT64` 超过 `INT64_MAX` 的往返**：MySQL 有 unsigned 绑定、SQLite 会拒绝、

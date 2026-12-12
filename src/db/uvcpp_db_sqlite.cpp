@@ -558,6 +558,195 @@ class sqlite_driver : public uvcpp_db_driver {
     return uvcpp_db_status::OK;
   }
 
+  /// **分块读**。SQLite 的这条路要用 `sqlite3_blob_open()`，因为它要的是
+  /// (表, 列, rowid) 四元组，而不是"一条 SELECT 的一列"。
+  ///
+  /// 为什么不干脆 `step` 一条 SELECT 再 `sqlite3_blob_read`：**SQLite 在
+  /// `sqlite3_step()` 那一刻就把被选中的 BLOB 整块读进结果寄存器了**（本机
+  /// 实测：32 MiB 的列，step 之后 VmHWM 立刻 +32 MiB，之后 `column_blob`
+  /// 只是返回一个指针）。所以那条路的内存行为与 `query()` 一模一样 ——
+  /// 要平就必须绕开它。
+  ///
+  /// 于是约定是：SQL 只定位行（`SELECT rowid FROM t WHERE …`），表/列名从
+  /// `options` 里取。SQL 只 `step` 一次、只读第一列、**不碰 blob 列**，
+  /// 然后 `finalize`，再用 rowid 打开一个 blob 句柄分块读。
+  uvcpp_db_status query_stream(const std::string& sql,
+                               const std::vector<uvcpp_db_value>& params,
+                               const uvcpp_db_stream_options& options,
+                               const uvcpp_db_stream_sink& sink,
+                               std::string* err) {
+    if (!db_) {
+      *err = "SQLite 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    if (!sink) {
+      *err = "query_stream 的 sink 是空的";
+      return uvcpp_db_status::MISUSE;
+    }
+    if (options.table.empty() || options.column.empty()) {
+      *err = "SQLite 的流式读要 options.table / options.column（sqlite3_blob_open "
+             "要的是表/列/rowid，一条 SQL 给不出 rowid 又不整块物化 BLOB）；"
+             "定位行的 SQL 请写成 SELECT rowid FROM t WHERE …，且恰好一行一列";
+      return uvcpp_db_status::BAD_ARG;
+    }
+    const std::size_t chunk = options.chunk_size ? options.chunk_size : 262144u;
+
+    sqlite3_stmt* stmt = nullptr;
+    const int prc = sqlite3_prepare_v2(db_, sql.c_str(),
+                                       static_cast<int>(sql.size()), &stmt,
+                                       nullptr);
+    if (prc != SQLITE_OK) {
+      *err = std::string("SQLite 准备定位语句失败：") + sqlite3_errmsg(db_);
+      return uvcpp_db_status::PREPARE_FAILED;
+    }
+    if (!stmt) {
+      *err = "SQLite 准备出来是空语句（只有注释或空串？）";
+      return uvcpp_db_status::PREPARE_FAILED;
+    }
+    const uvcpp_db_status bst = bind_all(stmt, params, err);
+    if (!uvcpp_db_ok(bst)) {
+      sqlite3_finalize(stmt);
+      return bst;
+    }
+    if (sqlite3_column_count(stmt) != 1) {
+      *err = "SQLite 的流式读要求定位 SQL **只有一列**（rowid），实得 " +
+             std::to_string(sqlite3_column_count(stmt)) + " 列";
+      sqlite3_finalize(stmt);
+      return uvcpp_db_status::MISUSE;
+    }
+
+    const int step = sqlite3_step(stmt);
+    if (step != SQLITE_ROW) {
+      *err = step == SQLITE_DONE
+                 ? "SQLite 的流式读要求定位 SQL 恰好返回一行，实得 0 行"
+                 : std::string("SQLite 取 rowid 失败：") + sqlite3_errmsg(db_);
+      sqlite3_finalize(stmt);
+      return step == SQLITE_DONE ? uvcpp_db_status::MISUSE
+                                 : uvcpp_db_status::EXEC_FAILED;
+    }
+    const sqlite3_int64 rowid = sqlite3_column_int64(stmt, 0);
+    // 多行同样是用法错误：一条流只发一次。这里**不**替你取第二行的 rowid，
+    // 也不截断成"第一行" —— 那会让一条写错的 JOIN 静默只流一半数据。
+    const int extra = sqlite3_step(stmt);
+    if (extra == SQLITE_ROW) {
+      *err = "SQLite 的流式读要求定位 SQL 恰好返回一行，实得不止一行";
+      sqlite3_finalize(stmt);
+      return uvcpp_db_status::MISUSE;
+    }
+    if (extra != SQLITE_DONE) {
+      *err = std::string("SQLite 取 rowid 失败：") + sqlite3_errmsg(db_);
+      sqlite3_finalize(stmt);
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+    sqlite3_finalize(stmt);
+
+    return read_blob_chunks("main", options.table, options.column, rowid, chunk,
+                            sink, err);
+  }
+
+  /// **分块写**。SQL 里的目标列必须写成 `zeroblob(:uvcpp_lob_size)`；那个
+  /// **具名**参数的实参由驱动按流的**总长度**绑上（调用方给的 `?` 按原位置）。
+  /// 流源先把数据收进一块连续缓冲（长度必须提前知道），再执行 SQL 让 SQLite
+  /// 分配一个 N 字节的零块，最后用 `sqlite3_blob_write` 分块填。
+  ///
+  /// **为什么先收完**：`zeroblob(N)` 的 N 必须在 `step` 之前定下来，而流式源
+  /// 只在"读到 0"时才知道结束。写侧的峰值内存因此 = 总长度（一次
+  /// `std::string` 增长）。读侧才是真正平的那一半；这个不对称写在文档里。
+  uvcpp_db_status write_stream(const std::string& sql,
+                               const std::vector<uvcpp_db_value>& params,
+                               const uvcpp_db_stream_options& options,
+                               const uvcpp_db_stream_source& source,
+                               std::string* err) {
+    if (!db_) {
+      *err = "SQLite 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    if (!source) {
+      *err = "write_stream 的 source 是空的";
+      return uvcpp_db_status::MISUSE;
+    }
+    if (options.table.empty() || options.column.empty()) {
+      *err = "SQLite 的流式写要 options.table / options.column（分块填用的是 "
+             "sqlite3_blob_write，要 表/列/rowid）；目标列在 SQL 里写成 "
+             "zeroblob(:uvcpp_lob_size)";
+      return uvcpp_db_status::BAD_ARG;
+    }
+    const std::size_t chunk = options.chunk_size ? options.chunk_size : 262144u;
+
+    // 1. 收完流。`source` 返回 0 = 结束；返回 > chunk 是用法错误。
+    std::string data;
+    for (;;) {
+      const std::size_t old = data.size();
+      data.resize(old + chunk);
+      const std::size_t got = source(&data[0] + old, chunk);
+      if (got > chunk) {
+        data.resize(old);
+        *err = "write_stream 的 source 返回了 " + std::to_string(got) +
+               " 字节，超过块大小 " + std::to_string(chunk);
+        return uvcpp_db_status::BAD_ARG;
+      }
+      data.resize(old + got);
+      if (got == 0) break;
+    }
+
+    // 2. 执行 SQL。总长度绑到**具名**占位符 `:uvcpp_lob_size`，而不是追加到
+    //    参数表末尾 —— `UPDATE … SET col = zeroblob(:uvcpp_lob_size) WHERE id = ?`
+    //    里 `?` 在具名参数**之后**，按位置追加会把它顶到错误的位置上。具名
+    //    参数与位置参数混用时，sqlite 按名字匹配那一个，其余按出现顺序编号，
+    //    所以调用方给的 `params` 顺序不变。
+    sqlite3_stmt* stmt = nullptr;
+    const int prc = sqlite3_prepare_v2(db_, sql.c_str(),
+                                       static_cast<int>(sql.size()), &stmt,
+                                       nullptr);
+    if (prc != SQLITE_OK) {
+      *err = std::string("SQLite 准备写入语句失败：") + sqlite3_errmsg(db_);
+      return uvcpp_db_status::PREPARE_FAILED;
+    }
+    if (!stmt) {
+      *err = "SQLite 准备出来是空语句（只有注释或空串？）";
+      return uvcpp_db_status::PREPARE_FAILED;
+    }
+    {
+      struct stmt_guard {
+        sqlite3_stmt* s;
+        ~stmt_guard() { sqlite3_finalize(s); }
+      } guard = {stmt};
+      const int size_index =
+          sqlite3_bind_parameter_index(stmt, ":uvcpp_lob_size");
+      if (size_index == 0) {
+        *err = "SQLite 的流式写要求目标列写成 zeroblob(:uvcpp_lob_size) —— "
+               "这条 SQL 里没有那个具名占位符";
+        return uvcpp_db_status::BAD_ARG;
+      }
+      const uvcpp_db_status bst =
+          bind_all_seq(stmt, params, size_index,
+                       static_cast<int64_t>(data.size()), err);
+      if (!uvcpp_db_ok(bst)) return bst;
+      const int step = sqlite3_step(stmt);
+      if (step != SQLITE_DONE && step != SQLITE_ROW) {
+        *err = std::string("SQLite 执行写入语句失败：") + sqlite3_errmsg(db_);
+        return uvcpp_db_status::EXEC_FAILED;
+      }
+    }
+
+    // 3. 目标行的 rowid：UPDATE 这类必须调用方给；INSERT 才拿得到自增值。
+    //    不给又拿不到最新自增（= 这条 SQL 不是 INSERT）时报错，**不**拿上一条
+    //    语句留下的 rowid 去猜 —— 那会写错行，而且不报错。
+    int64_t rowid = options.rowid;
+    if (rowid < 0) {
+      const sqlite3_int64 last = sqlite3_last_insert_rowid(db_);
+      if (last == 0) {
+        *err = "SQLite 的流式写拿不到目标行：INSERT 之后没有自增 rowid，"
+               "UPDATE 这类语句请在 options.rowid 里给出目标行号";
+        return uvcpp_db_status::BAD_ARG;
+      }
+      rowid = static_cast<int64_t>(last);
+    }
+
+    return write_blob_chunks("main", options.table, options.column, rowid,
+                             data, chunk, err);
+  }
+
   uvcpp_db_status last_insert_id(uvcpp_db_value* out, std::string* err) {    if (out) out->set_null();
     if (!db_) {
       *err = "SQLite 连接没打开";
@@ -708,6 +897,248 @@ class sqlite_driver : public uvcpp_db_driver {
   }
 
  private:
+  /// `sqlite3_blob_open` + `sqlite3_blob_read` 的公共一段（读侧）。
+  ///
+  /// 空 BLOB 与 SQL NULL 的区分：`blob_open` 对 NULL 报
+  /// `cannot open value of type null`，对零长度 BLOB 成功。判据是**先去问一
+  /// 次列的 `typeof()`**，不靠匹配英文错误串 —— 错误文案会随 SQLite 版本与
+  /// 本地化变，拿它当判据是那种"换一版库就静默走错分支"的写法。真正要开
+  /// blob 之前先 `SELECT typeof(col) … WHERE rowid = ?`：
+  ///
+  ///   * `'null'` → 一次 `(nullptr, 0, true)` + `OK`（流式接口没有 `is_null()`
+  ///     这个出口；把 NULL 变成"空"是这一路不撒谎、能给出的唯一形态）；
+  ///   * 其余 → 交给 `blob_open`；**零长度 BLOB 成功打开、`blob_bytes()==0`**，
+  ///     同样一次 `(nullptr, 0, true)`。
+  ///
+  /// 调用方要区分"NULL 还是空"就改用 `query()` —— 这一点在公开头里写明。
+  uvcpp_db_status read_blob_chunks(const char* dbname, const std::string& table,
+                                   const std::string& column, int64_t rowid,
+                                   std::size_t chunk,
+                                   const uvcpp_db_stream_sink& sink,
+                                   std::string* err) {
+    bool is_null = false;
+    if (!column_is_null(dbname, table, column, rowid, &is_null, err)) {
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+    if (is_null) {
+      sink(nullptr, 0, true);
+      return uvcpp_db_status::OK;
+    }
+
+    sqlite3_blob* blob = nullptr;
+    const int rc = sqlite3_blob_open(db_, dbname, table.c_str(), column.c_str(),
+                                     static_cast<sqlite3_int64>(rowid), 0,
+                                     &blob);
+    if (rc != SQLITE_OK) {
+      *err = "SQLite 打开 blob 失败（表 " + table + "，列 " + column + "，rowid " +
+             std::to_string(rowid) + "）：" + sqlite3_errmsg(db_);
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+    struct blob_guard {
+      sqlite3_blob* b;
+      ~blob_guard() { sqlite3_blob_close(b); }
+    } guard = {blob};
+
+    const int total = sqlite3_blob_bytes(blob);
+    if (total <= 0) {
+      sink(nullptr, 0, true);
+      return uvcpp_db_status::OK;
+    }
+    std::vector<char> buf(chunk);
+    int offset = 0;
+    while (offset < total) {
+      const int want = (total - offset) < static_cast<int>(chunk)
+                           ? (total - offset)
+                           : static_cast<int>(chunk);
+      const int rrc =
+          sqlite3_blob_read(blob, &buf[0], want, offset);
+      if (rrc != SQLITE_OK) {
+        *err = "SQLite 读 blob 失败（偏移 " + std::to_string(offset) + "）：" +
+               sqlite3_errmsg(db_);
+        return uvcpp_db_status::EXEC_FAILED;
+      }
+      offset += want;
+      const bool last = (offset >= total);
+      sink(&buf[0], static_cast<std::size_t>(want), last);
+      if (last) break;
+    }
+    return uvcpp_db_status::OK;
+  }
+
+  /// 那一格是不是 SQL NULL。表/列名是标识符 —— 用 `double_quote()` 加引号，
+  /// **不能**走参数绑定（标识符不是值）。名字来自 `options`，已经在
+  /// `query_stream()` 里验过非空；引号让"名字里有特殊字符"成为可写的形式，
+  /// 但"名字是不是恶意的"仍然由调用方对着白名单把关。
+  bool column_is_null(const char* dbname, const std::string& table,
+                      const std::string& column, int64_t rowid, bool* out,
+                      std::string* err) {
+    *out = false;
+    const std::string sql = "SELECT typeof(" + double_quote(column) +
+                            ") FROM " + double_quote(dbname) + "." +
+                            double_quote(table) + " WHERE rowid = ?";
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(db_, sql.c_str(), static_cast<int>(sql.size()), &stmt,
+                           nullptr) != SQLITE_OK) {
+      *err = "SQLite 检查列类型失败：" + std::string(sqlite3_errmsg(db_));
+      return false;
+    }
+    struct stmt_guard {
+      sqlite3_stmt* s;
+      ~stmt_guard() { sqlite3_finalize(s); }
+    } guard = {stmt};
+    sqlite3_bind_int64(stmt, 1, static_cast<sqlite3_int64>(rowid));
+    const int step = sqlite3_step(stmt);
+    if (step != SQLITE_ROW) {
+      *err = "SQLite 检查列类型失败：那一行不存在（rowid " +
+             std::to_string(rowid) + "）";
+      return false;
+    }
+    const unsigned char* text = sqlite3_column_text(stmt, 0);
+    *out = text != nullptr && std::strcmp(
+                                 reinterpret_cast<const char*>(text), "null") == 0;
+    return true;
+  }
+
+  /// `sqlite3_blob_open(..., readwrite=1)` + `sqlite3_blob_write` 的公共一段。
+  /// `data` 已经在内存里（写侧的峰值代价见 `write_stream()` 的注释）。
+  uvcpp_db_status write_blob_chunks(const char* dbname,
+                                    const std::string& table,
+                                    const std::string& column, int64_t rowid,
+                                    const std::string& data, std::size_t chunk,
+                                    std::string* err) {
+    sqlite3_blob* blob = nullptr;
+    const int rc = sqlite3_blob_open(db_, dbname, table.c_str(), column.c_str(),
+                                     static_cast<sqlite3_int64>(rowid), 1,
+                                     &blob);
+    if (rc != SQLITE_OK) {
+      *err = "SQLite 打开 blob 失败（写）：" + std::string(sqlite3_errmsg(db_));
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+    struct blob_guard {
+      sqlite3_blob* b;
+      ~blob_guard() { sqlite3_blob_close(b); }
+    } guard = {blob};
+
+    const int total = sqlite3_blob_bytes(blob);
+    if (static_cast<std::size_t>(total) != data.size()) {
+      *err = "SQLite 目标 blob 的长度与流对不上：SQL 分配了 " +
+             std::to_string(total) + " 字节，流给了 " +
+             std::to_string(data.size()) +
+             " 字节（目标列写成 zeroblob(:uvcpp_lob_size) 了吗？UPDATE 的 rowid 对吗？）";
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+    std::size_t offset = 0;
+    while (offset < data.size()) {
+      const std::size_t want = (data.size() - offset) < chunk
+                                   ? (data.size() - offset)
+                                   : chunk;
+      const int wrc = sqlite3_blob_write(blob, data.data() + offset,
+                                         static_cast<int>(want),
+                                         static_cast<int>(offset));
+      if (wrc != SQLITE_OK) {
+        *err = "SQLite 写 blob 失败（偏移 " + std::to_string(offset) + "）：" +
+               sqlite3_errmsg(db_);
+        return uvcpp_db_status::EXEC_FAILED;
+      }
+      offset += want;
+    }
+    return uvcpp_db_status::OK;
+  }
+
+  /// 流式写专用的绑定：`params` 按**位置**依次绑到 `?`（跳过具名占位符
+  /// `:uvcpp_lob_size` 那一个），总长度绑到那个具名参数上。
+  ///
+  /// 为什么不用 `bind_all` 再追加一个值：`UPDATE t SET c =
+  /// zeroblob(:uvcpp_lob_size) WHERE id = ?` 里位置参数 `?` 在具名参数**之后**，
+  /// 而 SQLite 给 `?` 编号时会把具名参数也数进去（它占一个 index）。追加到
+  /// 末尾会撞到 `?` 上、或者留下一个未绑定的具名参数（执行时报 NULL）。
+  /// `sqlite3_bind_parameter_index()` 让"谁绑在哪"不依赖 SQL 文本的顺序。
+  uvcpp_db_status bind_all_seq(sqlite3_stmt* stmt,
+                               const std::vector<uvcpp_db_value>& params,
+                               int size_index, int64_t lob_size,
+                               std::string* err) {
+    const int want = sqlite3_bind_parameter_count(stmt);
+    // `want` 里含那个具名参数；调用方给的位置参数要比它少正好一个。
+    if (static_cast<int>(params.size()) != want - 1) {
+      *err = "参数个数对不上：SQL 里除了 :uvcpp_lob_size 还有 " +
+             std::to_string(want - 1) + " 个占位符，传了 " +
+             std::to_string(params.size()) + " 个";
+      return uvcpp_db_status::BIND_FAILED;
+    }
+    int next = 1;
+    for (size_t i = 0; i < params.size(); ++i) {
+      while (next == size_index) ++next;  // 跳过具名那一个
+      const uvcpp_db_status st = bind_one(stmt, next, params[i], i, err);
+      if (!uvcpp_db_ok(st)) return st;
+      ++next;
+    }
+    const int rc = sqlite3_bind_int64(stmt, size_index,
+                                      static_cast<sqlite3_int64>(lob_size));
+    if (rc != SQLITE_OK) {
+      *err = std::string("绑定 :uvcpp_lob_size 失败：") + sqlite3_errmsg(db_);
+      return uvcpp_db_status::BIND_FAILED;
+    }
+    return uvcpp_db_status::OK;
+  }
+
+  /// `bind_all()` 的单值一格，抽出来给 `bind_all_seq()` 复用（索引是 sqlite
+  /// 的 1-based 编号，不是 `params` 的下标 —— 所以两个都传）。
+  uvcpp_db_status bind_one(sqlite3_stmt* stmt, int index,
+                           const uvcpp_db_value& v, size_t param_index,
+                           std::string* err) {
+    int rc = SQLITE_OK;
+    if (v.is_null()) {
+      rc = sqlite3_bind_null(stmt, index);
+    } else {
+      switch (v.type()) {
+        case uvcpp_db_type::INT64:
+          rc = sqlite3_bind_int64(stmt, index, v.to_int64());
+          break;
+        case uvcpp_db_type::UINT64:
+          if (v.to_uint64() > static_cast<uint64_t>(INT64_MAX)) {
+            *err = "第 " + std::to_string(param_index + 1) +
+                   " 个参数是无符号 64 位且超过 INT64_MAX，SQLite 存不下";
+            return uvcpp_db_status::BIND_FAILED;
+          }
+          rc = sqlite3_bind_int64(stmt, index,
+                                  static_cast<sqlite3_int64>(v.to_uint64()));
+          break;
+        case uvcpp_db_type::DOUBLE:
+          rc = sqlite3_bind_double(stmt, index, v.to_double());
+          break;
+        case uvcpp_db_type::BOOL:
+          rc = sqlite3_bind_int(stmt, index, v.to_bool() ? 1 : 0);
+          break;
+        case uvcpp_db_type::TEXT:
+        case uvcpp_db_type::DATE:
+        case uvcpp_db_type::TIME:
+        case uvcpp_db_type::DATETIME:
+        case uvcpp_db_type::DECIMAL:
+        case uvcpp_db_type::TIMESTAMP_TZ:
+        case uvcpp_db_type::JSON:
+        case uvcpp_db_type::ARRAY:
+          rc = sqlite3_bind_text(stmt, index, v.bytes().c_str(),
+                                 static_cast<int>(v.bytes().size()),
+                                 SQLITE_TRANSIENT);
+          break;
+        case uvcpp_db_type::BLOB:
+          rc = sqlite3_bind_blob(
+              stmt, index, v.bytes().empty() ? nullptr : v.bytes().data(),
+              static_cast<int>(v.bytes().size()), SQLITE_TRANSIENT);
+          break;
+        default:
+          rc = sqlite3_bind_null(stmt, index);
+          break;
+      }
+    }
+    if (rc != SQLITE_OK) {
+      *err = "绑定第 " + std::to_string(param_index + 1) + " 个参数失败：" +
+             sqlite3_errmsg(db_);
+      return uvcpp_db_status::BIND_FAILED;
+    }
+    return uvcpp_db_status::OK;
+  }
+
   /// 一条语句直接丢给 sqlite3_exec。给事务三件套和 PRAGMA 用 —— 它们都是
   /// "没有结果集、没有参数"的语句，走 prepare 只是多两行。
   uvcpp_db_status exec_raw(const char* sql, std::string* err) {

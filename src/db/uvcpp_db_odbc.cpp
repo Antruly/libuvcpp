@@ -729,6 +729,39 @@ class odbc_driver : public uvcpp_db_driver {
     return uvcpp_db_status::OK;
   }
 
+  // ---- 大字段分块 ----
+  //
+  // ODBC 有 `SQLGetData` 的分段取（按 `SQL_LEN_DATA_AT_EXEC` / 每次一小段），
+  // 但它要求先 `SQLBindCol` 一个数据-at-exec 的回调（`SQL_NEED_DATA` +
+  // `SQLPutData`），而且"段"的边界与列类型有关（BLOB 是 `SQL_C_BINARY` 的
+  // 长度段，文本是字符段）。这一单不做 —— 本版本只提供 SQLite / PostgreSQL
+  // 的流式路径。拒绝必须显式：默认实现的文案说的是"没实现"，而这里要补上
+  // **为什么不是随便切**。
+  uvcpp_db_status query_stream(const std::string& /*sql*/,
+                               const std::vector<uvcpp_db_value>& /*params*/,
+                               const uvcpp_db_stream_options& /*options*/,
+                               const uvcpp_db_stream_sink& /*sink*/,
+                               std::string* err) {
+    if (err) {
+      *err = "ODBC 的流式读没有实现：本版本只提供 SQLite / PostgreSQL 的流式"
+             "路径；ODBC 上请用 query() / query_raw()（整块），它们不会假装是"
+             "流式";
+    }
+    return uvcpp_db_status::UNSUPPORTED;
+  }
+
+  uvcpp_db_status write_stream(const std::string& /*sql*/,
+                               const std::vector<uvcpp_db_value>& /*params*/,
+                               const uvcpp_db_stream_options& /*options*/,
+                               const uvcpp_db_stream_source& /*source*/,
+                               std::string* err) {
+    if (err) {
+      *err = "ODBC 的流式写没有实现：本版本只提供 SQLite / PostgreSQL 的流式"
+             "路径；ODBC 上请用 execute()（整块参数），它不会假装是流式";
+    }
+    return uvcpp_db_status::UNSUPPORTED;
+  }
+
   uvcpp_db_status last_insert_id(uvcpp_db_value* out, std::string* err) {
     if (!out) {
       *err = "last_insert_id 的 out 是空的";
@@ -1085,7 +1118,7 @@ class odbc_driver : public uvcpp_db_driver {
       uvcpp_db_row& row = out->add_row();
       for (size_t i = 0; i < cols.size(); ++i) {
         const uvcpp_db_status st = cell_value(
-            stmt, static_cast<SQLUSMALLINT>(i + 1), cols[i].data_type, &row, err);
+            stmt, static_cast<SQLUSMALLINT>(i + 1), cols[i], &row, err);
         if (!uvcpp_db_ok(st)) return st;
       }
     }

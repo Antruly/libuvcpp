@@ -358,6 +358,111 @@ uvcpp_db_status uvcpp_db_client::execute(const std::string& sql,
   return uvcpp_db_status::OK;
 }
 
+uvcpp_db_status uvcpp_db_client::query_stream(
+    const std::string& sql, const uvcpp_db_stream_options& options,
+    const uvcpp_db_stream_sink& sink) {
+  return query_stream(sql, uvcpp_db_params(), options, sink);
+}
+
+uvcpp_db_status uvcpp_db_client::query_stream(
+    const std::string& sql, const uvcpp_db_params& params,
+    const uvcpp_db_stream_options& options, const uvcpp_db_stream_sink& sink) {
+  std::lock_guard<std::recursive_mutex> lock(impl_->mutex);
+  if (!sink) {
+    impl_->last_error = "query_stream() 的 sink 是空的";
+    return uvcpp_db_status::MISUSE;
+  }
+  if (sql.empty()) {
+    impl_->last_error = "SQL 是空的";
+    return uvcpp_db_status::MISUSE;
+  }
+  if (!impl_->driver || !impl_->driver->is_open()) {
+    impl_->last_error = "连接没打开";
+    return uvcpp_db_status::NOT_CONNECTED;
+  }
+
+  // 块大小的归一化放在**客户端**而不是每个驱动里：`0` 是"用默认"，各驱动各
+  // 归一一次迟早会漂。驱动拿到的一定是 > 0 的值。
+  uvcpp_db_stream_options opts = options;
+  if (opts.chunk_size == 0) opts.chunk_size = uvcpp_db_stream_options().chunk_size;
+
+  const auto t0 = std::chrono::steady_clock::now();
+  std::string err;
+  const uvcpp_db_status st =
+      impl_->driver->query_stream(sql, params.values(), opts, sink, &err);
+  const long ms = static_cast<long>(
+      std::chrono::duration_cast<std::chrono::milliseconds>(
+          std::chrono::steady_clock::now() - t0)
+          .count());
+
+  if (!uvcpp_db_ok(st)) {
+    impl_->last_error = err;
+    impl_->log_lazy([&] {
+      return std::string("query_stream failed | ") +
+             uvcpp_db_status_name(st) + " | " + std::to_string(ms) + " ms | " +
+             brief_sql(sql) + " | " + err;
+    });
+    return st;
+  }
+  impl_->log_lazy([&] {
+    return "query_stream ok | " + std::to_string(ms) + " ms | " +
+           brief_sql(sql) + " | 块 " + std::to_string(opts.chunk_size);
+  });
+  return st;
+}
+
+uvcpp_db_status uvcpp_db_client::write_stream(
+    const std::string& sql, const uvcpp_db_stream_options& options,
+    const uvcpp_db_stream_source& source) {
+  return write_stream(sql, uvcpp_db_params(), options, source);
+}
+
+uvcpp_db_status uvcpp_db_client::write_stream(
+    const std::string& sql, const uvcpp_db_params& params,
+    const uvcpp_db_stream_options& options,
+    const uvcpp_db_stream_source& source) {
+  std::lock_guard<std::recursive_mutex> lock(impl_->mutex);
+  if (!source) {
+    impl_->last_error = "write_stream() 的 source 是空的";
+    return uvcpp_db_status::MISUSE;
+  }
+  if (sql.empty()) {
+    impl_->last_error = "SQL 是空的";
+    return uvcpp_db_status::MISUSE;
+  }
+  if (!impl_->driver || !impl_->driver->is_open()) {
+    impl_->last_error = "连接没打开";
+    return uvcpp_db_status::NOT_CONNECTED;
+  }
+
+  uvcpp_db_stream_options opts = options;
+  if (opts.chunk_size == 0) opts.chunk_size = uvcpp_db_stream_options().chunk_size;
+
+  const auto t0 = std::chrono::steady_clock::now();
+  std::string err;
+  const uvcpp_db_status st =
+      impl_->driver->write_stream(sql, params.values(), opts, source, &err);
+  const long ms = static_cast<long>(
+      std::chrono::duration_cast<std::chrono::milliseconds>(
+          std::chrono::steady_clock::now() - t0)
+          .count());
+
+  if (!uvcpp_db_ok(st)) {
+    impl_->last_error = err;
+    impl_->log_lazy([&] {
+      return std::string("write_stream failed | ") +
+             uvcpp_db_status_name(st) + " | " + std::to_string(ms) + " ms | " +
+             brief_sql(sql) + " | " + err;
+    });
+    return st;
+  }
+  impl_->log_lazy([&] {
+    return "write_stream ok | " + std::to_string(ms) + " ms | " +
+           brief_sql(sql) + " | 块 " + std::to_string(opts.chunk_size);
+  });
+  return st;
+}
+
 uvcpp_db_status uvcpp_db_client::insert(const std::string& sql,
                                         const uvcpp_db_params& params,
                                         uvcpp_db_value* new_id) {

@@ -70,6 +70,40 @@ class sqlite_dialect : public dialect {
 
   /// SQLite 没有存储过程；`test_call()` 会走"必须报 UNSUPPORTED"那一条分支。
   bool supports_call() const { return false; }
+
+  // ---- 大字段流式 ----
+  //
+  // SQLite 有流式路径，但形状与 PG 不同：`sqlite3_blob_open` 要 (表, 列,
+  // rowid)，所以定位 SQL 只选 rowid，表/列名走 options。写侧的 SQL 必须把
+  // 目标列写成 `zeroblob(?)`（驱动把总长度补在参数表末尾）。
+  bool supports_lob_stream() const { return true; }
+
+  std::string create_lob_table(const std::string& t) const {
+    return "CREATE TABLE " + t + " (id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                                 " name TEXT NOT NULL, payload BLOB)";
+  }
+
+  std::string lob_insert_sql(const std::string& t) const {
+    return "INSERT INTO " + t +
+           " (name, payload) VALUES (?, zeroblob(:uvcpp_lob_size))";
+  }
+
+  std::string lob_select_sql(const std::string& t) const {
+    return "SELECT rowid FROM " + t + " WHERE name = ?";
+  }
+
+  /// 具名参数在 `?` **之前**出现，正好钉住"长度按名字绑、不按位置追加"。
+  std::string lob_update_sql(const std::string& t) const {
+    return "UPDATE " + t + " SET payload = zeroblob(:uvcpp_lob_size) WHERE name = ?";
+  }
+
+  bool lob_update_needs_rowid() const { return true; }
+
+  bool stream_needs_table_column() const { return true; }
+
+  /// SQLite 的读侧是真的平：`sqlite3_blob_open` + 逐块 `sqlite3_blob_read`
+  /// 不把整列读进结果寄存器（本机实测：32 MiB 只有几百 KB 的 RSS 增量）。
+  bool stream_read_memory_flat() const { return true; }
   /// SQLite 的保存点名字**大小写不敏感**（实测：`SAVEPOINT "CaseA"` 之后
   /// `ROLLBACK TO SAVEPOINT "casea"` 成功 —— 加不加引号都一样，SQLite 的
   /// 保存点名按 `sqlite3_stricmp` 比），同名重复是一个**栈**，`ROLLBACK TO`

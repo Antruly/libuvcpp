@@ -40,6 +40,7 @@
 #include <db/uvcpp_db_params.h>
 #include <db/uvcpp_db_raw.h>
 #include <db/uvcpp_db_status.h>
+#include <db/uvcpp_db_stream.h>
 #include <db/uvcpp_db_table.h>
 #include <db/uvcpp_db_value.h>
 namespace uvcpp {
@@ -179,6 +180,47 @@ class uvcpp_db_driver {
   /// 返回 NULL 值 + `unsupported`。
   virtual uvcpp_db_status last_insert_id(uvcpp_db_value* out,
                                          std::string* err) = 0;
+
+  // ---- 大字段分块 ----
+  //
+  // 契约的一半在公开头（`uvcpp_db_stream.h` / `uvcpp_db_client`），这里只列
+  // 实现方必须守住的几条：
+  //
+  //  * 回调在**发起调用的线程**上同步跑（本模块没有异步流式，也故意不假装
+  //    有：连接只有一条，分块回调本来就是一次阻塞调用的内部循环）；
+  //  * `sink` 最后一次调用必须带 `last == true`，且**只在这个时候**可以保证
+  //    "数据完整"；中途失败前的块已经交出去了，不回收；
+  //  * `source` 返回 0 之前**一条 SQL 都不该发给服务端**（SQLite 尤其：它的
+  //    写是"先 zeroblob 再填"，长度必须提前知道）；
+  //  * 不支持的默认实现返回 `UNSUPPORTED` 并写清楚**为什么**。绝不允许
+  //    "整块读出来再切块" —— 那会让 `query_stream()` 的内存承诺变成假的。
+
+  /// 分块读一列二进制。`options.table` / `options.column` 只在 SQLite 上有
+  /// 意义（见公开头）；PostgreSQL 走 `PQgetvalue` 按块切。
+  virtual uvcpp_db_status query_stream(
+      const std::string& /*sql*/,
+      const std::vector<uvcpp_db_value>& /*params*/,
+      const uvcpp_db_stream_options& /*options*/,
+      const uvcpp_db_stream_sink& /*sink*/, std::string* err) {
+    if (err) {
+      *err = "这个后端的流式读没有实现（本版本只提供 SQLite / PostgreSQL 的"
+             "流式路径）";
+    }
+    return uvcpp_db_status::UNSUPPORTED;
+  }
+
+  /// 分块写一列二进制。`source` 返回 0 表示源结束。
+  virtual uvcpp_db_status write_stream(
+      const std::string& /*sql*/,
+      const std::vector<uvcpp_db_value>& /*params*/,
+      const uvcpp_db_stream_options& /*options*/,
+      const uvcpp_db_stream_source& /*source*/, std::string* err) {
+    if (err) {
+      *err = "这个后端的流式写没有实现（本版本只提供 SQLite / PostgreSQL 的"
+             "流式路径）";
+    }
+    return uvcpp_db_status::UNSUPPORTED;
+  }
 
   virtual uvcpp_db_status begin(std::string* err) = 0;
   virtual uvcpp_db_status commit(std::string* err) = 0;
