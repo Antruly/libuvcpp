@@ -53,7 +53,6 @@
 #include <algorithm>
 #include <cerrno>
 #include <cstdint>
-#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
@@ -1360,15 +1359,23 @@ class oracle_driver : public uvcpp_db_driver {
       // `NUMBER` 报 0 / -127（OCI 用 -127 表示"浮点/未声明"）。只对
       // `SQLT_NUM` 取 —— 别的类型上这两个属性没有意义。
       if (c.data_type == kOciSqlTNum) {
-        oci_ub1 precision = 0;
-        oci_sb1 scale = 0;
+        // **本地变量一律用 4 字节**：OCI 文档写的是 `OCI_ATTR_PRECISION` 为 `ub1`、
+        // `OCI_ATTR_SCALE` 为 `sb1`，但实测（23c 客户端 + 19c 服务端）这两个属性
+        // 会按 **ub4/sb4 写满 4 字节**。传 1 字节的本地变量时，多写的 3 个字节
+        // 直接盖掉相邻的栈槽 —— 这里表现为把外层的 `column_count` 写成 0，
+        // 于是 describe 循环只跑了第 1 列就"正常结束"，随后
+        // `OCIDefineByPos(..., position=0)` 报 `ORA-24424`。
+        // 症状极具误导性：错误发生在 define，病根却在 describe 的属性读取上。
+        oci_ub4 precision = 0;
+        oci_sb4 scale = 0;
         if (oci_ok(api().OCIAttrGet(param, kOciDtypeParam, &precision, &size,
                                     kOciAttrPrecision, err_))) {
-          c.precision = static_cast<int>(precision);
+          c.precision = static_cast<int>(precision & 0xFFu);
         }
         if (oci_ok(api().OCIAttrGet(param, kOciDtypeParam, &scale, &size,
                                     kOciAttrScale, err_))) {
-          c.scale = static_cast<int>(scale);
+          // `sb4` 取低 8 位再按有符号解释：不带括号的 `NUMBER` 报 -127。
+          c.scale = static_cast<int>(static_cast<signed char>(scale & 0xFF));
         }
       }
       oci_ub4 declared = 0;
@@ -1491,6 +1498,8 @@ class oracle_driver : public uvcpp_db_driver {
   uvcpp_db_status define_columns(OCIStmt* stmt, std::string* err) {
     for (size_t i = 0; i < columns_.size(); ++i) {
       column_desc& c = columns_[i];
+      if (c.index == 0) {
+      }
       c.indicator = 0;
       c.length = 0;
       c.rcode = 0;

@@ -1778,12 +1778,22 @@ class odbc_driver : public uvcpp_db_driver {
 
     std::vector<std::pair<std::string, std::string> > kv;
     if (!has("Server") && !url.host.empty()) {
-      // `tcp:host,port` 是 SQL Server 的写法；别的驱动认不出 `,port` 会忽略它或
-      // 报错 —— 这是"通用驱动"在连接串这一层的固有代价，写进注释而不是藏起来。
-      kv.push_back(std::make_pair(
-          std::string("Server"),
-          url.port ? "tcp:" + url.host + "," + std::to_string(url.port)
-                   : "tcp:" + url.host));
+      // `tcp:host,port` 是 SQL Server 官方驱动的写法；**FreeTDS 不认**：它把整串
+      // 当成主机名去解析，于是报 `[01000] Unknown host machine name`
+      // （本项目实测：`Server=tcp:127.0.0.1,1433` 连不上，改成 `Server=127.0.0.1`
+      // + `Port=1433` 就通）。所以这里按驱动名分两种写法。
+      if (driver_is_freetds(url.options)) {
+        kv.push_back(std::make_pair(std::string("Server"), url.host));
+        if (url.port) {
+          kv.push_back(std::make_pair(std::string("Port"),
+                                      std::to_string(url.port)));
+        }
+      } else {
+        kv.push_back(std::make_pair(
+            std::string("Server"),
+            url.port ? "tcp:" + url.host + "," + std::to_string(url.port)
+                     : "tcp:" + url.host));
+      }
     }
     if (!has("Database") && !url.database.empty()) {
       kv.push_back(std::make_pair(std::string("Database"), url.database));
@@ -1833,6 +1843,20 @@ class odbc_driver : public uvcpp_db_driver {
       if (out[out.size() - 1] != ';') out += ";";
     }
     return out;
+  }
+
+  /// `?Driver={FreeTDS}` 这种选项里是否点了 FreeTDS 驱动。
+  /// 只看驱动名：别的键里出现 "freetds" 不算。
+  static bool driver_is_freetds(const std::string& options) {
+    std::string lower;
+    lower.reserve(options.size());
+    for (size_t i = 0; i < options.size(); ++i) {
+      const char ch = options[i];
+      lower += (ch >= 'A' && ch <= 'Z') ? static_cast<char>(ch - 'A' + 'a') : ch;
+    }
+    const size_t at = lower.find("driver=");
+    if (at == std::string::npos) return false;
+    return lower.find("freetds", at) != std::string::npos;
   }
 
   /// 报错里回显连接串时把口令抹掉 —— 连接串是会进日志的。
