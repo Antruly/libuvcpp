@@ -28,7 +28,7 @@
 namespace uvcpp {
 namespace db_detail {
 
-/// 这张库要用的**全部** libpq 符号（29 个）。
+/// 这张库要用的**全部** libpq 符号（30 个）。
 /// 顺序与 `nm -u …uvcpp_db_pgsql.cpp.o | sort` 一致。
 ///
 /// 清单里**没有** `PQunescapeBytea`：它只出现在源码的一句注释里（讲
@@ -55,6 +55,7 @@ namespace db_detail {
   X(PQfinish)                     \
   X(PQflush)                      \
   X(PQfname)                      \
+  X(PQfmod)                       \
   X(PQfreemem)                    \
   X(PQftype)                      \
   X(PQgetisnull)                  \

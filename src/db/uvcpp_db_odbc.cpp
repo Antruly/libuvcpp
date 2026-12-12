@@ -76,6 +76,7 @@
 
 // ODBC 头（以及"要哪些符号"的那份清单）都在这里：清单与结构体各用一半。
 #include "db/uvcpp_db_odbc_api.h"
+#include "db/uvcpp_db_rich_types.h"
 
 #if UVCPP_DB_RUNTIME_LOAD
 #include "db/uvcpp_db_runtime_load.h"
@@ -428,6 +429,12 @@ struct column_desc {
   SQLSMALLINT data_type = SQL_UNKNOWN_TYPE;
   SQLSMALLINT nullable = SQL_NULLABLE_UNKNOWN;
   SQLULEN size = 0;
+  /// `SQLDescribeColW` 的 `DecimalDigits`：DECIMAL/NUMERIC 的 scale。
+  SQLSMALLINT decimal_digits = 0;
+  /// `SQL_DESC_TYPE_NAME` 的原文（驱动自己的叫法，如 `decimal` / `json` /
+  /// `nvarchar`）。取不到时是空串 —— 那时 `native_type_name()` 由
+  /// `odbc_type_name()` 按 `data_type` 兜底。
+  std::string type_name;
 };
 
 /// SQL 摘要，进报错信息用。整条 SQL 可能上万字符，日志里留前 120 字足够定位。
@@ -1873,6 +1880,23 @@ class odbc_driver : public uvcpp_db_driver {
       ci.data_type = data_type;
       ci.nullable = nullable;
       ci.size = column_size;
+      ci.decimal_digits = decimal_digits;
+      // 驱动自己的类型名：`SQL_DESC_TYPE_NAME`（= 老接口的 `SQL_COLUMN_TYPE_NAME`）。
+      // 取不到不算错误 —— 有些驱动对表达式列不给名字，那时由
+      // `odbc_type_name()` 按 SQL 标准类型兜底。
+      {
+        SQLWCHAR type_buf[128];
+        SQLSMALLINT type_len = 0;
+        SQLLEN type_num = 0;
+        const SQLRETURN trc = api().SQLColAttributeW(
+            stmt, static_cast<SQLUSMALLINT>(i + 1), SQL_DESC_TYPE_NAME,
+            type_buf,
+            static_cast<SQLSMALLINT>(sizeof(type_buf) / sizeof(type_buf[0]) - 1),
+            &type_len, &type_num);
+        if (SQL_SUCCEEDED(trc) && type_len > 0) {
+          ci.type_name = to_utf8(type_buf, static_cast<size_t>(type_len));
+        }
+      }
       names.push_back(ci.name);
     }
     out->reset_columns(std::move(names));
@@ -1886,8 +1910,9 @@ class odbc_driver : public uvcpp_db_driver {
       }
       uvcpp_db_row& row = out->add_row();
       for (size_t i = 0; i < cols.size(); ++i) {
-        const uvcpp_db_status st = cell_value(
-            stmt, static_cast<SQLUSMALLINT>(i + 1), cols[i].data_type, &row, err);
+        const uvcpp_db_status st =
+            cell_value(stmt, static_cast<SQLUSMALLINT>(i + 1), cols[i], &row,
+                       err);
         if (!uvcpp_db_ok(st)) return st;
       }
     }
@@ -2017,18 +2042,20 @@ class odbc_driver : public uvcpp_db_driver {
   }
 
   /// 一格的 ODBC 类型 -> `uvcpp_db_value`。分类口径与另三个后端对齐（共用套件钉住
-  /// 的就是这件事），只有两处是 ODBC 特有的：
+  /// 的就是这件事），只有三处是 ODBC 特有的：
   ///
-  /// * **定长（DECIMAL/NUMERIC）读成 double** —— 与 MySQL/PG 两个后端一致，本模块
-  ///   没有定点类型。整数形态的 numeric 走 int64（判据与 pgsql 的 `value_from_pg`
-  ///   逐字相同：没有 `.`/`e`/`E` 且整段落进 int64）。要精确的钱就把列建成 TEXT，
-  ///   见 docs/db-guide.md；
+  /// * **定长（DECIMAL/NUMERIC）读成 `DECIMAL`** —— 原始文本 + `DecimalDigits`
+  ///   作 scale，与 MySQL/PG 一致：字符串通道本来就不丢精度。要数值近似值用
+  ///   `to_double()`，要精确的账用 `to_text()` / `bytes()`；
+  /// * **SQL Server 的 `datetimeoffset`**（`SQL_TYPE_TIMESTAMP_WITH_TIMEZONE`）
+  ///   读成 `TIMESTAMP_TZ`：文本里有偏移，解成 epoch 微秒。认不出偏移时退回文本；
   /// * **日期时间不交给驱动格式化**，拿 `SQL_DATE_STRUCT` 自己拼 `"YYYY-MM-DD"`。
   ///   让驱动格式化的话，同一个 timestamp 在 msodbcsql 与 FreeTDS 下会给出不同的
   ///   小数位与分隔符，而契约要求四个后端的文本形态逐字节相同。
   uvcpp_db_status cell_value(SQLHSTMT stmt, SQLUSMALLINT col,
-                             SQLSMALLINT data_type, uvcpp_db_row* row,
+                             const column_desc& column, uvcpp_db_row* row,
                              std::string* err) {
+    const SQLSMALLINT data_type = column.data_type;
     bool is_null = false;
     switch (data_type) {
       case SQL_BIT: {
@@ -2061,14 +2088,24 @@ class odbc_driver : public uvcpp_db_driver {
       }
       case SQL_DECIMAL:
       case SQL_NUMERIC: {
-        // 取文本形态再自己判，而不是让驱动直接转 double —— 这里要能区分"整数
-        // 形态的 numeric"（走 int64）与"带小数点的"（走 double）。
+        // 文本形态 + 声明的 DecimalDigits —— 字符串通道不丢精度，`to_double()`
+        // 才丢。与 PG 的 `numeric`、MySQL 的 `DECIMAL` 走同一个标签。
         bool text_null = false;
         std::string text;
         const uvcpp_db_status st =
             read_text_column(stmt, col, &text, &text_null, err);
         if (!uvcpp_db_ok(st)) return st;
-        row->push(text_null ? uvcpp_db_value() : numeric_value(text));
+        if (text_null) {
+          row->push(uvcpp_db_value());
+        } else {
+          const int scale = column.decimal_digits > 0
+                                ? static_cast<int>(column.decimal_digits)
+                                : -1;
+          // precision 不单独给：`SQLDescribeColW` 的 `ColumnSize` 是十进制位数
+          // （精度），但它对表达式列/驱动方言不总是可信；-1 表示"不知道"，
+          // 比报一个错的强。
+          row->push(uvcpp_db_value::decimal(text, -1, scale));
+        }
         return uvcpp_db_status::OK;
       }
       case SQL_BINARY:
@@ -2119,13 +2156,42 @@ class odbc_driver : public uvcpp_db_driver {
         break;
     }
 
-    // 其余一律按文本收：`uniqueidentifier`、`xml`、各家私有的字符串类型都落在这里，
-    // 走 SQL_C_WCHAR 都能拿到人读的形态。
+    // 其余一律按文本收：`uniqueidentifier`、`xml`、`json`、`datetimeoffset`
+    // 与各家私有的字符串类型都落在这里，走 SQL_C_WCHAR 都能拿到人读的形态。
     bool text_null = false;
     std::string text;
     const uvcpp_db_status st = read_text_column(stmt, col, &text, &text_null, err);
     if (!uvcpp_db_ok(st)) return st;
-    row->push(text_null ? uvcpp_db_value() : uvcpp_db_value(text));
+    if (text_null) {
+      row->push(uvcpp_db_value());
+      return uvcpp_db_status::OK;
+    }
+    // 驱动报了类型名时按名字认富类型（ODBC 的标准类型号里没有 "json" /
+    // "datetimeoffset"；SQL Server 的 ODBC 驱动把这两个都报成
+    // `SQL_WVARCHAR` 一类的字符串类型，只有 `SQL_DESC_TYPE_NAME` 分得开）。
+    std::string lower_name = column.type_name;
+    for (size_t k = 0; k < lower_name.size(); ++k) {
+      if (lower_name[k] >= 'A' && lower_name[k] <= 'Z') {
+        lower_name[k] = static_cast<char>(lower_name[k] - 'A' + 'a');
+      }
+    }
+    if (lower_name == "json" || lower_name == "jsonb") {
+      row->push(uvcpp_db_value::json(text));
+      return uvcpp_db_status::OK;
+    }
+    if (lower_name == "datetimeoffset" || lower_name == "timestamptz" ||
+        lower_name == "timestamp with time zone") {
+      int64_t us = 0;
+      int off = 0;
+      std::string canonical;
+      if (parse_timestamp_tz(text, &us, &off, &canonical)) {
+        row->push(uvcpp_db_value::timestamp_tz(us, off, canonical));
+      } else {
+        row->push(uvcpp_db_value(text));
+      }
+      return uvcpp_db_status::OK;
+    }
+    row->push(uvcpp_db_value(text));
     return uvcpp_db_status::OK;
   }
 
@@ -2148,6 +2214,44 @@ class odbc_driver : public uvcpp_db_driver {
     uvcpp_snprintf(buf, sizeof(buf), "%04d-%02d-%02d", static_cast<int>(d.year),
                   static_cast<int>(d.month), static_cast<int>(d.day));
     return std::string(buf);
+  }
+
+  /// `column_desc` 里那段"按 dty 给一个稳定的类型名"的 ODBC 侧对应物。
+  /// 驱动自己报了 `SQL_DESC_TYPE_NAME` 就用它的；没报时按 SQL 标准类型号
+  /// 兜底。都没有时给空串（= 后端没报），不编。
+  static std::string odbc_type_name(const column_desc& c) {
+    if (!c.type_name.empty()) return c.type_name;
+    switch (c.data_type) {
+      case SQL_BIT: return "bit";
+      case SQL_TINYINT: return "tinyint";
+      case SQL_SMALLINT: return "smallint";
+      case SQL_INTEGER: return "integer";
+      case SQL_BIGINT: return "bigint";
+      case SQL_REAL: return "real";
+      case SQL_FLOAT: return "float";
+      case SQL_DOUBLE: return "double";
+      case SQL_DECIMAL: return "decimal";
+      case SQL_NUMERIC: return "numeric";
+      case SQL_TYPE_DATE: return "date";
+      case SQL_TYPE_TIME: return "time";
+      case SQL_TYPE_TIMESTAMP: return "timestamp";
+      case SQL_BINARY: return "binary";
+      case SQL_VARBINARY: return "varbinary";
+      case SQL_LONGVARBINARY: return "blob";
+      case SQL_CHAR: return "char";
+      case SQL_VARCHAR: return "varchar";
+      case SQL_WCHAR: return "nchar";
+      case SQL_WVARCHAR: return "nvarchar";
+      case SQL_LONGVARCHAR: return "text";
+      case SQL_WLONGVARCHAR: return "ntext";
+      default: return std::string();
+    }
+  }
+
+  /// 把 `native_type_name()` 挂到刚取到的值上（NULL 也挂 —— "这一列是什么"
+  /// 与"这一格有没有值"是两件事）。
+  static void tag_native_type(const column_desc& column, uvcpp_db_value* v) {
+    v->set_native_type_name(odbc_type_name(column));
   }
 
   static std::string format_time(const SQL_TIME_STRUCT& t) {

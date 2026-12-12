@@ -347,8 +347,25 @@ static int drain_remaining_results(MYSQL* conn) {
 /// 文本协议（`mysql_store_result`）回来的是**字符串**，按列的声明类型还原。
 /// 这是 MySQL 文本协议与二进制协议的区别：二进制协议里 `MYSQL_TIME` 是结构体、
 /// 整数是字节，文本协议里一律是十进制/日期字符串。
+///
+/// 富类型（1.15.2 起）：
+///
+///   * `DECIMAL` / `NEWDECIMAL` 走 `uvcpp_db_type::DECIMAL`：**原始十进制文本**
+///     原样保留，`to_double()` 才丢精度。precision / scale 来自
+///     `MYSQL_FIELD.length` / `.decimals`（见 `decimal_params`）。
+///   * `JSON`（245）走 `JSON`：文本原样保留（服务端会给一个规范化过的文本，
+///     本层不再格式化）。
+///   * `TIMESTAMP` 仍是 `DATETIME` —— MySQL 的 TIMESTAMP 没有时区偏移可读
+///     （它按会话 `time_zone` 转成字符串），所以**不**标成 `TIMESTAMP_TZ`：
+///     把"会话时区"当成"值的时区"是猜，而不是报。
+/// `MYSQL_FIELD` → DECIMAL 的 (precision, scale)；定义在下面（`value_from_text`
+/// 要用它，而它自己要用 `UNSIGNED_FLAG` 那一批宏）。
+void decimal_params(const MYSQL_FIELD* field, int* precision, int* scale);
+
+/// 把"文本协议回来的一格"还原成合适的值。
 uvcpp_db_value value_from_text(const char* data, unsigned long len,
-                               enum_field_types type) {
+                               enum_field_types type,
+                               const MYSQL_FIELD* field = nullptr) {
   if (!data) return uvcpp_db_value();
   const std::string text(data, static_cast<size_t>(len));
   switch (type) {
@@ -361,14 +378,17 @@ uvcpp_db_value value_from_text(const char* data, unsigned long len,
       // YEAR 在 MySQL 里是 1901..2155 的整数，走整型。
       return uvcpp_db_value(
           static_cast<int64_t>(std::strtoll(text.c_str(), nullptr, 10)));
+    case MYSQL_TYPE_DECIMAL:
+    case MYSQL_TYPE_NEWDECIMAL: {
+      int precision = -1, scale = -1;
+      decimal_params(field, &precision, &scale);
+      return uvcpp_db_value::decimal(text, precision, scale);
+    }
     case MYSQL_TYPE_FLOAT:
     case MYSQL_TYPE_DOUBLE:
-    case MYSQL_TYPE_DECIMAL:
-    case MYSQL_TYPE_NEWDECIMAL:
-      // DECIMAL 用 double 装会丢精度（金额就是这么丢的）。本模块没有定点类型，
-      // 所以**文本形态反而更准** —— 但调用方拿到的是 double，
-      // `docs/db-guide.md` 里写了"金额请用 TEXT/DECIMAL 存字符串"。
       return uvcpp_db_value(std::strtod(text.c_str(), nullptr));
+    case MYSQL_TYPE_JSON:
+      return uvcpp_db_value::json(text);
     case MYSQL_TYPE_DATE:
     case MYSQL_TYPE_NEWDATE:
       return uvcpp_db_value::date(text);
@@ -396,10 +416,65 @@ uvcpp_db_value value_from_text(const char* data, unsigned long len,
       // —— 保留在这里只是让本函数**单独看**时不会把它们的字节当文本。
       return uvcpp_db_value::blob(text);
     default:
-      // STRING / VAR_STRING / VARCHAR / ENUM / SET / JSON / 以及认不出来的：
+      // STRING / VAR_STRING / VARCHAR / ENUM / SET / 以及认不出来的：
       // 一律按文本。JSON 特意归这一类（旧实现把它塞进 Blob）—— 它是 utf8 文本，
       // 当二进制抛出去只会让调用方多做一次解码。
       return uvcpp_db_value(text);
+  }
+}
+
+/// `MYSQL_FIELD` → DECIMAL 的 (precision, scale)。
+///
+/// `decimals` 直接就是 scale（本机 8.4 实测：`DECIMAL(30,10)` 报 10）。
+/// precision 头里**没有**这个字段：`length` 是文本最大宽度（符号 + 小数点都在
+/// 里面），公式是 `p + 2`（有符号）/ `p + 1`（无符号），所以 `length - 2`（再
+/// 按 `UNSIGNED_FLAG` 修正）就是 p。声明了 `ZEROFILL` 时再减 1（公式里那个 `+2`
+/// 的一格是零填充符号）。取不出一个正数就给 -1（"不知道"）。
+void decimal_params(const MYSQL_FIELD* field, int* precision, int* scale) {
+  *precision = -1;
+  *scale = -1;
+  if (field == nullptr) return;
+  const int s = static_cast<int>(field->decimals);
+  *scale = s >= 0 ? s : -1;
+  const unsigned long len = field->length;
+  if (len == 0) return;
+  int p = static_cast<int>(len) - 2;
+  if ((field->flags & UNSIGNED_FLAG) != 0) ++p;  // 无符号没有负号那一格
+  if ((field->flags & ZEROFILL_FLAG) != 0) --p;  // 零填充又少一格
+  if (p > 0) *precision = p;
+}
+
+/// `enum_field_types` → 稳定的类型名（`native_type_name()` 用）。只覆盖本模块
+/// 认得出的那些；认不出的给空串（= 后端没报）—— 客户端库的枚举值随版本增减，
+/// 编一个名字出来比留空更误导。
+const char* mysql_type_name(enum_field_types type) {
+  switch (type) {
+    case MYSQL_TYPE_TINY: return "tinyint";
+    case MYSQL_TYPE_SHORT: return "smallint";
+    case MYSQL_TYPE_INT24: return "mediumint";
+    case MYSQL_TYPE_LONG: return "int";
+    case MYSQL_TYPE_LONGLONG: return "bigint";
+    case MYSQL_TYPE_YEAR: return "year";
+    case MYSQL_TYPE_FLOAT: return "float";
+    case MYSQL_TYPE_DOUBLE: return "double";
+    case MYSQL_TYPE_DECIMAL: return "decimal";
+    case MYSQL_TYPE_NEWDECIMAL: return "decimal";
+    case MYSQL_TYPE_JSON: return "json";
+    case MYSQL_TYPE_DATE: return "date";
+    case MYSQL_TYPE_NEWDATE: return "date";
+    case MYSQL_TYPE_TIME: return "time";
+    case MYSQL_TYPE_DATETIME: return "datetime";
+    case MYSQL_TYPE_TIMESTAMP: return "timestamp";
+    case MYSQL_TYPE_BLOB:
+    case MYSQL_TYPE_TINY_BLOB:
+    case MYSQL_TYPE_MEDIUM_BLOB:
+    case MYSQL_TYPE_LONG_BLOB: return "blob";
+    case MYSQL_TYPE_STRING: return "char";
+    case MYSQL_TYPE_VAR_STRING: return "varchar";
+    case MYSQL_TYPE_VARCHAR: return "varchar";
+    case MYSQL_TYPE_BIT: return "bit";
+    case MYSQL_TYPE_GEOMETRY: return "geometry";
+    default: return "";
   }
 }
 
@@ -460,9 +535,12 @@ uvcpp_db_type raw_type_from_field(const MYSQL_FIELD& field) {
       return uvcpp_db_type::INT64;
     case MYSQL_TYPE_FLOAT:
     case MYSQL_TYPE_DOUBLE:
+      return uvcpp_db_type::DOUBLE;
     case MYSQL_TYPE_DECIMAL:
     case MYSQL_TYPE_NEWDECIMAL:
-      return uvcpp_db_type::DOUBLE;
+      return uvcpp_db_type::DECIMAL;
+    case MYSQL_TYPE_JSON:
+      return uvcpp_db_type::JSON;
     case MYSQL_TYPE_DATE:
     case MYSQL_TYPE_NEWDATE:
       return uvcpp_db_type::DATE;
@@ -1404,7 +1482,10 @@ class mysql_driver : public uvcpp_db_driver {
               std::string(row[i], static_cast<size_t>(lengths[i]))));
           continue;
         }
-        dst.push(value_from_text(row[i], lengths[i], fields[i].type));
+        uvcpp_db_value v =
+            value_from_text(row[i], lengths[i], fields[i].type, &fields[i]);
+        v.set_native_type_name(mysql_type_name(fields[i].type));
+        dst.push(std::move(v));
       }
       ++rows;
     }
@@ -1687,6 +1768,10 @@ class mysql_driver : public uvcpp_db_driver {
         case uvcpp_db_type::DATE:
         case uvcpp_db_type::TIME:
         case uvcpp_db_type::DATETIME:
+        case uvcpp_db_type::DECIMAL:
+        case uvcpp_db_type::TIMESTAMP_TZ:
+        case uvcpp_db_type::JSON:
+        case uvcpp_db_type::ARRAY:
         case uvcpp_db_type::TEXT:
         default: {
           // 日期时间与文本一样按**字符串**绑：`MYSQL_TYPE_STRING` 会被服务端
@@ -1829,21 +1914,32 @@ class mysql_driver : public uvcpp_db_driver {
   /// 不靠指针内容。
   uvcpp_db_value value_from_column(const unsigned char* data, unsigned long len,
                                    const MYSQL_FIELD& field) {
+    uvcpp_db_value v;
     if (is_binary_temporal(field.type)) {
       MYSQL_TIME t;
       std::memcpy(&t, data, sizeof(MYSQL_TIME));
       if (is_zero_time(t)) return uvcpp_db_value();
       const std::string text = format_time(t, field.type);
-      if (field.type == MYSQL_TYPE_DATE) return uvcpp_db_value::date(text);
-      if (field.type == MYSQL_TYPE_TIME) return uvcpp_db_value::time(text);
-      return uvcpp_db_value::datetime(text);
+      if (field.type == MYSQL_TYPE_DATE) {
+        v = uvcpp_db_value::date(text);
+      } else if (field.type == MYSQL_TYPE_TIME) {
+        v = uvcpp_db_value::time(text);
+      } else {
+        v = uvcpp_db_value::datetime(text);
+      }
+      v.set_native_type_name(mysql_type_name(field.type));
+      return v;
     }
     if (is_byte_column(field)) {
-      return uvcpp_db_value::blob(std::string(
+      v = uvcpp_db_value::blob(std::string(
           reinterpret_cast<const char*>(data), static_cast<size_t>(len)));
+      v.set_native_type_name(mysql_type_name(field.type));
+      return v;
     }
-    return value_from_text(reinterpret_cast<const char*>(data), len,
-                           field.type);
+    v = value_from_text(reinterpret_cast<const char*>(data), len, field.type,
+                        &field);
+    v.set_native_type_name(mysql_type_name(field.type));
+    return v;
   }
 
   uvcpp_db_status simple_statement(const char* sql, std::string* err) {

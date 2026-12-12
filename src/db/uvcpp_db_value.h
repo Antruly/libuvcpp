@@ -28,15 +28,34 @@
  * | 本模块 | MySQL | SQLite | PostgreSQL |
  * |---|---|---|---|
  * | `INT64`/`UINT64` | BIGINT 及以下整型 | INTEGER | int2/int4/int8 |
- * | `DOUBLE` | FLOAT/DOUBLE/DECIMAL | REAL | float4/float8/numeric |
+ * | `DOUBLE` | FLOAT/DOUBLE | REAL | float4/float8 |
+ * | `DECIMAL` | DECIMAL/NUMERIC | 声明成 `DECIMAL(p,s) TEXT` | numeric |
  * | `BOOL` | TINYINT(1)/BOOL | INTEGER(0/1) | bool |
  * | `TEXT` | CHAR/VARCHAR/TEXT | TEXT | text/varchar/char |
- * | `BLOB` | BLOB/JSON 列 | BLOB | bytea |
+ * | `BLOB` | BLOB/JSON 列（旧行为） | BLOB | bytea |
+ * | `JSON` | JSON | 声明成 `JSON` | json/jsonb |
+ * | `TIMESTAMP_TZ` | —（TIMESTAMP 无偏移） | 声明成 `TIMESTAMPTZ` | timestamptz |
+ * | `ARRAY` | — | 声明成 `INT[]`（PG 文本形态） | int2[]/int4[]/int8[] |
  * | `DATE`/`TIME`/`DATETIME` | DATE/TIME/DATETIME | — | date/time/timestamp |
  *
  * 日期时间一律以**文本**形态保存（`"YYYY-MM-DD"`、`"HH:MM:SS"`、
  * `"YYYY-MM-DD HH:MM:SS"`）。这是唯一一种三家后端都能无损往返、且直接可读的
  * 表示；SQLite 本来就没有日期类型，PostgreSQL 的文本格式恰好就是这个形状。
+ *
+ * ## 富类型（1.15.2 起）
+ *
+ * `DECIMAL` / `TIMESTAMP_TZ` / `JSON` / `ARRAY` 四个标签是**追加**的，原来的
+ * 字段与访问器一个都没动：
+ *
+ *   * `DECIMAL` 存**原始十进制文本** + `precision` / `scale`（-1 = 未知）。
+ *     `to_double()` 仍可用，但金额不要经它 —— 那一步会丢精度。
+ *   * `TIMESTAMP_TZ` 存 **epoch 微秒 + 时区偏移分钟**，另存一份规范文本；
+ *     `to_text()` 给 `"YYYY-MM-DD HH:MM:SS[.ffffff]+HH:MM"`。
+ *   * `JSON` 存后端给的**原始文本**（jsonb 会由服务端规范化，但本层不再改）。
+ *   * `ARRAY` 存子值列表；当前后端的**一维**整型数组走这里。
+ *
+ * 后端认不出的类型仍然原样保留字符串，并把后端类型名放进
+ * `native_type_name()`（空串 = 没报）。这不是"降级"，是不替调用方猜。
  */
 
 #pragma once
@@ -50,8 +69,10 @@
 
 #include <cstdint>
 #include <ctime>
+#include <memory>
 #include <string>
 #include <type_traits>
+#include <vector>
 
 namespace uvcpp {
 
@@ -68,6 +89,17 @@ enum class uvcpp_db_type : int {
   DATE,
   TIME,
   DATETIME,
+  /// 定点数。`bytes()` 是**原始十进制文本**（后端给什么就是什么），
+  /// `decimal_precision()` / `decimal_scale()` 是声明里的 p/s（-1 = 未知）。
+  /// `to_double()` 照常可用 —— 但金额经它就丢精度了。
+  DECIMAL,
+  /// 带时区的时间。`timestamp_us()` 是 epoch 微秒，`timezone_offset_minutes()`
+  /// 是原文本里那个偏移（东八区是 +480）。`to_text()` 给规范文本。
+  TIMESTAMP_TZ,
+  /// JSON / JSONB 的**原始文本**（服务端已校验；本层不重新格式化）。
+  JSON,
+  /// 数组。`array_items()` 是子值列表；当前只产出**一维整型数组**。
+  ARRAY,
 };
 
 class UVCPP_API uvcpp_db_value {
@@ -108,15 +140,38 @@ class UVCPP_API uvcpp_db_value {
   static uvcpp_db_value time(const std::string& text);
   static uvcpp_db_value datetime(const std::string& text);
 
+  /// 定点数：原始十进制文本 + 声明里的 precision/scale（-1 = 不知道）。
+  /// 文本原样保留 —— 这是"不丢精度"的唯一做法，本层不做任何数值化。
+  static uvcpp_db_value decimal(const std::string& text, int precision = -1,
+                                int scale = -1);
+  /// 带时区的时间：epoch 微秒 + 偏移分钟（东八区 +480），`text` 是规范文本。
+  static uvcpp_db_value timestamp_tz(int64_t epoch_us, int offset_minutes,
+                                     const std::string& text);
+  /// JSON / JSONB 的原始文本。
+  static uvcpp_db_value json(const std::string& text);
+  /// 数组：子值列表（当前只由一维整型数组产出）。
+  static uvcpp_db_value array(std::vector<uvcpp_db_value> items);
+
   // ---- 读 ----
 
   bool is_null() const { return type_ == uvcpp_db_type::NIL; }
   uvcpp_db_type type() const { return type_; }
-  /// 类型的稳定短名："nil" / "int64" / "text" / …。
+  /// 类型的稳定短名："nil" / "int64" / "decimal" / "timestamp_tz" / …。
   const char* type_name() const;
+
+  /// 后端报的类型名（PG 的 `typname`、Oracle/ODBC 的声明名、MySQL 的
+  /// `MYSQL_TYPE_*` 名）。**空串 = 后端没报**。认不出的类型靠它说明白
+  /// "这到底是什么"，而不是只留一个字符串。
+  const std::string& native_type_name() const { return native_type_name_; }
+  void set_native_type_name(std::string name) {
+    native_type_name_ = std::move(name);
+  }
 
   /// 数值、布尔的字符串形态；非数值类型返回**原始字节**（可能含 0，按
   /// `size()` 截）。NULL 返回空串。任何类型都有定义。
+  ///
+  /// `DECIMAL` 给原始十进制文本；`TIMESTAMP_TZ` 给规范文本；
+  /// `JSON` 给原始 JSON 文本；`ARRAY` 给原始数组文本（如 `{1,2,3}`）。
   std::string to_text() const;
   int64_t to_int64() const;
   uint64_t to_uint64() const;
@@ -124,13 +179,33 @@ class UVCPP_API uvcpp_db_value {
   bool to_bool() const;
 
   /// 日期时间 → `time_t`（本地时区，与 `std::mktime` 一致）。解析不了返回 0。
-  /// 只认 `"YYYY-MM-DD[ HH:MM:SS]"`。
+  /// 只认 `"YYYY-MM-DD[ HH:MM:SS]"`。`TIMESTAMP_TZ` 给 UTC 秒数。
   std::time_t to_time_t() const;
 
   /// 文本/blob/日期时间型的原始字节。数值型返回空串 —— 要文本用 `to_text()`。
+  /// `DECIMAL` / `JSON` / `ARRAY` 也是文本形态；`TIMESTAMP_TZ` 是规范文本。
   const std::string& bytes() const { return text_; }
   /// 原始字节长度。`to_text()` 的长度可能不同（数值型）。
   size_t size() const { return text_.size(); }
+
+  // ---- 富类型的访问器（别的类型一律给安全默认值） ----
+
+  /// 声明里的 precision；不知道 / 不是 DECIMAL 时 -1。
+  int decimal_precision() const { return decimal_precision_; }
+  /// 声明里的 scale；不知道 / 不是 DECIMAL 时 -1。
+  int decimal_scale() const { return decimal_scale_; }
+
+  /// epoch 微秒；不是 `TIMESTAMP_TZ` 时 0。
+  int64_t timestamp_us() const {
+    return type_ == uvcpp_db_type::TIMESTAMP_TZ ? timestamp_us_ : 0;
+  }
+  /// 原文本里的时区偏移（分钟）；不是 `TIMESTAMP_TZ` 时 0。
+  int timezone_offset_minutes() const {
+    return type_ == uvcpp_db_type::TIMESTAMP_TZ ? tz_offset_minutes_ : 0;
+  }
+
+  /// 数组子值；不是 `ARRAY` 时返回**空列表**（静态对象，可安全绑引用）。
+  const std::vector<uvcpp_db_value>& array_items() const;
 
   /// 字节级相等（NULL 与 NULL 相等；`1` 与 `1.0` 不相等，因为类型不同）。
   bool operator==(const uvcpp_db_value& other) const;
@@ -150,14 +225,34 @@ class UVCPP_API uvcpp_db_value {
   void set_date(std::string text);
   void set_time(std::string text);
   void set_datetime(std::string text);
+  void set_decimal(std::string text, int precision = -1, int scale = -1);
+  void set_timestamp_tz(int64_t epoch_us, int offset_minutes,
+                        std::string text);
+  /// `set_json` 与 `set_text` 的区别只在类型标签；文本同样原样保存。
+  void set_json(std::string text);
+  void set_array(std::vector<uvcpp_db_value> items);
 
  private:
+  /// 数组本体。用 `shared_ptr<const …>` 而不是 `vector<uvcpp_db_value>` 成员：
+  /// 值是**不可变**的（只有 `array_items()` 一个读访问器），拷贝共享同一份即可，
+  /// 也避开了"成员里放自身类型的 vector"这个 C++11 的完整类型限制。
+  typedef std::vector<uvcpp_db_value> array_type;
+
+  /// 没有原始文本时按 PG 的数组输出形态拼一份（给 `array()` 造出来的值）。
+  std::string array_text_() const;
+
   uvcpp_db_type type_ = uvcpp_db_type::NIL;
   int64_t int_ = 0;
   uint64_t uint_ = 0;
   double double_ = 0.0;
   bool bool_ = false;
-  std::string text_;  // TEXT / BLOB / DATE / TIME / DATETIME
+  std::string text_;  // TEXT / BLOB / DATE / TIME / DATETIME / 富类型的文本形态
+  int decimal_precision_ = -1;
+  int decimal_scale_ = -1;
+  int64_t timestamp_us_ = 0;
+  int tz_offset_minutes_ = 0;
+  std::shared_ptr<const array_type> array_;
+  std::string native_type_name_;
 };
 
 }  // namespace uvcpp

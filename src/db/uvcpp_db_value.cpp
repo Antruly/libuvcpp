@@ -86,6 +86,40 @@ uvcpp_db_value uvcpp_db_value::datetime(const std::string& text) {
   return v;
 }
 
+uvcpp_db_value uvcpp_db_value::decimal(const std::string& text, int precision,
+                                       int scale) {
+  uvcpp_db_value v;
+  v.set_decimal(text, precision, scale);
+  return v;
+}
+
+uvcpp_db_value uvcpp_db_value::timestamp_tz(int64_t epoch_us,
+                                            int offset_minutes,
+                                            const std::string& text) {
+  uvcpp_db_value v;
+  v.set_timestamp_tz(epoch_us, offset_minutes, text);
+  return v;
+}
+
+uvcpp_db_value uvcpp_db_value::json(const std::string& text) {
+  uvcpp_db_value v;
+  v.set_json(text);
+  return v;
+}
+
+uvcpp_db_value uvcpp_db_value::array(std::vector<uvcpp_db_value> items) {
+  uvcpp_db_value v;
+  v.set_array(std::move(items));
+  return v;
+}
+
+const std::vector<uvcpp_db_value>& uvcpp_db_value::array_items() const {
+  // 不是 ARRAY（或空数组）时给同一枚静态空列表：调用方可以安全地绑引用。
+  static const std::vector<uvcpp_db_value> kEmpty;
+  if (type_ != uvcpp_db_type::ARRAY || !array_) return kEmpty;
+  return *array_;
+}
+
 const char* uvcpp_db_value::type_name() const {
   switch (type_) {
     case uvcpp_db_type::NIL: return "nil";
@@ -98,6 +132,10 @@ const char* uvcpp_db_value::type_name() const {
     case uvcpp_db_type::DATE: return "date";
     case uvcpp_db_type::TIME: return "time";
     case uvcpp_db_type::DATETIME: return "datetime";
+    case uvcpp_db_type::DECIMAL: return "decimal";
+    case uvcpp_db_type::TIMESTAMP_TZ: return "timestamp_tz";
+    case uvcpp_db_type::JSON: return "json";
+    case uvcpp_db_type::ARRAY: return "array";
   }
   return "unknown";
 }
@@ -119,9 +157,49 @@ std::string uvcpp_db_value::to_text() const {
     case uvcpp_db_type::DATE:
     case uvcpp_db_type::TIME:
     case uvcpp_db_type::DATETIME:
+    case uvcpp_db_type::DECIMAL:
+    case uvcpp_db_type::TIMESTAMP_TZ:
+    case uvcpp_db_type::JSON:
       return text_;
+    case uvcpp_db_type::ARRAY:
+      // 数组本体的规范文本（PG 的 `{1,2,3}` 形态）在 `text_` 里；如果只由
+      // 子值拼出来（没有原文），就按同一形状拼一份，免得交出一个空串。
+      return text_.empty() ? array_text_() : text_;
   }
   return std::string();
+}
+
+/// 没有原始文本时，按 PostgreSQL 的数组输出形态拼一份：`{1,2,3}`、
+/// 文本元素加双引号。只用于"调用方自己用 `array()` 造出来的值"。
+std::string uvcpp_db_value::array_text_() const {
+  std::string out = "{";
+  const std::vector<uvcpp_db_value>& items = array_items();
+  for (size_t i = 0; i < items.size(); ++i) {
+    if (i > 0) out.push_back(',');
+    const uvcpp_db_value& v = items[i];
+    if (v.is_null()) {
+      out.append("NULL");
+      continue;
+    }
+    const bool numeric = v.type() == uvcpp_db_type::INT64 ||
+                         v.type() == uvcpp_db_type::UINT64 ||
+                         v.type() == uvcpp_db_type::DOUBLE ||
+                         v.type() == uvcpp_db_type::DECIMAL;
+    if (numeric) {
+      out.append(v.to_text());
+      continue;
+    }
+    // 文本元素要转义：双引号与反斜杠前面加反斜杠。
+    out.push_back('"');
+    const std::string text = v.to_text();
+    for (size_t k = 0; k < text.size(); ++k) {
+      if (text[k] == '"' || text[k] == '\\') out.push_back('\\');
+      out.push_back(text[k]);
+    }
+    out.push_back('"');
+  }
+  out.push_back('}');
+  return out;
 }
 
 int64_t uvcpp_db_value::to_int64() const {
@@ -160,6 +238,8 @@ double uvcpp_db_value::to_double() const {
     case uvcpp_db_type::DOUBLE: return double_;
     case uvcpp_db_type::BOOL: return bool_ ? 1.0 : 0.0;
     default:
+      // 文本与 DECIMAL 都按文本解析：`strtod` 对长小数会丢精度，而 DECIMAL
+      // 的精确值在 `bytes()` 里 —— 这里是给"只要一个数"的调用方的退路。
       return std::strtod(text_.c_str(), nullptr);
   }
 }
@@ -184,6 +264,11 @@ bool uvcpp_db_value::to_bool() const {
 std::time_t uvcpp_db_value::to_time_t() const {
   if (type_ == uvcpp_db_type::NIL) return 0;
   if (type_ == uvcpp_db_type::INT64) return static_cast<std::time_t>(int_);
+  if (type_ == uvcpp_db_type::TIMESTAMP_TZ) {
+    // 存的就是绝对时刻（epoch µs），不经过本地时区 —— 这正是带时区的时间
+    // 与 `DATETIME` 的区别。
+    return static_cast<std::time_t>(timestamp_us_ / 1000000);
+  }
   std::tm tm = {};
   if (!parse_time_text(text_.c_str(), &tm)) return 0;
   tm.tm_isdst = -1;  // 让 mktime 自己判断夏令时
@@ -198,6 +283,21 @@ bool uvcpp_db_value::operator==(const uvcpp_db_value& other) const {
     case uvcpp_db_type::UINT64: return uint_ == other.uint_;
     case uvcpp_db_type::DOUBLE: return double_ == other.double_;
     case uvcpp_db_type::BOOL: return bool_ == other.bool_;
+    case uvcpp_db_type::DECIMAL:
+      // 精度是**值的一部分**：`1.50` 与 `1.5` 在定点语义下不是同一个声明。
+      return text_ == other.text_ &&
+             decimal_precision_ == other.decimal_precision_ &&
+             decimal_scale_ == other.decimal_scale_;
+    case uvcpp_db_type::TIMESTAMP_TZ:
+      // 绝对时刻相同就算相同；文本形态可由后端不同（`+00` / `.000000+00`），
+      // 那是格式而不是值。
+      return timestamp_us_ == other.timestamp_us_ &&
+             tz_offset_minutes_ == other.tz_offset_minutes_;
+    case uvcpp_db_type::ARRAY: {
+      const std::vector<uvcpp_db_value>& a = array_items();
+      const std::vector<uvcpp_db_value>& b = other.array_items();
+      return a == b;
+    }
     default: return text_ == other.text_;
   }
 }
@@ -209,6 +309,12 @@ void uvcpp_db_value::set_null() {
   double_ = 0.0;
   bool_ = false;
   text_.clear();
+  decimal_precision_ = -1;
+  decimal_scale_ = -1;
+  timestamp_us_ = 0;
+  tz_offset_minutes_ = 0;
+  array_.reset();
+  native_type_name_.clear();
 }
 
 void uvcpp_db_value::set_bool(bool v) {
@@ -263,6 +369,36 @@ void uvcpp_db_value::set_datetime(std::string text) {
   set_null();
   type_ = uvcpp_db_type::DATETIME;
   text_ = std::move(text);
+}
+
+void uvcpp_db_value::set_decimal(std::string text, int precision, int scale) {
+  set_null();
+  type_ = uvcpp_db_type::DECIMAL;
+  text_ = std::move(text);
+  decimal_precision_ = precision;
+  decimal_scale_ = scale;
+}
+
+void uvcpp_db_value::set_timestamp_tz(int64_t epoch_us, int offset_minutes,
+                                      std::string text) {
+  set_null();
+  type_ = uvcpp_db_type::TIMESTAMP_TZ;
+  text_ = std::move(text);
+  timestamp_us_ = epoch_us;
+  tz_offset_minutes_ = offset_minutes;
+}
+
+void uvcpp_db_value::set_json(std::string text) {
+  set_null();
+  type_ = uvcpp_db_type::JSON;
+  text_ = std::move(text);
+}
+
+void uvcpp_db_value::set_array(std::vector<uvcpp_db_value> items) {
+  set_null();
+  type_ = uvcpp_db_type::ARRAY;
+  std::shared_ptr<array_type> owned(new array_type(std::move(items)));
+  array_ = owned;
 }
 
 }  // namespace uvcpp
