@@ -19,6 +19,35 @@
 
 **libuvcpp** 是一个基于 libuv 的现代 C++ 封装库，提供简洁的面向对象接口来使用 libuv 的异步 I/O 功能。
 
+## v1.16.0 重点 (Highlights)
+
+> **状态：1.16.0 发布版。** 本版让浏览器侧的 WebTransport 真正可建：服务端在
+> HTTP/3 SETTINGS 里通告 WebTransport；同时折进 v1.15.1 之后的数据库线（Oracle
+> OCI 后端、行级流式、批量导入、保存点、存储过程、富类型映射、MySQL TLS）与两处
+> 传输/驱动修复。公开 API 保持源码兼容，改动全部是新增。
+
+- **WebTransport SETTINGS 通告**：`uvcpp_h3_connection::set_webtransport_max_sessions(n)`
+  （`n > 0` 才发，默认 0 与改前逐字节相同）。draft-ietf-webtrans-http3 §3.1 规定
+  客户端在收到该设置之前不得发 `:protocol = webtransport` 的 extended CONNECT；
+  缺这一格时 Chrome 在 `new WebTransport()` 的 `ready` 上直接返回
+  `ERR_METHOD_NOT_SUPPORTED`（net_error -322），服务端连 CONNECT 都收不到。
+- **六个 codepoint 一起发**（draft-02…draft-17 各换过一次标识）：未知标识按
+  RFC 9114 §7.2.4 必须被忽略，多报不会伤到别的实现。接收方向同样解析，归一成
+  `on_remote_settings` 的 `webtransport_max_sessions` 与 `peer_webtransport()`。
+- **nghttp3 构建副本打补丁**：nghttp3 1.18 既不解析也不发送这几个标识（上游
+  issue #424 拒绝加），补丁沿用上游自己的版本化机制（`NGHTTP3_SETTINGS_V5` /
+  `NGHTTP3_PROTO_SETTINGS_V2`），`NGHTTP3_VERSION` 仍指向上游 tag，公开头与
+  ABI 不变，每处锚点带定位断言。
+- **验证**：`test_http3_webtransport_func` 的三条新断言全过 —— 客户端从服务端
+  SETTINGS 读回通告、`peer_webtransport()` 为真、服务端不把客户端当 WebTransport
+  对端。判据落在**对端读回来的值**上，不是「本端设过」这件事；只有至少一个标识
+  真的过了线并被解析回来，浏览器那一侧才可能放行。下游在真实 Chrome 里
+  `new WebTransport()` 的 `ready` 8–16 ms 建起、双向流与 datagram 均可用。
+- **QUIC**：服务端接受 0 长度的对端 SCID（#181），重连与 0-RTT 路径不再被拒。
+- **数据库线**：Oracle OCI 运行时加载后端（兼容 11g）、跨后端行级流式与
+  `COPY`/`LOAD DATA` 批量导入、事务保存点、存储过程与 OUT 参数、富类型映射、
+  MySQL `?sslmode=`；ODBC 连接恢复默认可写，只读改为 `?readonly=1` 显式申请。
+
 ## v1.15.1 重点 (Highlights)
 
 > **状态：1.15.1 补丁版。** 本版只修复 Windows 7 目标下的构建依赖选择：由

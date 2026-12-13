@@ -10,11 +10,11 @@
   <a href="https://github.com/Antruly/libuvcpp/actions/workflows/ci-windows-msvc.yml"><img src="https://github.com/Antruly/libuvcpp/actions/workflows/ci-windows-msvc.yml/badge.svg" alt="CI · Windows · MSVC"></a>
   <a href="https://github.com/Antruly/libuvcpp/actions/workflows/ci-mingw64.yml"><img src="https://github.com/Antruly/libuvcpp/actions/workflows/ci-mingw64.yml/badge.svg" alt="CI · Windows · MinGW-w64"></a>
   <a href="https://github.com/Antruly/libuvcpp/actions/workflows/ci-macos.yml"><img src="https://github.com/Antruly/libuvcpp/actions/workflows/ci-macos.yml/badge.svg" alt="CI · macOS"></a>
-  <a href="./RELEASE.md"><img src="https://img.shields.io/badge/version-1.15.2--dev-blue.svg" alt="version"></a>
+  <a href="./RELEASE.md"><img src="https://img.shields.io/badge/version-1.16.0-blue.svg" alt="version"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
 </p>
 
-**Version**: `1.15.2-dev` · **Author**: `zhuweiye` · **License**: MIT
+**Version**: `1.16.0` · **Author**: `zhuweiye` · **License**: MIT
 
 <p align="center">
   <strong>English</strong> · <a href="./README.zh.md">中文</a>
@@ -33,13 +33,17 @@
 - **Production modules when you need them.** SQLite/MySQL/PostgreSQL/ODBC, single-table ORM, Redis, JSON, gRPC, SOAP/WSDL and a C ABI for FFI.
 - **Small core, opt-in surface.** Start with the event loop; turn on web, TLS, HTTP/3 or the database layer with one CMake switch.
 
-## What's new in 1.15.1
+## What's new in 1.16.0
 
-This is a Windows 7 compatibility patch; the 1.15.0 public API and ABI are unchanged.
+This minor release makes browser WebTransport usable end to end and folds in the
+Oracle backend line completed since 1.15.1. The 1.15 public API stays source
+compatible; everything below is additive.
 
-- **Win7 builds pin libuv 1.40.0 automatically** when `UVCPP_WINVER` is `0x0601` or the toolchain targets Windows 7. An explicit libuv 1.45+ is rejected at configure time.
-- **The fetched source and system libuv headers are re-checked**, so a local `FETCHCONTENT_SOURCE_DIR_LIBUV` override cannot sneak in a newer libuv.
-- **Win7 DLLs get an import-table gate** for `GetSystemTimePreciseAsFileTime` and the other Win8+ APIs; a violation fails the build instead of failing on the customer's machine.
+- **WebTransport is advertised in HTTP/3 SETTINGS.** `uvcpp_h3_connection::set_webtransport_max_sessions(n)` emits the advertisement when `n > 0` (default 0 leaves the wire shape byte-for-byte unchanged). draft-ietf-webtrans-http3 section 3.1 forbids a client from sending the extended CONNECT before it sees this setting; without it Chrome fails `new WebTransport()` on `ready` with `ERR_METHOD_NOT_SUPPORTED` (net_error -322) and the server never sees a CONNECT at all.
+- **Six codepoints are advertised at once** (draft-02 through draft-17 each renamed the identifier). Unknown settings must be ignored per RFC 9114 section 7.2.4, so extra ones are harmless. The receive side parses the same codepoints into `on_remote_settings` and `peer_webtransport()`.
+- **The patch lives on the build-time nghttp3 copy.** nghttp3 1.18 neither parses nor sends these settings (upstream issue #424 declined), so the copy follows upstream's own versioning mechanism (`NGHTTP3_SETTINGS_V5`, `NGHTTP3_PROTO_SETTINGS_V2`) while `NGHTTP3_VERSION` still points at the upstream tag and the public headers and ABI are untouched.
+- **Database line:** Oracle OCI backend (loaded at runtime, 11g compatible), cross-backend row streaming, `COPY`/`LOAD DATA` bulk import, transaction savepoints, stored procedures with OUT parameters, rich type mapping, and MySQL `?sslmode=`.
+- **Fixes:** a QUIC listener now accepts a zero-length peer SCID (#181), and ODBC connections are writable by default again — `?readonly=1` opts in to a read-only session.
 
 ## Quick start
 
@@ -92,20 +96,20 @@ Build it against the installed package, or open [`examples/webapp_demo.cpp`](exa
 
 ### Release packages
 
-The current release is **v1.15.1**. Each zip contains the Release and Debug libraries, public headers, `uvcpp.pc` and the CMake package files.
+The current release is **v1.16.0**. Each zip contains the Release and Debug libraries, public headers, `uvcpp.pc` and the CMake package files.
 
 <!-- downloads:start -->
 | Platform | Package |
 |---|---|
-| Linux x64 | [libuvcpp-1.15.1-linux-x64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.15.1/libuvcpp-1.15.1-linux-x64.zip) |
-| Linux arm64 | [libuvcpp-1.15.1-linux-arm64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.15.1/libuvcpp-1.15.1-linux-arm64.zip) |
-| Windows x64 · MSVC | [libuvcpp-1.15.1-msvc-x64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.15.1/libuvcpp-1.15.1-msvc-x64.zip) |
-| Windows arm64 · MSVC | [libuvcpp-1.15.1-msvc-arm64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.15.1/libuvcpp-1.15.1-msvc-arm64.zip) |
-| Windows x64 · MinGW | [libuvcpp-1.15.1-mingw-x64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.15.1/libuvcpp-1.15.1-mingw-x64.zip) |
-| Windows arm64 · MinGW | [libuvcpp-1.15.1-mingw-arm64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.15.1/libuvcpp-1.15.1-mingw-arm64.zip) |
+| Linux x64 | [libuvcpp-1.16.0-linux-x64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.16.0/libuvcpp-1.16.0-linux-x64.zip) |
+| Linux arm64 | [libuvcpp-1.16.0-linux-arm64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.16.0/libuvcpp-1.16.0-linux-arm64.zip) |
+| Windows x64 · MSVC | [libuvcpp-1.16.0-msvc-x64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.16.0/libuvcpp-1.16.0-msvc-x64.zip) |
+| Windows arm64 · MSVC | [libuvcpp-1.16.0-msvc-arm64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.16.0/libuvcpp-1.16.0-msvc-arm64.zip) |
+| Windows x64 · MinGW | [libuvcpp-1.16.0-mingw-x64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.16.0/libuvcpp-1.16.0-mingw-x64.zip) |
+| Windows arm64 · MinGW | [libuvcpp-1.16.0-mingw-arm64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.16.0/libuvcpp-1.16.0-mingw-arm64.zip) |
 <!-- downloads:end -->
 
-Windows installers: [x64](https://github.com/Antruly/libuvcpp/releases/download/v1.15.1/libuvcpp-1.15.1-msvc-x64-setup.exe) · [arm64](https://github.com/Antruly/libuvcpp/releases/download/v1.15.1/libuvcpp-1.15.1-msvc-arm64-setup.exe). The installer is self-signed, so SmartScreen may warn on first run.
+Windows installers: [x64](https://github.com/Antruly/libuvcpp/releases/download/v1.16.0/libuvcpp-1.16.0-msvc-x64-setup.exe) · [arm64](https://github.com/Antruly/libuvcpp/releases/download/v1.16.0/libuvcpp-1.16.0-msvc-arm64-setup.exe). The installer is self-signed, so SmartScreen may warn on first run.
 
 Debian/Ubuntu and Fedora packages are attached to the release as `.deb` / `.rpm`, and the signed package channels are on GitHub Pages. The zips are self-contained; distro packages link the system `libuv` and `zlib`.
 
@@ -227,7 +231,7 @@ The build guide has the full dependency matrix and the QUIC/OpenSSL 3.2 requirem
 | `UVCPP_TRY_WRITE_MIN_BYTES` | `32768` | Smallest payload for uv_try_write |
 | `UVCPP_ENABLE_UDP_GSO` | `ON on Windows + QUIC` | Windows UDP segmentation offload |
 
-All options below are valid for the v1.15.1 tree. Full descriptions and interactions are in [`docs/build-guide.md`](docs/build-guide.md).
+All options below are valid for the v1.16.0 tree. Full descriptions and interactions are in [`docs/build-guide.md`](docs/build-guide.md).
 
 ## Testing
 
