@@ -156,6 +156,9 @@ struct UVCPP_API uvcpp_h3_remote_settings {
   size_t   qpack_blocked_streams       = 0;
   bool     enable_connect_protocol     = false;
   bool     h3_datagram                 = false;
+  /// 对端在 SETTINGS 里宣告的 WebTransport 会话上限（0 = 没宣告，即不支持）。
+  /// 各 draft 的标识不同（见 `docs/http3-guide.md`），这里已经归一成一格。
+  uint64_t webtransport_max_sessions   = 0;
 };
 
 /**

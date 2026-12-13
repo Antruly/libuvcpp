@@ -345,6 +345,23 @@ class UVCPP_API uvcpp_h3_connection {
   bool h3_datagram_enabled() const { return h3_datagram_enabled_; }
 
   /**
+   * @brief 宣传 WebTransport over HTTP/3。**必须在 `start()` 之前调**。
+   *
+   * 默认 OFF（0）。打开后 SETTINGS 里多出六个 WebTransport 标识（每个 draft
+   * 一枚），对端的 `new WebTransport()` 才敢发 `:protocol = webtransport` 的
+   * extended CONNECT —— 不开这一格，浏览器在 `ready` 上只会拿到
+   * `ERR_METHOD_NOT_SUPPORTED`，宿主侧连 `on_connect_request` 都不会进。
+   * 自家客户端不看这一格，所以本库内部两端的行为与补丁前一致。
+   */
+  void set_webtransport_max_sessions(uint64_t max_sessions);
+  uint64_t webtransport_max_sessions() const {
+    return webtransport_max_sessions_;
+  }
+
+  /// 对端宣告的 WebTransport 会话上限（0 = 不支持）。
+  bool peer_webtransport() const;
+
+  /**
    * @brief 设置本连接的 QPACK **响应编码端**动态表策略。**在 `start()` 之前调。**
    *
    * 默认 `disabled`（容量 0），与官方已验证的 H3 形态一致。`automatic`
@@ -684,6 +701,8 @@ class UVCPP_API uvcpp_h3_connection {
   uvcpp_h3_remote_settings remote_settings_;
   /// 本端是否宣告了 `SETTINGS_H3_DATAGRAM`（RFC 9297）。
   bool     h3_datagram_enabled_ = false;
+  /// 本端宣传的 WebTransport 会话上限（0 = 不宣传）。
+  uint64_t webtransport_max_sessions_ = 0;
   /// 被丢弃的入站 datagram（流不存在 / 不是 CONNECT / 未协商）。
   uint64_t dropped_datagrams_   = 0;
   /// `deferred_consume` 的累计账（只做观测，不拿来还 QUIC 流控）。

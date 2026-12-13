@@ -155,6 +155,7 @@ int uvcpp_h3_connection::start(const callbacks& cbs) {
   // SETTINGS 在 `on_alpn` 里那次 `session_->init()` 才发出去，而 `on_alpn`
   // 可能就在下面的兜底那句里同步跑到 —— 所以这一位必须在它之前落。
   session_->set_h3_datagram_enabled(h3_datagram_enabled_);
+  session_->set_webtransport_max_sessions(webtransport_max_sessions_);
 
   wire_session_callbacks();
 
@@ -1187,6 +1188,12 @@ void uvcpp_h3_connection::set_h3_datagram_enabled(bool on) {
   if (session_) session_->set_h3_datagram_enabled(on);
 }
 
+void uvcpp_h3_connection::set_webtransport_max_sessions(uint64_t max_sessions) {
+  webtransport_max_sessions_ = max_sessions;
+  // 与 datagram 同一条路：会话已存在、`init()` 未跑，先把意图转交过去。
+  if (session_) session_->set_webtransport_max_sessions(max_sessions);
+}
+
 void uvcpp_h3_connection::set_qpack_encoder_table_policy(
     h3_qpack_encoder_table_policy policy, size_t capacity) {
   // 与 datagram 同理：会话已存在，init() 尚未跑；这里只是把意图转交。
@@ -1196,6 +1203,10 @@ void uvcpp_h3_connection::set_qpack_encoder_table_policy(
 bool uvcpp_h3_connection::peer_h3_datagram() const {
   return h3_datagram_enabled_ && have_remote_settings_ &&
          remote_settings_.h3_datagram;
+}
+
+bool uvcpp_h3_connection::peer_webtransport() const {
+  return have_remote_settings_ && remote_settings_.webtransport_max_sessions > 0;
 }
 
 size_t uvcpp_h3_connection::max_datagram_size() const {
