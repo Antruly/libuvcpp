@@ -32,6 +32,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -120,6 +121,17 @@ class uvcpp_db_driver {
   }
 
   /// 字段级 BLOB 读/写。默认 `UNSUPPORTED`，与 query_stream 同一条规矩。
+  ///
+  /// 行键有两套：
+  ///
+  ///   * `int64_t rowid` —— SQLite 语义（rowid 列）。其它后端默认不支持；
+  ///   * `std::string row_key` —— 后端自己的行键。Oracle 用 **ROWID 字符串**
+  ///     （没有整数 rowid），SQLite 仍按十进制整数解析。
+  ///
+  /// 字符串键的默认实现**按十进制解析并转调整数重载**：这样 SQLite 一行不改
+  /// 就能同时收两种写法，而其它只认整数 rowid 的后端也不会因为多了一个重载
+  /// 就得到一套新语义。非十进制字符串在这条默认路径上是 `BAD_ARG`。
+  /// 支持字符串键的后端（Oracle）覆盖下面这两个重载。
   virtual uvcpp_db_status read_blob(
       const std::string& /*schema*/, const std::string& /*table*/,
       const std::string& /*column*/, int64_t /*rowid*/,
@@ -136,6 +148,30 @@ class uvcpp_db_driver {
       const uvcpp_db_blob_options& /*options*/, std::string* err) {
     if (err) *err = "这个后端不支持字段级 BLOB 写入";
     return uvcpp_db_status::UNSUPPORTED;
+  }
+
+  /// 字符串行键重载。默认按十进制解析后转调上面的整数版本（见注释）。
+  virtual uvcpp_db_status read_blob(
+      const std::string& schema, const std::string& table,
+      const std::string& column, const std::string& row_key,
+      const uvcpp_db_blob_chunk_writer& on_chunk,
+      const uvcpp_db_blob_options& options, std::string* err) {
+    int64_t rowid = 0;
+    const uvcpp_db_status st = parse_decimal_row_key(row_key, &rowid, err);
+    if (!uvcpp_db_ok(st)) return st;
+    return read_blob(schema, table, column, rowid, on_chunk, options, err);
+  }
+
+  virtual uvcpp_db_status write_blob(
+      const std::string& schema, const std::string& table,
+      const std::string& column, const std::string& row_key,
+      uint64_t total_bytes, const uvcpp_db_blob_chunk_reader& reader,
+      const uvcpp_db_blob_options& options, std::string* err) {
+    int64_t rowid = 0;
+    const uvcpp_db_status st = parse_decimal_row_key(row_key, &rowid, err);
+    if (!uvcpp_db_ok(st)) return st;
+    return write_blob(schema, table, column, rowid, total_bytes, reader,
+                      options, err);
   }
 
   /// 流式 INSERT。默认 `UNSUPPORTED`，与 read_blob / write_blob 同一条规矩。
@@ -292,6 +328,42 @@ class uvcpp_db_driver {
   virtual std::string escape(const std::string& text) = 0;
   /// 标识符转义（表名/列名，含两侧引号）。
   virtual std::string quote_identifier(const std::string& ident) = 0;
+
+  /// 把字符串行键按**十进制整数**解析（`"123"` -> 123）。字符串键重载的默认
+  /// 实现用它把调用转回整数版本：SQLite 的 rowid 是整数，而 Oracle 的 ROWID
+  /// 是 `AAATAPAABAAAIy5AAA` 这种字符串 —— 两边共用一个入口，语义按"这个后端
+  /// 的行键是什么"定，不是按参数类型定。
+  ///
+  /// 空串、带符号、前导零以外的任何字符都是 `BAD_ARG`（`-1` 也在这里挡下：
+  /// 负 rowid 在整数版本里本来就非法）。错误串说清楚"这一家的行键不是十进制"，
+  /// 调用方据此改用字符串键或换后端，而不是去查 SQL。
+  static uvcpp_db_status parse_decimal_row_key(const std::string& row_key,
+                                               int64_t* out, std::string* err) {
+    if (out) *out = 0;
+    if (row_key.empty()) {
+      if (err) *err = "read_blob()/write_blob() 的行键是空串";
+      return uvcpp_db_status::BAD_ARG;
+    }
+    uint64_t value = 0;
+    for (size_t i = 0; i < row_key.size(); ++i) {
+      const char c = row_key[i];
+      if (c < '0' || c > '9') {
+        if (err) {
+          *err = "这个后端的字段级 LOB 只认十进制整数 rowid，行键 [" + row_key +
+                 "] 不是十进制；Oracle 的行键是 ROWID 字符串（覆盖字符串键"
+                 "重载），其它后端没有字符串键";
+        }
+        return uvcpp_db_status::BAD_ARG;
+      }
+      value = value * 10 + static_cast<uint64_t>(c - '0');
+      if (value > static_cast<uint64_t>(INT64_MAX)) {
+        if (err) *err = "行键 [" + row_key + "] 超出 int64 范围";
+        return uvcpp_db_status::BAD_ARG;
+      }
+    }
+    if (out) *out = static_cast<int64_t>(value);
+    return uvcpp_db_status::OK;
+  }
 
   virtual uvcpp_db_status table_names(std::vector<std::string>* out,
                                       std::string* err) = 0;
