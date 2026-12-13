@@ -1104,26 +1104,62 @@ class mysql_driver : public uvcpp_db_driver {
         if (!cert.empty()) api().mysql_options(conn_, MYSQL_OPT_SSL_CERT, cert.c_str());
         if (!key.empty()) api().mysql_options(conn_, MYSQL_OPT_SSL_KEY, key.c_str());
       }
-      if (mode == "require" || mode == "required") {
-        my_bool enforce = 1;
-        api().mysql_options(conn_, MYSQL_OPT_SSL_ENFORCE, &enforce);
-        client_flags |= CLIENT_SSL;
-      } else if (mode == "verify-ca" || mode == "verify_ca") {
-        my_bool enforce = 1;
-        api().mysql_options(conn_, MYSQL_OPT_SSL_ENFORCE, &enforce);
-        client_flags |= CLIENT_SSL;
-        api().mysql_options(conn_, MYSQL_OPT_SSL_VERIFY_SERVER_CERT, &enforce);
-      } else if (mode == "verify-identity" || mode == "verify_identity" ||
-                 mode == "verify-full") {
-        my_bool enforce = 1;
-        api().mysql_options(conn_, MYSQL_OPT_SSL_ENFORCE, &enforce);
-        client_flags |= CLIENT_SSL;
-        api().mysql_options(conn_, MYSQL_OPT_SSL_VERIFY_SERVER_CERT, &enforce);
-        // 主机名校验在 MariaDB Connector/C 里由 VERIFY_SERVER_CERT 覆盖
-      } else if (mode == "disable") {
-        my_bool enforce = 0;
-        api().mysql_options(conn_, MYSQL_OPT_SSL_ENFORCE, &enforce);
+
+      // 两套头文件，两套开关：MySQL 5.7.11+/8.x/9.x 只有 `MYSQL_OPT_SSL_MODE`
+      // （`unsigned int` + `SSL_MODE_*`），MariaDB Connector/C 只有
+      // `MYSQL_OPT_SSL_ENFORCE` / `MYSQL_OPT_SSL_VERIFY_SERVER_CERT`
+      // （`my_bool`）。**按头文件里的版本宏选**，不按发行版名字猜 ——
+      // 发布腿跑 Ubuntu 22.04 的 MySQL 8 头、开发机跑 MariaDB 头，写死任一边
+      // 都会在另一边编不过（1.16.0 首次出包就是这样红的）。
+      // 注意这两个选项名在 mysql.h 里是 `enum mysql_option` 的成员，不是宏，
+      // 所以 `defined(MYSQL_OPT_SSL_MODE)` 永远为假；能 `defined` 的只有
+      // `MARIADB_BASE_VERSION` / `MYSQL_VERSION_ID`。
+      const bool require_tls = mode == "require" || mode == "required";
+      const bool verify_ca = mode == "verify-ca" || mode == "verify_ca";
+      const bool verify_identity = mode == "verify-identity" ||
+                                   mode == "verify_identity" || mode == "verify-full";
+      const bool disable_tls = mode == "disable";
+      if (require_tls || verify_ca || verify_identity) client_flags |= CLIENT_SSL;
+
+#if defined(MARIADB_BASE_VERSION) || defined(LIBMARIADB)
+      // MariaDB Connector/C：`my_bool`（`char`）。用从 `MYSQL_BIND::is_null`
+      // 反推出来的那个别名，它在两套头里都对。
+      mysql_flag_type enforce = 0;
+      bool have_enforce = true;
+      if (require_tls || verify_ca || verify_identity) {
+        enforce = 1;
+      } else if (disable_tls) {
+        enforce = 0;
+      } else {
+        have_enforce = false;
       }
+      if (have_enforce) {
+        api().mysql_options(conn_, MYSQL_OPT_SSL_ENFORCE, &enforce);
+        if (verify_ca || verify_identity) {
+          mysql_flag_type verify = 1;
+          api().mysql_options(conn_, MYSQL_OPT_SSL_VERIFY_SERVER_CERT, &verify);
+        }
+      }
+#elif defined(MYSQL_VERSION_ID) && MYSQL_VERSION_ID >= 50711
+      unsigned int ssl_mode = 0;
+      bool have_mode = true;
+      if (require_tls) {
+        ssl_mode = SSL_MODE_REQUIRED;
+      } else if (verify_ca) {
+        ssl_mode = SSL_MODE_VERIFY_CA;
+      } else if (verify_identity) {
+        ssl_mode = SSL_MODE_VERIFY_IDENTITY;
+      } else if (disable_tls) {
+        ssl_mode = SSL_MODE_DISABLED;
+      } else {
+        have_mode = false;
+      }
+      if (have_mode) api().mysql_options(conn_, MYSQL_OPT_SSL_MODE, &ssl_mode);
+#else
+      // 太老的客户端头（< 5.7.11）两套都没有：CLIENT_SSL 已置位，加密强度
+      // 与证书校验交给驱动默认，不假装按 sslmode 收紧。
+      (void)disable_tls;
+#endif
     }
 
     MYSQL* ok = api().mysql_real_connect(

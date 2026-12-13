@@ -16,6 +16,7 @@
 #include <sqlite3.h>
 
 #include <cctype>
+#include <cstdlib>
 #include <cstring>
 #include <limits>
 #include <string>
