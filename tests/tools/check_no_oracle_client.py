@@ -49,6 +49,19 @@ import sys
 import tarfile
 import zipfile
 
+# Windows 的 MSYS2 控制台默认用 cp1252（或 cp936 之类的本地代码页）盖在管道上，
+# 本脚本的中文结论一旦撞上它就在 print 里抛 UnicodeEncodeError，把一条本该
+# 「产物干净」的绿色步骤变成红色（v1.16.0 的 wings 腿就是这么红的）。
+# 输出编码固定成 UTF-8：读不出来的字符宁可变成 '?'，也不该让检查本身失败。
+for _stream in (sys.stdout, sys.stderr):
+    _reconfigure = getattr(_stream, "reconfigure", None)
+    if _reconfigure is not None:
+        try:
+            _reconfigure(encoding="utf-8", errors="replace")
+        except ValueError:  # 流已经被换成不支持重配置的对象
+            pass
+
+
 # 命中即失败。按**文件名**（basename，不区分大小写）匹配。
 ORACLE_PATTERNS = (
     "libclntsh*",

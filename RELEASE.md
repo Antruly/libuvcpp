@@ -19,6 +19,25 @@
 
 **libuvcpp** 是一个基于 libuv 的现代 C++ 封装库，提供简洁的面向对象接口来使用 libuv 的异步 I/O 功能。
 
+## v1.16.1 重点 (Highlights)
+
+> **状态：1.16.1 补丁版。** 本版只修发布流水线：1.16.0 的四条 Windows 腿红在
+> 与库行为无关的两处 —— MSVC 下 `windows.h` 的 `min`/`max` 宏拆了测试工具的
+> `std::min`/`std::max`，MSYS2 控制台的 cp1252 让产物检查在打印中文结论时抛
+> `UnicodeEncodeError`。公开 API、ABI 与 1.16.0 相同。
+
+- **MSVC 构建**：`tests/tools/db_acceptance.cpp` 的两处 `std::min` / `std::max`
+  改成带括号形式 `(std::min)(...)`，宏不再展开；x64 与 arm64 的 C2589/C2059
+  消失，其余代码未动。
+- **产物检查**：`tests/tools/check_no_oracle_client.py` 启动时把 stdout/stderr
+  重配置为 UTF-8（`errors="replace"`），Windows 控制台的代码页不再决定这条
+  许可红线是红还是绿；判定逻辑与退出码不变。
+- **验证**：本机 `PYTHONIOENCODING=cp1252` 复现修复前 `UnicodeEncodeError`
+  （退出码 1），修复后同一命令 `OK 0 个产物无 Oracle 二进制`（退出码 0）；
+  带 `min`/`max` 宏编译的最小复现从「expected unqualified-id」变为通过。
+  四条 Windows 腿（MSVC x64/arm64、MinGW x64/arm64）在 1.16.0 上就是红在这两处，
+  本 tag 的发布运行是它们第一次带着修复出包。
+
 ## v1.16.0 重点 (Highlights)
 
 > **状态：1.16.0 发布版。** 本版让浏览器侧的 WebTransport 真正可建：服务端在

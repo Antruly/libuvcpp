@@ -252,7 +252,9 @@ struct sha256 {
     const unsigned char* p = static_cast<const unsigned char*>(data);
     total += n;
     while (n > 0) {
-      const size_t take = std::min(n, sizeof(block) - used);
+      // 括号是必需的：windows.h 把 min/max 定义成宏，MSVC 腿里
+      // `std::min(a, b)` 会被展开成 `std::(((a) < (b)) ? (a) : (b))` 而编不过。
+      const size_t take = (std::min)(n, sizeof(block) - used);
       std::memcpy(block + used, p, take);
       used += take;
       p += take;
@@ -1717,7 +1719,7 @@ void print_matrix(const std::vector<std::string>& check_ids,
                   const std::vector<backend_result>& results) {
   size_t id_width = 3;
   for (size_t i = 0; i < check_ids.size(); ++i) {
-    id_width = std::max(id_width, check_ids[i].size());
+    id_width = (std::max)(id_width, check_ids[i].size());
   }
   std::vector<size_t> col_width(results.size());
   for (size_t b = 0; b < results.size(); ++b) {
