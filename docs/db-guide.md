@@ -953,16 +953,19 @@ BLOB 100 MB 往返 SHA-256 `85a38859…`、最大 RSS 6,924 KiB。`query_stream`
 | PostgreSQL | 支持 —— `src/db/uvcpp_db_pgsql.cpp` 的 `query_stream()`（`PQsetSingleRowMode`） | 写入支持（COPY/chunked）—— 同文件的 `insert_stream()` 走 `COPY ... FROM STDIN`；`read_blob()` / `write_blob()` 未实现 | `read_blob` / `write_blob` → `UNSUPPORTED` |
 | MySQL | 支持 —— `src/db/uvcpp_db_mysql.cpp` 的 `query_stream()`（`mysql_stmt_fetch`） | 写入支持（`send_long_data`）—— 同文件的 `insert_stream()`；`read_blob()` / `write_blob()` 未实现 | `read_blob` / `write_blob` → `UNSUPPORTED` |
 | ODBC（SQL Server） | 支持 —— `src/db/uvcpp_db_odbc.cpp` 的 `query_stream()`（`SQLFetch`） | 写入视驱动 —— 同文件的 `insert_stream()`（`SQLParamData` / `SQLPutData`）；`read_blob()` / `write_blob()` 未实现，读取侧 `SQLGetData` 分块但**拼成一整格** | `read_blob` / `write_blob` → `UNSUPPORTED`；驱动不支持 `SQLPutData` 时是 `EXEC_FAILED` + 驱动原话 |
-| Oracle（OCI 11g 子集） | **不支持** —— `src/db/uvcpp_db_oracle.cpp` 的 `oracle_driver` 没有覆盖 `query_stream()`，落回基类默认实现 | **不支持**（11g 兼容禁 `OCILob*`）—— 同文件没有覆盖 `read_blob` / `write_blob` | `query_stream` / `read_blob` / `write_blob` → `UNSUPPORTED` |
+| Oracle（OCI 11g 子集） | 支持 —— `src/db/uvcpp_db_oracle.cpp` 的 `query_stream()`（`OCIStmtFetch2` 逐行；列描述/定义与 `fetch_all()` 共用 `describe_and_define()`） | **不支持**（11g 兼容禁 `OCILob*`）—— 同文件没有覆盖 `read_blob` / `write_blob` | `read_blob` / `write_blob` → `UNSUPPORTED` |
 | MongoDB / Redis | 不适用 | 不适用 | 不是 `uvcpp_db_client` 的后端：scheme 走到 `open()` 是 `BAD_URL` |
 
 **这张表按实现写，不按愿望写。** 有几处需要说清楚：
 
-* **Oracle 的行级那一格是"不支持"**，不是"支持"。`src/db/uvcpp_db_driver.h`
-  的基类 `query_stream()` 默认实现写的就是"这个后端不支持逐行流式查询" +
-  `UNSUPPORTED`，`oracle_driver` 没有覆盖它。`docs/db-oracle.md` §4 也写明 11g
-  兼容承诺不碰 `OCILob*`。要让 Oracle 真支持行级，得先有一版走 `OCIStmtFetch2`
-  逐行取结果的实现 —— 那是实现改动，不在文档这一单里。
+* **Oracle 的行级流式已经实现**：`oracle_driver::query_stream()` 走
+  `OCIStmtFetch2` 逐行，回调返回 `false` 立即停（剩余行不读、返回 `OK`、连接仍可用）。
+  真机（19c）实测 10 万行 `和=10000100000`、0.40s，读到第 100 行叫停后同连接
+  `SELECT COUNT(*)` 仍是 100000。
+  一处**有意的限制**：流式过程中撞上 `ORA-01406`（值比缓冲长）不回退重取 ——
+  已交给回调的行收不回来，重来会重复投递，所以报 `EXEC_FAILED` 并提示改用 `query()`。
+* **Oracle 的字段级 LOB 仍不支持**：11g 兼容承诺不碰 `OCILob*`，
+  `read_blob` / `write_blob` 走基类默认实现返回 `UNSUPPORTED`。
 * **MongoDB / Redis 不在 `uvcpp_db_client` 的后端清单里**：`uvcpp_db_driver_known()`
   只认 sqlite / mysql / postgres / odbc / oracle，所以 `mongodb://` / `redis://`
   在 `open()` 上就是 `BAD_URL`（"scheme 不存在"），根本没有 `query_stream()` 可调。
