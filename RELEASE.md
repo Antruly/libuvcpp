@@ -44,6 +44,11 @@
   真的过了线并被解析回来，浏览器那一侧才可能放行。下游在真实 Chrome 里
   `new WebTransport()` 的 `ready` 8–16 ms 建起、双向流与 datagram 均可用。
 - **QUIC**：服务端接受 0 长度的对端 SCID（#181），重连与 0-RTT 路径不再被拒。
+- **编译**：MySQL 8/9 头文件下 `?sslmode=` 不再引用 MariaDB 专有的
+  `my_bool` / `MYSQL_OPT_SSL_ENFORCE`（发布腿跑的就是这套头，缺这两格编不过，
+  首次 1.16.0 出包正是红在这里）；MySQL 5.7.11+ 走 `MYSQL_OPT_SSL_MODE`，
+  MariaDB 仍走 `ENFORCE` + `VERIFY_SERVER_CERT`，按头文件版本宏选。SQLite 后端
+  补上 `<cstdlib>`（libc++ 下 `std::strtol` 需要它，mingw-arm64 因此编不过）。
 - **数据库线**：Oracle OCI 运行时加载后端（兼容 11g）、跨后端行级流式与
   `COPY`/`LOAD DATA` 批量导入、事务保存点、存储过程与 OUT 参数、富类型映射、
   MySQL `?sslmode=`；ODBC 连接恢复默认可写，只读改为 `?readonly=1` 显式申请。

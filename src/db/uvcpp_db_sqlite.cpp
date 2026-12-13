@@ -16,6 +16,7 @@
 #include <sqlite3.h>
 
 #include <cctype>
+#include <cstdlib>
 #include <cstring>
 #include <limits>
 #include <string>
@@ -25,6 +26,15 @@
 #include "db/uvcpp_db_rich_types.h"
 
 #if defined(_WIN32)
+// `windows.h` 的 `min`/`max` 宏会把 `std::min(...)` / `std::numeric_limits<int>::max()`
+// 拆成非法 token（MSVC 报 C2589/C2059），发布腿的 msvc-x64/arm64 就是这样红的。
+// 卫生写法与 `handle/uvcpp_process_supervisor.cpp`、`db/uvcpp_db_odbc_api.h` 一致。
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
 #include <direct.h>
 #include <windows.h>
 #else

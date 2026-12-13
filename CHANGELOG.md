@@ -4495,6 +4495,8 @@ ODBC** 四个后端，结果行按表取（列名或列号）。**默认关**（
 
 - HTTP/3 SETTINGS 通告 WebTransport（六个 codepoint，draft-02…17），接收方向一并解析。
 - QUIC 服务端接受 0 长度的对端 SCID（#181）。
+- 编译修复：MySQL 8/9 头下 `?sslmode=` 不再用 MariaDB 专有常量（改按
+  `MYSQL_VERSION_ID` / `MARIADB_BASE_VERSION` 选开关）；SQLite 后端补 `<cstdlib>`。
 - 数据库线折入：Oracle OCI 后端、行级流式、批量导入、保存点、存储过程、富类型映射、MySQL TLS。
 - ODBC 连接恢复默认可写，只读改为 `?readonly=1` 显式申请。
 
