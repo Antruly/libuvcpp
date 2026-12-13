@@ -1497,6 +1497,8 @@
       
         
       
+        
+      
     
     
     
@@ -1641,6 +1643,34 @@
     
   
     MongoDB
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../db-oracle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Oracle（OCI）
   
 
     
@@ -2832,6 +2862,14 @@ property removed, the same command reports <code>Timeout</code> immediately. So 
 tight 30-second hang detector, and this one gets a budget sized to what it actually does. The
 guard is <code>if(TARGET test_web_app_static_func)</code>, because with <code>UVCPP_BUILD_WEBAPP=OFF</code> the target
 has been filtered out and <code>set_tests_properties</code> on a missing test is a configure error.</p>
+<p><strong>Every <code>db_*</code> / <code>orm_*</code> test — and <code>test_capi_db_func</code> — carries <code>RUN_SERIAL TRUE</code> and
+<code>RESOURCE_LOCK db_shared</code>.</strong> They share one fixed resource (the SQLite temp database, one
+<code>UVCPP_DB_TEST_*_URL</code> data source, hard-coded table names), so <code>ctest -j</code> used to make them
+collide: the same binary run concurrently failed 53 of 60 and then 64 of 64 invocations, always
+as a <strong>failed assertion</strong> (<code>table … already exists</code>, <code>no such table …</code>), never a crash. The temp
+filenames are now per-pid via <code>tests/functional/db_scratch.h</code>, and the properties are the second
+guard. <strong>Do not delete them to make the run faster</strong> — the reason and the measurements are in
+<a href="../ci-guide/#the-db-entries"><code>ci-guide.md</code></a>, under <em>Why every <code>db_*</code> test is serialized</em>.</p>
 <h2 id="stale-binaries-the-failure-that-looks-like-a-pass">Stale binaries: the failure that looks like a pass<a class="headerlink" href="#stale-binaries-the-failure-that-looks-like-a-pass" title="Permanent link">&para;</a></h2>
 <p>This is the single most expensive class of mistake in this repository. ctest runs whatever
 executable is on disk; CMake does not delete executables whose source files have been removed.</p>
@@ -3405,7 +3443,7 @@ executing: <code>&lt;tree&gt;/tests/functional/Release/test_web_stream_func.exe<
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.1"}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.16.0"}</script>
     
     
       <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>

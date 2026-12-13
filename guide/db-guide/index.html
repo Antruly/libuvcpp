@@ -1499,6 +1499,8 @@
       
         
       
+        
+      
     
     
     
@@ -1731,6 +1733,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#odbc-readonly1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ODBC 的只读连接：?readonly=1
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#bad_url-no_driver" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1792,10 +1805,43 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#33-c-includecapiuvcpp_c_dbh153" class="md-nav__link">
+  <a href="#33-execute_batch" class="md-nav__link">
     <span class="md-ellipsis">
       
-        3.3 C 接口（include/capi/uvcpp_c_db.h，1.5.3 起）
+        3.3 批量执行（execute_batch）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#331-query_stream-insert_stream" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.3.1 逐行流式与流式写入（query_stream / insert_stream）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#332" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.3.2 流式与大字段的支持矩阵
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#34-c-includecapiuvcpp_c_dbh153" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.4 C 接口（include/capi/uvcpp_c_db.h，1.5.3 起）
       
     </span>
   </a>
@@ -2053,6 +2099,34 @@
     
   
     MongoDB
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../db-oracle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Oracle（OCI）
   
 
     
@@ -2581,6 +2655,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#odbc-readonly1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ODBC 的只读连接：?readonly=1
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#bad_url-no_driver" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2642,10 +2727,43 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#33-c-includecapiuvcpp_c_dbh153" class="md-nav__link">
+  <a href="#33-execute_batch" class="md-nav__link">
     <span class="md-ellipsis">
       
-        3.3 C 接口（include/capi/uvcpp_c_db.h，1.5.3 起）
+        3.3 批量执行（execute_batch）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#331-query_stream-insert_stream" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.3.1 逐行流式与流式写入（query_stream / insert_stream）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#332" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.3.2 流式与大字段的支持矩阵
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#34-c-includecapiuvcpp_c_dbh153" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.4 C 接口（include/capi/uvcpp_c_db.h，1.5.3 起）
       
     </span>
   </a>
@@ -2850,9 +2968,12 @@
 
 <h1 id="_1">数据库模块指南<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h1>
 <p><code>src/db/</code> 是<strong>库外的一层薄封装</strong>：一个连接 = 一个 <code>uvcpp_db_client</code>，底下挂
-SQLite / MySQL / PostgreSQL / ODBC 四个后端，SQL 由调用方写，结果按<strong>表</strong>取
+SQLite / MySQL / PostgreSQL / ODBC / Oracle 五个后端，SQL 由调用方写，结果按<strong>表</strong>取
 （列名 → 值）。前三个各对着<strong>一种</strong>数据库，第四个对着的是一个<strong>接口</strong> —— 连什么库由
 连接串里的驱动名决定（见 <a href="#1-怎么开">§1</a> 的「ODBC：驱动管理器与<strong>具体驱动</strong>」）。
+第五个后端 <code>oracle://</code> 走 OCI，客户端库<strong>运行时加载</strong>、构建期零依赖，它自己的
+话题（运行期 <code>dlopen</code>、11g API 下限、字符集、<code>?</code>→<code>:n</code>、已知限制）在
+<a href="../db-oracle/"><code>db-oracle.md</code></a>。
 它不参与事件循环，本身也不是 ORM —— 没有模型、没有迁移、没有关系映射。
 （建在它上面、替你把 <code>uv_queue_work</code> 那段样板写掉的 <code>uvcpp_db_async</code> 与
 <code>uvcpp_db_pool</code> 才碰循环，见 <a href="#3-公开面">§3</a>；<strong>底座本身</strong>不认识 <code>uvcpp_loop</code>。）
@@ -2883,6 +3004,11 @@ SQLite / MySQL / PostgreSQL <strong>三个都在</strong>（SQLite 从源码编�
 <li><a href="#1-怎么开">1. 怎么开</a></li>
 <li><a href="#2-连接串">2. 连接串</a></li>
 <li><a href="#3-公开面">3. 公开面</a></li>
+<li><a href="#31-连接池">3.1 连接池</a></li>
+<li><a href="#32-原始结果模式query_raw">3.2 原始结果模式</a></li>
+<li><a href="#33-批量执行execute_batch">3.3 批量执行</a></li>
+<li><a href="#332-流式与大字段的支持矩阵">3.3.2 流式与大字段的支持矩阵</a></li>
+<li><a href="#34-c-接口includecapiuvcpp_c_dbh153-起">3.4 C 接口</a></li>
 <li><a href="#4-返回码">4. 返回码</a></li>
 <li><a href="#5-参数绑定与转义">5. 参数绑定与转义</a></li>
 <li><a href="#6-三个后端钉住的一致与如实列出的三处不同">6. 三个后端：钉住的一致，与如实列出的三处不同</a></li>
@@ -3399,6 +3525,20 @@ ODBC 的机器上装一份驱动管理器 + 具体驱动就能用，没装的机
 <p><code>Server=tcp:host,port</code> 这个<strong>带逗号的写法是 SQL Server 的</strong>。别的驱动的连接串文法
 各认各的，认不出 <code>,port</code> 的那个会忽略它或报错 —— 这是"通用驱动"在连接串这一层的
 固有代价，写在这里而不是藏起来：换数据源时 <code>?</code> 之后通常也要跟着换。</p>
+<h3 id="odbc-readonly1">ODBC 的只读连接：<code>?readonly=1</code><a class="headerlink" href="#odbc-readonly1" title="Permanent link">&para;</a></h3>
+<p>ODBC 连接<strong>默认是可写的</strong>（驱动的 <code>SQL_MODE_READ_WRITE</code>）。要只读时显式申请：</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>odbc://user:pass@host:1521/ORCLPDB?Driver=OracleODBC23;DBQ=//host:1521/ORCLPDB;readonly=1
+</span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>odbc://user:pass@host:1433/db?Driver={ODBC Driver 18 for SQL Server};access_mode=readonly
+</span></code></pre></div>
+<p><code>readonly=1</code> / <code>readonly=true|yes|on</code> 与 <code>access_mode=readonly</code> 是等价写法；明确的
+<code>0</code>/<code>false</code>/<code>no</code>/<code>off</code> 表示可写。这两个键是<strong>本后端自己消费</strong>的，进驱动管理器之前
+会被剥掉，不会出现在 ODBC 连接串里（否则 Oracle 会因未知连接属性拒绝整条串）。</p>
+<p>用途是给<strong>只读账号 / 只读巡检</strong>再上一道锁，避免巡检脚本误写；它<strong>不是</strong>权限的
+替代品 —— 账号自身的授权仍然是唯一的权限边界。底层是 <code>SQLSetConnectAttr(
+SQL_ATTR_ACCESS_MODE, SQL_MODE_READ_ONLY)</code>，ODBC 没规定驱动必须实现它：不支持的
+驱动上这次设置失败会被当警告吞掉（连接照旧、写入照旧），真支持的驱动（Oracle 等）
+上写入会以驱动原话失败。1.15.1 及以前这条连接属性是无条件设成只读的，Oracle 上
+所有写入因此报 <code>ORA-01456</code>；1.15.2-dev 起改为默认不设、只读显式申请。</p>
 <h3 id="bad_url-no_driver"><code>BAD_URL</code> 与 <code>NO_DRIVER</code> 是两件事<a class="headerlink" href="#bad_url-no_driver" title="Permanent link">&para;</a></h3>
 <p>这是本模块唯一一处"两个返回码看着像、含义差很远"的分界，值得单说：</p>
 <ul>
@@ -3415,25 +3555,25 @@ ODBC 的机器上装一份驱动管理器 + 具体驱动就能用，没装的机
 （那条只会在"这份包没编 ODBC 后端"时出现）。</p>
 <hr />
 <h2 id="3">3. 公开面<a class="headerlink" href="#3" title="Permanent link">&para;</a></h2>
-<div class="language-cpp highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdio&gt;</span>
-</span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>
-</span><span id="__span-14-3"><a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;db/uvcpp_db.h&gt;</span>
-</span><span id="__span-14-4"><a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>
-</span><span id="__span-14-5"><a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-14-6"><a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_client</span><span class="w"> </span><span class="n">db</span><span class="p">;</span>
-</span><span id="__span-14-7"><a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_status</span><span class="w"> </span><span class="n">st</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">db</span><span class="p">.</span><span class="n">open</span><span class="p">(</span><span class="s">"sqlite:///tmp/app.db"</span><span class="p">);</span>
-</span><span id="__span-14-8"><a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_ok</span><span class="p">(</span><span class="n">st</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-14-9"><a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">db</span><span class="p">.</span><span class="n">last_error</span><span class="p">().</span><span class="n">c_str</span><span class="p">());</span>
-</span><span id="__span-14-10"><a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
-</span><span id="__span-14-11"><a id="__codelineno-14-11" name="__codelineno-14-11" href="#__codelineno-14-11"></a><span class="w">  </span><span class="p">}</span>
-</span><span id="__span-14-12"><a id="__codelineno-14-12" name="__codelineno-14-12" href="#__codelineno-14-12"></a>
-</span><span id="__span-14-13"><a id="__codelineno-14-13" name="__codelineno-14-13" href="#__codelineno-14-13"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_table</span><span class="w"> </span><span class="n">t</span><span class="p">;</span>
-</span><span id="__span-14-14"><a id="__codelineno-14-14" name="__codelineno-14-14" href="#__codelineno-14-14"></a><span class="w">  </span><span class="n">db</span><span class="p">.</span><span class="n">query</span><span class="p">(</span><span class="s">"SELECT id, name FROM users WHERE age &gt; ?"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="mi">18</span><span class="p">},</span><span class="w"> </span><span class="o">&amp;</span><span class="n">t</span><span class="p">);</span>
-</span><span id="__span-14-15"><a id="__codelineno-14-15" name="__codelineno-14-15" href="#__codelineno-14-15"></a><span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_row</span><span class="o">&amp;</span><span class="w"> </span><span class="n">row</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">t</span><span class="p">.</span><span class="n">rows</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-14-16"><a id="__codelineno-14-16" name="__codelineno-14-16" href="#__codelineno-14-16"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">row</span><span class="p">[</span><span class="s">"name"</span><span class="p">].</span><span class="n">to_text</span><span class="p">().</span><span class="n">c_str</span><span class="p">());</span>
-</span><span id="__span-14-17"><a id="__codelineno-14-17" name="__codelineno-14-17" href="#__codelineno-14-17"></a><span class="w">  </span><span class="p">}</span>
-</span><span id="__span-14-18"><a id="__codelineno-14-18" name="__codelineno-14-18" href="#__codelineno-14-18"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
-</span><span id="__span-14-19"><a id="__codelineno-14-19" name="__codelineno-14-19" href="#__codelineno-14-19"></a><span class="p">}</span>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdio&gt;</span>
+</span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>
+</span><span id="__span-15-3"><a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;db/uvcpp_db.h&gt;</span>
+</span><span id="__span-15-4"><a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a>
+</span><span id="__span-15-5"><a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-15-6"><a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_client</span><span class="w"> </span><span class="n">db</span><span class="p">;</span>
+</span><span id="__span-15-7"><a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_status</span><span class="w"> </span><span class="n">st</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">db</span><span class="p">.</span><span class="n">open</span><span class="p">(</span><span class="s">"sqlite:///tmp/app.db"</span><span class="p">);</span>
+</span><span id="__span-15-8"><a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_ok</span><span class="p">(</span><span class="n">st</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-15-9"><a id="__codelineno-15-9" name="__codelineno-15-9" href="#__codelineno-15-9"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">db</span><span class="p">.</span><span class="n">last_error</span><span class="p">().</span><span class="n">c_str</span><span class="p">());</span>
+</span><span id="__span-15-10"><a id="__codelineno-15-10" name="__codelineno-15-10" href="#__codelineno-15-10"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+</span><span id="__span-15-11"><a id="__codelineno-15-11" name="__codelineno-15-11" href="#__codelineno-15-11"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-15-12"><a id="__codelineno-15-12" name="__codelineno-15-12" href="#__codelineno-15-12"></a>
+</span><span id="__span-15-13"><a id="__codelineno-15-13" name="__codelineno-15-13" href="#__codelineno-15-13"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_table</span><span class="w"> </span><span class="n">t</span><span class="p">;</span>
+</span><span id="__span-15-14"><a id="__codelineno-15-14" name="__codelineno-15-14" href="#__codelineno-15-14"></a><span class="w">  </span><span class="n">db</span><span class="p">.</span><span class="n">query</span><span class="p">(</span><span class="s">"SELECT id, name FROM users WHERE age &gt; ?"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="mi">18</span><span class="p">},</span><span class="w"> </span><span class="o">&amp;</span><span class="n">t</span><span class="p">);</span>
+</span><span id="__span-15-15"><a id="__codelineno-15-15" name="__codelineno-15-15" href="#__codelineno-15-15"></a><span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_row</span><span class="o">&amp;</span><span class="w"> </span><span class="n">row</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">t</span><span class="p">.</span><span class="n">rows</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-15-16"><a id="__codelineno-15-16" name="__codelineno-15-16" href="#__codelineno-15-16"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">row</span><span class="p">[</span><span class="s">"name"</span><span class="p">].</span><span class="n">to_text</span><span class="p">().</span><span class="n">c_str</span><span class="p">());</span>
+</span><span id="__span-15-17"><a id="__codelineno-15-17" name="__codelineno-15-17" href="#__codelineno-15-17"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-15-18"><a id="__codelineno-15-18" name="__codelineno-15-18" href="#__codelineno-15-18"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span id="__span-15-19"><a id="__codelineno-15-19" name="__codelineno-15-19" href="#__codelineno-15-19"></a><span class="p">}</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -3454,6 +3594,10 @@ ODBC 的机器上装一份驱动管理器 + 具体驱动就能用，没装的机
 <tr>
 <td>写</td>
 <td><code>execute(sql, [affected])</code>、<code>execute(sql, params, [affected])</code>、<code>insert(sql, params, &amp;new_id)</code></td>
+</tr>
+<tr>
+<td>批量</td>
+<td><code>execute_batch(sql, rows, [affected], [options])</code> / <code>execute_batch_async(...)</code>（<a href="#33-批量执行execute_batch">§3.3</a>）</td>
 </tr>
 <tr>
 <td>自增</td>
@@ -3544,32 +3688,32 @@ ODBC 的机器上装一份驱动管理器 + 具体驱动就能用，没装的机
 <p>三行里最要紧的是<strong>后两行的总耗时和第一行一样</strong>：异步买的是"循环不被卡住"，
 <strong>不是</strong>"查询变快"。同一个 client、同一条连接、同一把锁，总时间当然一样。</p>
 <h4 id="uvcpp_db_async"><code>uvcpp_db_async</code>：两种形状<a class="headerlink" href="#uvcpp_db_async" title="Permanent link">&para;</a></h4>
-<div class="language-cpp highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdio&gt;</span>
-</span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>
-</span><span id="__span-15-3"><a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;db/uvcpp_db.h&gt;</span>
-</span><span id="__span-15-4"><a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;db/uvcpp_db_async.h&gt;</span>
-</span><span id="__span-15-5"><a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;handle/uvcpp_loop.h&gt;</span>
-</span><span id="__span-15-6"><a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a>
-</span><span id="__span-15-7"><a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a><span class="c1">// ① 回调式：cb 在 loop 的线程上被调（loop 由调用方自己 run）</span>
-</span><span id="__span-15-8"><a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a><span class="kt">void</span><span class="w"> </span><span class="nf">submit_on_loop</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_client</span><span class="o">*</span><span class="w"> </span><span class="n">db</span><span class="p">,</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_loop</span><span class="o">*</span><span class="w"> </span><span class="n">loop</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-15-9"><a id="__codelineno-15-9" name="__codelineno-15-9" href="#__codelineno-15-9"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_async</span><span class="w"> </span><span class="n">a</span><span class="p">(</span><span class="n">db</span><span class="p">);</span><span class="w">        </span><span class="c1">// 绑连接，不持有</span>
-</span><span id="__span-15-10"><a id="__codelineno-15-10" name="__codelineno-15-10" href="#__codelineno-15-10"></a><span class="w">  </span><span class="n">a</span><span class="p">.</span><span class="n">query</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span><span class="w"> </span><span class="s">"SELECT id, name FROM users WHERE city = ?"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="s">"杭州"</span><span class="p">},</span>
-</span><span id="__span-15-11"><a id="__codelineno-15-11" name="__codelineno-15-11" href="#__codelineno-15-11"></a><span class="w">          </span><span class="p">[](</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_status</span><span class="w"> </span><span class="n">st</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_table</span><span class="o">&amp;</span><span class="w"> </span><span class="n">t</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-15-12"><a id="__codelineno-15-12" name="__codelineno-15-12" href="#__codelineno-15-12"></a><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_ok</span><span class="p">(</span><span class="n">st</span><span class="p">))</span><span class="w"> </span><span class="k">return</span><span class="p">;</span><span class="w">   </span><span class="c1">// 失败时 t 是空表</span>
-</span><span id="__span-15-13"><a id="__codelineno-15-13" name="__codelineno-15-13" href="#__codelineno-15-13"></a><span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_row</span><span class="o">&amp;</span><span class="w"> </span><span class="n">row</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">t</span><span class="p">.</span><span class="n">rows</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-15-14"><a id="__codelineno-15-14" name="__codelineno-15-14" href="#__codelineno-15-14"></a><span class="w">              </span><span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">row</span><span class="p">[</span><span class="s">"name"</span><span class="p">].</span><span class="n">to_text</span><span class="p">().</span><span class="n">c_str</span><span class="p">());</span>
-</span><span id="__span-15-15"><a id="__codelineno-15-15" name="__codelineno-15-15" href="#__codelineno-15-15"></a><span class="w">            </span><span class="p">}</span>
-</span><span id="__span-15-16"><a id="__codelineno-15-16" name="__codelineno-15-16" href="#__codelineno-15-16"></a><span class="w">          </span><span class="p">});</span>
-</span><span id="__span-15-17"><a id="__codelineno-15-17" name="__codelineno-15-17" href="#__codelineno-15-17"></a><span class="w">  </span><span class="n">a</span><span class="p">.</span><span class="n">execute</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span><span class="w"> </span><span class="s">"UPDATE users SET age = ? WHERE id = ?"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="mi">30</span><span class="p">,</span><span class="w"> </span><span class="mi">7</span><span class="p">},</span>
-</span><span id="__span-15-18"><a id="__codelineno-15-18" name="__codelineno-15-18" href="#__codelineno-15-18"></a><span class="w">            </span><span class="p">[](</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_status</span><span class="p">,</span><span class="w"> </span><span class="kt">int64_t</span><span class="p">)</span><span class="w"> </span><span class="p">{});</span>
-</span><span id="__span-15-19"><a id="__codelineno-15-19" name="__codelineno-15-19" href="#__codelineno-15-19"></a><span class="p">}</span>
-</span><span id="__span-15-20"><a id="__codelineno-15-20" name="__codelineno-15-20" href="#__codelineno-15-20"></a>
-</span><span id="__span-15-21"><a id="__codelineno-15-21" name="__codelineno-15-21" href="#__codelineno-15-21"></a><span class="c1">// ② future 糖：给不在循环上的调用方（门面懒起一条私有循环线程）</span>
-</span><span id="__span-15-22"><a id="__codelineno-15-22" name="__codelineno-15-22" href="#__codelineno-15-22"></a><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_result</span><span class="w"> </span><span class="nf">fetch_from_worker</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_client</span><span class="o">*</span><span class="w"> </span><span class="n">db</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-15-23"><a id="__codelineno-15-23" name="__codelineno-15-23" href="#__codelineno-15-23"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_async</span><span class="w"> </span><span class="n">a</span><span class="p">(</span><span class="n">db</span><span class="p">);</span>
-</span><span id="__span-15-24"><a id="__codelineno-15-24" name="__codelineno-15-24" href="#__codelineno-15-24"></a><span class="w">  </span><span class="k">auto</span><span class="w"> </span><span class="n">f</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">query</span><span class="p">(</span><span class="s">"SELECT COUNT(*) FROM users"</span><span class="p">);</span>
-</span><span id="__span-15-25"><a id="__codelineno-15-25" name="__codelineno-15-25" href="#__codelineno-15-25"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">f</span><span class="p">.</span><span class="n">get</span><span class="p">();</span><span class="w">                     </span><span class="c1">// 阻塞**调用方这条线程**</span>
-</span><span id="__span-15-26"><a id="__codelineno-15-26" name="__codelineno-15-26" href="#__codelineno-15-26"></a><span class="p">}</span>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdio&gt;</span>
+</span><span id="__span-16-2"><a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>
+</span><span id="__span-16-3"><a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;db/uvcpp_db.h&gt;</span>
+</span><span id="__span-16-4"><a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;db/uvcpp_db_async.h&gt;</span>
+</span><span id="__span-16-5"><a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;handle/uvcpp_loop.h&gt;</span>
+</span><span id="__span-16-6"><a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a>
+</span><span id="__span-16-7"><a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a><span class="c1">// ① 回调式：cb 在 loop 的线程上被调（loop 由调用方自己 run）</span>
+</span><span id="__span-16-8"><a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a><span class="kt">void</span><span class="w"> </span><span class="nf">submit_on_loop</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_client</span><span class="o">*</span><span class="w"> </span><span class="n">db</span><span class="p">,</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_loop</span><span class="o">*</span><span class="w"> </span><span class="n">loop</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-16-9"><a id="__codelineno-16-9" name="__codelineno-16-9" href="#__codelineno-16-9"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_async</span><span class="w"> </span><span class="n">a</span><span class="p">(</span><span class="n">db</span><span class="p">);</span><span class="w">        </span><span class="c1">// 绑连接，不持有</span>
+</span><span id="__span-16-10"><a id="__codelineno-16-10" name="__codelineno-16-10" href="#__codelineno-16-10"></a><span class="w">  </span><span class="n">a</span><span class="p">.</span><span class="n">query</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span><span class="w"> </span><span class="s">"SELECT id, name FROM users WHERE city = ?"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="s">"杭州"</span><span class="p">},</span>
+</span><span id="__span-16-11"><a id="__codelineno-16-11" name="__codelineno-16-11" href="#__codelineno-16-11"></a><span class="w">          </span><span class="p">[](</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_status</span><span class="w"> </span><span class="n">st</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_table</span><span class="o">&amp;</span><span class="w"> </span><span class="n">t</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-16-12"><a id="__codelineno-16-12" name="__codelineno-16-12" href="#__codelineno-16-12"></a><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_ok</span><span class="p">(</span><span class="n">st</span><span class="p">))</span><span class="w"> </span><span class="k">return</span><span class="p">;</span><span class="w">   </span><span class="c1">// 失败时 t 是空表</span>
+</span><span id="__span-16-13"><a id="__codelineno-16-13" name="__codelineno-16-13" href="#__codelineno-16-13"></a><span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_row</span><span class="o">&amp;</span><span class="w"> </span><span class="n">row</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">t</span><span class="p">.</span><span class="n">rows</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-16-14"><a id="__codelineno-16-14" name="__codelineno-16-14" href="#__codelineno-16-14"></a><span class="w">              </span><span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">row</span><span class="p">[</span><span class="s">"name"</span><span class="p">].</span><span class="n">to_text</span><span class="p">().</span><span class="n">c_str</span><span class="p">());</span>
+</span><span id="__span-16-15"><a id="__codelineno-16-15" name="__codelineno-16-15" href="#__codelineno-16-15"></a><span class="w">            </span><span class="p">}</span>
+</span><span id="__span-16-16"><a id="__codelineno-16-16" name="__codelineno-16-16" href="#__codelineno-16-16"></a><span class="w">          </span><span class="p">});</span>
+</span><span id="__span-16-17"><a id="__codelineno-16-17" name="__codelineno-16-17" href="#__codelineno-16-17"></a><span class="w">  </span><span class="n">a</span><span class="p">.</span><span class="n">execute</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span><span class="w"> </span><span class="s">"UPDATE users SET age = ? WHERE id = ?"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="mi">30</span><span class="p">,</span><span class="w"> </span><span class="mi">7</span><span class="p">},</span>
+</span><span id="__span-16-18"><a id="__codelineno-16-18" name="__codelineno-16-18" href="#__codelineno-16-18"></a><span class="w">            </span><span class="p">[](</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_status</span><span class="p">,</span><span class="w"> </span><span class="kt">int64_t</span><span class="p">)</span><span class="w"> </span><span class="p">{});</span>
+</span><span id="__span-16-19"><a id="__codelineno-16-19" name="__codelineno-16-19" href="#__codelineno-16-19"></a><span class="p">}</span>
+</span><span id="__span-16-20"><a id="__codelineno-16-20" name="__codelineno-16-20" href="#__codelineno-16-20"></a>
+</span><span id="__span-16-21"><a id="__codelineno-16-21" name="__codelineno-16-21" href="#__codelineno-16-21"></a><span class="c1">// ② future 糖：给不在循环上的调用方（门面懒起一条私有循环线程）</span>
+</span><span id="__span-16-22"><a id="__codelineno-16-22" name="__codelineno-16-22" href="#__codelineno-16-22"></a><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_result</span><span class="w"> </span><span class="nf">fetch_from_worker</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_client</span><span class="o">*</span><span class="w"> </span><span class="n">db</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-16-23"><a id="__codelineno-16-23" name="__codelineno-16-23" href="#__codelineno-16-23"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_async</span><span class="w"> </span><span class="n">a</span><span class="p">(</span><span class="n">db</span><span class="p">);</span>
+</span><span id="__span-16-24"><a id="__codelineno-16-24" name="__codelineno-16-24" href="#__codelineno-16-24"></a><span class="w">  </span><span class="k">auto</span><span class="w"> </span><span class="n">f</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">query</span><span class="p">(</span><span class="s">"SELECT COUNT(*) FROM users"</span><span class="p">);</span>
+</span><span id="__span-16-25"><a id="__codelineno-16-25" name="__codelineno-16-25" href="#__codelineno-16-25"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">f</span><span class="p">.</span><span class="n">get</span><span class="p">();</span><span class="w">                     </span><span class="c1">// 阻塞**调用方这条线程**</span>
+</span><span id="__span-16-26"><a id="__codelineno-16-26" name="__codelineno-16-26" href="#__codelineno-16-26"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>契约有四条，都是承重的：</p>
 <ul>
@@ -3639,42 +3783,42 @@ worker 手里的锁 —— 不会死锁，但会把循环卡住，正好抵消�
 <p>判据就是最后一行的<strong>同量级</strong>（1× 附近）：池子买的正是"各开一条"那份并行度，多出来的
 只有一次借还（一把锁 + 一次出队）。同时打印的 <code>created_total()</code> 是<strong>复用的见证</strong> ——
 它停在 <code>max</code>（4）上而不是 2000，说明连接是借来借去，不是每次新开。</p>
-<div class="language-cpp highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdio&gt;</span>
-</span><span id="__span-16-2"><a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>
-</span><span id="__span-16-3"><a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;db/uvcpp_db.h&gt;</span>
-</span><span id="__span-16-4"><a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;db/uvcpp_db_pool.h&gt;</span>
-</span><span id="__span-16-5"><a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a>
-</span><span id="__span-16-6"><a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a><span class="c1">// 建池：min 条**当场**开好 —— 连不上在这里就报出来，不留到第一次查询</span>
-</span><span id="__span-16-7"><a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a><span class="kt">int</span><span class="w"> </span><span class="nf">open_pool</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_pool</span><span class="o">*</span><span class="w"> </span><span class="n">pool</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-16-8"><a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_ok</span><span class="p">(</span><span class="n">pool</span><span class="o">-&gt;</span><span class="n">init</span><span class="p">(</span><span class="s">"sqlite:///tmp/app.db"</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="p">)))</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-16-9"><a id="__codelineno-16-9" name="__codelineno-16-9" href="#__codelineno-16-9"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">pool</span><span class="o">-&gt;</span><span class="n">last_error</span><span class="p">().</span><span class="n">c_str</span><span class="p">());</span>
-</span><span id="__span-16-10"><a id="__codelineno-16-10" name="__codelineno-16-10" href="#__codelineno-16-10"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
-</span><span id="__span-16-11"><a id="__codelineno-16-11" name="__codelineno-16-11" href="#__codelineno-16-11"></a><span class="w">  </span><span class="p">}</span>
-</span><span id="__span-16-12"><a id="__codelineno-16-12" name="__codelineno-16-12" href="#__codelineno-16-12"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
-</span><span id="__span-16-13"><a id="__codelineno-16-13" name="__codelineno-16-13" href="#__codelineno-16-13"></a><span class="p">}</span>
-</span><span id="__span-16-14"><a id="__codelineno-16-14" name="__codelineno-16-14" href="#__codelineno-16-14"></a>
-</span><span id="__span-16-15"><a id="__codelineno-16-15" name="__codelineno-16-15" href="#__codelineno-16-15"></a><span class="c1">// ① 代借代还：单条语句用这个 —— 一次调用借一条、用完立刻还</span>
-</span><span id="__span-16-16"><a id="__codelineno-16-16" name="__codelineno-16-16" href="#__codelineno-16-16"></a><span class="kt">void</span><span class="w"> </span><span class="nf">count_users</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_pool</span><span class="o">*</span><span class="w"> </span><span class="n">pool</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-16-17"><a id="__codelineno-16-17" name="__codelineno-16-17" href="#__codelineno-16-17"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_table</span><span class="w"> </span><span class="n">t</span><span class="p">;</span>
-</span><span id="__span-16-18"><a id="__codelineno-16-18" name="__codelineno-16-18" href="#__codelineno-16-18"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_ok</span><span class="p">(</span><span class="n">pool</span><span class="o">-&gt;</span><span class="n">query</span><span class="p">(</span><span class="s">"SELECT COUNT(*) AS n FROM users"</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">t</span><span class="p">)))</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-16-19"><a id="__codelineno-16-19" name="__codelineno-16-19" href="#__codelineno-16-19"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">pool</span><span class="o">-&gt;</span><span class="n">last_error</span><span class="p">().</span><span class="n">c_str</span><span class="p">());</span>
-</span><span id="__span-16-20"><a id="__codelineno-16-20" name="__codelineno-16-20" href="#__codelineno-16-20"></a><span class="w">    </span><span class="k">return</span><span class="p">;</span>
-</span><span id="__span-16-21"><a id="__codelineno-16-21" name="__codelineno-16-21" href="#__codelineno-16-21"></a><span class="w">  </span><span class="p">}</span>
-</span><span id="__span-16-22"><a id="__codelineno-16-22" name="__codelineno-16-22" href="#__codelineno-16-22"></a><span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_row</span><span class="o">&amp;</span><span class="w"> </span><span class="n">row</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">t</span><span class="p">.</span><span class="n">rows</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-16-23"><a id="__codelineno-16-23" name="__codelineno-16-23" href="#__codelineno-16-23"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">row</span><span class="p">[</span><span class="s">"n"</span><span class="p">].</span><span class="n">to_text</span><span class="p">().</span><span class="n">c_str</span><span class="p">());</span>
-</span><span id="__span-16-24"><a id="__codelineno-16-24" name="__codelineno-16-24" href="#__codelineno-16-24"></a><span class="w">  </span><span class="p">}</span>
-</span><span id="__span-16-25"><a id="__codelineno-16-25" name="__codelineno-16-25" href="#__codelineno-16-25"></a><span class="p">}</span>
-</span><span id="__span-16-26"><a id="__codelineno-16-26" name="__codelineno-16-26" href="#__codelineno-16-26"></a>
-</span><span id="__span-16-27"><a id="__codelineno-16-27" name="__codelineno-16-27" href="#__codelineno-16-27"></a><span class="c1">// ② 借还：借到还之间这条连接**归你独占** —— 事务只能这么写</span>
-</span><span id="__span-16-28"><a id="__codelineno-16-28" name="__codelineno-16-28" href="#__codelineno-16-28"></a><span class="kt">void</span><span class="w"> </span><span class="nf">transfer</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_pool</span><span class="o">*</span><span class="w"> </span><span class="n">pool</span><span class="p">,</span><span class="w"> </span><span class="kt">int64_t</span><span class="w"> </span><span class="n">from</span><span class="p">,</span><span class="w"> </span><span class="kt">int64_t</span><span class="w"> </span><span class="n">to</span><span class="p">,</span><span class="w"> </span><span class="kt">int64_t</span><span class="w"> </span><span class="n">amount</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-16-29"><a id="__codelineno-16-29" name="__codelineno-16-29" href="#__codelineno-16-29"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_client</span><span class="o">*</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">pool</span><span class="o">-&gt;</span><span class="n">acquire</span><span class="p">();</span><span class="w">  </span><span class="c1">// 会阻塞（默认 5 s）</span>
-</span><span id="__span-16-30"><a id="__codelineno-16-30" name="__codelineno-16-30" href="#__codelineno-16-30"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">c</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span><span class="w">                     </span><span class="c1">// 借不到：原因在 pool-&gt;last_error() 里</span>
-</span><span id="__span-16-31"><a id="__codelineno-16-31" name="__codelineno-16-31" href="#__codelineno-16-31"></a><span class="w">  </span><span class="n">c</span><span class="o">-&gt;</span><span class="n">begin</span><span class="p">();</span>
-</span><span id="__span-16-32"><a id="__codelineno-16-32" name="__codelineno-16-32" href="#__codelineno-16-32"></a><span class="w">  </span><span class="n">c</span><span class="o">-&gt;</span><span class="n">execute</span><span class="p">(</span><span class="s">"UPDATE accounts SET balance = balance - ? WHERE id = ?"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="n">amount</span><span class="p">,</span><span class="w"> </span><span class="n">from</span><span class="p">});</span>
-</span><span id="__span-16-33"><a id="__codelineno-16-33" name="__codelineno-16-33" href="#__codelineno-16-33"></a><span class="w">  </span><span class="n">c</span><span class="o">-&gt;</span><span class="n">execute</span><span class="p">(</span><span class="s">"UPDATE accounts SET balance = balance + ? WHERE id = ?"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="n">amount</span><span class="p">,</span><span class="w"> </span><span class="n">to</span><span class="p">});</span>
-</span><span id="__span-16-34"><a id="__codelineno-16-34" name="__codelineno-16-34" href="#__codelineno-16-34"></a><span class="w">  </span><span class="n">c</span><span class="o">-&gt;</span><span class="n">commit</span><span class="p">();</span>
-</span><span id="__span-16-35"><a id="__codelineno-16-35" name="__codelineno-16-35" href="#__codelineno-16-35"></a><span class="w">  </span><span class="n">pool</span><span class="o">-&gt;</span><span class="n">release</span><span class="p">(</span><span class="n">c</span><span class="p">);</span><span class="w">                             </span><span class="c1">// 一定要还</span>
-</span><span id="__span-16-36"><a id="__codelineno-16-36" name="__codelineno-16-36" href="#__codelineno-16-36"></a><span class="p">}</span>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdio&gt;</span>
+</span><span id="__span-17-2"><a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>
+</span><span id="__span-17-3"><a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;db/uvcpp_db.h&gt;</span>
+</span><span id="__span-17-4"><a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;db/uvcpp_db_pool.h&gt;</span>
+</span><span id="__span-17-5"><a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a>
+</span><span id="__span-17-6"><a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a><span class="c1">// 建池：min 条**当场**开好 —— 连不上在这里就报出来，不留到第一次查询</span>
+</span><span id="__span-17-7"><a id="__codelineno-17-7" name="__codelineno-17-7" href="#__codelineno-17-7"></a><span class="kt">int</span><span class="w"> </span><span class="nf">open_pool</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_pool</span><span class="o">*</span><span class="w"> </span><span class="n">pool</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-17-8"><a id="__codelineno-17-8" name="__codelineno-17-8" href="#__codelineno-17-8"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_ok</span><span class="p">(</span><span class="n">pool</span><span class="o">-&gt;</span><span class="n">init</span><span class="p">(</span><span class="s">"sqlite:///tmp/app.db"</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="p">)))</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-17-9"><a id="__codelineno-17-9" name="__codelineno-17-9" href="#__codelineno-17-9"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">pool</span><span class="o">-&gt;</span><span class="n">last_error</span><span class="p">().</span><span class="n">c_str</span><span class="p">());</span>
+</span><span id="__span-17-10"><a id="__codelineno-17-10" name="__codelineno-17-10" href="#__codelineno-17-10"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+</span><span id="__span-17-11"><a id="__codelineno-17-11" name="__codelineno-17-11" href="#__codelineno-17-11"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-17-12"><a id="__codelineno-17-12" name="__codelineno-17-12" href="#__codelineno-17-12"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span id="__span-17-13"><a id="__codelineno-17-13" name="__codelineno-17-13" href="#__codelineno-17-13"></a><span class="p">}</span>
+</span><span id="__span-17-14"><a id="__codelineno-17-14" name="__codelineno-17-14" href="#__codelineno-17-14"></a>
+</span><span id="__span-17-15"><a id="__codelineno-17-15" name="__codelineno-17-15" href="#__codelineno-17-15"></a><span class="c1">// ① 代借代还：单条语句用这个 —— 一次调用借一条、用完立刻还</span>
+</span><span id="__span-17-16"><a id="__codelineno-17-16" name="__codelineno-17-16" href="#__codelineno-17-16"></a><span class="kt">void</span><span class="w"> </span><span class="nf">count_users</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_pool</span><span class="o">*</span><span class="w"> </span><span class="n">pool</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-17-17"><a id="__codelineno-17-17" name="__codelineno-17-17" href="#__codelineno-17-17"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_table</span><span class="w"> </span><span class="n">t</span><span class="p">;</span>
+</span><span id="__span-17-18"><a id="__codelineno-17-18" name="__codelineno-17-18" href="#__codelineno-17-18"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_ok</span><span class="p">(</span><span class="n">pool</span><span class="o">-&gt;</span><span class="n">query</span><span class="p">(</span><span class="s">"SELECT COUNT(*) AS n FROM users"</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">t</span><span class="p">)))</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-17-19"><a id="__codelineno-17-19" name="__codelineno-17-19" href="#__codelineno-17-19"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">pool</span><span class="o">-&gt;</span><span class="n">last_error</span><span class="p">().</span><span class="n">c_str</span><span class="p">());</span>
+</span><span id="__span-17-20"><a id="__codelineno-17-20" name="__codelineno-17-20" href="#__codelineno-17-20"></a><span class="w">    </span><span class="k">return</span><span class="p">;</span>
+</span><span id="__span-17-21"><a id="__codelineno-17-21" name="__codelineno-17-21" href="#__codelineno-17-21"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-17-22"><a id="__codelineno-17-22" name="__codelineno-17-22" href="#__codelineno-17-22"></a><span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_row</span><span class="o">&amp;</span><span class="w"> </span><span class="n">row</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">t</span><span class="p">.</span><span class="n">rows</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-17-23"><a id="__codelineno-17-23" name="__codelineno-17-23" href="#__codelineno-17-23"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">row</span><span class="p">[</span><span class="s">"n"</span><span class="p">].</span><span class="n">to_text</span><span class="p">().</span><span class="n">c_str</span><span class="p">());</span>
+</span><span id="__span-17-24"><a id="__codelineno-17-24" name="__codelineno-17-24" href="#__codelineno-17-24"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-17-25"><a id="__codelineno-17-25" name="__codelineno-17-25" href="#__codelineno-17-25"></a><span class="p">}</span>
+</span><span id="__span-17-26"><a id="__codelineno-17-26" name="__codelineno-17-26" href="#__codelineno-17-26"></a>
+</span><span id="__span-17-27"><a id="__codelineno-17-27" name="__codelineno-17-27" href="#__codelineno-17-27"></a><span class="c1">// ② 借还：借到还之间这条连接**归你独占** —— 事务只能这么写</span>
+</span><span id="__span-17-28"><a id="__codelineno-17-28" name="__codelineno-17-28" href="#__codelineno-17-28"></a><span class="kt">void</span><span class="w"> </span><span class="nf">transfer</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_pool</span><span class="o">*</span><span class="w"> </span><span class="n">pool</span><span class="p">,</span><span class="w"> </span><span class="kt">int64_t</span><span class="w"> </span><span class="n">from</span><span class="p">,</span><span class="w"> </span><span class="kt">int64_t</span><span class="w"> </span><span class="n">to</span><span class="p">,</span><span class="w"> </span><span class="kt">int64_t</span><span class="w"> </span><span class="n">amount</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-17-29"><a id="__codelineno-17-29" name="__codelineno-17-29" href="#__codelineno-17-29"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_client</span><span class="o">*</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">pool</span><span class="o">-&gt;</span><span class="n">acquire</span><span class="p">();</span><span class="w">  </span><span class="c1">// 会阻塞（默认 5 s）</span>
+</span><span id="__span-17-30"><a id="__codelineno-17-30" name="__codelineno-17-30" href="#__codelineno-17-30"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">c</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span><span class="w">                     </span><span class="c1">// 借不到：原因在 pool-&gt;last_error() 里</span>
+</span><span id="__span-17-31"><a id="__codelineno-17-31" name="__codelineno-17-31" href="#__codelineno-17-31"></a><span class="w">  </span><span class="n">c</span><span class="o">-&gt;</span><span class="n">begin</span><span class="p">();</span>
+</span><span id="__span-17-32"><a id="__codelineno-17-32" name="__codelineno-17-32" href="#__codelineno-17-32"></a><span class="w">  </span><span class="n">c</span><span class="o">-&gt;</span><span class="n">execute</span><span class="p">(</span><span class="s">"UPDATE accounts SET balance = balance - ? WHERE id = ?"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="n">amount</span><span class="p">,</span><span class="w"> </span><span class="n">from</span><span class="p">});</span>
+</span><span id="__span-17-33"><a id="__codelineno-17-33" name="__codelineno-17-33" href="#__codelineno-17-33"></a><span class="w">  </span><span class="n">c</span><span class="o">-&gt;</span><span class="n">execute</span><span class="p">(</span><span class="s">"UPDATE accounts SET balance = balance + ? WHERE id = ?"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="n">amount</span><span class="p">,</span><span class="w"> </span><span class="n">to</span><span class="p">});</span>
+</span><span id="__span-17-34"><a id="__codelineno-17-34" name="__codelineno-17-34" href="#__codelineno-17-34"></a><span class="w">  </span><span class="n">c</span><span class="o">-&gt;</span><span class="n">commit</span><span class="p">();</span>
+</span><span id="__span-17-35"><a id="__codelineno-17-35" name="__codelineno-17-35" href="#__codelineno-17-35"></a><span class="w">  </span><span class="n">pool</span><span class="o">-&gt;</span><span class="n">release</span><span class="p">(</span><span class="n">c</span><span class="p">);</span><span class="w">                             </span><span class="c1">// 一定要还</span>
+</span><span id="__span-17-36"><a id="__codelineno-17-36" name="__codelineno-17-36" href="#__codelineno-17-36"></a><span class="p">}</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -3801,24 +3945,24 @@ worker 手里的锁 —— 不会死锁，但会把循环卡住，正好抵消�
 <h3 id="32-query_raw">3.2 原始结果模式（<code>query_raw</code>）<a class="headerlink" href="#32-query_raw" title="Permanent link">&para;</a></h3>
 <p><code>uvcpp_db_table</code> 是业务默认：列名、<code>uvcpp_db_value</code>、<code>to_text()</code>，方便但每格至少
 一次 <code>std::string</code> 构造。固定 schema 的高频查询可以显式走原始结果：</p>
-<div class="language-cpp highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="c1">// doc-snippet: fragment — 查询形状摘录；`db` 与 `consume` 来自宿主程序</span>
-</span><span id="__span-17-2"><a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;db/uvcpp_db.h&gt;</span>
-</span><span id="__span-17-3"><a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;db/uvcpp_db_raw.h&gt;</span>
-</span><span id="__span-17-4"><a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a>
-</span><span id="__span-17-5"><a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_raw_result</span><span class="w"> </span><span class="n">raw</span><span class="p">;</span>
-</span><span id="__span-17-6"><a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">err</span><span class="p">;</span>
-</span><span id="__span-17-7"><a id="__codelineno-17-7" name="__codelineno-17-7" href="#__codelineno-17-7"></a><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_status</span><span class="w"> </span><span class="n">st</span><span class="w"> </span><span class="o">=</span>
-</span><span id="__span-17-8"><a id="__codelineno-17-8" name="__codelineno-17-8" href="#__codelineno-17-8"></a><span class="w">    </span><span class="n">db</span><span class="p">.</span><span class="n">query_raw</span><span class="p">(</span><span class="s">"SELECT id, name, payload FROM events WHERE id &gt; ?"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="mi">100</span><span class="p">},</span>
-</span><span id="__span-17-9"><a id="__codelineno-17-9" name="__codelineno-17-9" href="#__codelineno-17-9"></a><span class="w">                 </span><span class="o">&amp;</span><span class="n">raw</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">err</span><span class="p">);</span>
-</span><span id="__span-17-10"><a id="__codelineno-17-10" name="__codelineno-17-10" href="#__codelineno-17-10"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_ok</span><span class="p">(</span><span class="n">st</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-17-11"><a id="__codelineno-17-11" name="__codelineno-17-11" href="#__codelineno-17-11"></a><span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">raw</span><span class="p">.</span><span class="n">row_count</span><span class="p">();</span><span class="w"> </span><span class="o">++</span><span class="n">r</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-17-12"><a id="__codelineno-17-12" name="__codelineno-17-12" href="#__codelineno-17-12"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_raw_value</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">raw</span><span class="p">.</span><span class="n">value</span><span class="p">(</span><span class="n">r</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
-</span><span id="__span-17-13"><a id="__codelineno-17-13" name="__codelineno-17-13" href="#__codelineno-17-13"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_raw_value</span><span class="w"> </span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">raw</span><span class="p">.</span><span class="n">value</span><span class="p">(</span><span class="n">r</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
-</span><span id="__span-17-14"><a id="__codelineno-17-14" name="__codelineno-17-14" href="#__codelineno-17-14"></a><span class="w">    </span><span class="c1">// id.bytes / name.bytes 是视图；长度看 size，不要用 strlen。</span>
-</span><span id="__span-17-15"><a id="__codelineno-17-15" name="__codelineno-17-15" href="#__codelineno-17-15"></a><span class="w">    </span><span class="n">consume</span><span class="p">(</span><span class="n">id</span><span class="p">.</span><span class="n">bytes</span><span class="p">.</span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="n">id</span><span class="p">.</span><span class="n">bytes</span><span class="p">.</span><span class="n">size</span><span class="p">);</span>
-</span><span id="__span-17-16"><a id="__codelineno-17-16" name="__codelineno-17-16" href="#__codelineno-17-16"></a><span class="w">    </span><span class="n">consume</span><span class="p">(</span><span class="n">name</span><span class="p">.</span><span class="n">bytes</span><span class="p">.</span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">.</span><span class="n">bytes</span><span class="p">.</span><span class="n">size</span><span class="p">);</span>
-</span><span id="__span-17-17"><a id="__codelineno-17-17" name="__codelineno-17-17" href="#__codelineno-17-17"></a><span class="w">  </span><span class="p">}</span>
-</span><span id="__span-17-18"><a id="__codelineno-17-18" name="__codelineno-17-18" href="#__codelineno-17-18"></a><span class="p">}</span>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-18-1"><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="c1">// doc-snippet: fragment — 查询形状摘录；`db` 与 `consume` 来自宿主程序</span>
+</span><span id="__span-18-2"><a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;db/uvcpp_db.h&gt;</span>
+</span><span id="__span-18-3"><a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;db/uvcpp_db_raw.h&gt;</span>
+</span><span id="__span-18-4"><a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a>
+</span><span id="__span-18-5"><a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_raw_result</span><span class="w"> </span><span class="n">raw</span><span class="p">;</span>
+</span><span id="__span-18-6"><a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">err</span><span class="p">;</span>
+</span><span id="__span-18-7"><a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_status</span><span class="w"> </span><span class="n">st</span><span class="w"> </span><span class="o">=</span>
+</span><span id="__span-18-8"><a id="__codelineno-18-8" name="__codelineno-18-8" href="#__codelineno-18-8"></a><span class="w">    </span><span class="n">db</span><span class="p">.</span><span class="n">query_raw</span><span class="p">(</span><span class="s">"SELECT id, name, payload FROM events WHERE id &gt; ?"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="mi">100</span><span class="p">},</span>
+</span><span id="__span-18-9"><a id="__codelineno-18-9" name="__codelineno-18-9" href="#__codelineno-18-9"></a><span class="w">                 </span><span class="o">&amp;</span><span class="n">raw</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">err</span><span class="p">);</span>
+</span><span id="__span-18-10"><a id="__codelineno-18-10" name="__codelineno-18-10" href="#__codelineno-18-10"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_ok</span><span class="p">(</span><span class="n">st</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-18-11"><a id="__codelineno-18-11" name="__codelineno-18-11" href="#__codelineno-18-11"></a><span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">raw</span><span class="p">.</span><span class="n">row_count</span><span class="p">();</span><span class="w"> </span><span class="o">++</span><span class="n">r</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-18-12"><a id="__codelineno-18-12" name="__codelineno-18-12" href="#__codelineno-18-12"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_raw_value</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">raw</span><span class="p">.</span><span class="n">value</span><span class="p">(</span><span class="n">r</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+</span><span id="__span-18-13"><a id="__codelineno-18-13" name="__codelineno-18-13" href="#__codelineno-18-13"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_raw_value</span><span class="w"> </span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">raw</span><span class="p">.</span><span class="n">value</span><span class="p">(</span><span class="n">r</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+</span><span id="__span-18-14"><a id="__codelineno-18-14" name="__codelineno-18-14" href="#__codelineno-18-14"></a><span class="w">    </span><span class="c1">// id.bytes / name.bytes 是视图；长度看 size，不要用 strlen。</span>
+</span><span id="__span-18-15"><a id="__codelineno-18-15" name="__codelineno-18-15" href="#__codelineno-18-15"></a><span class="w">    </span><span class="n">consume</span><span class="p">(</span><span class="n">id</span><span class="p">.</span><span class="n">bytes</span><span class="p">.</span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="n">id</span><span class="p">.</span><span class="n">bytes</span><span class="p">.</span><span class="n">size</span><span class="p">);</span>
+</span><span id="__span-18-16"><a id="__codelineno-18-16" name="__codelineno-18-16" href="#__codelineno-18-16"></a><span class="w">    </span><span class="n">consume</span><span class="p">(</span><span class="n">name</span><span class="p">.</span><span class="n">bytes</span><span class="p">.</span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">.</span><span class="n">bytes</span><span class="p">.</span><span class="n">size</span><span class="p">);</span>
+</span><span id="__span-18-17"><a id="__codelineno-18-17" name="__codelineno-18-17" href="#__codelineno-18-17"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-18-18"><a id="__codelineno-18-18" name="__codelineno-18-18" href="#__codelineno-18-18"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>同一组方法也在 <code>uvcpp_db_pool</code>、<code>uvcpp_db_async</code> 上；PostgreSQL 还有原生异步
 <code>uvcpp_db_client::query_raw_async</code>。返回值/回调契约和 <code>query()</code> / <code>query_async()</code>
@@ -3835,7 +3979,198 @@ worker 手里的锁 —— 不会死锁，但会把循环卡住，正好抵消�
 <p><strong>JSON</strong>：<code>uvcpp_json_builder</code> 的 <code>add_string_view()</code> 不构造 <code>std::string</code> 并转义；
 <code>add_raw_json()</code> 只接受数据库已经校验过的 JSON/JSONB，不能用于用户输入。</p>
 <p>原始模式不改变表模式：同一个连接可以前一条走 <code>query()</code>、后一条走 <code>query_raw()</code>。</p>
-<h3 id="33-c-includecapiuvcpp_c_dbh153">3.3 C 接口（<code>include/capi/uvcpp_c_db.h</code>，1.5.3 起）<a class="headerlink" href="#33-c-includecapiuvcpp_c_dbh153" title="Permanent link">&para;</a></h3>
+<h3 id="33-execute_batch">3.3 批量执行（<code>execute_batch</code>）<a class="headerlink" href="#33-execute_batch" title="Permanent link">&para;</a></h3>
+<p>同一条 SQL、同一组参数形状、很多行 —— 别写 <code>for (row : rows) db.execute(...)</code>。
+那条路每行都要驱动重新 prepare（服务端重新解析），<code>execute_batch()</code> 只 prepare
+<strong>一次</strong>，之后每行只换绑定值：</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="c1">// doc-snippet: fragment — 批量形状摘录；`db` 来自宿主程序</span>
+</span><span id="__span-19-2"><a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;db/uvcpp_db.h&gt;</span>
+</span><span id="__span-19-3"><a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a>
+</span><span id="__span-19-4"><a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_params</span><span class="o">&gt;</span><span class="w"> </span><span class="n">rows</span><span class="p">;</span>
+</span><span id="__span-19-5"><a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">1000</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-19-6"><a id="__codelineno-19-6" name="__codelineno-19-6" href="#__codelineno-19-6"></a><span class="w">  </span><span class="n">rows</span><span class="p">.</span><span class="n">push_back</span><span class="p">({</span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">int64_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">i</span><span class="p">),</span>
+</span><span id="__span-19-7"><a id="__codelineno-19-7" name="__codelineno-19-7" href="#__codelineno-19-7"></a><span class="w">                  </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="p">(</span><span class="s">"name-"</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">to_string</span><span class="p">(</span><span class="n">i</span><span class="p">)});</span>
+</span><span id="__span-19-8"><a id="__codelineno-19-8" name="__codelineno-19-8" href="#__codelineno-19-8"></a><span class="p">}</span>
+</span><span id="__span-19-9"><a id="__codelineno-19-9" name="__codelineno-19-9" href="#__codelineno-19-9"></a>
+</span><span id="__span-19-10"><a id="__codelineno-19-10" name="__codelineno-19-10" href="#__codelineno-19-10"></a><span class="kt">int64_t</span><span class="w"> </span><span class="n">affected</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+</span><span id="__span-19-11"><a id="__codelineno-19-11" name="__codelineno-19-11" href="#__codelineno-19-11"></a><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_status</span><span class="w"> </span><span class="n">st</span><span class="w"> </span><span class="o">=</span>
+</span><span id="__span-19-12"><a id="__codelineno-19-12" name="__codelineno-19-12" href="#__codelineno-19-12"></a><span class="w">    </span><span class="n">db</span><span class="p">.</span><span class="n">execute_batch</span><span class="p">(</span><span class="s">"INSERT INTO users (id, name) VALUES (?, ?)"</span><span class="p">,</span><span class="w"> </span><span class="n">rows</span><span class="p">,</span>
+</span><span id="__span-19-13"><a id="__codelineno-19-13" name="__codelineno-19-13" href="#__codelineno-19-13"></a><span class="w">                     </span><span class="o">&amp;</span><span class="n">affected</span><span class="p">);</span>
+</span><span id="__span-19-14"><a id="__codelineno-19-14" name="__codelineno-19-14" href="#__codelineno-19-14"></a><span class="c1">// st == OK 时 affected == 1000</span>
+</span></code></pre></div>
+<p>结果、返回码、错误文案与逐条 <code>execute()</code> <strong>逐条一致</strong> —— 它不是另一套语义，只是
+同一条路的快写法。三件要知道的事：</p>
+<ul>
+<li><strong>默认一整批包在一个事务里。</strong> 中途任意一行失败 → 全部回滚，表里<strong>一行都不留</strong>，
+  <code>affected</code> 归零。<code>uvcpp_db_batch_options::atomic = false</code> 关掉它：失败行<strong>之前</strong>
+  已经写进去的行留着，<code>affected</code> 报的就是它们。两种模式都<strong>停在第一个失败行</strong>，
+  不跳过坏行继续 —— 一条坏行通常说明数据或 SQL 有系统性问题，跳过只会让"部分
+  成功"更难发现。</li>
+<li><strong>第几行失败在 <code>last_error()</code> 里</strong>：失败时它以 <code>[row N]</code> 起头（N 从 <strong>0</strong> 数，
+  与 <code>rows</code> 的下标一致）。<code>uvcpp_db_status</code> 本身不带行号 —— 加字段会破坏所有已有的
+  <code>switch</code>，而这个模块的失败原因一向住在 <code>last_error()</code> 里。前置校验阶段的失败
+  （空 SQL、没连上、参数个数对不上）没有"第几行"可言，不带这个前缀。</li>
+<li><strong>已经在事务里时 <code>atomic=true</code> 会报 <code>MISUSE</code></strong>，不会替你嵌套：各家嵌套 <code>BEGIN</code>
+  的后果不一样（MySQL 会<strong>静默提交</strong>外层），那种歧义不该由库来猜。先
+  <code>commit</code>/<code>rollback</code>，或者传 <code>atomic=false</code> 自己管边界。</li>
+</ul>
+<p>异步版是 <code>execute_batch_async()</code>，投递契约与 <code>query_async()</code> 完全相同：返回 true
+= 回调一定且只在循环线程上来一次（<code>(status, affected)</code>）；返回 false = 没投出去、
+回调不来。它走线程池（<code>uv_queue_work</code>）—— 批量的意义在服务端的一次准备，不在
+客户端等 I/O，而只有 PostgreSQL 有协议级异步，那条一次只送一条语句，拼不出批量。</p>
+<p><strong>实测吞吐</strong>（1000 行，本机，跑法见 §10 与 <code>db_suite.h</code> 的 <code>test_batch()</code>）：
+SQLite 上逐条 <code>execute()</code> 不包事务要 <strong>10.2 s</strong>（每行一次 fsync），包事务 <strong>9 ms</strong>，
+<code>execute_batch()</code> <strong>7 ms</strong>；PostgreSQL 上分别是 1.6 s / 100 ms / 31 ms；MySQL 上
+1.8 s / 184 ms / 157 ms。三列读数合起来说明一件事：<strong>大头是事务边界，prepare 的
+省下是第二层</strong> —— 所以文档从来不建议"用 <code>execute_batch()</code> 替代事务"，它替代的是
+<strong>事务里的那个循环</strong>。</p>
+<h3 id="331-query_stream-insert_stream">3.3.1 逐行流式与流式写入（<code>query_stream</code> / <code>insert_stream</code>）<a class="headerlink" href="#331-query_stream-insert_stream" title="Permanent link">&para;</a></h3>
+<p><code>query()</code> 把整个结果集收进 <code>uvcpp_db_table</code>；行数一多，峰值内存随行数线性增长。
+<code>query_stream()</code> 不建表，回调每行一次，<code>row</code> 只在回调期间有效，回调返回 <code>false</code>
+立即停止并返回 <code>OK</code>（连接仍可用）。单行里的 BLOB/TEXT 仍是完整值 —— 按块读
+单个 BLOB 是另一条 API，不是这一条隐含的承诺。</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="c1">// doc-snippet: fragment — db 来自宿主程序</span>
+</span><span id="__span-20-2"><a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_status</span><span class="w"> </span><span class="n">st</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">db</span><span class="p">.</span><span class="n">query_stream</span><span class="p">(</span>
+</span><span id="__span-20-3"><a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a><span class="w">    </span><span class="s">"SELECT id, name FROM events ORDER BY id"</span><span class="p">,</span><span class="w"> </span><span class="p">{},</span>
+</span><span id="__span-20-4"><a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a><span class="w">    </span><span class="p">[](</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">cols</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_row</span><span class="o">&amp;</span><span class="w"> </span><span class="n">row</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-20-5"><a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a><span class="w">      </span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="n">cols</span><span class="p">;</span>
+</span><span id="__span-20-6"><a id="__codelineno-20-6" name="__codelineno-20-6" href="#__codelineno-20-6"></a><span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">row</span><span class="p">[</span><span class="mi">0</span><span class="p">].</span><span class="n">to_int64</span><span class="p">()</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">1000</span><span class="p">;</span><span class="w">  </span><span class="c1">// false = 主动停止</span>
+</span><span id="__span-20-7"><a id="__codelineno-20-7" name="__codelineno-20-7" href="#__codelineno-20-7"></a><span class="w">    </span><span class="p">});</span>
+</span></code></pre></div>
+<p><code>insert_stream()</code> 把一条 SQL 里的某一格交给 reader 分块供给；<code>params</code> 不含流式
+那一格，<code>stream_param_index</code> 是它在占位符里的 0 基位置。reader 返回 0 表示结束，
+驱动只保留一个块。MySQL 走 <code>mysql_stmt_send_long_data</code>，ODBC 走
+<code>SQLParamData</code> / <code>SQLPutData</code>；PostgreSQL 走无参数的
+<code>COPY ... FROM STDIN</code>；SQLite 返回 <code>UNSUPPORTED</code>，不把 BLOB 整块攒进内存再
+假装流式。</p>
+<table>
+<thead>
+<tr>
+<th>后端</th>
+<th><code>query_stream</code></th>
+<th><code>insert_stream</code></th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SQLite</td>
+<td>真跑</td>
+<td><code>UNSUPPORTED</code></td>
+<td>逐行 <code>sqlite3_step</code>；字段级 BLOB 另有 <code>read_blob</code> / <code>write_blob</code></td>
+</tr>
+<tr>
+<td>MySQL</td>
+<td>真跑</td>
+<td>真跑</td>
+<td><code>mysql_stmt_fetch</code>；<code>send_long_data</code></td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td>真跑</td>
+<td>COPY 真跑</td>
+<td><code>PQsetSingleRowMode</code>；<code>COPY ... FROM STDIN</code>（只收无参数 COPY）</td>
+</tr>
+<tr>
+<td>ODBC</td>
+<td>真跑</td>
+<td>psqlODBC 真跑</td>
+<td><code>SQLFetch</code>；<code>SQLParamData</code> / <code>SQLPutData</code></td>
+</tr>
+</tbody>
+</table>
+<p>SQLite 的字段级 BLOB 是另一组 API：<code>read_blob(table, column, rowid, ...)</code> /
+<code>write_blob(...)</code>，行必须先用 <code>zeroblob(total)</code> 建好；读用
+<code>sqlite3_blob_read()</code>、写用 <code>sqlite3_blob_write()</code>，进程里只保留一个
+<code>chunk_size</code> 缓冲。其它后端返回 <code>UNSUPPORTED</code>。本机 100 MB 往返 SHA-256
+<code>85a38859acdd54fd3381d9f1e0d4c8ad8158f2c66c0a496d1756585056ebed76</code>，最大
+RSS <strong>6,924 KiB</strong>；reader 提前返回 0 是失败、不补零，读回调返回 false 是
+主动停止并返回 <code>OK</code>。</p>
+<p>本机真跑记录：100 万行 SQLite <code>query_stream</code> 的峰值 RSS <strong>7,720 KiB</strong>（<code>SUM(id)</code> =
+500000500000）；MySQL <code>insert_stream</code> 写 100 MiB 后 <code>LENGTH</code> = 104857600，最大
+RSS <strong>12,748 KiB</strong>；psqlODBC 的 8 MiB <code>insert_stream</code> 回读逐字节一致；PostgreSQL
+COPY 8 MiB 写入后 <code>octet_length=8388608</code>、前 8 字节按 hex 对照一致；SQLite 字段级
+BLOB 100 MB 往返 SHA-256 <code>85a38859…</code>、最大 RSS 6,924 KiB。<code>query_stream</code>
+的单行大字段仍会整块进内存，这是行级与字段级的分界，不是“100 MB 单字段也只占两个块”。</p>
+<h3 id="332">3.3.2 流式与大字段的支持矩阵<a class="headerlink" href="#332" title="Permanent link">&para;</a></h3>
+<p>上面那张表是按<strong>接口</strong>列的（<code>query_stream</code> / <code>insert_stream</code>），看不出<strong>哪家支持
+行级、哪家支持字段级、不支持时返回什么</strong>。这一节把这两条轴分开，每格都指到一个
+实现函数 —— 读到这里的人应该能顺着文件名找到"它到底怎么做的"，而不是只能信一句
+"支持"。</p>
+<table>
+<thead>
+<tr>
+<th>后端</th>
+<th>行级 <code>query_stream</code></th>
+<th>字段级 LOB</th>
+<th>不支持时的错误码</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SQLite</td>
+<td>支持 —— <code>src/db/uvcpp_db_sqlite.cpp</code> 的 <code>query_stream()</code>（<code>sqlite3_step</code>）</td>
+<td>支持（<code>sqlite3_blob_*</code>）—— 同文件的 <code>read_blob()</code> / <code>write_blob()</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td>支持 —— <code>src/db/uvcpp_db_pgsql.cpp</code> 的 <code>query_stream()</code>（<code>PQsetSingleRowMode</code>）</td>
+<td>写入支持（COPY/chunked）—— 同文件的 <code>insert_stream()</code> 走 <code>COPY ... FROM STDIN</code>；<code>read_blob()</code> / <code>write_blob()</code> 未实现</td>
+<td><code>read_blob</code> / <code>write_blob</code> → <code>UNSUPPORTED</code></td>
+</tr>
+<tr>
+<td>MySQL</td>
+<td>支持 —— <code>src/db/uvcpp_db_mysql.cpp</code> 的 <code>query_stream()</code>（<code>mysql_stmt_fetch</code>）</td>
+<td>写入支持（<code>send_long_data</code>）—— 同文件的 <code>insert_stream()</code>；<code>read_blob()</code> / <code>write_blob()</code> 未实现</td>
+<td><code>read_blob</code> / <code>write_blob</code> → <code>UNSUPPORTED</code></td>
+</tr>
+<tr>
+<td>ODBC（SQL Server）</td>
+<td>支持 —— <code>src/db/uvcpp_db_odbc.cpp</code> 的 <code>query_stream()</code>（<code>SQLFetch</code>）</td>
+<td>写入视驱动 —— 同文件的 <code>insert_stream()</code>（<code>SQLParamData</code> / <code>SQLPutData</code>）；<code>read_blob()</code> / <code>write_blob()</code> 未实现，读取侧 <code>SQLGetData</code> 分块但<strong>拼成一整格</strong></td>
+<td><code>read_blob</code> / <code>write_blob</code> → <code>UNSUPPORTED</code>；驱动不支持 <code>SQLPutData</code> 时是 <code>EXEC_FAILED</code> + 驱动原话</td>
+</tr>
+<tr>
+<td>Oracle（OCI 11g 子集）</td>
+<td><strong>不支持</strong> —— <code>src/db/uvcpp_db_oracle.cpp</code> 的 <code>oracle_driver</code> 没有覆盖 <code>query_stream()</code>，落回基类默认实现</td>
+<td><strong>不支持</strong>（11g 兼容禁 <code>OCILob*</code>）—— 同文件没有覆盖 <code>read_blob</code> / <code>write_blob</code></td>
+<td><code>query_stream</code> / <code>read_blob</code> / <code>write_blob</code> → <code>UNSUPPORTED</code></td>
+</tr>
+<tr>
+<td>MongoDB / Redis</td>
+<td>不适用</td>
+<td>不适用</td>
+<td>不是 <code>uvcpp_db_client</code> 的后端：scheme 走到 <code>open()</code> 是 <code>BAD_URL</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>这张表按实现写，不按愿望写。</strong> 有几处需要说清楚：</p>
+<ul>
+<li><strong>Oracle 的行级那一格是"不支持"</strong>，不是"支持"。<code>src/db/uvcpp_db_driver.h</code>
+  的基类 <code>query_stream()</code> 默认实现写的就是"这个后端不支持逐行流式查询" +
+  <code>UNSUPPORTED</code>，<code>oracle_driver</code> 没有覆盖它。<code>docs/db-oracle.md</code> §4 也写明 11g
+  兼容承诺不碰 <code>OCILob*</code>。要让 Oracle 真支持行级，得先有一版走 <code>OCIStmtFetch2</code>
+  逐行取结果的实现 —— 那是实现改动，不在文档这一单里。</li>
+<li><strong>MongoDB / Redis 不在 <code>uvcpp_db_client</code> 的后端清单里</strong>：<code>uvcpp_db_driver_known()</code>
+  只认 sqlite / mysql / postgres / odbc / oracle，所以 <code>mongodb://</code> / <code>redis://</code>
+  在 <code>open()</code> 上就是 <code>BAD_URL</code>（"scheme 不存在"），根本没有 <code>query_stream()</code> 可调。
+  那一行表达的是"这条轴不适用"，不是"调了之后返回 <code>UNSUPPORTED</code>"。</li>
+<li><strong>"字段级 LOB"一列按 API 拆开读</strong>：SQLite 是唯一同时实现了读（<code>read_blob</code>）与
+  写（<code>write_blob</code>）的后端；MySQL / PostgreSQL / ODBC 只有<strong>写入侧</strong>的 chunked
+  入口（<code>insert_stream()</code>），<code>read_blob</code> / <code>write_blob</code> 三个都没有 —— 调用它们
+  拿到 <code>UNSUPPORTED</code>，回读一个大字段会整格进内存。</li>
+<li><strong><code>UNSUPPORTED</code> 的文案一律来自基类 <code>uvcpp_db_driver</code></strong>（"这个后端不支持逐行流式
+  查询" / "……字段级 BLOB 读取" / "……字段级 BLOB 写入"），<strong>不含后端名</strong>。要判
+  "是哪一家"，用 <code>driver_name()</code>，不要去解析错误串。<code>test_stream_support_matrix()</code>
+  对这一条只打印 <code>[记]</code>、不判红：文案里补名字属于实现改动。</li>
+</ul>
+<p>用例把这张表钉在 <code>tests/functional/db_suite.h</code> 的 <code>test_stream_support_matrix()</code>：
+四个 SQL 后端各跑一遍，声明支持行级的真跑一次 1 万行 + 中途停止；声明支持的字段级
+真跑一次 1 MiB 往返；声明不支持的真发一次调用、断言 <code>UNSUPPORTED</code> 且没有一行/一块
+被读或被写。Oracle 那条不跑 <code>db_suite.h</code> 那一套（理由见 <code>db_oracle_func.cpp</code> 文件头），
+它自己的 <code>UNSUPPORTED</code> 判据单挂在 <code>db_oracle_func.cpp</code> 里。</p>
+<h3 id="34-c-includecapiuvcpp_c_dbh153">3.4 C 接口（<code>include/capi/uvcpp_c_db.h</code>，1.5.3 起）<a class="headerlink" href="#34-c-includecapiuvcpp_c_dbh153" title="Permanent link">&para;</a></h3>
 <p>C# / Rust / Python 的 <code>ctypes</code> 用数据库模块<strong>不必</strong>先写一层 C++。这一片是上面几组的
 C 面，一格一格对着：</p>
 <table>
@@ -4003,14 +4338,14 @@ C 面，一格一格对着：</p>
 </tr>
 </tbody>
 </table>
-<div class="language-cpp highlight"><pre><span></span><code><span id="__span-18-1"><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;db/uvcpp_db.h&gt;</span>
-</span><span id="__span-18-2"><a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>
-</span><span id="__span-18-3"><a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_status</span><span class="w"> </span><span class="nf">find_by_id</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_client</span><span class="o">&amp;</span><span class="w"> </span><span class="n">db</span><span class="p">,</span>
-</span><span id="__span-18-4"><a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a><span class="w">                                  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_table</span><span class="o">&amp;</span><span class="w"> </span><span class="n">t</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-18-5"><a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a><span class="w">  </span><span class="c1">// SQLite / MySQL：</span>
-</span><span id="__span-18-6"><a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">db</span><span class="p">.</span><span class="n">query</span><span class="p">(</span><span class="s">"SELECT * FROM users WHERE id = ? AND name = ?"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="s">"abc"</span><span class="p">},</span><span class="w"> </span><span class="o">&amp;</span><span class="n">t</span><span class="p">);</span>
-</span><span id="__span-18-7"><a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a><span class="w">  </span><span class="c1">// PostgreSQL 上同一条要写成 "... WHERE id = $1 AND name = $2"</span>
-</span><span id="__span-18-8"><a id="__codelineno-18-8" name="__codelineno-18-8" href="#__codelineno-18-8"></a><span class="p">}</span>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-21-1"><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;db/uvcpp_db.h&gt;</span>
+</span><span id="__span-21-2"><a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a>
+</span><span id="__span-21-3"><a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_status</span><span class="w"> </span><span class="nf">find_by_id</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_client</span><span class="o">&amp;</span><span class="w"> </span><span class="n">db</span><span class="p">,</span>
+</span><span id="__span-21-4"><a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a><span class="w">                                  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_table</span><span class="o">&amp;</span><span class="w"> </span><span class="n">t</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-21-5"><a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a><span class="w">  </span><span class="c1">// SQLite / MySQL：</span>
+</span><span id="__span-21-6"><a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">db</span><span class="p">.</span><span class="n">query</span><span class="p">(</span><span class="s">"SELECT * FROM users WHERE id = ? AND name = ?"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="s">"abc"</span><span class="p">},</span><span class="w"> </span><span class="o">&amp;</span><span class="n">t</span><span class="p">);</span>
+</span><span id="__span-21-7"><a id="__codelineno-21-7" name="__codelineno-21-7" href="#__codelineno-21-7"></a><span class="w">  </span><span class="c1">// PostgreSQL 上同一条要写成 "... WHERE id = $1 AND name = $2"</span>
+</span><span id="__span-21-8"><a id="__codelineno-21-8" name="__codelineno-21-8" href="#__codelineno-21-8"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>在 PostgreSQL 与 MySQL 上，拿错写法不会静默走偏 —— 它在<strong>准备阶段</strong>就报出来
 （本机对着真服务端量过，六种组合一个不漏）：</p>
@@ -4073,16 +4408,16 @@ C 面，一格一格对着：</p>
   <code>uvcpp_db_value::blob(p, n)</code> —— 它按数据长度走，含 <code>0x00</code> 也不会被截断。</li>
 </ul>
 <p><strong>转义只在拼标识符时才需要</strong>，而且它是"加引号"，不是"消毒"：</p>
-<div class="language-cpp highlight"><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
-</span><span id="__span-19-2"><a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>
-</span><span id="__span-19-3"><a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;db/uvcpp_db.h&gt;</span>
-</span><span id="__span-19-4"><a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a>
-</span><span id="__span-19-5"><a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="nf">quote_table</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_client</span><span class="o">&amp;</span><span class="w"> </span><span class="n">db</span><span class="p">,</span>
-</span><span id="__span-19-6"><a id="__codelineno-19-6" name="__codelineno-19-6" href="#__codelineno-19-6"></a><span class="w">                        </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">user_supplied</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-19-7"><a id="__codelineno-19-7" name="__codelineno-19-7" href="#__codelineno-19-7"></a><span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">tbl</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">db</span><span class="p">.</span><span class="n">escape_identifier</span><span class="p">(</span><span class="n">user_supplied</span><span class="p">);</span>
-</span><span id="__span-19-8"><a id="__codelineno-19-8" name="__codelineno-19-8" href="#__codelineno-19-8"></a><span class="w">  </span><span class="c1">// 表名来自外部输入时，仍然要对着白名单查一遍再用</span>
-</span><span id="__span-19-9"><a id="__codelineno-19-9" name="__codelineno-19-9" href="#__codelineno-19-9"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">tbl</span><span class="p">;</span>
-</span><span id="__span-19-10"><a id="__codelineno-19-10" name="__codelineno-19-10" href="#__codelineno-19-10"></a><span class="p">}</span>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-22-1"><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
+</span><span id="__span-22-2"><a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a>
+</span><span id="__span-22-3"><a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;db/uvcpp_db.h&gt;</span>
+</span><span id="__span-22-4"><a id="__codelineno-22-4" name="__codelineno-22-4" href="#__codelineno-22-4"></a>
+</span><span id="__span-22-5"><a id="__codelineno-22-5" name="__codelineno-22-5" href="#__codelineno-22-5"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="nf">quote_table</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_client</span><span class="o">&amp;</span><span class="w"> </span><span class="n">db</span><span class="p">,</span>
+</span><span id="__span-22-6"><a id="__codelineno-22-6" name="__codelineno-22-6" href="#__codelineno-22-6"></a><span class="w">                        </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">user_supplied</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-22-7"><a id="__codelineno-22-7" name="__codelineno-22-7" href="#__codelineno-22-7"></a><span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">tbl</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">db</span><span class="p">.</span><span class="n">escape_identifier</span><span class="p">(</span><span class="n">user_supplied</span><span class="p">);</span>
+</span><span id="__span-22-8"><a id="__codelineno-22-8" name="__codelineno-22-8" href="#__codelineno-22-8"></a><span class="w">  </span><span class="c1">// 表名来自外部输入时，仍然要对着白名单查一遍再用</span>
+</span><span id="__span-22-9"><a id="__codelineno-22-9" name="__codelineno-22-9" href="#__codelineno-22-9"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">tbl</span><span class="p">;</span>
+</span><span id="__span-22-10"><a id="__codelineno-22-10" name="__codelineno-22-10" href="#__codelineno-22-10"></a><span class="p">}</span>
 </span></code></pre></div>
 <p><code>escape()</code> 转义的是<strong>字面量内容</strong>（不含两侧引号），MySQL 用反斜杠、SQLite/PG
 用双写单引号 —— 期望值各家不同，所以用例判的是<strong>往返相等</strong>：
@@ -4118,9 +4453,9 @@ C 面，一格一格对着：</p>
 <tbody>
 <tr>
 <td>SQLite</td>
-<td>196</td>
-<td>1</td>
-<td><code>原生时间类型标签</code>（它没有原生时间类型）</td>
+<td>230</td>
+<td>2</td>
+<td><code>原生时间类型标签</code>（它没有原生时间类型）、<code>没编进来的后端 -&gt; NO_DRIVER</code>（这份构建三个后端都在）</td>
 </tr>
 <tr>
 <td>ODBC（到 SQLite）</td>
@@ -4130,19 +4465,25 @@ C 面，一格一格对着：</p>
 </tr>
 <tr>
 <td>MySQL</td>
-<td>159</td>
+<td>232</td>
 <td>1</td>
-<td>——（沿用旧读数）</td>
+<td>——（<code>没编进来的后端 -&gt; NO_DRIVER</code>，同上）</td>
 </tr>
 <tr>
 <td>PostgreSQL</td>
-<td>159</td>
+<td>232</td>
 <td>1</td>
 <td>同上</td>
 </tr>
 </tbody>
 </table>
 <blockquote>
+<p>SQLite / MySQL / PostgreSQL 那三行是 <code>1.15.2-dev</code> 加入批量判据之后重测的读数
+（本机：SQLite 3.53.4、MariaDB 11.8、PostgreSQL 17.12），与旧读数差的就是
+<code>test_batch()</code> 那十几条。ODBC 那一行沿用旧读数 —— 本机这一轮没有 sqliteodbc，
+用 SQL Server（FreeTDS）跑共用套件会撞上一串<strong>方言</strong>差异（<code>TIME</code> 的小数位、
+<code>last_insert_id</code>、外键列类型、<code>$1</code> 判据），那些不是后端行为，混进来只会让这张表
+读不出东西。ODBC 这一轮的批量读数用独立探针量（见 §3.3 的吞吐一行）。</p>
 <p>ODBC 那一行的 181/3 是<strong>关掉 MySQL 与 PG</strong> 时量的。把另外两个后端一起打开会是
 <strong>180/4</strong>：多的那条不适用是 <code>没编进来的后端 -&gt; NO_DRIVER</code> —— 它只有在"这份构建
 真的缺了某个后端"时才是个能跑的断言，四个后端都在的树上它按设计记 N/A。
@@ -4284,20 +4625,20 @@ SQLite 本来就没有日期类型，PostgreSQL 的文本格式恰好就是这�
 <hr />
 <h2 id="7">7. 事务，以及"事务里不重试"<a class="headerlink" href="#7" title="Permanent link">&para;</a></h2>
 <h3 id="71-pooltransaction">7.1 异步事务（<code>pool.transaction()</code>）<a class="headerlink" href="#71-pooltransaction" title="Permanent link">&para;</a></h3>
-<div class="language-cpp highlight"><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="c1">// doc-snippet: fragment — body / 回调的形状摘录，不是完整翻译单元</span>
-</span><span id="__span-20-2"><a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_tx_options</span><span class="w"> </span><span class="n">opts</span><span class="p">;</span><span class="w">   </span><span class="c1">// C++11：带默认成员的聚合不能花括号初始化</span>
-</span><span id="__span-20-3"><a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a><span class="n">opts</span><span class="p">.</span><span class="n">timeout_ms</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5000</span><span class="p">;</span><span class="w">            </span><span class="c1">// 整个事务的总预算；0 = 不限</span>
-</span><span id="__span-20-4"><a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a>
-</span><span id="__span-20-5"><a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a><span class="n">pool</span><span class="p">.</span><span class="n">transaction</span><span class="p">(</span>
-</span><span id="__span-20-6"><a id="__codelineno-20-6" name="__codelineno-20-6" href="#__codelineno-20-6"></a><span class="w">    </span><span class="o">&amp;</span><span class="n">loop</span><span class="p">,</span>
-</span><span id="__span-20-7"><a id="__codelineno-20-7" name="__codelineno-20-7" href="#__codelineno-20-7"></a><span class="w">    </span><span class="p">[](</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_tx</span><span class="o">&amp;</span><span class="w"> </span><span class="n">tx</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-20-8"><a id="__codelineno-20-8" name="__codelineno-20-8" href="#__codelineno-20-8"></a><span class="w">      </span><span class="n">tx</span><span class="p">.</span><span class="n">execute</span><span class="p">(</span><span class="s">"UPDATE account SET balance = balance - ? WHERE id = ?"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="mi">100</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">});</span>
-</span><span id="__span-20-9"><a id="__codelineno-20-9" name="__codelineno-20-9" href="#__codelineno-20-9"></a><span class="w">      </span><span class="n">tx</span><span class="p">.</span><span class="n">execute</span><span class="p">(</span><span class="s">"UPDATE account SET balance = balance + ? WHERE id = ?"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="mi">100</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">});</span>
-</span><span id="__span-20-10"><a id="__codelineno-20-10" name="__codelineno-20-10" href="#__codelineno-20-10"></a><span class="w">    </span><span class="p">},</span>
-</span><span id="__span-20-11"><a id="__codelineno-20-11" name="__codelineno-20-11" href="#__codelineno-20-11"></a><span class="w">    </span><span class="p">[](</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_status</span><span class="w"> </span><span class="n">st</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">err</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-20-12"><a id="__codelineno-20-12" name="__codelineno-20-12" href="#__codelineno-20-12"></a><span class="w">      </span><span class="c1">// 循环线程上恰好一次；投递失败时不会来（看返回值）</span>
-</span><span id="__span-20-13"><a id="__codelineno-20-13" name="__codelineno-20-13" href="#__codelineno-20-13"></a><span class="w">    </span><span class="p">},</span>
-</span><span id="__span-20-14"><a id="__codelineno-20-14" name="__codelineno-20-14" href="#__codelineno-20-14"></a><span class="w">    </span><span class="n">opts</span><span class="p">);</span>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-23-1"><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="c1">// doc-snippet: fragment — body / 回调的形状摘录，不是完整翻译单元</span>
+</span><span id="__span-23-2"><a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_tx_options</span><span class="w"> </span><span class="n">opts</span><span class="p">;</span><span class="w">   </span><span class="c1">// C++11：带默认成员的聚合不能花括号初始化</span>
+</span><span id="__span-23-3"><a id="__codelineno-23-3" name="__codelineno-23-3" href="#__codelineno-23-3"></a><span class="n">opts</span><span class="p">.</span><span class="n">timeout_ms</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5000</span><span class="p">;</span><span class="w">            </span><span class="c1">// 整个事务的总预算；0 = 不限</span>
+</span><span id="__span-23-4"><a id="__codelineno-23-4" name="__codelineno-23-4" href="#__codelineno-23-4"></a>
+</span><span id="__span-23-5"><a id="__codelineno-23-5" name="__codelineno-23-5" href="#__codelineno-23-5"></a><span class="n">pool</span><span class="p">.</span><span class="n">transaction</span><span class="p">(</span>
+</span><span id="__span-23-6"><a id="__codelineno-23-6" name="__codelineno-23-6" href="#__codelineno-23-6"></a><span class="w">    </span><span class="o">&amp;</span><span class="n">loop</span><span class="p">,</span>
+</span><span id="__span-23-7"><a id="__codelineno-23-7" name="__codelineno-23-7" href="#__codelineno-23-7"></a><span class="w">    </span><span class="p">[](</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_tx</span><span class="o">&amp;</span><span class="w"> </span><span class="n">tx</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-23-8"><a id="__codelineno-23-8" name="__codelineno-23-8" href="#__codelineno-23-8"></a><span class="w">      </span><span class="n">tx</span><span class="p">.</span><span class="n">execute</span><span class="p">(</span><span class="s">"UPDATE account SET balance = balance - ? WHERE id = ?"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="mi">100</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">});</span>
+</span><span id="__span-23-9"><a id="__codelineno-23-9" name="__codelineno-23-9" href="#__codelineno-23-9"></a><span class="w">      </span><span class="n">tx</span><span class="p">.</span><span class="n">execute</span><span class="p">(</span><span class="s">"UPDATE account SET balance = balance + ? WHERE id = ?"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="mi">100</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">});</span>
+</span><span id="__span-23-10"><a id="__codelineno-23-10" name="__codelineno-23-10" href="#__codelineno-23-10"></a><span class="w">    </span><span class="p">},</span>
+</span><span id="__span-23-11"><a id="__codelineno-23-11" name="__codelineno-23-11" href="#__codelineno-23-11"></a><span class="w">    </span><span class="p">[](</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_status</span><span class="w"> </span><span class="n">st</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">err</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-23-12"><a id="__codelineno-23-12" name="__codelineno-23-12" href="#__codelineno-23-12"></a><span class="w">      </span><span class="c1">// 循环线程上恰好一次；投递失败时不会来（看返回值）</span>
+</span><span id="__span-23-13"><a id="__codelineno-23-13" name="__codelineno-23-13" href="#__codelineno-23-13"></a><span class="w">    </span><span class="p">},</span>
+</span><span id="__span-23-14"><a id="__codelineno-23-14" name="__codelineno-23-14" href="#__codelineno-23-14"></a><span class="w">    </span><span class="n">opts</span><span class="p">);</span>
 </span></code></pre></div>
 <ul>
 <li><strong>事务体跑在 worker 线程上</strong>（阻塞驱动，整个事务占一条线程池线程）；借到的
@@ -4313,22 +4654,22 @@ SQLite 本来就没有日期类型，PostgreSQL 的文本格式恰好就是这�
   timed_out / acquire_timeouts / total_us / max_us。</li>
 </ul>
 <h3 id="72-acquire-begin">7.2 同步事务（<code>acquire()</code> + <code>begin()</code>）<a class="headerlink" href="#72-acquire-begin" title="Permanent link">&para;</a></h3>
-<div class="language-cpp highlight"><pre><span></span><code><span id="__span-21-1"><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;db/uvcpp_db.h&gt;</span>
-</span><span id="__span-21-2"><a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a>
-</span><span id="__span-21-3"><a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_status</span><span class="w"> </span><span class="nf">transfer</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_client</span><span class="o">&amp;</span><span class="w"> </span><span class="n">db</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-21-4"><a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_status</span><span class="w"> </span><span class="n">st</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">db</span><span class="p">.</span><span class="n">begin</span><span class="p">();</span>
-</span><span id="__span-21-5"><a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_ok</span><span class="p">(</span><span class="n">st</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-21-6"><a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a><span class="w">    </span><span class="n">st</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">db</span><span class="p">.</span><span class="n">execute</span><span class="p">(</span><span class="s">"UPDATE accounts SET balance = balance - ? WHERE id = ?"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="mi">100</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">});</span>
-</span><span id="__span-21-7"><a id="__codelineno-21-7" name="__codelineno-21-7" href="#__codelineno-21-7"></a><span class="w">  </span><span class="p">}</span>
-</span><span id="__span-21-8"><a id="__codelineno-21-8" name="__codelineno-21-8" href="#__codelineno-21-8"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_ok</span><span class="p">(</span><span class="n">st</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-21-9"><a id="__codelineno-21-9" name="__codelineno-21-9" href="#__codelineno-21-9"></a><span class="w">    </span><span class="n">st</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">db</span><span class="p">.</span><span class="n">execute</span><span class="p">(</span><span class="s">"UPDATE accounts SET balance = balance + ? WHERE id = 2"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="mi">100</span><span class="p">});</span>
-</span><span id="__span-21-10"><a id="__codelineno-21-10" name="__codelineno-21-10" href="#__codelineno-21-10"></a><span class="w">  </span><span class="p">}</span>
-</span><span id="__span-21-11"><a id="__codelineno-21-11" name="__codelineno-21-11" href="#__codelineno-21-11"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_ok</span><span class="p">(</span><span class="n">st</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-21-12"><a id="__codelineno-21-12" name="__codelineno-21-12" href="#__codelineno-21-12"></a><span class="w">    </span><span class="n">db</span><span class="p">.</span><span class="n">rollback</span><span class="p">();</span><span class="w">     </span><span class="c1">// 出错就回滚</span>
-</span><span id="__span-21-13"><a id="__codelineno-21-13" name="__codelineno-21-13" href="#__codelineno-21-13"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">st</span><span class="p">;</span>
-</span><span id="__span-21-14"><a id="__codelineno-21-14" name="__codelineno-21-14" href="#__codelineno-21-14"></a><span class="w">  </span><span class="p">}</span>
-</span><span id="__span-21-15"><a id="__codelineno-21-15" name="__codelineno-21-15" href="#__codelineno-21-15"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">db</span><span class="p">.</span><span class="n">commit</span><span class="p">();</span>
-</span><span id="__span-21-16"><a id="__codelineno-21-16" name="__codelineno-21-16" href="#__codelineno-21-16"></a><span class="p">}</span>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-24-1"><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;db/uvcpp_db.h&gt;</span>
+</span><span id="__span-24-2"><a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a>
+</span><span id="__span-24-3"><a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_status</span><span class="w"> </span><span class="nf">transfer</span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_client</span><span class="o">&amp;</span><span class="w"> </span><span class="n">db</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-24-4"><a id="__codelineno-24-4" name="__codelineno-24-4" href="#__codelineno-24-4"></a><span class="w">  </span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_status</span><span class="w"> </span><span class="n">st</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">db</span><span class="p">.</span><span class="n">begin</span><span class="p">();</span>
+</span><span id="__span-24-5"><a id="__codelineno-24-5" name="__codelineno-24-5" href="#__codelineno-24-5"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_ok</span><span class="p">(</span><span class="n">st</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-24-6"><a id="__codelineno-24-6" name="__codelineno-24-6" href="#__codelineno-24-6"></a><span class="w">    </span><span class="n">st</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">db</span><span class="p">.</span><span class="n">execute</span><span class="p">(</span><span class="s">"UPDATE accounts SET balance = balance - ? WHERE id = ?"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="mi">100</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">});</span>
+</span><span id="__span-24-7"><a id="__codelineno-24-7" name="__codelineno-24-7" href="#__codelineno-24-7"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-24-8"><a id="__codelineno-24-8" name="__codelineno-24-8" href="#__codelineno-24-8"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_ok</span><span class="p">(</span><span class="n">st</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-24-9"><a id="__codelineno-24-9" name="__codelineno-24-9" href="#__codelineno-24-9"></a><span class="w">    </span><span class="n">st</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">db</span><span class="p">.</span><span class="n">execute</span><span class="p">(</span><span class="s">"UPDATE accounts SET balance = balance + ? WHERE id = 2"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="mi">100</span><span class="p">});</span>
+</span><span id="__span-24-10"><a id="__codelineno-24-10" name="__codelineno-24-10" href="#__codelineno-24-10"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-24-11"><a id="__codelineno-24-11" name="__codelineno-24-11" href="#__codelineno-24-11"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">uvcpp</span><span class="o">::</span><span class="n">uvcpp_db_ok</span><span class="p">(</span><span class="n">st</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-24-12"><a id="__codelineno-24-12" name="__codelineno-24-12" href="#__codelineno-24-12"></a><span class="w">    </span><span class="n">db</span><span class="p">.</span><span class="n">rollback</span><span class="p">();</span><span class="w">     </span><span class="c1">// 出错就回滚</span>
+</span><span id="__span-24-13"><a id="__codelineno-24-13" name="__codelineno-24-13" href="#__codelineno-24-13"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">st</span><span class="p">;</span>
+</span><span id="__span-24-14"><a id="__codelineno-24-14" name="__codelineno-24-14" href="#__codelineno-24-14"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-24-15"><a id="__codelineno-24-15" name="__codelineno-24-15" href="#__codelineno-24-15"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">db</span><span class="p">.</span><span class="n">commit</span><span class="p">();</span>
+</span><span id="__span-24-16"><a id="__codelineno-24-16" name="__codelineno-24-16" href="#__codelineno-24-16"></a><span class="p">}</span>
 </span></code></pre></div>
 <ul>
 <li>三家都是同一个形状，<strong>不嵌套</strong>：重复 <code>begin()</code> 由后端报错（不在这里拦，
@@ -4415,9 +4756,9 @@ SQLite 本来就没有日期类型，PostgreSQL 的文本格式恰好就是这�
    驱动早先按类型标签一刀切，于是 <code>s_val TEXT</code> 读出来是 blob、<code>to_json()</code> 打出
    <code>[blob 5 bytes]</code>，而<strong>不报任何错</strong>。本机实测：</li>
 </ol>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-22-1"><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>s_val TEXT          -&gt; type=252 charsetnr=255
-</span><span id="__span-22-2"><a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a>b_val BLOB          -&gt; type=252 charsetnr=63
-</span><span id="__span-22-3"><a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a>v_val VARBINARY(32) -&gt; type=253 charsetnr=63
+<div class="language-text highlight"><pre><span></span><code><span id="__span-25-1"><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a>s_val TEXT          -&gt; type=252 charsetnr=255
+</span><span id="__span-25-2"><a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a>b_val BLOB          -&gt; type=252 charsetnr=63
+</span><span id="__span-25-3"><a id="__codelineno-25-3" name="__codelineno-25-3" href="#__codelineno-25-3"></a>v_val VARBINARY(32) -&gt; type=253 charsetnr=63
 </span></code></pre></div>
 <p>顺带一条反面教训：判据也<strong>不能</strong>写成"<code>charsetnr == 63</code> 就是字节" ——
    <code>DECIMAL</code> / <code>INT</code> 这些<strong>数值</strong>列的 <code>charsetnr</code> 同样是 63，那样一刀切的话
@@ -4464,27 +4805,27 @@ SQLite 本来就没有日期类型，PostgreSQL 的文本格式恰好就是这�
 <p><strong>ODBC 那一条要一个真的数据源</strong>（服务器、或一个本地文件库的驱动），所以它排在第
 四：给不出 URL 时退 3（未判定），而不是拿一份默认方言硬跑。它的<strong>方言按 <code>Driver=</code>
 挑</strong> —— ODBC 的方言属于数据源、不属于这个后端，认不出就退 3：</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-23-1"><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a>cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build-db3<span class="w"> </span>-DUVCPP_BUILD_TESTS<span class="o">=</span>ON<span class="w"> </span>-DUVCPP_ENABLE_DB<span class="o">=</span>ON
-</span><span id="__span-23-2"><a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a>cmake<span class="w"> </span>--build<span class="w"> </span>build-db3<span class="w"> </span>-j<span class="s2">"</span><span class="k">$(</span>nproc<span class="k">)</span><span class="s2">"</span>
-</span><span id="__span-23-3"><a id="__codelineno-23-3" name="__codelineno-23-3" href="#__codelineno-23-3"></a>
-</span><span id="__span-23-4"><a id="__codelineno-23-4" name="__codelineno-23-4" href="#__codelineno-23-4"></a><span class="c1"># SQLite：什么都不用给</span>
-</span><span id="__span-23-5"><a id="__codelineno-23-5" name="__codelineno-23-5" href="#__codelineno-23-5"></a>./build-db3/tests/functional/test_db_sqlite_func
-</span><span id="__span-23-6"><a id="__codelineno-23-6" name="__codelineno-23-6" href="#__codelineno-23-6"></a>
-</span><span id="__span-23-7"><a id="__codelineno-23-7" name="__codelineno-23-7" href="#__codelineno-23-7"></a><span class="c1"># MySQL / PostgreSQL：给一个**一次性**的库的连接串</span>
-</span><span id="__span-23-8"><a id="__codelineno-23-8" name="__codelineno-23-8" href="#__codelineno-23-8"></a><span class="nb">export</span><span class="w"> </span><span class="nv">UVCPP_DB_TEST_MYSQL_URL</span><span class="o">=</span><span class="s1">'mysql://root@127.0.0.1:3306/uvcpp_test'</span>
-</span><span id="__span-23-9"><a id="__codelineno-23-9" name="__codelineno-23-9" href="#__codelineno-23-9"></a><span class="nb">export</span><span class="w"> </span><span class="nv">UVCPP_DB_TEST_PGSQL_URL</span><span class="o">=</span><span class="s1">'postgresql://uvcpp@127.0.0.1:5432/uvcpp_test'</span>
-</span><span id="__span-23-10"><a id="__codelineno-23-10" name="__codelineno-23-10" href="#__codelineno-23-10"></a>./build-db3/tests/functional/test_db_mysql_func
-</span><span id="__span-23-11"><a id="__codelineno-23-11" name="__codelineno-23-11" href="#__codelineno-23-11"></a>./build-db3/tests/functional/test_db_pgsql_func
-</span><span id="__span-23-12"><a id="__codelineno-23-12" name="__codelineno-23-12" href="#__codelineno-23-12"></a>
-</span><span id="__span-23-13"><a id="__codelineno-23-13" name="__codelineno-23-13" href="#__codelineno-23-13"></a><span class="c1"># ODBC：SQL Server（本后端存在的理由）</span>
-</span><span id="__span-23-14"><a id="__codelineno-23-14" name="__codelineno-23-14" href="#__codelineno-23-14"></a><span class="nb">export</span><span class="w"> </span><span class="nv">UVCPP_DB_TEST_ODBC_URL</span><span class="o">=</span><span class="s1">'odbc://sa:pw@127.0.0.1:1433/uvcpp_test?Driver={ODBC Driver 18 for SQL Server}'</span>
-</span><span id="__span-23-15"><a id="__codelineno-23-15" name="__codelineno-23-15" href="#__codelineno-23-15"></a>./build-db3/tests/functional/test_db_odbc_func
-</span><span id="__span-23-16"><a id="__codelineno-23-16" name="__codelineno-23-16" href="#__codelineno-23-16"></a>
-</span><span id="__span-23-17"><a id="__codelineno-23-17" name="__codelineno-23-17" href="#__codelineno-23-17"></a><span class="c1"># ODBC：也可以走 sqliteodbc —— 不用服务端，一条命令就能把这条用例跑起来</span>
-</span><span id="__span-23-18"><a id="__codelineno-23-18" name="__codelineno-23-18" href="#__codelineno-23-18"></a><span class="c1"># （Ubuntu：apt-get install unixodbc libsqliteodbc，驱动落在</span>
-</span><span id="__span-23-19"><a id="__codelineno-23-19" name="__codelineno-23-19" href="#__codelineno-23-19"></a><span class="c1">#  /usr/lib/x86_64-linux-gnu/odbc/libsqlite3odbc.so）</span>
-</span><span id="__span-23-20"><a id="__codelineno-23-20" name="__codelineno-23-20" href="#__codelineno-23-20"></a><span class="nb">export</span><span class="w"> </span><span class="nv">UVCPP_DB_TEST_ODBC_URL</span><span class="o">=</span><span class="s1">'odbc:?Driver=/usr/lib/x86_64-linux-gnu/odbc/libsqlite3odbc.so;Database=/tmp/uvcpp_odbc.db'</span>
-</span><span id="__span-23-21"><a id="__codelineno-23-21" name="__codelineno-23-21" href="#__codelineno-23-21"></a>./build-db3/tests/functional/test_db_odbc_func
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-26-1"><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a>cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build-db3<span class="w"> </span>-DUVCPP_BUILD_TESTS<span class="o">=</span>ON<span class="w"> </span>-DUVCPP_ENABLE_DB<span class="o">=</span>ON
+</span><span id="__span-26-2"><a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a>cmake<span class="w"> </span>--build<span class="w"> </span>build-db3<span class="w"> </span>-j<span class="s2">"</span><span class="k">$(</span>nproc<span class="k">)</span><span class="s2">"</span>
+</span><span id="__span-26-3"><a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a>
+</span><span id="__span-26-4"><a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a><span class="c1"># SQLite：什么都不用给</span>
+</span><span id="__span-26-5"><a id="__codelineno-26-5" name="__codelineno-26-5" href="#__codelineno-26-5"></a>./build-db3/tests/functional/test_db_sqlite_func
+</span><span id="__span-26-6"><a id="__codelineno-26-6" name="__codelineno-26-6" href="#__codelineno-26-6"></a>
+</span><span id="__span-26-7"><a id="__codelineno-26-7" name="__codelineno-26-7" href="#__codelineno-26-7"></a><span class="c1"># MySQL / PostgreSQL：给一个**一次性**的库的连接串</span>
+</span><span id="__span-26-8"><a id="__codelineno-26-8" name="__codelineno-26-8" href="#__codelineno-26-8"></a><span class="nb">export</span><span class="w"> </span><span class="nv">UVCPP_DB_TEST_MYSQL_URL</span><span class="o">=</span><span class="s1">'mysql://root@127.0.0.1:3306/uvcpp_test'</span>
+</span><span id="__span-26-9"><a id="__codelineno-26-9" name="__codelineno-26-9" href="#__codelineno-26-9"></a><span class="nb">export</span><span class="w"> </span><span class="nv">UVCPP_DB_TEST_PGSQL_URL</span><span class="o">=</span><span class="s1">'postgresql://uvcpp@127.0.0.1:5432/uvcpp_test'</span>
+</span><span id="__span-26-10"><a id="__codelineno-26-10" name="__codelineno-26-10" href="#__codelineno-26-10"></a>./build-db3/tests/functional/test_db_mysql_func
+</span><span id="__span-26-11"><a id="__codelineno-26-11" name="__codelineno-26-11" href="#__codelineno-26-11"></a>./build-db3/tests/functional/test_db_pgsql_func
+</span><span id="__span-26-12"><a id="__codelineno-26-12" name="__codelineno-26-12" href="#__codelineno-26-12"></a>
+</span><span id="__span-26-13"><a id="__codelineno-26-13" name="__codelineno-26-13" href="#__codelineno-26-13"></a><span class="c1"># ODBC：SQL Server（本后端存在的理由）</span>
+</span><span id="__span-26-14"><a id="__codelineno-26-14" name="__codelineno-26-14" href="#__codelineno-26-14"></a><span class="nb">export</span><span class="w"> </span><span class="nv">UVCPP_DB_TEST_ODBC_URL</span><span class="o">=</span><span class="s1">'odbc://sa:pw@127.0.0.1:1433/uvcpp_test?Driver={ODBC Driver 18 for SQL Server}'</span>
+</span><span id="__span-26-15"><a id="__codelineno-26-15" name="__codelineno-26-15" href="#__codelineno-26-15"></a>./build-db3/tests/functional/test_db_odbc_func
+</span><span id="__span-26-16"><a id="__codelineno-26-16" name="__codelineno-26-16" href="#__codelineno-26-16"></a>
+</span><span id="__span-26-17"><a id="__codelineno-26-17" name="__codelineno-26-17" href="#__codelineno-26-17"></a><span class="c1"># ODBC：也可以走 sqliteodbc —— 不用服务端，一条命令就能把这条用例跑起来</span>
+</span><span id="__span-26-18"><a id="__codelineno-26-18" name="__codelineno-26-18" href="#__codelineno-26-18"></a><span class="c1"># （Ubuntu：apt-get install unixodbc libsqliteodbc，驱动落在</span>
+</span><span id="__span-26-19"><a id="__codelineno-26-19" name="__codelineno-26-19" href="#__codelineno-26-19"></a><span class="c1">#  /usr/lib/x86_64-linux-gnu/odbc/libsqlite3odbc.so）</span>
+</span><span id="__span-26-20"><a id="__codelineno-26-20" name="__codelineno-26-20" href="#__codelineno-26-20"></a><span class="nb">export</span><span class="w"> </span><span class="nv">UVCPP_DB_TEST_ODBC_URL</span><span class="o">=</span><span class="s1">'odbc:?Driver=/usr/lib/x86_64-linux-gnu/odbc/libsqlite3odbc.so;Database=/tmp/uvcpp_odbc.db'</span>
+</span><span id="__span-26-21"><a id="__codelineno-26-21" name="__codelineno-26-21" href="#__codelineno-26-21"></a>./build-db3/tests/functional/test_db_odbc_func
 </span></code></pre></div>
 <p><strong>套件里有 <code>DROP TABLE</code> / <code>CREATE TABLE</code>，URL 必须指向一个一次性的库。</strong>
 用例自己的表名都是 <code>uvcpp_db_*</code> 前缀，但别拿生产库试。</p>
@@ -4524,7 +4865,7 @@ SQLite 本来就没有日期类型，PostgreSQL 的文本格式恰好就是这�
 就跟着 <code>ctest</code> 跑</strong>（前提由 <code>tests/functional/CMakeLists.txt</code> 里的 <code>ENVIRONMENT</code>
 设好），前提不成立时是<strong>红</strong>、不是跳过 —— 它不该有"这台机器没配好"这种借口。
 手动跑：</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-24-1"><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="nv">UVCPP_DB_ODBC_LIBRARY</span><span class="o">=</span>/nonexistent/libodbc.so.2<span class="w"> </span>./build-db3/tests/functional/test_db_odbc_nodrv_func
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-27-1"><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a><span class="nv">UVCPP_DB_ODBC_LIBRARY</span><span class="o">=</span>/nonexistent/libodbc.so.2<span class="w"> </span>./build-db3/tests/functional/test_db_odbc_nodrv_func
 </span></code></pre></div>
 <p>它必须是<strong>独立可执行文件</strong>（不能并进 <code>test_db_odbc_func</code>）：ODBC 的符号加载走
 magic static，<strong>同一个进程里成功加载过一次之后，再设这个环境变量也不再生效</strong>。</p>
@@ -4601,9 +4942,12 @@ MongoDB ORM 或 C ABI 暴露；支持矩阵与未验证项见
 目前只在 SQLite 上真跑 CRUD，MySQL/PostgreSQL 只有 SQL 构造的 golden 用例。</p>
 </blockquote>
 </li>
-<li><strong>准备语句缓存 / 语句复用。</strong> 每次 <code>query</code>/<code>execute</code> 都是新的
+<li><strong>准备语句缓存 / 跨语句的语句复用。</strong> 每次 <code>query</code>/<code>execute</code> 都是新的
   <code>mysql_stmt_prepare</code> / <code>PQexecParams</code>。省掉它换来的是"状态不跨语句泄漏"，
-  这个取舍是有意的；要批量插入时请用事务包住循环。</li>
+  这个取舍是有意的；<strong>批量</strong>那一组（<a href="#33-批量执行execute_batch">§3.3</a>）是唯一的
+  例外 —— <code>execute_batch()</code> 对整批只 prepare 一次，因为它天然就是"同一条语句、
+  同一组形状"，不涉及跨批复用。要循环插入时用事务 + <code>execute_batch()</code>，
+  别再写"事务里逐条 execute"。</li>
 <li><strong><code>DECIMAL</code> 的定点类型</strong>（见 <a href="#8-类型与精度decimal-的钱会丢">§8</a>）。</li>
 <li><strong>SQLite 上的日期时间语义。</strong> 它是文本，<code>date()</code> / <code>datetime()</code> 这些函数能用，
   但本模块不替你做时区换算 —— 存进去什么字符串，取出来就是什么字符串。</li>
@@ -4700,7 +5044,7 @@ MongoDB ORM 或 C ABI 暴露；支持矩阵与未验证项见
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.1"}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.16.0"}</script>
     
     
       <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>

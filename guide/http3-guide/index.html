@@ -1709,6 +1709,8 @@
       
         
       
+        
+      
     
     
     
@@ -1853,6 +1855,34 @@
     
   
     MongoDB
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../db-oracle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Oracle（OCI）
   
 
     
@@ -2471,18 +2501,18 @@
 <li>打开方式：<code>-DUVCPP_ENABLE_HTTP3=ON</code>。<strong>默认 OFF</strong>（<code>CMakeLists.txt:173-173</code>），
   而且下面两种情况会被<strong>强制</strong>置 OFF 并打 warning，而不是留一个"能配置、链不上、
   跑不起来"的组合：</li>
-<li>没开 QUIC（<code>CMakeLists.txt:1272-1272</code>）—— HTTP/3 是 QUIC 之上的一条应用协议，
+<li>没开 QUIC（<code>CMakeLists.txt:1282-1282</code>）—— HTTP/3 是 QUIC 之上的一条应用协议，
      没有 QUIC 它没有字节可以跑在上面；</li>
-<li>没开 web 层（<code>CMakeLists.txt:1279-1279</code>）—— 这条传输的公开面就在
+<li>没开 web 层（<code>CMakeLists.txt:1289-1289</code>）—— 这条传输的公开面就在
      <code>uvcpp_http_client</code> / <code>uvcpp_http_server</code> 上，web 关掉时它没有使用者。</li>
 <li>包含方式：<code>&lt;http3/uvcpp_h3_common.h&gt;</code>、<code>&lt;http3/uvcpp_h3_connection.h&gt;</code>。
   私有的 <code>&lt;http3/uvcpp_h3_nghttp3.h&gt;</code> 与 <code>&lt;http3/uvcpp_h3_session.h&gt;</code> <strong>都不安装</strong>
-  （<code>CMakeLists.txt:4048-4048</code>）—— 理由见 <a href="#7-典型坑">§7</a> 第一条。</li>
+  （<code>CMakeLists.txt:4325-4325</code>）—— 理由见 <a href="#7-典型坑">§7</a> 第一条。</li>
 <li>两个公开头整段套在 <code>#if UVCPP_HTTP3_ENABLE</code> 里，web 层那边新加的
   <code>listen_quic()</code> / <code>set_http3_enabled()</code> 也是，所以<strong>不开关就一个名字都看不到</strong>。
   这与 <code>quic/</code>、<code>web/</code>、<code>ssl/</code>、<code>http2/</code>、<code>wsdl/</code> 同档。</li>
-<li>开关与依赖：nghttp3 走 FetchContent（<code>NGHTTP3_VERSION</code>，<code>CMakeLists.txt:371-371</code>），
-  静态链入 <code>nghttp3_static</code>（<code>CMakeLists.txt:3604-3604</code>）—— 详见
+<li>开关与依赖：nghttp3 走 FetchContent（<code>NGHTTP3_VERSION</code>，<code>CMakeLists.txt:381-381</code>），
+  静态链入 <code>nghttp3_static</code>（<code>CMakeLists.txt:3881-3881</code>）—— 详见
   <a href="#5-cmake-接线与那条-check-撞名的坑">§5</a>。</li>
 </ul>
 <blockquote>
@@ -2525,17 +2555,17 @@
 </tr>
 <tr>
 <td><code>h3_header</code> / <code>h3_header_kind</code></td>
-<td><code>src/http3/uvcpp_h3_common.h:167</code>、<code>:136</code></td>
+<td><code>src/http3/uvcpp_h3_common.h:170</code>、<code>:136</code></td>
 <td>一个头字段；伪头用具名枚举，不写 <code>":method"</code> 字面量</td>
 </tr>
 <tr>
 <td><code>h3_header_budget</code></td>
-<td><code>src/http3/uvcpp_h3_common.h:210</code></td>
+<td><code>src/http3/uvcpp_h3_common.h:213</code></td>
 <td>头块尺寸预算累加器（<strong>本层唯一的防线</strong>，见 <a href="#7-典型坑">§7</a>）</td>
 </tr>
 <tr>
 <td><code>h3_stream_close_info</code></td>
-<td><code>src/http3/uvcpp_h3_common.h:188</code></td>
+<td><code>src/http3/uvcpp_h3_common.h:191</code></td>
 <td>一条流的收场，<strong>两个方向分开报</strong></td>
 </tr>
 <tr>
@@ -2922,13 +2952,13 @@ h3 取消一条流时必须把真实的应用错误码发出去，写死 0 会�
 <h2 id="5-cmake-check">5. CMake 接线与那条 <code>check</code> 撞名的坑<a class="headerlink" href="#5-cmake-check" title="Permanent link">&para;</a></h2>
 <ol>
 <li><code>option(UVCPP_ENABLE_HTTP3 ...)</code> 挨着 QUIC 那个（<code>CMakeLists.txt:173-173</code>），
-   <strong>默认 OFF</strong>；两条守卫（<code>CMakeLists.txt:1272-1272</code>、<code>CMakeLists.txt:1279-1279</code>）用普通变量 <code>set(... OFF)</code> 降级并出声 ——
+   <strong>默认 OFF</strong>；两条守卫（<code>CMakeLists.txt:1282-1282</code>、<code>CMakeLists.txt:1289-1289</code>）用普通变量 <code>set(... OFF)</code> 降级并出声 ——
    照 QUIC 那套。<strong>别只 grep <code>CMakeCache.txt</code></strong>：降级不是 cache 写，所以 cache 里
    仍然是 <code>UVCPP_ENABLE_HTTP3:BOOL=ON</code>，一个"被降级了"的配置和一个"真开了"的配置
    在 cache 那一层长得一模一样。配置成功的标志是这行 STATUS：</li>
 </ol>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>nghttp3 integrated (tag=v1.18.0, static)          # CMakeLists.txt:1946-1946
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>Including http3 module in build (nghttp3 v1.18.0) # CMakeLists.txt:2741-2741
+<div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>nghttp3 integrated (tag=v1.18.0, static)          # CMakeLists.txt:2221-2221
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>Including http3 module in build (nghttp3 v1.18.0) # CMakeLists.txt:3016-3016
 </span></code></pre></div>
 <ol>
 <li>
@@ -2960,22 +2990,22 @@ h3 取消一条流时必须把真实的应用错误码发出去，写死 0 会�
 <ol>
 <li>
 <p><strong>后置断言两条</strong>：<code>if(NOT TARGET nghttp3_static)</code> FATAL
-   （<code>CMakeLists.txt:2008-2008</code>；<strong>裸目标名，没有 ALIAS</strong>，别去猜
+   （<code>CMakeLists.txt:2283-2283</code>；<strong>裸目标名，没有 ALIAS</strong>，别去猜
    <code>nghttp3::nghttp3_static</code>），以及把 <code>POSITION_INDEPENDENT_CODE</code> 读回来断言
-   （<code>CMakeLists.txt:1737-1737</code>）—— 后者是"Linux 上 <code>libuvcpp.so</code> 链接失败"这件事的成因。</p>
+   （<code>CMakeLists.txt:1762-1762</code>）—— 后者是"Linux 上 <code>libuvcpp.so</code> 链接失败"这件事的成因。</p>
 </li>
 <li>
 <p><strong>三处编译定义同步</strong>：<code>cmake/uvcpp_config.h.in</code> 的 <code>UVCPP_HTTP3_ENABLE</code> 段、
    目录级 <code>add_compile_definitions</code>、PUBLIC <code>target_compile_definitions</code>，
-   外加 <code>_uvcpp_literal01(UVCPP_HTTP3_ENABLE UVCPP_ENABLE_HTTP3)</code>（<code>CMakeLists.txt:3121-3121</code>）。
+   外加 <code>_uvcpp_literal01(UVCPP_HTTP3_ENABLE UVCPP_ENABLE_HTTP3)</code>（<code>CMakeLists.txt:3396-3396</code>）。
    四处不一致会以 <code>#error</code> 或静默的 ABI 错配收场，<code>check_config_contract.py</code> 盯着
    其中一个方向。</p>
 </li>
 <li>
-<p><strong>链接是 PRIVATE</strong>（<code>CMakeLists.txt:3604-3604</code> 的 <code>$&lt;BUILD_INTERFACE:nghttp3_static&gt;</code>）：
+<p><strong>链接是 PRIVATE</strong>（<code>CMakeLists.txt:3881-3881</code> 的 <code>$&lt;BUILD_INTERFACE:nghttp3_static&gt;</code>）：
    nghttp3 的头路径不传播给使用者，所以<strong>功能测试不能</strong> <code>#include
    &lt;nghttp3/nghttp3.h&gt;</code>；想知道版本就用 <code>uvcpp_h3_connection::nghttp3_version()</code>
-   （<code>src/http3/uvcpp_h3_connection.h:490-490</code>），它经公开头调用、链接期解析。</p>
+   （<code>src/http3/uvcpp_h3_connection.h:507-507</code>），它经公开头调用、链接期解析。</p>
 </li>
 <li>
 <p><strong>本机可复现</strong>：nghttp3 也可以用
@@ -3060,7 +3090,7 @@ h1 写泵、TCP 的 ALPN 列表与分支 —— <strong>全部不改</strong>。
 <li>
 <p><strong>别指望从公开 h3 头里看到 nghttp3。</strong> <code>&lt;nghttp3/nghttp3.h&gt;</code> 只出现在私有的
    <code>src/http3/uvcpp_h3_nghttp3.h</code> 里，而它和持有 nghttp3 句柄的
-   <code>src/http3/uvcpp_h3_session.h</code> <strong>两个都不安装</strong>（<code>CMakeLists.txt:4048-4048</code>）、打包
+   <code>src/http3/uvcpp_h3_session.h</code> <strong>两个都不安装</strong>（<code>CMakeLists.txt:4325-4325</code>）、打包
    也排除。理由与 quic 那一对逐字相同：一是使用者不该被逼着去配 nghttp3 的搜索
    路径才能 include 一个本库的头；二是 <code>uvcpp_h3_session.h</code> 的字段布局直接跟着
    nghttp3 的版本走 —— 一旦漏进公开面，那个版本就变成了本库的 ABI。这处排除与
@@ -3072,14 +3102,14 @@ h1 写泵、TCP 的 ALPN 列表与分支 —— <strong>全部不改</strong>。
    for imposing their own limits" —— <code>max_field_section_size</code> 在会话里只被存下来，
    接收路径从头到尾没有对它做过一次累加比较。它唯一的尺寸保护是单个名字/值的
    上限，管不了"很多个小字段"这种 QPACK bomb。所以累加在 <code>h3_header_budget</code>
-   （<code>src/http3/uvcpp_h3_common.h:210</code>）里自己算，而且<strong>必须在上限处断开</strong>，
+   （<code>src/http3/uvcpp_h3_common.h:213</code>）里自己算，而且<strong>必须在上限处断开</strong>，
    不是解完再看。</p>
 </li>
 <li>
 <p><strong>只有 FIN、没有数据的块要 <code>add_write_offset(sid, 0)</code>。</strong>
    <code>nghttp3_conn_writev_stream()</code> 可能吐出一个零字节、只带 FIN 的块，
    <code>add_write_offset()</code> 无论如何都要调 —— 少了那一句，这个 FIN 永远发不出去。
-   本层的 <code>flush()</code> 就是这么写的（<code>src/http3/uvcpp_h3_session.h:338-338</code> 那条注释）。</p>
+   本层的 <code>flush()</code> 就是这么写的（<code>src/http3/uvcpp_h3_session.h:359-359</code> 那条注释）。</p>
 </li>
 <li>
 <p><strong>别在 nghttp3 的回调里调它的写函数。</strong> 与 nghttp2 同一条硬规矩：那会在它
@@ -3110,7 +3140,7 @@ h1 写泵、TCP 的 ALPN 列表与分支 —— <strong>全部不改</strong>。
 <p><strong><code>h3_header</code> / <code>h3_response</code> 这类小件不能花括号初始化，这是 C++11 的硬规矩。</strong>
    它们有一格带默认成员初值（<code>kind = h3_header_kind::REGULAR</code>），而"C++11 里带
    默认成员初值的类<strong>不算聚合体</strong>"—— 这条限制到 C++14 才放开。本库的编译标准是
-   C++11（<code>CMakeLists.txt:373-373</code> 的 <code>set(CMAKE_CXX_STANDARD 11)</code>），所以
+   C++11（<code>CMakeLists.txt:383-383</code> 的 <code>set(CMAKE_CXX_STANDARD 11)</code>），所以
    <code>h3_header{"accept", "*/*", …}</code> 在消费者那里编不过，报的是
    <code>no matching function for call to 'h3_header::h3_header(&lt;brace-enclosed
    initializer list&gt;)'</code>。<strong>逐格赋值</strong>不会踩到它，本库自己的代码也是这么写的
@@ -3168,8 +3198,22 @@ h1 写泵、TCP 的 ALPN 列表与分支 —— <strong>全部不改</strong>。
   <code>open_bidi_stream()</code>、单向流 <code>open_uni_stream()</code>、<code>send_datagram()</code>、
   <code>WT_CLOSE_SESSION</code> / <code>WT_DRAIN_SESSION</code> capsule。流类型码与 <code>:protocol</code> 按
   <strong>draft-ietf-webtrans-http3-13</strong>（<code>webtransport</code> / <code>0x41</code> / <code>0x54</code>）。
-  <strong>没有</strong>子协议协商（<code>WT_PROTOCOL</code>）、<code>WT_MAX_SESSIONS</code>、重定向与浏览器互操作
-  验证。</li>
+  <strong>没有</strong>子协议协商（<code>WT_PROTOCOL</code>）、重定向与浏览器互操作验证。</li>
+<li><strong>WebTransport 的 SETTINGS 通告已支持（<code>1.15.2-dev</code> 起）</strong>：
+  <code>set_webtransport_max_sessions(n)</code>（<code>n &gt; 0</code> 才发，默认 0 = 一个字节都不多）。
+  这一格不是锦上添花：draft-ietf-webtrans-http3 §3.1 规定<strong>客户端在收到服务端
+  这一格之前不得发</strong> <code>:protocol = webtransport</code> 的 extended CONNECT。缺了它，
+  Chrome 的 <code>new WebTransport()</code> 在 <code>ready</code> 上给
+  <code>ERR_METHOD_NOT_SUPPORTED</code>，服务端连 <code>on_connect_request</code> 都不会进 —— 用自家
+  客户端测永远看不出问题，因为那边不看这一格。
+  nghttp3 v1.18.0 既不解析也不发送这几个标识（上游 issue #424 拒绝加），所以在
+  构建目录里那份 nghttp3 副本上按上游自己的版本化机制补了
+  <code>NGHTTP3_SETTINGS_V5</code>/<code>NGHTTP3_PROTO_SETTINGS_V2</code>：一次发六个 codepoint
+  （draft-02/06 的 <code>0x2b603742</code>、draft-06/07/13 的三个 max-sessions
+  <code>0x3c48d522</code>/<code>0xc671706a</code>/<code>0x14e9cd29</code>、draft-15/17 的 <code>0x2c7cf000</code>/
+  <code>0x20b8933b</code>），因为每个 draft 换过一次标识而浏览器只认自己那一版；对端不认识
+  的标识按 RFC 9114 §7.2.4 必须忽略。接收方向同样解析并归一成一格，
+  <code>peer_webtransport()</code> / <code>callbacks::on_remote_settings</code> 里读得到。</li>
 <li><strong>QPACK 编码端动态表可配（<code>1.13.2-dev</code> 起）</strong>：<code>uvcpp_h3_connection::set_qpack_encoder_table_policy()</code>
   和 <code>uvcpp_http_server::set_h3_qpack_encoder_table_policy()</code> 接受
   <code>h3_qpack_encoder_table_policy::disabled</code>（默认，容量 0，只用静态表/字面量）、
@@ -3377,7 +3421,7 @@ h1 写泵、TCP 的 ALPN 列表与分支 —— <strong>全部不改</strong>。
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.1"}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.16.0"}</script>
     
     
       <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>

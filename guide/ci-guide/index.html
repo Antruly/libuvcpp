@@ -1497,6 +1497,8 @@
       
         
       
+        
+      
     
     
     
@@ -1641,6 +1643,34 @@
     
   
     MongoDB
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../db-oracle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Oracle（OCI）
   
 
     
@@ -3200,7 +3230,7 @@ removed on 2026-09-17 after measuring them instead of trusting the label:</p>
 </tbody>
 </table>
 <p>Both had been exclusions for defects fixed long before. <code>test_memory_pool</code>'s is
-documented: it was a missing-DLL-copy bug (see <code>CMakeLists.txt:4255-4255</code>), fixed and
+documented: it was a missing-DLL-copy bug (see <code>CMakeLists.txt:4533-4533</code>), fixed and
 left in the exclude list anyway. <code>test_tcp_func</code>'s dual-loop teardown is most
 likely the <code>~uvcpp_tcp_server</code> fix, which is what removed the two <code>sleep_for</code>
 calls that were joining the worker thread — that is an inference from the
@@ -3360,7 +3390,7 @@ MSVC. MinGW and macOS are the gap (see §1).</p>
   entry at all and shipped two classes of defect (#35).</li>
 <li><strong>It is <code>web</code> plus one switch</strong>, exactly as <code>zlib-off</code> is <code>web</code> minus one, and its dep list
   is <strong>byte-identical to <code>web</code>'s</strong>. That is deliberate: <code>pugixml</code> is pulled by <code>FetchContent</code>
-  (<code>CMakeLists.txt:2343</code>, <code>GIT_TAG</code> pinned to <code>PUGIXML_VERSION</code>), not by a package manager, so
+  (<code>CMakeLists.txt:2618</code>, <code>GIT_TAG</code> pinned to <code>PUGIXML_VERSION</code>), not by a package manager, so
   there is nothing to install — and keeping the package set identical means a red/green
   difference between the two legs can only be attributed to the switch itself.</li>
 <li><strong>All four gates are load-bearing here.</strong> Gate ② is <code>pugixml integrated</code> (the FetchContent
@@ -3416,7 +3446,7 @@ table lost its <code>MinGW + yyjson</code> row rather than gaining a row here).<
   compiles this header with <strong>libc++</strong>, whose <code>double</code> formatting is not libstdc++'s. The
   byte-identical write-back assertion is precisely the kind that differs across those two.</li>
 <li><strong><code>flags</code> is <code>web</code> plus one switch, and the dep list is byte-identical to <code>web</code>'s on all
-  three legs.</strong> <code>yyjson</code> is pulled by <code>FetchContent</code> (<code>CMakeLists.txt:2403</code>, <code>GIT_TAG</code> pinned
+  three legs.</strong> <code>yyjson</code> is pulled by <code>FetchContent</code> (<code>CMakeLists.txt:2678</code>, <code>GIT_TAG</code> pinned
   to <code>YYJSON_VERSION</code>) and built as an OBJECT library, not found by a package manager, so
   there is nothing to install — and keeping the package set identical means a red/green
   difference can only be attributed to the switch.</li>
@@ -3681,6 +3711,42 @@ libraries loaded at run time. That is also why 1.6.x's "SQLite only" shape is go
 headers come from <code>libmongoc-dev</code> / the MSYS2 <code>mongo-c-driver</code> package exactly like the
 other client headers. Redis is not in this class at all: it is a built-in RESP client
 with no external library, so every leg compiles it without any package.</p>
+<h4 id="why-every-db_-test-is-serialized-run_serial-true-resource_lock-db_shared">Why every <code>db_*</code> test is serialized (<code>RUN_SERIAL TRUE</code> + <code>RESOURCE_LOCK db_shared</code>)<a class="headerlink" href="#why-every-db_-test-is-serialized-run_serial-true-resource_lock-db_shared" title="Permanent link">&para;</a></h4>
+<p>The <code>db_*</code> / <code>orm_*</code> functional tests and <code>test_capi_db_func</code> all carry <strong>both</strong> properties. They
+are set in <code>tests/functional/CMakeLists.txt</code> (one loop over the registered targets) and in
+<code>tests/capi/CMakeLists.txt</code>. The resource-lock name is <strong>the same string in both files</strong> —
+<code>db_shared</code> — because two different names would be two different locks and defeat the point.</p>
+<p>Why: these tests measure a <strong>shared, fixed resource</strong>, and the test <em>process</em> is not the unit of
+isolation. <code>ctest -j</code> runs several of them at once; so does a second build tree on the same
+machine. The closer investigation in 2026-12 reproduced a deterministic failure — <strong>the same
+binary run 6× concurrently failed 53 of 60 invocations; 8× concurrently failed 64 of 64</strong> — with
+symptoms like <code>table uvcpp_db_types already exists</code>, <code>no such table: uvcpp_db_savepoint</code>, and
+<code>affected_rows</code> mismatches. Every failure was <strong>exit 1 from an assertion, never a signal</strong> (no
+coredumps; <code>ulimit -c</code> is 0 and the hosts use apport): this was the temp-database collision, not a
+thread/handle bug. Two layers now prevent it:</p>
+<ol>
+<li><strong>Per-process temp files.</strong> The SQLite tests no longer write fixed names like
+   <code>/tmp/uvcpp-db-suite.db</code>. <code>tests/functional/db_scratch.h</code> builds
+   <code>&lt;tmp&gt;/uvcpp-db-&lt;tag&gt;-&lt;pid&gt;-&lt;n&gt;.db</code> (pid <strong>plus</strong> a counter, so one process's sub-cases are
+   independent too) in an RAII object that deletes the database and its <code>-journal</code> / <code>-wal</code> /
+   <code>-shm</code> sidecars on scope exit. <code>test_capi_db_func</code> does the same for its C-side file. After
+   this change the same 6×/8× concurrency stress passes <strong>64/64 and 16/16</strong> with no leftover
+   files — so the serial properties are a second, independent guard rather than the only fix.</li>
+<li><strong>The properties themselves.</strong> <code>RESOURCE_LOCK db_shared</code> serializes the db tests <em>against each
+   other</em> while other tests keep running in parallel. <code>RUN_SERIAL TRUE</code> is stricter — nothing else
+   runs during a db test — because a 2–4 core runner running the 1M-row and 100 MB cases
+   concurrently with the rest of the suite turns "occasional timeout" into the normal case. This
+   is why it is not just the remote backends: for MySQL / PostgreSQL / ODBC there is no
+   "per-process database" at all — every test gets the same <code>UVCPP_DB_TEST_*_URL</code> and the table
+   names are hard-coded in the sources (<code>uvcpp_db_types</code>, <code>capi_t</code>, …). Renaming those tables
+   per pid would also break <code>test_db_transaction_server_func</code>, whose whole point is that several
+   connections share one table.</li>
+</ol>
+<p><strong>Do not remove these properties for speed.</strong> With the per-process filenames in place a local
+<code>ctest -j 8</code> still passes without them, so their absence is invisible on a fast machine — but the
+remote-backend jobs (<code>db-servers</code>, and every <code>capi</code>/<code>db</code> entry that supplies a URL) will go red
+intermittently, and each red will be a different test on a different run. If a new test needs to
+opt out, it needs a reason written here, not just a faster local run.</p>
 <h3 id="the-orm-entries">The <code>orm</code> entries<a class="headerlink" href="#the-orm-entries" title="Permanent link">&para;</a></h3>
 <p>1.12.0 adds one <code>orm</code> entry on Ubuntu, macOS and MSVC. It builds the single-table ORM
 (<code>src/orm/</code>): <code>nullable&lt;T&gt;</code>, column descriptors, <code>model_traits&lt;T&gt;</code>, the declaration
@@ -4134,7 +4200,7 @@ do this step for you: it is a repository setting, not a file.</p>
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.15.1"}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.16.0"}</script>
     
     
       <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
