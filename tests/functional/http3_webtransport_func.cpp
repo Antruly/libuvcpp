@@ -146,6 +146,9 @@ void test_webtransport() {
     hcb.on_error      = [](uvcpp_h3_connection&, int) {};
     hcb.on_disconnect = [](uvcpp_h3_connection&) {};
     srv_h3->set_h3_datagram_enabled(true);
+    // WebTransport 与 datagram 是两格：只开 datagram，浏览器照样会在
+    // `ready` 上以 ERR_METHOD_NOT_SUPPORTED 失败（它对端必须先看到这一格）。
+    srv_h3->set_webtransport_max_sessions(1);
     check(srv_h3->start(hcb) == 0, "服务端 h3 start");
   });
   check(lrc == 0, "server listen");
@@ -164,6 +167,7 @@ void test_webtransport() {
   int          cli_close_code = -1;
   int          rej_error   = 0;
   int          rej_close   = -1;
+  uint64_t     cli_peer_wt = 0;
 
   const int crc = client.connect("127.0.0.1", port, [&](int st) {
     connected = st == 0;
@@ -173,6 +177,12 @@ void test_webtransport() {
     uvcpp_h3_connection::callbacks hcb;
     hcb.on_error      = [](uvcpp_h3_connection&, int) {};
     hcb.on_disconnect = [](uvcpp_h3_connection&) {};
+    // 判据落在**对端读到的** SETTINGS 上，而不是本端"设过"这件事上：只有
+    // 六个标识里至少一个真的过了线、并被解析回来，浏览器那一侧才可能放行。
+    hcb.on_remote_settings = [&](uvcpp_h3_connection&,
+                                 const uvcpp_h3_remote_settings& s) {
+      cli_peer_wt = s.webtransport_max_sessions;
+    };
     cli_h3->set_h3_datagram_enabled(true);
     check(cli_h3->start(hcb) == 0, "客户端 h3 start");
   });
@@ -288,6 +298,17 @@ void test_webtransport() {
   check(srv_close_reason == "bye",
         "服务端收到关闭说明（实际 \"" + srv_close_reason + "\"）");
   check(cli_close_code == -1, "本端主动关闭不补 on_close");
+
+  // ---- SETTINGS 里的 WebTransport 通告 --------------------------------
+  // draft-ietf-webtrans-http3 §3.1：对端（浏览器）在收到服务端这一格之前
+  // **不发** `:protocol = webtransport` 的 extended CONNECT。自家客户端不看
+  // 它，所以只能靠"对端读回来的值"证明它真的过了线 —— 这也是本库能给出的
+  // 唯一不依赖浏览器的判据。
+  check(cli_peer_wt >= 1,
+        "客户端从 SETTINGS 读到 WebTransport 通告（实际 " +
+            std::to_string((unsigned long long)cli_peer_wt) + "）");
+  check(cli_h3->peer_webtransport(), "peer_webtransport() 为真");
+  check(!srv_h3->peer_webtransport(), "服务端不把客户端当 WebTransport 对端");
 
   cli_wt.reset();
 

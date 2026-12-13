@@ -297,6 +297,27 @@ class UVCPP_API uvcpp_h3_session {
   void set_h3_datagram_enabled(bool on) { h3_datagram_ = on; }
   bool h3_datagram_enabled() const { return h3_datagram_; }
 
+  /**
+   * @brief 宣传 WebTransport over HTTP/3。**必须在 `init()` 之前调。**
+   *
+   * 打开后 SETTINGS 里会多出六个 WebTransport 标识（每个 draft 一枚，
+   * 见 `docs/http3-guide.md`）；0（默认）一个字节都不多发。只有**服务端**有
+   * 意义：客户端发了没有语义，nghttp3 那边也已经把客户端方向清零。
+   *
+   * 不开这一格，浏览器的 `new WebTransport()` 会在 `ready` 上以
+   * `ERR_METHOD_NOT_SUPPORTED` 失败 —— draft-ietf-webtrans-http3 §3.1 要求
+   * 对端**先**看到服务端的这一格才允许发 `:protocol = webtransport` 的
+   * extended CONNECT。自家客户端不受影响（它不看这一格）。
+   *
+   * @param max_sessions 愿意同时接收的会话数；0 表示不支持。
+   */
+  void set_webtransport_max_sessions(uint64_t max_sessions) {
+    webtransport_max_sessions_ = max_sessions;
+  }
+  uint64_t webtransport_max_sessions() const {
+    return webtransport_max_sessions_;
+  }
+
   // -----------------------------------------------------------------
   // 收
   // -----------------------------------------------------------------
@@ -633,6 +654,9 @@ class UVCPP_API uvcpp_h3_session {
   /// `SETTINGS_H3_DATAGRAM` 的取值来源（RFC 9297）。默认 OFF —— 宣告它等于
   /// 邀请对端在本连接上发 H3 datagram，那该是应用明确打开的能力。
   bool           h3_datagram_ = false;
+  /// WebTransport over HTTP/3 的会话上限（0 = 不宣传）。默认 OFF，理由同上一格：
+  /// 宣传出去等于请对端来建会话。
+  uint64_t       webtransport_max_sessions_ = 0;
   /// 响应编码端 QPACK 动态表策略；默认 disabled（与官方验证形态一致）。
   h3_qpack_encoder_table_policy qpack_encoder_table_policy_ =
       h3_qpack_encoder_table_policy::disabled;

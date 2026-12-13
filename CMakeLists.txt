@@ -1933,6 +1933,256 @@ if(UVCPP_ENABLE_HTTP3)
         file(WRITE "${_uvcpp_nghttp3_impl}" "${_uvcpp_h3c}")
       endif()
 
+      # ---------------------------------------------------------------
+      # [uvcpp] WebTransport over HTTP/3 的 SETTINGS 通告
+      # ---------------------------------------------------------------
+      # 为什么非补不可：draft-ietf-webtrans-http3 §3.1 规定对端只在自己收到
+      # 服务端的 SETTINGS 之后才敢发那条 `:protocol = webtransport` 的 extended
+      # CONNECT。nghttp3 v1.18.0 既不解析也不发送这几个标识，上游 issue #424
+      # 明确拒绝加 —— 于是浏览器的 `new WebTransport()` 在 `ready` 上只会给
+      # `Opening handshake failed`（Chrome netlog 里紧跟
+      # `QUIC_SESSION_WEBTRANSPORT_CLIENT_STATE_CHANGED` 的
+      # `net_error = -322 ERR_METHOD_NOT_SUPPORTED`），宿主侧连
+      # `on_connect_request` 都不会进。这一格不补，`uvcpp_h3_wt_session` 就只能
+      # 在自家客户端之间跑通，浏览器永远进不来。
+      #
+      # 补的方式跟着上游自己的版本化机制走，不另创一套：`nghttp3_settings` 每加
+      # 一版 +1（V1…V4 就是这么长出来的），所以这里加 `NGHTTP3_SETTINGS_V5` 并
+      # 把 `NGHTTP3_SETTINGS_VERSION` 指过去；`nghttp3_settingslen_version()` 里
+      # V4 与更早的各有一支，旧调用方按自己的长度拷贝，行为不变 —— 那正是版本号
+      # 存在的理由。`nghttp3_proto_settings`（对端宣告值，回调里交给应用看）同样
+      # 加一格，`NGHTTP3_PROTO_SETTINGS_VERSION` 抬到 V2；那个结构**只由库自己
+      # 构造**，没有跨版本拷贝路径。
+      #
+      # 一次发六个 codepoint，因为每个 draft 换过一次标识，而浏览器只认自己那一
+      # 版：`0x2b603742`（draft-02/06 的 ENABLE_WEBTRANSPORT，只收 0/1）、
+      # `0x3c48d522` / `0xc671706a` / `0x14e9cd29`（draft-06/07/13 的
+      # MAX_SESSIONS）、`0x2c7cf000` / `0x20b8933b`（draft-15/17 的 WT_ENABLED，
+      # 同样只收 0/1）。未知标识按 RFC 9114 §7.2.4 必须被忽略，所以多报几个不会
+      # 伤到别的实现 —— 这条是这套写法成立的前提。
+      #
+      # 开关是 `webtransport_max_sessions > 0`；默认 0，一个字节都不多发，
+      # `http3` 的线上形状与补丁前逐字相同。
+      #
+      # 替换用的一个函数 + 一条定位断言：这一段有十处替换，逐处抄
+      # `string(FIND)` / `if` / `message(FATAL_ERROR)` 只会把真正要看的东西（补
+      # 的是什么）淹没掉。断言一条都不能省，省了补丁就变成静默空转。
+      function(uvcpp_nghttp3_patch var anchor replacement what)
+        set(_txt "${${var}}")
+        string(FIND "${_txt}" "${anchor}" _hit)
+        if(_hit EQUAL -1)
+          message(FATAL_ERROR
+            "nghttp3 补丁没打上：找不到「${what}」的锚点。\n"
+            "  上游改过这一处，请对着那个文件重新确认：要么它已经不这么写了"
+            "（那这条替换要跟着改），要么这段补丁该整块删掉。\n"
+            "  **别把断言删掉了事**：它一失效，补丁就变成静默空转，而症状是"
+            "\"浏览器永远进不来\"这种离原因很远的样子。")
+        endif()
+        string(REPLACE "${anchor}" "${replacement}" _txt "${_txt}")
+        set(${var} "${_txt}" PARENT_SCOPE)
+      endfunction()
+
+      set(_uvcpp_wt_hdr "${_uvcpp_nghttp3_src}/lib/includes/nghttp3/nghttp3.h")
+      set(_uvcpp_wt_frame "${_uvcpp_nghttp3_src}/lib/nghttp3_frame.h")
+      set(_uvcpp_wt_settingsc "${_uvcpp_nghttp3_src}/lib/nghttp3_settings.c")
+      set(_uvcpp_wt_streamc "${_uvcpp_nghttp3_src}/lib/nghttp3_stream.c")
+      set(_uvcpp_wt_connc "${_uvcpp_nghttp3_src}/lib/nghttp3_conn.c")
+
+      file(READ "${_uvcpp_wt_hdr}" _uvcpp_wth)
+      string(REPLACE "\r\n" "\n" _uvcpp_wth "${_uvcpp_wth}")
+      string(FIND "${_uvcpp_wth}" "[uvcpp] webtransport_max_sessions" _uvcpp_wthit)
+      if(_uvcpp_wthit EQUAL -1)
+        set(_a [[#define NGHTTP3_SETTINGS_V4 4
+#define NGHTTP3_SETTINGS_VERSION NGHTTP3_SETTINGS_V4]])
+        set(_r [[#define NGHTTP3_SETTINGS_V4 4
+#define NGHTTP3_SETTINGS_V5 5
+#define NGHTTP3_SETTINGS_VERSION NGHTTP3_SETTINGS_V5]])
+        uvcpp_nghttp3_patch(_uvcpp_wth "${_a}" "${_r}"
+                            "SETTINGS 版本号定义")
+
+        set(_a [[  nghttp3_qpack_indexing_strat qpack_indexing_strat;
+} nghttp3_settings;]])
+        set(_r [[  nghttp3_qpack_indexing_strat qpack_indexing_strat;
+  /* The following fields have been added since
+     NGHTTP3_SETTINGS_V5. */
+  /**
+   * :member:`webtransport_max_sessions`, if set to nonzero, advertises
+   * WebTransport over HTTP/3 (draft-ietf-webtrans-http3) in this
+   * endpoint's SETTINGS frame, with this many concurrent sessions.
+   * Only a server uses this field.  [uvcpp]
+   */
+  uint64_t webtransport_max_sessions;
+} nghttp3_settings;]])
+        uvcpp_nghttp3_patch(_uvcpp_wth "${_a}" "${_r}"
+                            "nghttp3_settings 末尾")
+
+        set(_a [[#define NGHTTP3_PROTO_SETTINGS_V1 1
+#define NGHTTP3_PROTO_SETTINGS_VERSION NGHTTP3_PROTO_SETTINGS_V1]])
+        set(_r [[#define NGHTTP3_PROTO_SETTINGS_V1 1
+#define NGHTTP3_PROTO_SETTINGS_V2 2
+#define NGHTTP3_PROTO_SETTINGS_VERSION NGHTTP3_PROTO_SETTINGS_V2]])
+        uvcpp_nghttp3_patch(_uvcpp_wth "${_a}" "${_r}"
+                            "PROTO SETTINGS 版本号定义")
+
+        set(_a [[  uint8_t h3_datagram;
+} nghttp3_proto_settings;]])
+        set(_r [[  uint8_t h3_datagram;
+  /* The following fields have been added since
+     NGHTTP3_PROTO_SETTINGS_V2. */
+  /**
+   * :member:`webtransport_max_sessions` is the number of concurrent
+   * WebTransport sessions the peer is willing to receive; 0 means the
+   * peer did not advertise WebTransport support.  [uvcpp]
+   */
+  uint64_t webtransport_max_sessions;
+} nghttp3_proto_settings;]])
+        uvcpp_nghttp3_patch(_uvcpp_wth "${_a}" "${_r}"
+                            "nghttp3_proto_settings 末尾")
+
+        file(WRITE "${_uvcpp_wt_hdr}" "${_uvcpp_wth}")
+      endif()
+
+      file(READ "${_uvcpp_wt_frame}" _uvcpp_wtf)
+      string(REPLACE "\r\n" "\n" _uvcpp_wtf "${_uvcpp_wtf}")
+      string(FIND "${_uvcpp_wtf}" "NGHTTP3_SETTINGS_ID_WEBTRANSPORT_MAX_SESSIONS"
+             _uvcpp_wtfit)
+      if(_uvcpp_wtfit EQUAL -1)
+        set(_a [[#define NGHTTP3_SETTINGS_ID_H3_DATAGRAM 0x33U]])
+        set(_r [[#define NGHTTP3_SETTINGS_ID_H3_DATAGRAM 0x33U
+
+/* [uvcpp] WebTransport over HTTP/3 的 SETTINGS 标识。每个 draft 换过一次，
+   这里按 codepoint 各留一个名字，别把它们合并成「最新的那一个」 —— 对端只认
+   自己那一版，合并等于悄悄丢掉老浏览器。 */
+#define NGHTTP3_SETTINGS_ID_ENABLE_WEBTRANSPORT 0x2b603742U
+#define NGHTTP3_SETTINGS_ID_WEBTRANSPORT_MAX_SESSIONS_06 0x3c48d522U
+#define NGHTTP3_SETTINGS_ID_WEBTRANSPORT_MAX_SESSIONS 0xc671706aU
+#define NGHTTP3_SETTINGS_ID_WT_MAX_SESSIONS 0x14e9cd29U
+#define NGHTTP3_SETTINGS_ID_WT_ENABLED_15 0x2c7cf000U
+#define NGHTTP3_SETTINGS_ID_WT_ENABLED 0x20b8933bU]])
+        uvcpp_nghttp3_patch(_uvcpp_wtf "${_a}" "${_r}"
+                            "SETTINGS 标识定义")
+        file(WRITE "${_uvcpp_wt_frame}" "${_uvcpp_wtf}")
+      endif()
+
+      file(READ "${_uvcpp_wt_settingsc}" _uvcpp_wtsc)
+      string(REPLACE "\r\n" "\n" _uvcpp_wtsc "${_uvcpp_wtsc}")
+      string(FIND "${_uvcpp_wtsc}" "case NGHTTP3_SETTINGS_V5:" _uvcpp_wtscit)
+      if(_uvcpp_wtscit EQUAL -1)
+        set(_a [[  switch (settings_version) {
+  case NGHTTP3_SETTINGS_VERSION:
+  case NGHTTP3_SETTINGS_V3:]])
+        set(_r [[  switch (settings_version) {
+  case NGHTTP3_SETTINGS_V5:
+  case NGHTTP3_SETTINGS_V4:
+  case NGHTTP3_SETTINGS_V3:]])
+        uvcpp_nghttp3_patch(_uvcpp_wtsc "${_a}" "${_r}"
+                            "nghttp3_settings_default_versioned 的版本分支")
+
+        set(_a [[  case NGHTTP3_SETTINGS_VERSION:
+    return sizeof(settings);]])
+        set(_r [[  case NGHTTP3_SETTINGS_VERSION:
+    return sizeof(settings);
+  case NGHTTP3_SETTINGS_V4:
+    return offsetof(nghttp3_settings, qpack_indexing_strat) +
+           sizeof(settings.qpack_indexing_strat);]])
+        uvcpp_nghttp3_patch(_uvcpp_wtsc "${_a}" "${_r}"
+                            "nghttp3_settingslen_version 的 V4 分支")
+        file(WRITE "${_uvcpp_wt_settingsc}" "${_uvcpp_wtsc}")
+      endif()
+
+      file(READ "${_uvcpp_wt_streamc}" _uvcpp_wtst)
+      string(REPLACE "\r\n" "\n" _uvcpp_wtst "${_uvcpp_wtst}")
+      string(FIND "${_uvcpp_wtst}" "[uvcpp] WebTransport over HTTP/3" _uvcpp_wtstit)
+      if(_uvcpp_wtstit EQUAL -1)
+        set(_a [[  len = nghttp3_frame_write_settings_len(&payloadlen, &fr);]])
+        set(_r [[  if (local_settings->webtransport_max_sessions != 0) {
+    /* [uvcpp] WebTransport over HTTP/3: 每个 draft 一个标识，一次全发。
+       enable 型只收 0/1，max-sessions 型带上限；对端不认识的标识按
+       RFC 9114 7.2.4 必须忽略。 */
+    ents[fr.niv++] = (nghttp3_settings_entry){
+      .id = NGHTTP3_SETTINGS_ID_ENABLE_WEBTRANSPORT,
+      .value = 1,
+    };
+    ents[fr.niv++] = (nghttp3_settings_entry){
+      .id = NGHTTP3_SETTINGS_ID_WEBTRANSPORT_MAX_SESSIONS_06,
+      .value = local_settings->webtransport_max_sessions,
+    };
+    ents[fr.niv++] = (nghttp3_settings_entry){
+      .id = NGHTTP3_SETTINGS_ID_WEBTRANSPORT_MAX_SESSIONS,
+      .value = local_settings->webtransport_max_sessions,
+    };
+    ents[fr.niv++] = (nghttp3_settings_entry){
+      .id = NGHTTP3_SETTINGS_ID_WT_MAX_SESSIONS,
+      .value = local_settings->webtransport_max_sessions,
+    };
+    ents[fr.niv++] = (nghttp3_settings_entry){
+      .id = NGHTTP3_SETTINGS_ID_WT_ENABLED_15,
+      .value = 1,
+    };
+    ents[fr.niv++] = (nghttp3_settings_entry){
+      .id = NGHTTP3_SETTINGS_ID_WT_ENABLED,
+      .value = 1,
+    };
+  }
+
+  len = nghttp3_frame_write_settings_len(&payloadlen, &fr);]])
+        uvcpp_nghttp3_patch(_uvcpp_wtst "${_a}" "${_r}"
+                            "nghttp3_stream_write_settings 的 SETTINGS 组装")
+        file(WRITE "${_uvcpp_wt_streamc}" "${_uvcpp_wtst}")
+      endif()
+
+      file(READ "${_uvcpp_wt_connc}" _uvcpp_wtc)
+      string(REPLACE "\r\n" "\n" _uvcpp_wtc "${_uvcpp_wtc}")
+      string(FIND "${_uvcpp_wtc}" "[uvcpp] WebTransport over HTTP/3" _uvcpp_wtcit)
+      if(_uvcpp_wtcit EQUAL -1)
+        # 收：把对端的六个标识读进 proto settings。enable 型只收 0/1（draft-02
+        # §3.1 明说其它值是 H3_SETTINGS_ERROR）；max-sessions 型直接带上限。
+        # 两条路径都往同一格写，所以取大值 —— 同一帧里两种标识的先后不固定。
+        set(_a [[  case NGHTTP3_H2_SETTINGS_ID_ENABLE_PUSH:]])
+        set(_r [[  case NGHTTP3_SETTINGS_ID_ENABLE_WEBTRANSPORT:
+  case NGHTTP3_SETTINGS_ID_WT_ENABLED_15:
+  case NGHTTP3_SETTINGS_ID_WT_ENABLED:
+    /* [uvcpp] WebTransport over HTTP/3, enable 型：只收 0/1。 */
+    switch (ent->value) {
+    case 0:
+      break;
+    case 1:
+      if (dest->webtransport_max_sessions == 0) {
+        dest->webtransport_max_sessions = 1;
+      }
+
+      break;
+    default:
+      return NGHTTP3_ERR_H3_SETTINGS_ERROR;
+    }
+
+    break;
+  case NGHTTP3_SETTINGS_ID_WEBTRANSPORT_MAX_SESSIONS_06:
+  case NGHTTP3_SETTINGS_ID_WEBTRANSPORT_MAX_SESSIONS:
+  case NGHTTP3_SETTINGS_ID_WT_MAX_SESSIONS:
+    /* [uvcpp] WebTransport over HTTP/3, max-sessions 型。 */
+    if (ent->value > dest->webtransport_max_sessions) {
+      dest->webtransport_max_sessions = ent->value;
+    }
+
+    break;
+  case NGHTTP3_H2_SETTINGS_ID_ENABLE_PUSH:]])
+        uvcpp_nghttp3_patch(_uvcpp_wtc "${_a}" "${_r}"
+                            "nghttp3_conn_on_settings_entry_received 的分支")
+
+        # 发：客户端方向一律清零。这几个标识在 draft 里是服务端宣告的，
+        # 客户端发了没有意义（draft-02 §3.1：服务端必须忽略），但把它发出去
+        # 会改变线上形状，而"客户端多一条没人要的 SETTINGS"正是最难查的那种。
+        set(_a [[    conn->local.settings.enable_connect_protocol = 0;
+    conn->local.settings.origin_list = NULL;]])
+        set(_r [[    conn->local.settings.enable_connect_protocol = 0;
+    conn->local.settings.origin_list = NULL;
+    conn->local.settings.webtransport_max_sessions = 0;]])
+        uvcpp_nghttp3_patch(_uvcpp_wtc "${_a}" "${_r}"
+                            "客户端方向的 SETTINGS 清零")
+        file(WRITE "${_uvcpp_wt_connc}" "${_uvcpp_wtc}")
+      endif()
+
       add_subdirectory("${_uvcpp_nghttp3_src}" "${_uvcpp_nghttp3_bin}" EXCLUDE_FROM_ALL)
     endif()
   endfunction()

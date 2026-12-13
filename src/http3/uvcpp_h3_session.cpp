@@ -214,6 +214,10 @@ int uvcpp_h3_session::init(const callbacks& cbs,
   // HTTP/3 Datagram（RFC 9297）：由应用显式打开（默认 OFF）。帧的收发在连接
   // 层，nghttp3 1.18 只把它当 SETTINGS 里的一位。
   settings.h3_datagram               = h3_datagram_ ? 1 : 0;
+  // WebTransport over HTTP/3：nghttp3 自己不认识这几个标识（上游 issue #424
+  // 拒绝加），本库的构建把那份副本打了补丁，`webtransport_max_sessions` 就是
+  // 补丁加的 V5 字段。0 时一个字节都不多发。
+  settings.webtransport_max_sessions = webtransport_max_sessions_;
 
   const int rv =
       server_side_
@@ -890,6 +894,7 @@ int uvcpp_h3_session::cb_recv_settings2(
     out.qpack_blocked_streams     = settings->qpack_blocked_streams;
     out.enable_connect_protocol   = settings->enable_connect_protocol != 0;
     out.h3_datagram               = settings->h3_datagram != 0;
+    out.webtransport_max_sessions = settings->webtransport_max_sessions;
     self->cbs_.on_remote_settings(out);
   }
   return 0;
