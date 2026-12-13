@@ -84,6 +84,8 @@ namespace db_detail {
   X(mysql_fetch_lengths)           \
   X(mysql_fetch_row)               \
   X(mysql_free_result)             \
+  X(mysql_get_client_info)         \
+  X(mysql_get_client_version)      \
   X(mysql_info)                    \
   X(mysql_init)                    \
   X(mysql_insert_id)               \

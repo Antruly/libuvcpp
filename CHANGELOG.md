@@ -73,6 +73,12 @@
   8 MiB 真跑；SQLite 字段级 BLOB 100 MB 往返（`read_blob` / `write_blob`，
   `zeroblob` + `sqlite3_blob_read/write`，最大 RSS 6,924 KiB）。参数化 INSERT
   在 PostgreSQL 上仍如实 `UNSUPPORTED`，不先攒整块再假装流式。
+- **MySQL `sslmode=disable` 真正关闭 TLS**：运行时加载的客户端库可能是 MySQL
+  或 MariaDB，而编译头可能来自另一家；两套 `enum mysql_option` 的编号不同，
+  按编译头直接传枚举会让选项落到不相干的项上。现在先用
+  `mysql_get_client_info()` 判断运行时家族，再按该家族的稳定 ABI 编号设置
+  `SSL_MODE_DISABLED` / `MYSQL_OPT_SSL_ENFORCE`。`db_mysql_func` 增加
+  `Ssl_cipher` 断言：`sslmode=disable` 必须为空，不能只是“不要求”TLS。
 - **测试**：`db_sqlite_stream_func` / `db_mysql_stream_func` /
   `db_pgsql_stream_func` / `db_odbc_stream_func` 四条逐行用例，以及
   `db_mysql_insert_stream_func` / `db_odbc_insert_stream_func` /

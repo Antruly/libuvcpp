@@ -1121,45 +1121,57 @@ class mysql_driver : public uvcpp_db_driver {
       const bool disable_tls = mode == "disable";
       if (require_tls || verify_ca || verify_identity) client_flags |= CLIENT_SSL;
 
-#if defined(MARIADB_BASE_VERSION) || defined(LIBMARIADB)
-      // MariaDB Connector/C：`my_bool`（`char`）。用从 `MYSQL_BIND::is_null`
-      // 反推出来的那个别名，它在两套头里都对。
-      mysql_flag_type enforce = 0;
-      bool have_enforce = true;
-      if (require_tls || verify_ca || verify_identity) {
-        enforce = 1;
-      } else if (disable_tls) {
-        enforce = 0;
-      } else {
-        have_enforce = false;
-      }
-      if (have_enforce) {
-        api().mysql_options(conn_, MYSQL_OPT_SSL_ENFORCE, &enforce);
-        if (verify_ca || verify_identity) {
-          mysql_flag_type verify = 1;
-          api().mysql_options(conn_, MYSQL_OPT_SSL_VERIFY_SERVER_CERT, &verify);
+      // 运行时可能是 MySQL 或 MariaDB，编译头也可能是另一家：两套头里
+      // `enum mysql_option` 的编号不同（例如 MariaDB 的
+      // `MYSQL_OPT_SSL_ENFORCE` 是 38，MySQL 里 35 已经叫
+      // `MYSQL_OPT_SSL_MODE`）。按编译头里的枚举把值传给另一家的库，
+      // 会静默落到一个不相干的选项上；`sslmode=disable` 因此仍可能走 TLS。
+      // 先问运行时库是谁，再用该库的稳定 ABI 编号：
+      //   MySQL:        MYSQL_OPT_SSL_MODE = 35,
+      //                 DISABLED/PREFERRED/REQUIRED/VERIFY_CA/VERIFY_IDENTITY = 1..5
+      //   MariaDB:      MYSQL_OPT_SSL_ENFORCE = 38 (0/1),
+      //                 MYSQL_OPT_SSL_VERIFY_SERVER_CERT = 21 (0/1)
+      const char* client_info =
+          api().mysql_get_client_info ? api().mysql_get_client_info() : nullptr;
+      const unsigned long client_version =
+          api().mysql_get_client_version ? api().mysql_get_client_version() : 0;
+      const bool runtime_mariadb =
+          client_info != nullptr && std::strstr(client_info, "MariaDB") != nullptr;
+      const bool want_tls = require_tls || verify_ca || verify_identity;
+      if (runtime_mariadb) {
+        // MariaDB Connector/C 的 `my_bool` 是 char，不能拿 unsigned int* 传。
+        if (want_tls || disable_tls) {
+          mysql_flag_type enforce = want_tls ? 1 : 0;
+          api().mysql_options(conn_,
+                              static_cast<enum mysql_option>(38),  // SSL_ENFORCE
+                              &enforce);
+          if (verify_ca || verify_identity) {
+            mysql_flag_type verify = 1;
+            api().mysql_options(
+                conn_, static_cast<enum mysql_option>(21),  // VERIFY_SERVER_CERT
+                &verify);
+          }
+        }
+      } else if (client_version >= 50711) {
+        unsigned int ssl_mode = 0;
+        bool have_mode = true;
+        if (require_tls) {
+          ssl_mode = 3;  // SSL_MODE_REQUIRED
+        } else if (verify_ca) {
+          ssl_mode = 4;  // SSL_MODE_VERIFY_CA
+        } else if (verify_identity) {
+          ssl_mode = 5;  // SSL_MODE_VERIFY_IDENTITY
+        } else if (disable_tls) {
+          ssl_mode = 1;  // SSL_MODE_DISABLED
+        } else {
+          have_mode = false;  // 未给 sslmode：保持驱动默认（通常 prefer）
+        }
+        if (have_mode) {
+          api().mysql_options(conn_,
+                              static_cast<enum mysql_option>(35),  // SSL_MODE
+                              &ssl_mode);
         }
       }
-#elif defined(MYSQL_VERSION_ID) && MYSQL_VERSION_ID >= 50711
-      unsigned int ssl_mode = 0;
-      bool have_mode = true;
-      if (require_tls) {
-        ssl_mode = SSL_MODE_REQUIRED;
-      } else if (verify_ca) {
-        ssl_mode = SSL_MODE_VERIFY_CA;
-      } else if (verify_identity) {
-        ssl_mode = SSL_MODE_VERIFY_IDENTITY;
-      } else if (disable_tls) {
-        ssl_mode = SSL_MODE_DISABLED;
-      } else {
-        have_mode = false;
-      }
-      if (have_mode) api().mysql_options(conn_, MYSQL_OPT_SSL_MODE, &ssl_mode);
-#else
-      // 太老的客户端头（< 5.7.11）两套都没有：CLIENT_SSL 已置位，加密强度
-      // 与证书校验交给驱动默认，不假装按 sslmode 收紧。
-      (void)disable_tls;
-#endif
     }
 
     MYSQL* ok = api().mysql_real_connect(

@@ -147,5 +147,32 @@ int main() {
   }
 
   std::cout << "-- MySQL (" << url << ") --" << std::endl;
-  return run_suite(url, d);
+  const int suite_rc = run_suite(url, d);
+  if (suite_rc != 0) return suite_rc;
+
+  // 回归：`sslmode=disable` 必须是真的明文连接，不能只是"不要求"TLS。
+  // 这条曾经在 MariaDB 头 + 运行时 MySQL 客户端的组合下静默走 TLS。
+  std::string ssl_url = url;
+  ssl_url += (ssl_url.find('?') == std::string::npos ? "?" : "&");
+  ssl_url += "sslmode=disable";
+  uvcpp::uvcpp_db_client probe;
+  if (!uvcpp::uvcpp_db_ok(probe.open(ssl_url))) {
+    std::cerr << "[FAIL] sslmode=disable 连接失败：" << probe.last_error()
+              << std::endl;
+    return 1;
+  }
+  uvcpp::uvcpp_db_table cipher;
+  const uvcpp::uvcpp_db_status qs =
+      probe.query("SHOW STATUS LIKE 'Ssl_cipher'", &cipher);
+  if (!uvcpp::uvcpp_db_ok(qs) || cipher.row_count() != 1 ||
+      !cipher.at(0, 1).to_text().empty()) {
+    std::cerr << "[FAIL] sslmode=disable 仍在 TLS 上："
+              << (uvcpp::uvcpp_db_ok(qs) && cipher.row_count() == 1
+                      ? cipher.at(0, 1).to_text()
+                      : probe.last_error())
+              << std::endl;
+    return 1;
+  }
+  std::cout << "[ ok ] sslmode=disable 走明文（Ssl_cipher 为空）" << std::endl;
+  return 0;
 }
