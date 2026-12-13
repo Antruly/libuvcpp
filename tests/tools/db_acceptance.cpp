@@ -327,6 +327,15 @@ struct dialect {
 
   bool stream_supported = true;
   bool lob_supported = false;
+  /// 字段级 LOB 的列声明（`data <这里>`）与"建一个空 LOB"的取值表达式。
+  /// SQLite 是 `BLOB` + `zeroblob(total)`；Oracle 是 `BLOB` + `EMPTY_BLOB()`
+  /// —— Oracle 没有 `zeroblob`，写入走 `DBMS_LOB.WRITEAPPEND`，行只要有一个
+  /// **非 NULL** 的 LOB 定位器就够了。
+  std::string lob_column_type = "BLOB";
+  std::string lob_init_expr = "zeroblob(%s)";
+  /// 行键怎么拿：空 = 用整数 rowid 列（SQLite）；非空 = 一条返回**字符串行键**
+  /// 的 SQL，`%s` 换表名（Oracle：`SELECT ROWID FROM %s WHERE id = 1`）。
+  std::string lob_row_key_sql;
   bool call_supported = true;
   bool release_supported = true;
   /// `''` 与 NULL 是不是同一个值。Oracle 把空串当 NULL 存（官方语义），
@@ -480,6 +489,10 @@ bool make_dialect(const std::string& scheme, const std::string& url,
     d->select_one = "SELECT 1 FROM dual";
     d->bad_url = "oracle://u:p@127.0.0.1:1/x";
     d->stream_supported = true;       // query_stream 走 OCIStmtFetch2 逐行
+    d->lob_supported = true;          // DBMS_LOB 走 SQL 层（11g 兼容，无 OCILob*）
+    d->lob_column_type = "BLOB";      // BLOB 定位器
+    d->lob_init_expr = "EMPTY_BLOB()";
+    d->lob_row_key_sql = "SELECT ROWID FROM %s WHERE id = 1";
     d->release_supported = false;     // Oracle 没有 RELEASE SAVEPOINT
     d->empty_is_null = true;          // `''` 在 Oracle 里就是 NULL（官方语义）
     d->decimal_decl = "NUMBER(20,6)";
@@ -1414,7 +1427,8 @@ outcome check_stream(const dialect& d, const std::string& url,
 outcome check_lob(const dialect& d, const std::string& url, const names& nm) {
   if (!d.lob_supported) {
     return skipped(d.display + " 后端没有 read_blob/write_blob（字段级分块 "
-                  "LOB 目前只有 SQLite 实现，其他后端返回 UNSUPPORTED）");
+                  "LOB 目前只有 SQLite / Oracle 实现，其他后端返回 "
+                  "UNSUPPORTED）");
   }
   probe p;
   uvcpp_db_client db;
@@ -1424,12 +1438,32 @@ outcome check_lob(const dialect& d, const std::string& url, const names& nm) {
 
   const std::string t = nm("lob");
   drop_table(db, d, t);
-  p.ok(db.execute("CREATE TABLE " + t + " (id INTEGER PRIMARY KEY, data BLOB)"),
+  p.ok(db.execute("CREATE TABLE " + t + " (id INTEGER PRIMARY KEY, data " +
+                      d.lob_column_type + ")"),
        "建表");
   const uint64_t kTotal = 32ull * 1024ull * 1024ull;  // 32 MiB
-  p.ok(db.execute("INSERT INTO " + t + " (id, data) VALUES (1, zeroblob(" +
-                      std::to_string(kTotal) + "))"),
-       "用 zeroblob 建 32 MiB 行");
+  std::string init = d.lob_init_expr;
+  {
+    const std::string total = std::to_string(kTotal);
+    const size_t at = init.find("%s");
+    if (at != std::string::npos) init.replace(at, 2, total);
+  }
+  p.ok(db.execute("INSERT INTO " + t + " (id, data) VALUES (1, " + init + ")"),
+       "建 32 MiB 的空 LOB 行");
+
+  // 行键：SQLite 用整数 rowid 1；Oracle 的 ROWID 只有服务端知道，先查出来。
+  std::string row_key;
+  if (d.lob_row_key_sql.empty()) {
+    row_key = "1";
+  } else {
+    std::string sql = d.lob_row_key_sql;
+    const size_t at = sql.find("%s");
+    if (at != std::string::npos) sql.replace(at, 2, t);
+    uvcpp_db_table rk;
+    p.ok(db.query(sql, &rk), "取回 ROWID 行键");
+    if (rk.row_count() == 1) row_key = rk.at(0, 0).to_text();
+    p.check(!row_key.empty(), "ROWID 行键不是空串（实得 [" + row_key + "]）");
+  }
 
   // 期望摘要：同一个图案算一遍。
   std::string want_digest;
@@ -1447,10 +1481,11 @@ outcome check_lob(const dialect& d, const std::string& url, const names& nm) {
     want_digest = h.hex_digest();
   }
 
-  // 写入：reader 逐块供给同一个图案。
+  // 写入：reader 逐块供给同一个图案。行键统一走**字符串重载**（SQLite 按十进制
+  // 解析，Oracle 收 ROWID）——两个后端跑的是同一条断言。
   uint64_t produced = 0;
   const uvcpp_db_status wst = db.write_blob(
-      t, "data", 1, kTotal,
+      t, "data", row_key, kTotal,
       [&](void* buffer, size_t capacity) -> size_t {
         const uint64_t left = kTotal - produced;
         const size_t n =
@@ -1468,7 +1503,7 @@ outcome check_lob(const dialect& d, const std::string& url, const names& nm) {
   sha256 h;
   uint64_t read_bytes = 0;
   const uvcpp_db_status rst = db.read_blob(
-      t, "data", 1, [&](const void* data, size_t n) {
+      t, "data", row_key, [&](const void* data, size_t n) {
         h.update(data, n);
         read_bytes += n;
         return true;
@@ -1481,7 +1516,7 @@ outcome check_lob(const dialect& d, const std::string& url, const names& nm) {
   // 提前停止：读一半就停，函数返回 OK。
   uint64_t part = 0;
   const uvcpp_db_status pst =
-      db.read_blob(t, "data", 1, [&](const void*, size_t n) {
+      db.read_blob(t, "data", row_key, [&](const void*, size_t n) {
         part += n;
         return part < 1024 * 1024;
       });

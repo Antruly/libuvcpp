@@ -158,7 +158,10 @@ class UVCPP_API uvcpp_db_client {
   /// `rowid` 是 SQLite 的 rowid（不是业务主键，除非它是 INTEGER PRIMARY KEY
   /// 的别名）。回调返回 false 立即停止，返回 OK；连接仍可用。
   ///
-  /// 这一阶段只有 SQLite 实现；其他后端返回 `UNSUPPORTED`。
+  /// 行键还有一套**字符串**重载（下面那两条）：Oracle 的行键是 ROWID
+  /// 字符串（`AAATAPAABAAAIy5AAA`），没有整数 rowid。字符串键在 SQLite 上按
+  /// 十进制解析后走同一条路 —— 两套重载不是两套语义，是这个 API 在后端之间
+  /// 的唯一差别（行键长什么样）。
   uvcpp_db_status read_blob(const std::string& table,
                             const std::string& column, int64_t rowid,
                             const uvcpp_db_blob_chunk_writer& on_chunk,
@@ -171,9 +174,26 @@ class UVCPP_API uvcpp_db_client {
                             const uvcpp_db_blob_options& options =
                                 uvcpp_db_blob_options());
 
-  /// 往一个**已存在**的 BLOB 里按块写 `total_bytes` 字节。行必须先用
-  /// `zeroblob(total_bytes)` 建好；reader 返回 0 而还没写满时失败，不补零。
-  /// 这一阶段只有 SQLite 实现；其他后端返回 `UNSUPPORTED`。
+  /// 字符串行键的读。Oracle 用 **ROWID 字符串**；SQLite 仍按十进制整数解析。
+  /// 空串 / 非十进制（在只认整数 rowid 的后端上）是 `BAD_ARG`。
+  uvcpp_db_status read_blob(const std::string& table,
+                            const std::string& column,
+                            const std::string& row_key,
+                            const uvcpp_db_blob_chunk_writer& on_chunk,
+                            const uvcpp_db_blob_options& options =
+                                uvcpp_db_blob_options());
+  uvcpp_db_status read_blob(const std::string& schema,
+                            const std::string& table,
+                            const std::string& column,
+                            const std::string& row_key,
+                            const uvcpp_db_blob_chunk_writer& on_chunk,
+                            const uvcpp_db_blob_options& options =
+                                uvcpp_db_blob_options());
+
+  /// 往一个**已存在**的 LOB 里按块写 `total_bytes` 字节。SQLite 的行必须先用
+  /// `zeroblob(total_bytes)` 建好；Oracle 的行必须有**非 NULL** 的 LOB 定位器
+  /// （`EMPTY_BLOB()` / `EMPTY_CLOB()`），写入前整列先截成 0（覆盖写）。reader
+  /// 返回 0 而还没写满时失败，不补零。
   uvcpp_db_status write_blob(const std::string& table,
                              const std::string& column, int64_t rowid,
                              uint64_t total_bytes,
@@ -184,6 +204,22 @@ class UVCPP_API uvcpp_db_client {
                              const std::string& table,
                              const std::string& column, int64_t rowid,
                              uint64_t total_bytes,
+                             const uvcpp_db_blob_chunk_reader& reader,
+                             const uvcpp_db_blob_options& options =
+                                 uvcpp_db_blob_options());
+
+  /// 字符串行键的写。语义与上一对相同，行键换成一个后端自己的字符串
+  /// （Oracle：ROWID）。
+  uvcpp_db_status write_blob(const std::string& table,
+                             const std::string& column,
+                             const std::string& row_key, uint64_t total_bytes,
+                             const uvcpp_db_blob_chunk_reader& reader,
+                             const uvcpp_db_blob_options& options =
+                                 uvcpp_db_blob_options());
+  uvcpp_db_status write_blob(const std::string& schema,
+                             const std::string& table,
+                             const std::string& column,
+                             const std::string& row_key, uint64_t total_bytes,
                              const uvcpp_db_blob_chunk_reader& reader,
                              const uvcpp_db_blob_options& options =
                                  uvcpp_db_blob_options());

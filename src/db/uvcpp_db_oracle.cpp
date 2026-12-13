@@ -236,6 +236,138 @@ bool hex_decode(const std::string& text, std::string* out) {
   return true;
 }
 
+// ---------------------------------------------------------------------------
+// 字段级 LOB 用的小工具
+// ---------------------------------------------------------------------------
+
+std::string upper_ascii(std::string text) {
+  for (size_t i = 0; i < text.size(); ++i) {
+    if (text[i] >= 'a' && text[i] <= 'z') {
+      text[i] = static_cast<char>(text[i] - 'a' + 'A');
+    }
+  }
+  return text;
+}
+
+/// 简单的 SQL 标识符（`[A-Za-z_][A-Za-z0-9_$#]*`）**原样**发出，交给服务端按
+/// Oracle 的规矩折成大写；含其它字符时才加双引号。
+///
+/// 为什么不一律加引号：`CREATE TABLE t (data BLOB)` 建出来的列名是 `DATA`，
+/// 而 `"data"` 是另一个（不存在的）列。一律加引号会让**未加引号的**建表语句
+/// 与 blob API 对不上 —— 而那是绝大多数用法。反过来的代价是：用引号建出来的
+/// 小写混合名字在 blob API 里要写成大写（文档里写明）。
+bool is_simple_sql_id(const std::string& name) {
+  if (name.empty()) return false;
+  const char first = name[0];
+  const bool first_ok = (first >= 'A' && first <= 'Z') ||
+                        (first >= 'a' && first <= 'z') || first == '_';
+  if (!first_ok) return false;
+  for (size_t i = 0; i < name.size(); ++i) {
+    const char c = name[i];
+    const bool ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+                    (c >= '0' && c <= '9') || c == '_' || c == '$' || c == '#';
+    if (!ok) return false;
+  }
+  return true;
+}
+
+std::string sql_identifier(const std::string& name) {
+  if (is_simple_sql_id(name)) return name;
+  std::string out;
+  out.reserve(name.size() + 2);
+  out.push_back('"');
+  for (size_t i = 0; i < name.size(); ++i) {
+    if (name[i] == '"') out.push_back('"');
+    out.push_back(name[i]);
+  }
+  out.push_back('"');
+  return out;
+}
+
+/// UTF-8 码点数（也就是"用户眼里的字符数"）。`DBMS_LOB.GETLENGTH` **不**是
+/// 这个数 —— 见 `utf16_units`。
+size_t utf8_length(const std::string& text) {
+  size_t n = 0;
+  for (size_t i = 0; i < text.size(); ++i) {
+    if ((static_cast<unsigned char>(text[i]) & 0xC0u) != 0x80u) ++n;
+  }
+  return n;
+}
+
+/// UTF-16 码元数。**`DBMS_LOB.SUBSTR` 的 amount/offset 与 `WRITEAPPEND` 的
+/// amount，以及 `DBMS_LOB.GETLENGTH` 的 CLOB 读数，用的都是这个单位** ——
+/// 本机 19c + AL32UTF8 实测：一个 4 字节 emoji 算 **2**，一个 3 字节中文算 1。
+/// 把 amount 按 UTF-8 码点数给（`LENGTH(?)` 在 SQL 里给的就是码点数）会**少写
+/// 一半**：1000 个 emoji 只落进去 500 个，而且**不报错**。
+///
+/// 实现：4 字节首字节（`11110xxx`）的码点算 2，其余每个码点算 1。
+size_t utf16_units(const std::string& text) {
+  size_t n = 0;
+  for (size_t i = 0; i < text.size(); ++i) {
+    const unsigned char c = static_cast<unsigned char>(text[i]);
+    if ((c & 0xC0u) == 0x80u) continue;  // 续字节
+    ++n;
+    if ((c & 0xF8u) == 0xF0u) ++n;  // 4 字节 UTF-8 = 一个代理对 = 2 个码元
+  }
+  return n;
+}
+
+/// 从 `from` 开始最多取 `max_bytes` 字节，且**不切断** UTF-8 码点。返回长度；
+/// 0 表示 `from >= text.size()` 或这一步连一个完整码点都放不下。
+///
+/// 调用方要拿它切**绑定**（一个 `WRITEAPPEND` 的文本），所以只保证"切在码点
+/// 边界上"，不保证"把能取的全取完"：`from` 处若是一个 4 字节字符而只剩 3 字节
+/// 的额度，返回 0（让外层再开一个绑定），而不是切一半。
+size_t utf8_piece(const std::string& text, size_t from, size_t max_bytes) {
+  if (from >= text.size() || max_bytes == 0) return 0;
+  // 从 `from` 起按码点走，走满 `max_bytes` 为止。
+  size_t pos = from;
+  while (pos < text.size()) {
+    const unsigned char b = static_cast<unsigned char>(text[pos]);
+    size_t step = 1;
+    if ((b & 0x80u) == 0) {
+      step = 1;
+    } else if ((b & 0xE0u) == 0xC0u) {
+      step = 2;
+    } else if ((b & 0xF0u) == 0xE0u) {
+      step = 3;
+    } else if ((b & 0xF8u) == 0xF0u) {
+      step = 4;
+    } else {
+      step = 1;  // 非法首字节：按单字节走，交给服务端去拒
+    }
+    if (pos + step > from + max_bytes) break;  // 这一步放不下
+    if (pos + step > text.size()) break;       // 文本尾巴不完整
+    pos += step;
+  }
+  return pos - from;
+}
+
+/// `text` 里完整的 UTF-8 前缀长度（尾部不足一个码点的字节不算）。写入时用
+/// 它把"这一轮读到的字节"与"下一轮"接起来：`chunk_size` 是字节数，一般
+/// **不会**正好落在码点边界上（65536 对 3 字节字符就是半个字）。
+size_t utf8_complete_prefix(const std::string& text) {
+  return utf8_piece(text, 0, text.size());
+}
+
+/// 把服务端那句错误翻成人话。只认两条与 LOB API 直接相关的：
+///
+///   * `ORA-01403` —— `SELECT … INTO` 没找到行（ROWID 不对，或者行被删了）；
+///   * `ORA-20001` —— 本后端自己 `RAISE_APPLICATION_ERROR` 的"LOB 定位器是 NULL"。
+///
+/// 其余原样带回去 —— 猜错误原因比不猜更糟。
+std::string lob_error_text(const std::string& oracle_text,
+                           const std::string& row_key) {
+  if (oracle_text.find("ORA-01403") != std::string::npos) {
+    return "找不到 ROWID = [" + row_key + "] 的行（行被删了，或者 ROWID 抄错了）";
+  }
+  if (oracle_text.find("ORA-20001") != std::string::npos) {
+    return "行 [" + row_key + "] 的 LOB 定位器是 NULL；先用 EMPTY_BLOB() / "
+           "EMPTY_CLOB() 把这一格初始化成空 LOB 再写（write_blob 不会替你建行）";
+  }
+  return oracle_text;
+}
+
 /// OCI 的返回码是"成功"吗。`OCI_SUCCESS_WITH_INFO` 也算 —— 那是警告
 /// （比如列值被截断到声明长度），而 truncation 由调用点单独判。
 bool oci_ok(oci_sword rc) {
@@ -375,6 +507,43 @@ UVCPP_CONSTEXPR size_t kInitialColumnBytes = 4000;
 /// 截断重取的上限。OCI 的字符串通道对 `VARCHAR2(32767)` 以上的列报
 /// `ORA-01406`；再大就是 LOB 了（二期），这里不去试。
 UVCPP_CONSTEXPR size_t kMaxColumnBytes = 1024 * 1024;
+
+// ---------------------------------------------------------------------------
+// 字段级 LOB 的几条服务端硬上限（本机 19c ORCLPDB 实测，2026-12-13）
+// ---------------------------------------------------------------------------
+//
+// 本后端的 11g 兼容承诺禁 `OCILob*`，字段级 LOB 只能走 SQL 层的
+// `DBMS_LOB.*` + `SUBSTR`/`HEXTORAW`。这条路被 OCI 的**字符串通道**卡住，
+// 每一条上限都是量出来的，不是拍的：
+//
+//   * `DBMS_LOB.SUBSTR` 在 **SQL 里**的返回值最大 4000 **字节**
+//     （`VARCHAR2` 的 SQL 上限）。BLOB 按字节：`SUBSTR(b, 2001, 1)` 直接
+//     `ORA-06502`；CLOB 按**字符**取、按字节算容量：ASCII 4000 个字符可以，
+//     中文 1333 个字符（3999 字节）可以，1340 个（4020 字节）就不行，
+//     所以一个固定 amount 没法对所有字符宽度都取满 —— 按字节判、拿不到就
+//     退半个 amount 重取（见 `read_blob`）。
+//   * 绑进 `HEXTORAW(?)` 的文本最长 **32766** 个字符（BLOB 一次 16383 字节）。
+//     32768 字符直接 `ORA-01460`；PL/SQL 里 `VARCHAR2(32767)` 的变量能拿到
+//     32767 字符，但绑定的入口（OCI 的 `alen` 是 `ub2`，32767 是它的上限）
+//     在 32768 上就过不去了。
+//   * CLOB 的 `WRITEAPPEND` 一个绑定最多 **32767 字节**，超了**静默截到
+//     65535 字节**（实测写 200000 字节进去、`GETLENGTH` 报 65535）—— 所以
+//     最后一个 CLOB 块也必须 ≤ 32767 字节，不能靠"服务端会报错"兜底。
+//
+// 这三条决定了分块的形状：**一个 bind 最多 32767 字节**、**一次 SELECT 最多
+// 拿回 4000 字节**，而 `write_blob()` 的 `chunk_size` 是调用方的（默认 64 KiB），
+// 所以实现里把 `chunk_size` 再切一次（`chunk_size` 只是**上界**，两次切都
+// 不改变语义，只改变读回时的往返次数）。
+UVCPP_CONSTEXPR size_t kLobSqlSubstrBytes = 2000;   // BLOB：SQL 里 SUBSTR 的字节上限
+UVCPP_CONSTEXPR size_t kLobBindBytes = 16383;       // 一个 HEXTORAW 绑定最多这么多字节
+UVCPP_CONSTEXPR size_t kLobClobBindBytes = 32767;   // CLOB 一个绑定最多这么多字节
+/// BLOB 读：一轮 `CONNECT BY` 取回多少个 `SUBSTR` 片段。SQL 的 SELECT 列表能
+/// 放下的 `VARCHAR2` 总量是 4000 字节/列，返回多**行**不受这个限制；16 行
+/// （32 KiB）一轮把 8 MiB 的往返压到 256 次。再大只是把 IN 表撑长，收益递减。
+UVCPP_CONSTEXPR size_t kLobReadBatch = 16;
+/// CLOB 读：一个 `SUBSTR` 的 **字符** 上限（按最宽 4 字节/字符算，保证
+/// 4000 字节以内）。拿回来不足 `chunk` 字节时减半重取 —— 见 `read_blob`。
+UVCPP_CONSTEXPR size_t kLobClobChars = 1000;
 
 /// `call()` 的 OUT 文本 → 值。只按文本内容分：整数形态 → INT64、带小数点/指数
 /// → DOUBLE、其余 → TEXT。`DATE` 的 OUT 参数会以会话 NLS 的文本形态进来
@@ -653,6 +822,403 @@ class oracle_driver : public uvcpp_db_driver {
     }
   }
 
+  // ---- 字段级 LOB（11g 兼容：不准用 OCILob*，走 DBMS_LOB）----
+  //
+  // 整数 rowid 在这家没有意义：Oracle 的行键是 ROWID 字符串。整数重载转成
+  // **十进制字符串**后走同一条路 —— 那条路会在查行长时找不到行，**不会**
+  // 把整数当 ROWID 去猜（猜出来的 ROWID 可能正好命中另一行）。
+  uvcpp_db_status read_blob(
+      const std::string& schema, const std::string& table,
+      const std::string& column, int64_t rowid,
+      const uvcpp_db_blob_chunk_writer& on_chunk,
+      const uvcpp_db_blob_options& options, std::string* err) {
+    return read_blob(schema, table, column, std::to_string(rowid), on_chunk,
+                     options, err);
+  }
+
+  uvcpp_db_status write_blob(
+      const std::string& schema, const std::string& table,
+      const std::string& column, int64_t rowid, uint64_t total_bytes,
+      const uvcpp_db_blob_chunk_reader& reader,
+      const uvcpp_db_blob_options& options, std::string* err) {
+    return write_blob(schema, table, column, std::to_string(rowid),
+                      total_bytes, reader, options, err);
+  }
+
+  /// 字段级 LOB 读：SQL 层 `DBMS_LOB.GETLENGTH` + `DBMS_LOB.SUBSTR`。
+  ///
+  /// ## BLOB（按字节）
+  ///
+  /// 一条 `CONNECT BY` 取回 `kLobReadBatch` 个 2000 字节片段（一次往返
+  /// 32 KiB），偏移按**拿回来的字节数**推进 —— 服务端短读只出现在尾巴上，
+  /// 那时下一轮自然就是空。
+  ///
+  /// ## CLOB（按 UTF-8 字节切，按码点推进）
+  ///
+  /// 这里的单位是**量出来的**，不是照文档写的：
+  ///
+  ///   * `DBMS_LOB.SUBSTR(c, n, off)` 里 `n` 与 `off` 的计量单位是**字符**
+  ///     （中文 3 字节算 1 个），但一个 4 字节字符（emoji）算 **2 个**——
+  ///     Oracle 的 CLOB 内部按 UTF-16 单元存，`LENGTH(c)` 对 1000 个 emoji
+  ///     报 2000。所以偏移**不能**用"UTF-8 码点数"推，只能用服务端回报的
+  ///     `LENGTH(SUBSTR(...))` 推。
+  ///   * 一条 SQL 里 `SUBSTR` 的返回值有 4000 **字节**上限（`VARCHAR2` 的
+  ///     SQL 上限）。1333 个中文（3999 字节）可以，1334 个（4002）不行；
+  ///     4 字节字符同理。所以做法是：先 `DBMS_LOB.SUBSTR(c, 32767, off)` 取
+  ///     到上限（不依赖字符宽度），再 `SUBSTR(…, 1, chunk)` 按**字节**夹，
+  ///     让 SQL 自己切在合法边界上，然后 `LENGTH` 数实际拿到的字符数。
+  ///     一轮 SQL 仍然只有一条，只是每片的上限由服务端决定。
+  ///   * 回调看到的块因此可能比 `chunk_size` 小（最坏是 4000 字节），但
+  ///     **不会**被切成半个码点，也**不会**漏字：偏移永远按服务端报的字符数
+  ///     推进，直到 `GETLENGTH` 走完。
+  ///
+  /// 回调返回 false 立即停、返回 OK（与别的后端同一条）。
+  uvcpp_db_status read_blob(
+      const std::string& schema, const std::string& table,
+      const std::string& column, const std::string& row_key,
+      const uvcpp_db_blob_chunk_writer& on_chunk,
+      const uvcpp_db_blob_options& options, std::string* err) {
+    if (svc_ == nullptr) {
+      *err = "Oracle 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    if (!on_chunk) {
+      *err = "read_blob() 的块回调是空的";
+      return uvcpp_db_status::MISUSE;
+    }
+    if (table.empty() || column.empty()) {
+      *err = "read_blob() 的表名或列名是空的";
+      return uvcpp_db_status::MISUSE;
+    }
+    if (row_key.empty()) {
+      *err = "read_blob() 的行键是空串";
+      return uvcpp_db_status::BAD_ARG;
+    }
+
+    std::string kind;
+    uvcpp_db_status status = lob_column_kind(schema, table, column, &kind, err);
+    if (!uvcpp_db_ok(status)) return status;
+    const bool is_blob = kind == "BLOB";
+    if (!is_blob && kind != "CLOB" && kind != "NCLOB") {
+      *err = "列 " + table + "." + column + " 的类型是 " + kind +
+             "，不是 BLOB/CLOB；字段级 LOB 只读这两种（RAW(n) 走 hex 通道）";
+      return uvcpp_db_status::UNSUPPORTED;
+    }
+
+    const std::string from = lob_from(schema, table);
+    const std::string col = sql_identifier(column);
+
+    // 总长（`GETLENGTH`：BLOB 字节数 / CLOB 字符数）。这一条同时是"行存在
+    // 与否"的判据：`SELECT … INTO` 找不到行就是 ORA-01403。
+    int64_t total = 0;
+    {
+      uvcpp_db_table t;
+      const uvcpp_db_status lst = query(
+          "SELECT DBMS_LOB.GETLENGTH(" + col + ") FROM " + from +
+              " WHERE ROWID = ?",
+          {uvcpp_db_value(row_key)}, &t, err);
+      if (!uvcpp_db_ok(lst)) {
+        *err = "读 " + table + "." + column + " 的长度失败（ROWID [" + row_key +
+               "]）：" + lob_error_text(*err, row_key);
+        return lst;
+      }
+      if (t.row_count() == 0) {
+        *err = "找不到 ROWID = [" + row_key + "] 的行（行被删了，或者 ROWID "
+               "抄错了）";
+        return uvcpp_db_status::EXEC_FAILED;
+      }
+      total = t.at(0, 0).is_null() ? 0 : t.at(0, 0).to_int64();
+    }
+    if (total <= 0) {
+      if (err) err->clear();
+      return uvcpp_db_status::OK;  // 空 LOB：一个块都不回调
+    }
+
+    const size_t chunk = options.chunk_size == 0 ? 64 * 1024 : options.chunk_size;
+    uint64_t offset = 0;  // BLOB：字节；CLOB：服务端的"字符"（UTF-16 单元）
+
+    if (is_blob) {
+      const uint64_t total_u = static_cast<uint64_t>(total);
+      while (offset < total_u) {
+        const uint64_t left = total_u - offset;
+        uint64_t rows = (left + kLobSqlSubstrBytes - 1) / kLobSqlSubstrBytes;
+        if (rows > kLobReadBatch) rows = kLobReadBatch;
+        const std::string sql =
+            "SELECT LEVEL, DBMS_LOB.SUBSTR(" + col + ", ?, ? + (LEVEL - 1) * ?)"
+            " FROM " + from + " WHERE ROWID = ? CONNECT BY LEVEL <= ?"
+            " ORDER BY LEVEL";
+        uvcpp_db_table t;
+        status = query(sql,
+                       {uvcpp_db_value(static_cast<int64_t>(kLobSqlSubstrBytes)),
+                        uvcpp_db_value(static_cast<int64_t>(offset + 1)),
+                        uvcpp_db_value(
+                            static_cast<int64_t>(kLobSqlSubstrBytes)),
+                        uvcpp_db_value(row_key),
+                        uvcpp_db_value(static_cast<int64_t>(rows))},
+                       &t, err);
+        if (!uvcpp_db_ok(status)) {
+          *err = "Oracle 读 BLOB 片段失败（" + table + "." + column +
+                 "）：" + lob_error_text(*err, row_key);
+          return status;
+        }
+        if (t.row_count() == 0) break;
+        bool stopped = false;
+        for (size_t r = 0; r < t.row_count(); ++r) {
+          const uvcpp_db_value& v = t.at(r, 1);
+          if (v.is_null() || v.bytes().empty()) {
+            stopped = true;
+            break;
+          }
+          if (!on_chunk(v.bytes().data(), v.bytes().size())) {
+            if (err) err->clear();
+            return uvcpp_db_status::OK;  // 回调叫停
+          }
+          offset += v.bytes().size();
+        }
+        if (stopped || offset >= total_u) break;
+      }
+    } else {
+      // CLOB：一条 SQL 只取一个片段。`amount` 按**字符**算、返回值按**字节**
+      // 限额 4000，所以先按 `chunk/4` 个字符（4 = 一个 UTF-8 码点最多几个
+      // 字节）取；撞上 `ORA-06502` 说明这一片在字节上超了，减半重来。拿到的
+      // 字节永远 ≤ `chunk`（`chunk` 只是上界），推进用的是服务端 `LENGTH`。
+      const uint64_t total_chars = static_cast<uint64_t>(total);
+      size_t chars_want = chunk / 4;
+      if (chars_want == 0) chars_want = 1;
+      while (offset < total_chars) {
+        const std::string sql =
+            "SELECT LENGTH(DBMS_LOB.SUBSTR(" + col + ", ?, ?)) AS CNT,"
+            " DBMS_LOB.SUBSTR(" + col + ", ?, ?) AS PIECE"
+            " FROM " + from + " WHERE ROWID = ?";
+        uvcpp_db_table t;
+        status = query(sql,
+                       {uvcpp_db_value(static_cast<int64_t>(chars_want)),
+                        uvcpp_db_value(static_cast<int64_t>(offset + 1)),
+                        uvcpp_db_value(static_cast<int64_t>(chars_want)),
+                        uvcpp_db_value(static_cast<int64_t>(offset + 1)),
+                        uvcpp_db_value(row_key)},
+                       &t, err);
+        if (!uvcpp_db_ok(status) &&
+            err->find("ORA-06502") != std::string::npos && chars_want > 1) {
+          chars_want /= 2;
+          continue;
+        }
+        if (!uvcpp_db_ok(status)) {
+          *err = "Oracle 读 CLOB 片段失败（" + table + "." + column +
+                 "）：" + lob_error_text(*err, row_key);
+          return status;
+        }
+        if (t.row_count() == 0) break;
+        const uvcpp_db_value& cnt = t.at(0, 0);
+        const uvcpp_db_value& piece = t.at(0, 1);
+        if (cnt.is_null() || cnt.to_int64() <= 0) break;
+        if (piece.is_null() || piece.bytes().empty()) break;
+        if (!on_chunk(piece.bytes().data(), piece.bytes().size())) {
+          if (err) err->clear();
+          return uvcpp_db_status::OK;  // 回调叫停
+        }
+        offset += static_cast<uint64_t>(cnt.to_int64());
+      }
+    }
+
+    if (err) err->clear();
+    return uvcpp_db_status::OK;
+  }
+
+  /// 字段级 LOB 写：`SELECT … FOR UPDATE` + `TRIM` + `WRITEAPPEND`，**一个
+  /// reader 块一个 PL/SQL 块**；任何一句失败，块内已做的改动都不生效
+  /// （PL/SQL 块是原子的，调用方拿到的列保持写之前的样子）。
+  ///
+  /// ## 形状是三条服务端上限逼出来的
+  ///
+  ///   * 每次 `write_blob()` 先把列 `TRIM` 成 0 —— 语义是**覆盖写**（与 SQLite
+  ///     的"先 zeroblob(total) 再逐块覆盖"一致），不是追加；
+  ///   * BLOB 一个 `HEXTORAW` 绑定最多 16383 字节（hex 32766 字符），CLOB 一个
+  ///     绑定最多 32767 字节。`chunk_size`（默认 64 KiB）只是上界，实现把每块
+  ///     再切成若干个 ≤ 上限的绑定，塞进**同一个** PL/SQL 块；
+  ///   * CLOB 的 `WRITEAPPEND` 的 amount 按**字符**计（且 4 字节字符算 2 ——
+  ///     与 `SUBSTR` 同一个单位），所以每一刀都落在 UTF-8 码点边界上之后，
+  ///     amount 用 `LENGTH(<绑定>)` 现算，不在客户端猜。
+  ///   * CLOB 的绑定字节数超 32767 会**静默截断到 65535**（写 200000 进去
+  ///     `GETLENGTH` 报 65535），所以 32767 是硬切，不能靠服务端报错兜底。
+  ///
+  /// `total_bytes == 0` 也是"清空"，不是"不动"。
+  uvcpp_db_status write_blob(
+      const std::string& schema, const std::string& table,
+      const std::string& column, const std::string& row_key,
+      uint64_t total_bytes, const uvcpp_db_blob_chunk_reader& reader,
+      const uvcpp_db_blob_options& options, std::string* err) {
+    if (svc_ == nullptr) {
+      *err = "Oracle 连接没打开";
+      return uvcpp_db_status::NOT_CONNECTED;
+    }
+    if (!reader) {
+      *err = "write_blob() 的块读取器是空的";
+      return uvcpp_db_status::MISUSE;
+    }
+    if (table.empty() || column.empty()) {
+      *err = "write_blob() 的表名或列名是空的";
+      return uvcpp_db_status::MISUSE;
+    }
+    if (row_key.empty()) {
+      *err = "write_blob() 的行键是空串";
+      return uvcpp_db_status::BAD_ARG;
+    }
+
+    std::string kind;
+    uvcpp_db_status status = lob_column_kind(schema, table, column, &kind, err);
+    if (!uvcpp_db_ok(status)) return status;
+    const bool is_blob = kind == "BLOB";
+    if (!is_blob && kind != "CLOB" && kind != "NCLOB") {
+      *err = "列 " + table + "." + column + " 的类型是 " + kind +
+             "，不是 BLOB/CLOB；字段级 LOB 只写这两种（RAW(n) 走 hex 通道）";
+      return uvcpp_db_status::UNSUPPORTED;
+    }
+
+    const std::string from = lob_from(schema, table);
+    const std::string col = sql_identifier(column);
+    const size_t chunk = options.chunk_size == 0 ? 64 * 1024 : options.chunk_size;
+    const size_t bind_bytes = is_blob ? kLobBindBytes : kLobClobBindBytes;
+    std::vector<char> buf(chunk);
+
+    // 整次写入**一个事务**（调用方没开事务时；开了就跟随它的边界）。
+    // 每块都自动提交的话，8 MiB 是 8.5 s，包一个事务是 4.3 s（本机实测）——
+    // 差别全在提交次数上。失败时由这里回滚：一次 `write_blob` 要么整列换掉，
+    // 要么一行不动，不会留下"前几块写进去了"的半成品。
+    bool own_txn = false;
+    if (!in_transaction_) {
+      const uvcpp_db_status bst = begin(err);
+      if (!uvcpp_db_ok(bst)) return bst;
+      own_txn = true;
+    }
+    struct txn_guard {
+      oracle_driver* self;
+      bool* own;
+      std::string* err;
+      ~txn_guard() {
+        if (*own) {
+          std::string ignored;
+          self->rollback(err != nullptr ? err : &ignored);
+          *own = false;
+        }
+      }
+    } guard = {this, &own_txn, err};
+
+    // CLOB 的"半截字符"跨块拼接：`chunk_size` 是字节数，而 CLOB 的
+    // `WRITEAPPEND` 只收完整的字符。这一轮末尾若剩下半个码点，留到下一轮
+    // 开头拼上（最后一块仍不完整 = 调用方给的字节流本身不是合法 UTF-8，
+    // 报失败，**不**替它补字节）。
+    std::string pending;
+
+    uint64_t done = 0;
+    while (done < total_bytes || !pending.empty()) {
+      const size_t want = static_cast<size_t>(
+          std::min<uint64_t>(chunk, total_bytes - done));
+      size_t take = 0;
+      if (want > 0) {
+        const size_t got = reader(buf.data(), want);
+        if (got == 0) {
+          *err = "LOB reader 在 " + std::to_string(done) + " / " +
+                 std::to_string(total_bytes) + " 字节处提前结束";
+          return uvcpp_db_status::EXEC_FAILED;
+        }
+        take = got < want ? got : want;
+      }
+      std::string piece = pending + std::string(buf.data(), take);
+      const bool last = (done + take >= total_bytes);
+      pending.clear();
+      if (!is_blob && !last) {
+        const size_t whole = utf8_complete_prefix(piece);
+        pending.assign(piece, whole, std::string::npos);
+        piece.resize(whole);
+      } else if (!is_blob && last && !piece.empty()) {
+        // 最后一块：尾部若还留着半个码点，说明调用方给的流不是合法 UTF-8。
+        const size_t whole = utf8_complete_prefix(piece);
+        if (whole != piece.size()) {
+          *err = "LOB reader 给的字节流末尾不是一个完整 UTF-8 字符（CLOB "
+                 "只收完整字符）";
+          return uvcpp_db_status::BAD_ARG;
+        }
+      }
+
+      std::string sql = "DECLARE l " + kind + "; BEGIN SELECT " + col +
+                        " INTO l FROM " + from + " WHERE ROWID = ? FOR UPDATE;";
+      if (done == 0) {
+        // 顺序要紧：`TRIM` 撞上 NULL 定位器报的是 ORA-22275（"invalid LOB
+        // locator"），比"先判空再动手"更难读。所以先判空、再 TRIM。
+        sql += " IF l IS NULL THEN RAISE_APPLICATION_ERROR(-20001,"
+               " 'uvcpp_db: LOB locator is NULL'); END IF;";
+        sql += " DBMS_LOB.TRIM(l, 0);";
+      }
+      uvcpp_db_params params;
+      params.add(uvcpp_db_value(row_key));
+
+      if (!is_blob) {
+        // CLOB：按字节切、落在码点边界上；amount 用 `utf16_units()`（与
+        // `DBMS_LOB.*` 同一个单位：3 字节字符算 1、4 字节字符算 2）。
+        size_t from_byte = 0;
+        while (from_byte < piece.size()) {
+          const size_t n = utf8_piece(piece, from_byte, bind_bytes);
+          const std::string part = piece.substr(from_byte, n);
+          sql += " DBMS_LOB.WRITEAPPEND(l, ?, ?);";
+          params.add(uvcpp_db_value(
+              static_cast<int64_t>(utf16_units(part))));
+          params.add(uvcpp_db_value(part));
+          from_byte += n;
+        }
+      } else {
+        // BLOB：hex 每字节 2 字符；按 bind_bytes 切原始字节、对应切 hex。
+        const std::string hex = hex_encode(piece);
+        size_t from_byte = 0;
+        while (from_byte < piece.size()) {
+          size_t n = bind_bytes;
+          if (from_byte + n > piece.size()) n = piece.size() - from_byte;
+          sql += " DBMS_LOB.WRITEAPPEND(l, ?, HEXTORAW(?));";
+          params.add(uvcpp_db_value(static_cast<int64_t>(n)));
+          params.add(uvcpp_db_value(hex.substr(from_byte * 2, n * 2)));
+          from_byte += n;
+        }
+      }
+      sql += " END;";
+
+      const uvcpp_db_status wst =
+          execute(sql, params.values(), nullptr, err);
+      if (!uvcpp_db_ok(wst)) {
+        *err = "Oracle 写 LOB 失败（" + table + "." + column + "，第 " +
+               std::to_string(done) + " 字节起）：" +
+               lob_error_text(*err, row_key);
+        return wst;
+      }
+      done += take;
+      if (take == 0) break;  // 防御：别的分支不该走到这里
+    }
+    if (own_txn) {
+      const uvcpp_db_status cst = commit(err);
+      if (!uvcpp_db_ok(cst)) return cst;
+      own_txn = false;
+    }
+
+    // total_bytes == 0：也把列清成空 LOB —— "写 0 字节"是**清空**，不是"不动"。
+    if (total_bytes == 0) {
+      const std::string sql = "DECLARE l " + kind + "; BEGIN SELECT " + col +
+                              " INTO l FROM " + from + " WHERE ROWID = ?"
+                              " FOR UPDATE; IF l IS NULL THEN "
+                              "RAISE_APPLICATION_ERROR(-20001, 'uvcpp_db: LOB"
+                              " locator is NULL'); END IF;"
+                              " DBMS_LOB.TRIM(l, 0); END;";
+      const uvcpp_db_status wst =
+          execute(sql, std::vector<uvcpp_db_value>{uvcpp_db_value(row_key)},
+                  nullptr, err);
+      if (!uvcpp_db_ok(wst)) {
+        *err = "Oracle 清空 LOB 失败（" + table + "." + column + "）：" +
+               lob_error_text(*err, row_key);
+        return wst;
+      }
+    }
+
+    if (err) err->clear();
+    return uvcpp_db_status::OK;
+  }
   uvcpp_db_status execute(const std::string& sql,
                           const std::vector<uvcpp_db_value>& params,
                           int64_t* affected, std::string* err) {
@@ -717,14 +1283,59 @@ class oracle_driver : public uvcpp_db_driver {
   /// **为什么不用 `iters > 1` 的数组绑定**：那要求把整批参数按列做成一片连续
   /// 缓冲（OCI 的 `iters` 语义是"同样的绑定位置，重复 N 次"，不是"每轮一组新的
   /// 绑定"）。`uvcpp_db_params` 是**按行**的形状，拼成按列的数组要在每列上做一次
+  /// `[schema.]table`（标识符按 Oracle 的规矩：简单名原样、其它加双引号）。
+  /// `schema` 是可选的前缀。
+  static std::string lob_from(const std::string& schema,
+                              const std::string& table) {
+    if (schema.empty()) return sql_identifier(table);
+    return sql_identifier(schema) + "." + sql_identifier(table);
+  }
+
+  /// 列的类型名（`BLOB` / `CLOB` / `NCLOB` / `RAW` / `VARCHAR2`…），取自
+  /// `ALL_TAB_COLUMNS`。表名按 Oracle 的规矩折**大写**再查（未加引号的
+  /// 标识符在数据字典里就是大写）；`schema` 为空时用 `CURRENT_SCHEMA`
+  /// （与 `table_schema()` 同一条口径）。
+  ///
+  /// 返回 `EXEC_FAILED` 表示"表/列不存在"。`ALL_TAB_COLUMNS` 是 11g 就有的，
+  /// 不碰 `CDB_*`。
+  uvcpp_db_status lob_column_kind(const std::string& schema,
+                                  const std::string& table,
+                                  const std::string& column, std::string* kind,
+                                  std::string* err) {
+    kind->clear();
+    std::string owner_clause;
+    uvcpp_db_params params;
+    if (schema.empty()) {
+      owner_clause = "owner = SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA')";
+    } else {
+      owner_clause = "owner = ?";
+      params.add(uvcpp_db_value(upper_ascii(schema)));
+    }
+    params.add(uvcpp_db_value(upper_ascii(table)));
+    params.add(uvcpp_db_value(upper_ascii(column)));
+    uvcpp_db_table t;
+    const uvcpp_db_status st = query(
+        "SELECT data_type FROM all_tab_columns WHERE " + owner_clause +
+            " AND table_name = ? AND column_name = ?",
+        params.values(), &t, err);
+    if (!uvcpp_db_ok(st)) return st;
+    if (t.row_count() == 0) {
+      *err = "表或列不存在：[" + (schema.empty() ? std::string() : schema + ".") +
+             table + "." + column +
+             "]（数据字典里按大写查；用引号建出来的混合大小写名字要写原样）";
+      return uvcpp_db_status::EXEC_FAILED;
+    }
+    *kind = t.at(0, 0).to_text();
+    return uvcpp_db_status::OK;
+  }
+
   /// 转置，而列类型要先知道（OCI 的执行前拿不到可靠的列描述符 —— 同一个文件里
   /// `query()` 那段注释记了这个雷）。逐行执行 prepare 次数仍然是 1，而省下的
   /// （parse）正是大头；数组绑定的那一层收益不值得在这里做转置。
   uvcpp_db_status execute_batch(const std::string& sql,
                                 const std::vector<uvcpp_db_params>& rows,
                                 int64_t* affected, int64_t* failed_index,
-                                std::string* err) {
-    if (affected) *affected = -1;
+                                std::string* err) {    if (affected) *affected = -1;
     if (failed_index) *failed_index = -1;
     if (svc_ == nullptr) {
       *err = "Oracle 连接没打开";

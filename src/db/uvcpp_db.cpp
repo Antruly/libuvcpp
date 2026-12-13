@@ -455,6 +455,53 @@ uvcpp_db_status uvcpp_db_client::read_blob(
   return uvcpp_db_status::OK;
 }
 
+uvcpp_db_status uvcpp_db_client::read_blob(
+    const std::string& table, const std::string& column,
+    const std::string& row_key, const uvcpp_db_blob_chunk_writer& on_chunk,
+    const uvcpp_db_blob_options& options) {
+  return read_blob(std::string(), table, column, row_key, on_chunk, options);
+}
+
+uvcpp_db_status uvcpp_db_client::read_blob(
+    const std::string& schema, const std::string& table,
+    const std::string& column, const std::string& row_key,
+    const uvcpp_db_blob_chunk_writer& on_chunk,
+    const uvcpp_db_blob_options& options) {
+  std::lock_guard<std::recursive_mutex> lock(impl_->mutex);
+  if (table.empty() || column.empty()) {
+    impl_->last_error = "read_blob() 的表名或列名是空的";
+    return uvcpp_db_status::MISUSE;
+  }
+  if (row_key.empty()) {
+    impl_->last_error = "read_blob() 的行键是空串";
+    return uvcpp_db_status::BAD_ARG;
+  }
+  if (!on_chunk) {
+    impl_->last_error = "read_blob() 的块回调是空的";
+    return uvcpp_db_status::MISUSE;
+  }
+  if (!impl_->driver || !impl_->driver->is_open()) {
+    impl_->last_error = "连接没打开";
+    return uvcpp_db_status::NOT_CONNECTED;
+  }
+
+  uvcpp_db_blob_options opts = options;
+  if (opts.chunk_size == 0) opts.chunk_size = 64 * 1024;
+  std::string err;
+  const uvcpp_db_status st = impl_->driver->read_blob(
+      schema, table, column, row_key, on_chunk, opts, &err);
+  if (!uvcpp_db_ok(st)) {
+    impl_->last_error = err;
+    impl_->log_line("read_blob failed | " + std::string(uvcpp_db_status_name(st)) +
+                    " | " + table + "." + column + " | row_key " + row_key);
+    return st;
+  }
+  impl_->log_lazy([&] {
+    return "read_blob ok | " + table + "." + column + " | row_key " + row_key;
+  });
+  return uvcpp_db_status::OK;
+}
+
 uvcpp_db_status uvcpp_db_client::write_blob(
     const std::string& table, const std::string& column, int64_t rowid,
     uint64_t total_bytes, const uvcpp_db_blob_chunk_reader& reader,
@@ -501,6 +548,57 @@ uvcpp_db_status uvcpp_db_client::write_blob(
   impl_->log_lazy([&] {
     return "write_blob ok | " + table + "." + column + " | rowid " +
            std::to_string(rowid) + " | " + std::to_string(total_bytes) + " B";
+  });
+  return uvcpp_db_status::OK;
+}
+
+uvcpp_db_status uvcpp_db_client::write_blob(
+    const std::string& table, const std::string& column,
+    const std::string& row_key, uint64_t total_bytes,
+    const uvcpp_db_blob_chunk_reader& reader,
+    const uvcpp_db_blob_options& options) {
+  return write_blob(std::string(), table, column, row_key, total_bytes, reader,
+                    options);
+}
+
+uvcpp_db_status uvcpp_db_client::write_blob(
+    const std::string& schema, const std::string& table,
+    const std::string& column, const std::string& row_key, uint64_t total_bytes,
+    const uvcpp_db_blob_chunk_reader& reader,
+    const uvcpp_db_blob_options& options) {
+  std::lock_guard<std::recursive_mutex> lock(impl_->mutex);
+  if (table.empty() || column.empty()) {
+    impl_->last_error = "write_blob() 的表名或列名是空的";
+    return uvcpp_db_status::MISUSE;
+  }
+  if (row_key.empty()) {
+    impl_->last_error = "write_blob() 的行键是空串";
+    return uvcpp_db_status::BAD_ARG;
+  }
+  if (!reader) {
+    impl_->last_error = "write_blob() 的块读取器是空的";
+    return uvcpp_db_status::MISUSE;
+  }
+  if (!impl_->driver || !impl_->driver->is_open()) {
+    impl_->last_error = "连接没打开";
+    return uvcpp_db_status::NOT_CONNECTED;
+  }
+
+  uvcpp_db_blob_options opts = options;
+  if (opts.chunk_size == 0) opts.chunk_size = 64 * 1024;
+  std::string err;
+  const uvcpp_db_status st = impl_->driver->write_blob(
+      schema, table, column, row_key, total_bytes, reader, opts, &err);
+  if (!uvcpp_db_ok(st)) {
+    impl_->last_error = err;
+    impl_->log_line("write_blob failed | " +
+                    std::string(uvcpp_db_status_name(st)) + " | " + table + "." +
+                    column + " | row_key " + row_key);
+    return st;
+  }
+  impl_->log_lazy([&] {
+    return "write_blob ok | " + table + "." + column + " | row_key " + row_key +
+           " | " + std::to_string(total_bytes) + " B";
   });
   return uvcpp_db_status::OK;
 }

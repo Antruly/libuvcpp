@@ -677,46 +677,148 @@ int main() {
     h.check(v.is_null(), "报 UNSUPPORTED 时值是 NULL，不是 0");
   }
 
-  // 流式与大字段：`docs/db-guide.md` §3.3.2 的支持矩阵把本后端两格都写成
-  // **不支持**（11g 兼容承诺不碰 `OCILob*`，`query_stream` 也没覆盖）。这里
-  // 真发一次调用把它钉住 —— 只看那份矩阵不算验过。
+  // 流式与大字段：`query_stream` 已在 #176 落地（OCIStmtFetch2 逐行），这里
+  // 真跑一次确认它没退化成基类的 UNSUPPORTED —— 旧版断言的是"不支持"，那条
+  // 断言在 #176 之后一直是红的，属于过时断言，本单把它改成正向判据。
   {
-    size_t rows = 0;
+    int64_t rows = 0;
     const uvcpp_db_status qst = db.query_stream(
-        "SELECT 1 FROM dual", {},
-        [&](const std::vector<std::string>&, const uvcpp::uvcpp_db_row&) {
+        "SELECT 1 AS one FROM dual", {},
+        [&](const std::vector<std::string>&, const uvcpp::uvcpp_db_row& row) {
           ++rows;
-          return true;
+          return row[0].to_int64() == 1;
         });
-    h.eq_status(qst, uvcpp_db_status::UNSUPPORTED,
-                "query_stream -> UNSUPPORTED（行级流式不在 11g 子集里）");
-    h.check(rows == 0, "UNSUPPORTED 时一行都没回调（实调 " +
-                           std::to_string(rows) + " 次）");
-    h.check(!db.last_error().empty(), "query_stream 的 UNSUPPORTED 要带原因");
+    h.eq_status(qst, uvcpp_db_status::OK, "query_stream 真跑（行级流式已支持）");
+    h.eq_int(rows, 1, "query_stream 收到 dual 那一行");
+  }
 
-    size_t chunks = 0;
-    const uvcpp_db_status rst = db.read_blob(
-        "uvcpp_db_oracle_types", "b_val", 0,
-        [&](const void*, size_t) {
-          ++chunks;
-          return true;
-        });
-    h.eq_status(rst, uvcpp_db_status::UNSUPPORTED,
-                "read_blob -> UNSUPPORTED（字段级 LOB 不在 11g 子集里）");
-    h.check(chunks == 0, "UNSUPPORTED 时一个块都没回调");
+  // ---- 字段级 LOB：走 SQL 层的 DBMS_LOB（11g 兼容，不碰 OCILob*）----
+  {
+    const std::string lob_table = "uvcpp_db_oracle_lob";
+    h.db->execute("DROP TABLE " + lob_table);
+    h.ok(h.db->execute("CREATE TABLE " + lob_table +
+                       " (id NUMBER PRIMARY KEY, data BLOB, note CLOB)"),
+         "建字段级 LOB 表");
+    h.ok(h.db->execute("INSERT INTO " + lob_table +
+                       " (id, data, note) VALUES (1, EMPTY_BLOB(), EMPTY_CLOB())"),
+         "插入一行空 LOB（EMPTY_BLOB/EMPTY_CLOB）");
 
-    size_t fed = 0;
-    const uvcpp_db_status wst = db.write_blob(
-        "uvcpp_db_oracle_types", "b_val", 0, 16,
+    std::string rowid;
+    {
+      uvcpp_db_table t;
+      h.ok(h.db->query("SELECT ROWID FROM " + lob_table + " WHERE id = 1", &t),
+           "取回 ROWID 行键");
+      if (t.row_count() == 1) rowid = t.at(0, 0).to_text();
+    }
+    h.check(!rowid.empty(), "ROWID 行键不是空串（实得 [" + rowid + "]）");
+
+    // 8 MiB 随机（确定性图案）BLOB：写 → 读 → 逐字节相等。
+    const uint64_t kTotal = 8ull * 1024ull * 1024ull;
+    std::vector<unsigned char> want(static_cast<size_t>(kTotal));
+    for (uint64_t i = 0; i < kTotal; ++i) {
+      want[static_cast<size_t>(i)] =
+          static_cast<unsigned char>((i * 31u + 7u) % 251u);
+    }
+    uint64_t produced = 0;
+    const uvcpp_db_status wst = h.db->write_blob(
+        lob_table, "data", rowid, kTotal,
         [&](void* buffer, size_t capacity) -> size_t {
-          std::memset(buffer, 0x5a, capacity);
-          ++fed;
-          return 16;
+          const uint64_t left = kTotal - produced;
+          const size_t n =
+              static_cast<size_t>(left < capacity ? left : capacity);
+          std::memcpy(buffer, want.data() + produced, n);
+          produced += n;
+          return n;
         });
-    h.eq_status(wst, uvcpp_db_status::UNSUPPORTED,
-                "write_blob -> UNSUPPORTED（字段级 LOB 不在 11g 子集里）");
-    h.check(fed == 0, "UNSUPPORTED 时 reader 一次都没被调用（实调 " +
-                          std::to_string(fed) + " 次）");
+    h.ok(wst, "write_blob 8 MiB（ROWID 字符串行键）");
+    h.eq_int(static_cast<int64_t>(produced), static_cast<int64_t>(kTotal),
+             "reader 恰好产出 8 MiB");
+
+    std::string got;
+    got.reserve(static_cast<size_t>(kTotal));
+    const uvcpp_db_status rst = h.db->read_blob(
+        lob_table, "data", rowid,
+        [&](const void* data, size_t n) {
+          got.append(static_cast<const char*>(data), n);
+          return true;
+        });
+    h.ok(rst, "read_blob 8 MiB");
+    h.eq_int(static_cast<int64_t>(got.size()), static_cast<int64_t>(kTotal),
+             "读回 8 MiB（实得 " + std::to_string(got.size()) + "）");
+    h.check(got.size() == want.size() &&
+                std::memcmp(got.data(), want.data(), want.size()) == 0,
+            "8 MiB BLOB 逐字节一致");
+
+    // 1 MiB 中文 CLOB（3 字节/字）：写 → 读 → 文本逐字节相等。
+    std::string cjk;
+    while (cjk.size() < 1024 * 1024) cjk += "\xE4\xB8\xAD";
+    cjk.resize((cjk.size() / 3) * 3);  // 整字符
+    uint64_t cproduced = 0;
+    h.ok(h.db->write_blob(
+             lob_table, "note", rowid, cjk.size(),
+             [&](void* buffer, size_t capacity) -> size_t {
+               const uint64_t left = cjk.size() - cproduced;
+               const size_t n =
+                   static_cast<size_t>(left < capacity ? left : capacity);
+               std::memcpy(buffer, cjk.data() + cproduced, n);
+               cproduced += n;
+               return n;
+             }),
+         "write_blob 1 MiB 中文 CLOB");
+    std::string cgot;
+    cgot.reserve(cjk.size());
+    h.ok(h.db->read_blob(
+             lob_table, "note", rowid,
+             [&](const void* data, size_t n) {
+               cgot.append(static_cast<const char*>(data), n);
+               return true;
+             }),
+         "read_blob 1 MiB 中文 CLOB");
+    h.eq_int(static_cast<int64_t>(cgot.size()),
+             static_cast<int64_t>(cjk.size()), "读回 1 MiB 中文 CLOB");
+    h.check(cgot == cjk, "中文 CLOB 逐字节一致");
+
+    // 读回调提前停止：返回 OK，剩下的不再读。
+    uint64_t part = 0;
+    h.ok(h.db->read_blob(lob_table, "data", rowid,
+                         [&](const void*, size_t n) {
+                           part += n;
+                           return part < 1024 * 1024;
+                         }),
+         "读回调提前停止返回 OK");
+    h.check(part >= 1024 * 1024 && part < kTotal, "提前停止只读了一段");
+
+    // 整数 rowid 在这家是"十进制字符串行键"，不是 ROWID —— 找不到行必须
+    // 失败，而不是静默读到别处。
+    h.check(!uvcpp::uvcpp_db_ok(h.db->read_blob(
+                lob_table, "data", 1, [](const void*, size_t) { return true; })),
+            "整数 rowid 不是 ROWID，读必须失败");
+
+    // 行没初始化 LOB 定位器（NULL 列）时，写要失败且给出原因。
+    h.db->execute("DROP TABLE " + lob_table + "_nul");
+    h.ok(h.db->execute("CREATE TABLE " + lob_table + "_nul (id NUMBER, data BLOB)"),
+         "建空 LOB 定位器表");
+    h.ok(h.db->execute("INSERT INTO " + lob_table + "_nul (id, data) VALUES (1, NULL)"),
+         "插入 NULL LOB 行");
+    std::string nul_rowid;
+    {
+      uvcpp_db_table t;
+      h.db->query("SELECT ROWID FROM " + lob_table + "_nul WHERE id = 1", &t);
+      if (t.row_count() == 1) nul_rowid = t.at(0, 0).to_text();
+    }
+    const uvcpp_db_status nul_w =
+        h.db->write_blob(lob_table + "_nul", "data", nul_rowid, 16,
+                         [](void* buffer, size_t) -> size_t {
+                           std::memset(buffer, 0x5a, 16);
+                           return 16;
+                         });
+    h.check(!uvcpp::uvcpp_db_ok(nul_w),
+            "NULL LOB 定位器上写必须失败（不替调用方建 LOB）");
+    h.check(h.db->last_error().find("EMPTY_BLOB") != std::string::npos,
+            "失败原因要指明用 EMPTY_BLOB/EMPTY_CLOB 初始化（实得：[" +
+                h.db->last_error() + "]）");
+    h.db->execute("DROP TABLE " + lob_table + "_nul");
+    h.db->execute("DROP TABLE " + lob_table);
   }
 
   db.close();
