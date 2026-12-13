@@ -795,7 +795,9 @@ int quic_session::init_server(uvcpp_ssl_context* ssl_ctx,
   const int locallen = sockaddr_len(local);
   const int remotelen = sockaddr_len(remote);
   if (locallen == 0 || remotelen == 0) return UV_EINVAL;
-  if (client_scid.datalen == 0 || original_dcid.datalen == 0) return UV_EINVAL;
+  // 只要求 DCID 非空（它是握完手之前的路由键）。对端 SCID 允许 0 长度：RFC 9000
+  // §5.1 允许，Chrome 的首个 Initial 就是这样，拒掉它等于拒绝所有浏览器。
+  if (original_dcid.datalen == 0) return UV_EINVAL;
 
   int rv = setup_tls(ssl_ctx, true, alpn, nullptr);
   if (rv != 0) return rv;
@@ -918,7 +920,11 @@ bool quic_session::accept_new(const uint8_t* pkt, size_t pktlen,
   // 非首包、以及 0-RTT 一律返回非 0，这里就当"不是新连接"。
   if (ngtcp2_accept(&hd, pkt, pktlen) != 0) return false;
 
-  if (hd.scid.datalen == 0 || hd.dcid.datalen == 0) return false;
+  if (hd.dcid.datalen == 0) return false;
+  // 对端的 SCID 可以是 0 长度：RFC 9000 §5.1 允许，Chrome 首个 Initial 就是这么发的
+  // （实测长包头 `scid_len=0`）。以前这里要求非空，Chrome 的第一程会被判「不是新连接」
+  // 而在 `uvcpp_quic_server::on_recv()` 里静默丢弃——不报错、不计数，浏览器只能看到
+  // `WebTransportError: Opening handshake failed.`，服务端一条日志都没有。
   client_scid->assign(reinterpret_cast<const char*>(hd.scid.data),
                       hd.scid.datalen);
   original_dcid->assign(reinterpret_cast<const char*>(hd.dcid.data),
