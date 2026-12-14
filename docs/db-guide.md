@@ -1157,9 +1157,9 @@ std::string quote_table(uvcpp::uvcpp_db_client& db,
 > **这一节的标题说的是 SQLite / MySQL / PostgreSQL 三家**，ODBC 单独放在紧接着的
 > 「ODBC 换了一列」里。ODBC **已经进了同一个共用套件**
 > （`tests/functional/db_odbc_func.cpp`；方言按 `Driver=` 认出来的驱动族挑，读数见
-> 下面表格的最后一行），而**本仓**跑过的那条路是 ODBC 到 SQLite。SQL Server 那一族
-> 本仓量不到（[§11](#11-没做的如实列出) 说了为什么，以及**下游一个私有项目的 CI
-> 已经把它跑到了哪一步**）。读到"三个后端"、"三家"时，ODBC 不在里面。
+> 下面表格的最后两行），**本仓两条路都跑过**：ODBC 到 SQLite，以及 ODBC 到
+> SQL Server 2022（FreeTDS；2026-12-14 本机容器，读数见 [§11](#11-没做的如实列出)）。
+> 读到"三个后端"、"三家"时，ODBC 不在里面。
 
 ### 钉住的一致（共用套件 `tests/functional/db_suite.h`，三家各跑一遍）
 
@@ -1169,6 +1169,7 @@ std::string quote_table(uvcpp::uvcpp_db_client& db,
 |---|---|---|---|
 | SQLite | 230 | 2 | `原生时间类型标签`（它没有原生时间类型）、`没编进来的后端 -> NO_DRIVER`（这份构建三个后端都在） |
 | ODBC（到 SQLite） | 181 | 3 | `原生时间类型标签`、`last_insert_id`、`外键约束` |
+| ODBC（到 SQL Server 2022） | 369 | 0 | ——（ODBC 专属另 73 通过 / 2 不适用：自增值能报、`SQL_ATTR_ACCESS_MODE` 不被驱动实现） |
 | MySQL | 232 | 1 | ——（`没编进来的后端 -> NO_DRIVER`，同上） |
 | PostgreSQL | 232 | 1 | 同上 |
 
@@ -1238,18 +1239,19 @@ SQLite 本来就没有日期类型，PostgreSQL 的文本格式恰好就是这�
 的原因：断开的是"后端"与"方言"的绑定。共用套件里"不能分叉断言"这条规矩对它同样成立，
 多出来的自由度**只**体现在方言上。
 
-| 项 | ODBC 到 SQLite（sqliteodbc，跑过） | ODBC 到 SQL Server（**本仓没量**） |
+| 项 | ODBC 到 SQLite（sqliteodbc，跑过） | ODBC 到 SQL Server 2022（FreeTDS，2026-12-14 跑过） |
 |---|---|---|
-| `$1` 占位符 | **不接受**（`parameter marker count incorrect`） | —— |
-| 语法错 / 表不存在 | 报 `EXEC_FAILED`：`SQLPrepare` 只**登记**，不解析 SQL | —— |
-| 自增主键 | `INTEGER PRIMARY KEY AUTOINCREMENT` | —— |
-| 定点（钱） | 没有，`TEXT` 存字符串 | —— |
-| 外键 | 连接里不开 `PRAGMA foreign_keys` → **不**强制 | —— |
-| `last_insert_id()` | 没有这条路 → 不适用 | —— |
+| `$1` 占位符 | **不接受**（`parameter marker count incorrect`） | **不接受**；FreeTDS 在准备阶段不报，绑定前按参数个数拒（`BIND_FAILED`） |
+| 语法错 / 表不存在 | 报 `EXEC_FAILED`：`SQLPrepare` 只**登记**，不解析 SQL | 报 `EXEC_FAILED`，错误原话来自驱动 |
+| 自增主键 | `INTEGER PRIMARY KEY AUTOINCREMENT` | `INT IDENTITY(1,1) PRIMARY KEY` |
+| 定点（钱） | 没有，`TEXT` 存字符串 | `DECIMAL(18,2)`，原生定点 |
+| 外键 | 连接里不开 `PRAGMA foreign_keys` → **不**强制 | 强制；两边类型要逐字相同（`INT IDENTITY` 不能用 `BIGINT` 引用） |
+| `last_insert_id()` | 没有这条路 → 不适用 | 有；走 `@@IDENTITY`，触发器里的插入会改掉它 |
 
-右列的破折号**不是"待填"**，是"**本仓**量不到" —— 跑这一列要一台真 SQL Server，而
-本仓的 CI 里没有、也不该有（见 §11）。这些列声明写在 `odbc_mssql_dialect` 里，等着
-一台真库来对。
+右列不是"待填"：2026-12-14 本机用 FreeTDS 1.3.17 + SQL Server 2022 CU22 容器
+真跑过共用套件（369 通过 / 0 失败 / 0 不适用），ODBC 专属 73 通过 / 2 不适用。
+但它**不在仓库 CI 常驻**（runner 上没有 SQL Server），所以这是一次本地读数，
+不是每次提交都复验的保证；复现方式见 §11。
 
 第二行那条是 `dialect::prepares_eagerly()` 这个钩子存在的理由：`SQLPrepare` 是当下
 解析 SQL、还是只把语句登记下来等 `SQLExecute` 才报错，是驱动的自由。套件不假定它，
@@ -1502,27 +1504,19 @@ Windows 上走的是 `UVCPP_DB_SQLITE_FROM_SOURCE`（MSYS2 若装了
 
 ## 11. 没做的（如实列出）
 
-* **ODBC 到 SQL Server 本身 —— *本仓*没量，但下游的 CI 已经跑到"真库上执行查询"
-  这一步了。** 先说本仓这一半：这个后端进了共用套件（`db_odbc_func.cpp`，
-  `UVCPP_DB_TEST_ODBC_URL`），但本仓跑过的那条路是 ODBC 到 SQLite（sqliteodbc，
-  Ubuntu，驱动管理器 unixODBC）。SQL Server 那一族的方言（`odbc_mssql_dialect`）在
-  **本仓的测试集里一次都没执行过** —— 这里加不进去：跑它要一台真 SQL Server，而
-  CI 里没有。
-  再说另一半，因为它比"完全没验过"要强，不写出来会让人误判成熟度：**下游那个
-  私有项目**（这个后端存在的理由就是它）的 CI 里有一段"探得到就跑、探不到就跳过"
-  的步骤，在 Windows runner 上找到 SQL Server LocalDB 与一个能连它的 ODBC 驱动
-  时，会让它打出来的包**真的建一条连接、真的执行查询、真的把结果读回来**
-  （`SELECT DB_NAME(), CONVERT(varchar(30), GETDATE(), 120), @@VERSION`，走的就是
-  本库的 ODBC 后端），并且另外用一份夹具库把两条业务口径（会员统计、引车员检测
-  统计）的数字逐个对过 —— 那是 `odbc_mssql_dialect` 第一次落到真 SQL Server 上。
-  **但那是另一个仓库的 CI**：本仓既不能复现它、也不该把"某台机器上恰好有
-  LocalDB"写成自己的一条判据。所以两句话一起成立：**方言在真库上跑通过（下游
-  验的），而本仓这一列读数仍然是空的**。下面的表说的就是后者。
-* **ODBC 到 SQL Server 那些**逐条**读数**（`IDENTITY` / `DATETIME2` / `BIT` 落成
-  什么类型、`$1` 占位符在 mssql 方言下写成什么、DSN 形式的连接串）。这些是上面
-  那条"本仓没量"的具体条目：真去跑真库时，红的第一条先怀疑那份方言的写法，而不是
-  后端本身。**在这一列被谁真量出来之前，别把"ODBC 到 SQL Server"当成与另外三家
-  同等"验证过"的后端。**
+* **ODBC 到 SQL Server —— 本仓已量过一次，但没有常驻在仓库 CI 里。** 2026-12-14
+  在本机用 FreeTDS 1.3.17 + SQL Server 2022 CU22 容器（Linux，Developer Edition）
+  跑了 `db_odbc_func`：共用套件 **369 通过 / 0 失败 / 0 不适用**，ODBC 专属
+  **73 通过 / 0 失败 / 2 不适用**（两条是驱动本身不实现的自增值/`SQL_ATTR_ACCESS_MODE`
+  分支）。读数是本地口径，不是 CI 结论；仓库 CI 里仍然只有 ODBC 到 SQLite，
+  因为 runner 上没有 SQL Server 服务端。要复现就起一个 SQL Server 2022 容器，
+  把 `UVCPP_DB_TEST_ODBC_URL` 指过去（`Driver=FreeTDS;Server=…;Port=…`）。
+  这说明方言在真库上跑通过，但不等于每次都有人在跑；别把这一次读数当成 CI 的
+  永久保证。
+* **ODBC 到 SQL Server 的逐条读数**（`IDENTITY` / `DATETIME2` / `BIT` 落成什么
+  类型、`$1` 占位符在 mssql 方言下写成什么、DSN 形式的连接串）已经由上面那次
+  真库运行覆盖；`db_odbc_func.cpp` 文件头把每一条的判据和现象写在了对应的方言
+  注释里。没有真库时它们仍会被跳过，所以本仓 CI 的绿色不替这一列背书。
 * **ODBC 的 `last_insert_id()`（除了 SQL Server 那一族）。** 它发的就是
   `SCOPE_IDENTITY()`，别的数据源不认，如实返回 `UNSUPPORTED`（实测：sqliteodbc 上
   报 `UNSUPPORTED` 并留下原因，不是编一个 0 出来）。别的数据源要报自增值，得先有
