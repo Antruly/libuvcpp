@@ -107,7 +107,20 @@ ALTER SESSION SET NLS_NUMERIC_CHARACTERS='.,'
 | `DATE` | `TEXT`（`YYYY-MM-DD HH:MM:SS`） | 会话 NLS 已固定 |
 | `TIMESTAMP` | `TEXT` | 同上 |
 | `RAW(n)` | `BLOB` | OCI 在字符串通道上给的是 **hex 文本**，本后端解码回字节 |
-| `BLOB` / `CLOB`（长） | —— | **二期**：需要 `OCILob*`，不在 11.1 的承诺清单里 |
+| `BLOB` / `CLOB`（长） | `query()` 走字符串通道，受 1 MiB 缓冲上限；分块用 `read_blob` / `write_blob` | 字段级 LOB 走 SQL 层 `DBMS_LOB`，不碰 `OCILob*`，保持 11g 兼容 |
+
+**字段级 LOB**（`read_blob()` / `write_blob()`）与 `query()` 分开：
+
+* 行键是 **ROWID 字符串**（Oracle 没有整数 rowid）；行必须已经存在，LOB 列必须
+  已经用 `EMPTY_BLOB()` / `EMPTY_CLOB()` 初始化成非 NULL 定位器，`write_blob()`
+  不会替你建行。
+* 支持 BLOB / CLOB / NCLOB。`write_blob()` 的语义是**覆盖整列**：先 `TRIM` 成
+  0，再按块 `WRITEAPPEND`；失败会回滚整次写。
+* 实现按服务端的 SQL 上限自动再切块：BLOB 一次 `HEXTORAW` 绑定最大 16383
+  字节、CLOB 一次绑定最大 32767 字节、`DBMS_LOB.SUBSTR` 一次最多返回 4000
+  字节；调用方的 `chunk_size` 只是上界，不需要手工对齐这些数字。
+* 用例覆盖 8 MiB BLOB 与 1 MiB 中文 CLOB 的逐字节往返；`read_blob()` 的
+  回调提前停止是成功，写入 reader 提前结束是失败，不补零。
 
 **金额请存 `VARCHAR2` 或 `NUMBER` 然后自己当文本处理**：本模块没有定点类型，
 `NUMBER(18,2)` 读回来是 `DOUBLE`，与 MySQL/PG 后端一条口径（见
@@ -158,8 +171,11 @@ OCIErrorGet      OCIPing（11.1 起）
 
 * **NUMBER 走字符串**：精度与格式化取决于会话 NLS（已固定），但没有 `SQLT_VNU`
   那种二进制精度。要精确的定点场景请把列建成文本，或在 SQL 里显式 `TO_CHAR`。
-* **LOB 二期**：`BLOB`/长 `CLOB` 不接（要 `OCILob*`，不在 11.1 的清单里）。
-  `RAW(2000)` 以内的二进制列走 hex 通道，可以往返。
+* **LOB 查询与字段级分开**：`query()` 仍走 OCI 字符串通道，单列缓冲上限
+  1 MiB；大 BLOB / CLOB 用 `read_blob()` / `write_blob()`（`DBMS_LOB`，11g
+  兼容）。字段级写入要求已有非 NULL 的 LOB 定位器，不替调用方建行；BLOB
+  一次绑定 16383 字节、CLOB 一次 32767 字节等上限由实现内部再切块。
+  `RAW(2000)` 以内的二进制列仍走 hex 通道，可以往返。
 * **没有语句超时**：`set_timeout_ms()` 在 Oracle 上只记录、不下发 —— OCI 的
   `OCI_ATTR_CALL_TIMEOUT` 是 12c 才有的，服务端的 `RESOURCE_MANAGER` 不是本库
   能设的东西。

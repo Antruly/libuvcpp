@@ -73,6 +73,11 @@
   8 MiB 真跑；SQLite 字段级 BLOB 100 MB 往返（`read_blob` / `write_blob`，
   `zeroblob` + `sqlite3_blob_read/write`，最大 RSS 6,924 KiB）。参数化 INSERT
   在 PostgreSQL 上仍如实 `UNSUPPORTED`，不先攒整块再假装流式。
+- **Oracle 字段级 LOB（#183）**：`read_blob()` / `write_blob()` 走 SQL 层的
+  `DBMS_LOB.GETLENGTH` / `SUBSTR` / `TRIM` / `WRITEAPPEND` + `HEXTORAW`，不碰
+  `OCILob*`，保持 11g 兼容；行键是 ROWID 字符串，行必须已有非 NULL
+  `EMPTY_BLOB()` / `EMPTY_CLOB()` 定位器。测试覆盖 8 MiB BLOB 与 1 MiB 中文
+  CLOB 的逐字节往返；更大的单字段请用字段级 API，不要用 `query()` 整格读。
 - **MySQL `sslmode=disable` 真正关闭 TLS**：运行时加载的客户端库可能是 MySQL
   或 MariaDB，而编译头可能来自另一家；两套 `enum mysql_option` 的编号不同，
   按编译头直接传枚举会让选项落到不相干的项上。现在先用

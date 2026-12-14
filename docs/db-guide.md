@@ -953,7 +953,7 @@ BLOB 100 MB 往返 SHA-256 `85a38859…`、最大 RSS 6,924 KiB。`query_stream`
 | PostgreSQL | 支持 —— `src/db/uvcpp_db_pgsql.cpp` 的 `query_stream()`（`PQsetSingleRowMode`） | 写入支持（COPY/chunked）—— 同文件的 `insert_stream()` 走 `COPY ... FROM STDIN`；`read_blob()` / `write_blob()` 未实现 | `read_blob` / `write_blob` → `UNSUPPORTED` |
 | MySQL | 支持 —— `src/db/uvcpp_db_mysql.cpp` 的 `query_stream()`（`mysql_stmt_fetch`） | 写入支持（`send_long_data`）—— 同文件的 `insert_stream()`；`read_blob()` / `write_blob()` 未实现 | `read_blob` / `write_blob` → `UNSUPPORTED` |
 | ODBC（SQL Server） | 支持 —— `src/db/uvcpp_db_odbc.cpp` 的 `query_stream()`（`SQLFetch`） | 写入视驱动 —— 同文件的 `insert_stream()`（`SQLParamData` / `SQLPutData`）；`read_blob()` / `write_blob()` 未实现，读取侧 `SQLGetData` 分块但**拼成一整格** | `read_blob` / `write_blob` → `UNSUPPORTED`；驱动不支持 `SQLPutData` 时是 `EXEC_FAILED` + 驱动原话 |
-| Oracle（OCI 11g 子集） | 支持 —— `src/db/uvcpp_db_oracle.cpp` 的 `query_stream()`（`OCIStmtFetch2` 逐行；列描述/定义与 `fetch_all()` 共用 `describe_and_define()`） | **不支持**（11g 兼容禁 `OCILob*`）—— 同文件没有覆盖 `read_blob` / `write_blob` | `read_blob` / `write_blob` → `UNSUPPORTED` |
+| Oracle（OCI 11g 子集） | 支持 —— `src/db/uvcpp_db_oracle.cpp` 的 `query_stream()`（`OCIStmtFetch2` 逐行；列描述/定义与 `fetch_all()` 共用 `describe_and_define()`） | 支持（`DBMS_LOB`，11g 兼容）—— 同文件的 `read_blob()` / `write_blob()`，用 `ROWID` 字符串行键；不碰 `OCILob*` | 其它列类型 / 非法行键是 `BAD_ARG`；没有 `UNSUPPORTED` 的 LOB 通路 |
 | MongoDB / Redis | 不适用 | 不适用 | 不是 `uvcpp_db_client` 的后端：scheme 走到 `open()` 是 `BAD_URL` |
 
 **这张表按实现写，不按愿望写。** 有几处需要说清楚：
@@ -964,16 +964,22 @@ BLOB 100 MB 往返 SHA-256 `85a38859…`、最大 RSS 6,924 KiB。`query_stream`
   `SELECT COUNT(*)` 仍是 100000。
   一处**有意的限制**：流式过程中撞上 `ORA-01406`（值比缓冲长）不回退重取 ——
   已交给回调的行收不回来，重来会重复投递，所以报 `EXEC_FAILED` 并提示改用 `query()`。
-* **Oracle 的字段级 LOB 仍不支持**：11g 兼容承诺不碰 `OCILob*`，
-  `read_blob` / `write_blob` 走基类默认实现返回 `UNSUPPORTED`。
+* **Oracle 的字段级 LOB 已经实现**：`oracle_driver::read_blob()` / `write_blob()`
+  走 SQL 层的 `DBMS_LOB.GETLENGTH` / `SUBSTR` / `TRIM` / `WRITEAPPEND` +
+  `HEXTORAW`，不碰 `OCILob*`，保持 11g 兼容。行键是 **ROWID 字符串**（Oracle
+  没有整数 rowid）；行必须已经存在且 LOB 列不是 NULL（用 `EMPTY_BLOB()` /
+  `EMPTY_CLOB()` 初始化），`write_blob()` 不替调用方建行。支持 BLOB / CLOB /
+  NCLOB；写入语义是**覆盖整列**，先 `TRIM` 再从 0 追加。用例覆盖 8 MiB BLOB
+  和 1 MiB 中文 CLOB 的逐字节往返；Oracle 特有的 4000 字节 SQL 返回值、32767
+  字节绑定等上限在实现里按 `chunk_size` 再切块，调用方不需要手工对齐。
 * **MongoDB / Redis 不在 `uvcpp_db_client` 的后端清单里**：`uvcpp_db_driver_known()`
   只认 sqlite / mysql / postgres / odbc / oracle，所以 `mongodb://` / `redis://`
   在 `open()` 上就是 `BAD_URL`（"scheme 不存在"），根本没有 `query_stream()` 可调。
   那一行表达的是"这条轴不适用"，不是"调了之后返回 `UNSUPPORTED`"。
-* **"字段级 LOB"一列按 API 拆开读**：SQLite 是唯一同时实现了读（`read_blob`）与
-  写（`write_blob`）的后端；MySQL / PostgreSQL / ODBC 只有**写入侧**的 chunked
-  入口（`insert_stream()`），`read_blob` / `write_blob` 三个都没有 —— 调用它们
-  拿到 `UNSUPPORTED`，回读一个大字段会整格进内存。
+* **"字段级 LOB"一列按 API 拆开读**：SQLite 与 Oracle 同时实现了读
+  （`read_blob`）与写（`write_blob`）；MySQL / PostgreSQL / ODBC 只有**写入侧**的
+  chunked 入口（`insert_stream()`），`read_blob` / `write_blob` 三个都没有 ——
+  调用它们拿到 `UNSUPPORTED`，回读一个大字段会整格进内存。
 * **`UNSUPPORTED` 的文案一律来自基类 `uvcpp_db_driver`**（"这个后端不支持逐行流式
   查询" / "……字段级 BLOB 读取" / "……字段级 BLOB 写入"），**不含后端名**。要判
   "是哪一家"，用 `driver_name()`，不要去解析错误串。`test_stream_support_matrix()`
@@ -982,8 +988,9 @@ BLOB 100 MB 往返 SHA-256 `85a38859…`、最大 RSS 6,924 KiB。`query_stream`
 用例把这张表钉在 `tests/functional/db_suite.h` 的 `test_stream_support_matrix()`：
 四个 SQL 后端各跑一遍，声明支持行级的真跑一次 1 万行 + 中途停止；声明支持的字段级
 真跑一次 1 MiB 往返；声明不支持的真发一次调用、断言 `UNSUPPORTED` 且没有一行/一块
-被读或被写。Oracle 那条不跑 `db_suite.h` 那一套（理由见 `db_oracle_func.cpp` 文件头），
-它自己的 `UNSUPPORTED` 判据单挂在 `db_oracle_func.cpp` 里。
+被读或被写。Oracle 不跑 `db_suite.h` 那一套（理由见 `db_oracle_func.cpp` 文件头），
+它自己的 `read_blob` / `write_blob` 判据单挂在 `db_oracle_func.cpp` 里，覆盖
+8 MiB BLOB 和 1 MiB 中文 CLOB 的逐字节往返。
 
 ### 3.4 C 接口（`include/capi/uvcpp_c_db.h`，1.5.3 起）
 
