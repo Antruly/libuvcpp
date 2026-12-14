@@ -1157,7 +1157,7 @@ std::string quote_table(uvcpp::uvcpp_db_client& db,
 > **这一节的标题说的是 SQLite / MySQL / PostgreSQL 三家**，ODBC 单独放在紧接着的
 > 「ODBC 换了一列」里。ODBC **已经进了同一个共用套件**
 > （`tests/functional/db_odbc_func.cpp`；方言按 `Driver=` 认出来的驱动族挑，读数见
-> 下面表格的最后两行），**本仓两条路都跑过**：ODBC 到 SQLite，以及 ODBC 到
+> 下面表格的 ODBC 两行），**本仓两条路都跑过**：ODBC 到 SQLite，以及 ODBC 到
 > SQL Server 2022（FreeTDS；2026-12-14 本机容器，读数见 [§11](#11-没做的如实列出)）。
 > 读到"三个后端"、"三家"时，ODBC 不在里面。
 
