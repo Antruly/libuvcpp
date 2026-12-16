@@ -49,6 +49,17 @@ import sys
 import tarfile
 import zipfile
 
+# MSYS2 consoles may use cp1252 (or another local code page) on stdout/stderr;
+# this script prints Chinese conclusions, so force UTF-8 output instead of
+# failing with UnicodeEncodeError when the artifacts are clean.
+for _stream in (sys.stdout, sys.stderr):
+    _reconfigure = getattr(_stream, "reconfigure", None)
+    if _reconfigure is not None:
+        try:
+            _reconfigure(encoding="utf-8", errors="replace")
+        except ValueError:
+            pass
+
 # 命中即失败。按**文件名**（basename，不区分大小写）匹配。
 ORACLE_PATTERNS = (
     "libclntsh*",
