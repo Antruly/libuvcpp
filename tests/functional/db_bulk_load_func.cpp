@@ -1,4 +1,4 @@
-/**
+﻿/**
  * @file tests/functional/db_bulk_load_func.cpp
  * @brief `bulk_load()`：SQLite / MySQL / PostgreSQL 三家同一个接口，各自的快路。
  *
@@ -364,4 +364,3 @@ int main() {
               failures, skipped);
   return failures == 0 ? 0 : 1;
 }
-﻿
