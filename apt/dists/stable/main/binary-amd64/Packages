@@ -55,14 +55,14 @@ Version: 1.16.0-1
 Priority: optional
 Section: libdevel
 Maintainer: Antruly <antruly@users.noreply.github.com>
-Installed-Size: 2305
+Installed-Size: 2310
 Depends: libuvcpp1 (= 1.16.0-1), libuv1-dev, zlib1g-dev, nlohmann-json3-dev
 Filename: pool/main/l/libuvcpp/libuvcpp-dev_1.16.0-1_amd64.deb
-Size: 768222
-MD5sum: 1aa0502be7a70078ee1ae6d0195a51b0
-SHA1: 2bc43f7ecf9ff50c3a924880d1c4739a4cc81f27
-SHA256: 739b1bd7e5c20cdbfa4f5be9fa1e72138a515daa683ecfae365b0e213a2aa697
-SHA512: 46e711e6da6a7ea67097ed183d6725306f705757767d608939400c76805efaf20d23b809604e72aeca6e346e3a967b53ea25d46bc9782e0d5a95bfd6318ac154
+Size: 769516
+MD5sum: 425aaa7222697c3698a5a20fad313d96
+SHA1: 101af27b0bd00f7b2e01bd3fb2c8978aafe39fbb
+SHA256: 61ee0f39d6cdf441a1832b50e70d90d14fd46d29be28717f1563e33e4220b662
+SHA512: 635f91382de52e623dccbd77bdf9b6931c295cad080f57957d042b4a47d638c3e715565090b37f131eb32a28fba2c19007456f81cb09303112b471afe71393b0
 Homepage: https://github.com/Antruly/libuvcpp
 Description: Modern C++ wrapper for libuv
 
@@ -140,14 +140,14 @@ Version: 1.16.0-1
 Priority: optional
 Section: libs
 Maintainer: Antruly <antruly@users.noreply.github.com>
-Installed-Size: 16877
+Installed-Size: 16919
 Depends: libc6 (>= 2.34), libstdc++6 (>= 11), libgcc-s1, libuv1 (>= 1.43.0), zlib1g
 Filename: pool/main/l/libuvcpp/libuvcpp1_1.16.0-1_amd64.deb
-Size: 6619344
-MD5sum: 7fdb7b60d723bb931935a3642f7f1984
-SHA1: 84be3d2a3a16d4b4e3b8e834a65190eaf96043b8
-SHA256: 2d8ddb74b3b58285e3232f11e04f4ce2dc0b086f416c0bc0bd1182a4cf5db48d
-SHA512: 9db91ee447372f2cbb00b30aab4364b9df087e6c27fc55125bd0c8e3e1dbaa3a1a4ecddcbec3a245055f2af171f664c31b58464c0b4600a19d76d99daf6a9d3a
+Size: 6638640
+MD5sum: cc8527029900f22908fa3fd2440e3188
+SHA1: 4adb5a8fb2d86adff127f87c4e8e958a5d3ab277
+SHA256: 27ed677d6e4063c451221d3a79162b9e16ffce1ca016a2afe2d220f65284ee1b
+SHA512: 4de05844193148c97b7827beabba7b12b8e540988f27d874bffc174e77f3acf02d3eab006d8d4d1c6f1074b572634cb82230feb8c12e2a34a9f4eeff46c63fa4
 Homepage: https://github.com/Antruly/libuvcpp
 Description: Modern C++ wrapper for libuv
 
