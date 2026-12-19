@@ -5,6 +5,9 @@
   </picture>
 </p>
 
+<!-- platform-ci-links -->
+平台 CI 状态页：[Linux · Ubuntu](https://github.com/Antruly/libuvcpp/actions/workflows/ci-linux-ubuntu.yml) · [macOS](https://github.com/Antruly/libuvcpp/actions/workflows/ci-macos.yml) · [Windows · MSVC](https://github.com/Antruly/libuvcpp/actions/workflows/ci-windows-msvc.yml) · [Windows · MinGW-w64](https://github.com/Antruly/libuvcpp/actions/workflows/ci-mingw64.yml)
+
 <p align="center">
   <a href="https://github.com/Antruly/libuvcpp/actions/workflows/ci-dev.yml"><img src="https://github.com/Antruly/libuvcpp/actions/workflows/ci-dev.yml/badge.svg?branch=master" alt="CI · master"></a>
   <a href="https://github.com/Antruly/libuvcpp/releases"><img src="https://img.shields.io/github/v/release/Antruly/libuvcpp?label=release" alt="release"></a>
