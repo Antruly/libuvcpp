@@ -503,6 +503,15 @@ class UVCPP_API uvcpp_h3_connection {
   size_t bytes_in() const { return bytes_in_; }
   size_t bytes_out() const { return bytes_out_; }
 
+  /**
+   * @brief 某条流压在库里的帧字节数（待交给 nghttp3 的 + 已交给 nghttp3 但
+   * QUIC 还没确认的）。
+   *
+   * 调用方在写之前就能看到这条流的待发量，用来做背压 / 通道份额，不必等
+   * `UV_ENOBUFS`。流不存在或会话不在时返回 0。
+   */
+  size_t stream_pending_bytes(int64_t stream_id) const;
+
   /// 编进来的 nghttp3 版本串（形如 `"1.18.0"`）。
   static std::string nghttp3_version();
 

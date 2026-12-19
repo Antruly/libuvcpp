@@ -711,6 +711,20 @@ h3_stream_state uvcpp_h3_session::stream_state(int64_t stream_id) const {
 
 size_t uvcpp_h3_session::stream_count() const { return streams_.size(); }
 
+size_t uvcpp_h3_session::out_pending_bytes(int64_t stream_id) const {
+  std::map<int64_t, stream_rec>::const_iterator it = streams_.find(stream_id);
+  if (it == streams_.end()) return 0;
+  const stream_rec& s = it->second;
+  // 还没交给 nghttp3 的（out_pending）+ 交出去但 QUIC 还没确认的（out_handed
+  // 里没被 acked 的那部分）—— 这条流压在库里的全部帧字节。只算前者的话，
+  // 一次 write 之后的 flush 已经把 out_pending 搬空，调用方看到的永远是 0。
+  size_t total = s.out_pending.size();
+  for (size_t i = 0; i < s.out_handed.size(); ++i) {
+    total += s.out_handed[i].size();
+  }
+  return total - s.out_handed_acked;
+}
+
 // =========================================================================
 // 内部
 // =========================================================================

@@ -484,6 +484,13 @@ class UVCPP_API uvcpp_h2_session {
   /// 当前活跃流数。
   size_t stream_count() const;
 
+  /// 某条流还没交给 nghttp2 的待发队列字节数；流不存在时 0。
+  ///
+  /// 与 `submit_data()` 的拒绝口径是同一个数（`out_stream::queued_bytes`）：
+  /// 它判 `max_out_stream_bytes()` 上界用的就是它。调用方在写之前就能看到
+  /// 一条流的待发量（背压 / 通道份额），不必等 `UV_ENOBUFS`。
+  size_t out_pending_bytes(int32_t stream_id) const;
+
   /// 最近一次致命错误的原始码（0 表示还没有）。
   int last_error() const;
 

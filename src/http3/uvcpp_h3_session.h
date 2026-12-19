@@ -552,6 +552,14 @@ class UVCPP_API uvcpp_h3_session {
   /// 本层正在跟踪的流数。
   size_t stream_count() const;
 
+  /// 某条流压在库里的帧字节数；流不存在时 0。
+  ///
+  /// = 还没交给 nghttp3 的应用队列（`out_pending`，`write_stream_data()` 判
+  /// 4 MiB 上界用的那个数）+ 已经交给 nghttp3 但 QUIC 还没确认的块
+  /// （`out_handed` 减已确认部分）。调用方据此在写之前看到一条流的待发量
+  /// （背压 / 通道份额），不必等到 `UV_ENOBUFS` 才知道。
+  size_t out_pending_bytes(int64_t stream_id) const;
+
  private:
   /// 一条流在本层的账。
   ///

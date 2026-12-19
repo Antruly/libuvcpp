@@ -53,6 +53,11 @@ bool uvcpp_h3_ws_connection::linked() const {
   return h3_ != nullptr && life && *life == 0;
 }
 
+size_t uvcpp_h3_ws_connection::pending_send_bytes() const {
+  if (!linked()) return 0;
+  return h3_->stream_pending_bytes(sid_);
+}
+
 uvcpp_h3_ws_connection::~uvcpp_h3_ws_connection() {
   // **第一件事**：把存活令牌置位。析构完全可能发生在 `on_data` 自己的调用栈
   // 里（帧回调把会话删了），那时栈上的 on_data 只剩这枚令牌可以看。

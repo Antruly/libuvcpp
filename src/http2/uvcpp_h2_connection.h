@@ -223,6 +223,15 @@ class UVCPP_API uvcpp_h2_connection {
   size_t bytes_in() const { return bytes_in_; }
   size_t bytes_out() const { return bytes_out_; }
 
+  /**
+   * @brief 某条流还没交给 nghttp2 的待发队列字节数。
+   *
+   * 与 `submit_data()` 判 `max_out_stream_bytes()` 上界用的是同一个数：
+   * 调用方在写之前就能看到这条流的待发量，用来做背压 / 通道份额，不必等
+   * `UV_ENOBUFS`。流不存在或会话不在时返回 0。
+   */
+  size_t stream_pending_bytes(int32_t stream_id) const;
+
  private:
   void on_read(uvcpp_tcp_client& c, const net_read_result& r);
   void on_write_done(int status);

@@ -34,6 +34,11 @@ bool uvcpp_h2_ws_connection::linked() const {
   return h2_ != nullptr && life && *life == 0;
 }
 
+size_t uvcpp_h2_ws_connection::pending_send_bytes() const {
+  if (!linked()) return 0;
+  return h2_->session().out_pending_bytes(sid_);
+}
+
 uvcpp_h2_ws_connection::~uvcpp_h2_ws_connection() {
   // 先置位：析构可能就在 `on_data` 的调用栈里（帧回调删掉了这条会话）。
   if (alive_) *alive_ = 1;
