@@ -1,4 +1,4 @@
-﻿# libuvcpp Release Notes
+# libuvcpp Release Notes
 
 <!-- 这份文件是**归档**，不是任何一版的正文。
 
@@ -45,6 +45,9 @@
   补偿路径（`mysql_stmt_fetch_column`）完整回读（#196）。
 - **发布构建腿修复**：数据库头（MySQL `my_bool` / SQLite `min`/`max`）、MSVC
   `min`/`max` 宏、MSYS2 输出编码与 mingw-x64 的 MSYS2 UCRT64 子系统。
+- **发布门禁**：`publish` 等待同一 tag 上五条 CI 工作流全部绿色（45 分钟上限），
+  再校验 README、文档首页 `docs/index.md` 与官网落地页 `website/index.html` 的版本串
+  都是 `1.16.0`；任何一项红都不产出 Release。官网落地页与文档首页已同步到 1.16.0。
 - **验证**：下游 moLink 的 `h2_ws_backlog_test`、`wt_loopback_test` 在停转事件循环
   后打满会话，分别断言 h2 WebSocket 文件 256 KiB 块拒收与 WebTransport 可靠流
   640 KiB 窗口 / 控制越界关闭；去掉探针后对应用例失败。
@@ -1940,3 +1943,4 @@ g++ -std=c++11 -g -I include your_app.cpp -L lib -luvcppd -o your_app.exe
 ## 许可证 (License)
 
 MIT License
+﻿

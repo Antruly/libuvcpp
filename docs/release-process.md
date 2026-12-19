@@ -48,11 +48,32 @@ on one platform, and the fix is to re-run just that one. `publish` uploads with
 `dry_run: true` builds and packages everything and then reports what *would* be published,
 without touching any public ref. Use it to rehearse.
 
+## Release gates
+
+`publish` does not run just because the six build legs succeeded. It has to pass, in order:
+
+1. **Tag CI gate** — polls the five workflows triggered by the same tag
+   (`CI · Linux · Ubuntu`, `CI · Windows · MSVC`, `CI · Windows · MinGW-w64`, `CI · macOS`,
+   `Legacy source profiles`) and fails if any is red/cancelled/timed out (45-minute wait cap).
+   A red CI therefore blocks the Release even though CI and Release are separate workflows.
+2. **Version bump policy** — `check_version_bump.py` against the previous reachable `v*` tag.
+3. **README and website version sync** — `check_doc_versions.py` for both READMEs, plus
+   `website/index.html` and `docs/index.md` must show exactly the release version. Bump the
+   version header, READMEs, docs home and landing page in the same release commit.
+4. **Release notes** — `release_notes.py` requires the `## vX.Y.Z` section in `RELEASE.md`
+   and a tag matching `src/uvcpp/uvcpp_version.h`.
+5. **Package checks** — every zip carries the debug artifacts, and no package contains
+   Oracle client binaries.
+
+The `Website` workflow publishes `website/` to the `gh-pages` root on the same tag push, and
+the `Documentation Site` workflow republishes `/guide`; keeping their version strings in the
+release commit is what makes the published site say the new version.
+
 ## The six legs
 
 | Job | Runner | Toolchain |
 |---|---|---|
-| `mingw-x64` | `windows-latest` | MSYS2 MINGW64 (GCC) |
+| `mingw-x64` | `windows-latest` | MSYS2 UCRT64 (GCC) |
 | `mingw-arm64` | `windows-11-arm` | MSYS2 CLANGARM64 (clang, **libc++**, not libstdc++) |
 | `msvc-x64` | `windows-2022` | Visual Studio 17 2022, x64 |
 | `msvc-arm64` | `windows-11-arm` | Visual Studio 17 2022, arm64 |

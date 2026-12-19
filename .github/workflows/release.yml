@@ -21,6 +21,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 # 版本号不在这里写死：出包的 zip 名与 uvcpp.pc 的 Version 由
 # `package_release.py` 从 `src/uvcpp/uvcpp_version.h` 读（`_header_version()`）。
@@ -2515,6 +2516,73 @@ jobs:
 
       - name: Show assets
         run: ls -la dist/
+
+      # 发布门禁：本 tag 触发的所有平台 CI（Linux/macOS/MSVC/MinGW）与 Legacy
+      # profile 必须全部绿色；任何一条红/取消/超时都直接失败，不产出 Release。
+      # CI 与 Release 是两条并行工作流，所以这里轮询同一 commit 的 run 状态；
+      # 最多等 45 分钟（六条发布腿本身就要几十分钟，CI 通常已经跑完）。
+      - name: Require all tag CI workflows to be green
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          SHA="${{ github.sha }}"
+          required=("CI · Linux · Ubuntu" "CI · Windows · MSVC" "CI · Windows · MinGW-w64" "CI · macOS" "Legacy source profiles")
+          deadline=$(( $(date +%s) + 2700 ))
+          while :; do
+            runs=$(gh run list --repo "$GITHUB_REPOSITORY" --commit "$SHA" --limit 100 \
+              --json workflowName,status,conclusion)
+            pending=0; failed=0
+            for name in "${required[@]}"; do
+              state=$(printf '%s' "$runs" | python3 -c '
+          import json, sys
+          name = sys.argv[1]
+          runs = [r for r in json.load(sys.stdin) if r.get("workflowName") == name]
+          print("missing" if not runs else runs[0]["status"] + "/" + (runs[0].get("conclusion") or ""))
+          ' "$name")
+              echo "  [$name] $state"
+              case "$state" in
+                missing|queued/*|in_progress/*|waiting/*|requested/*|pending/*) pending=1 ;;
+                completed/success) ;;
+                *) failed=1 ;;
+              esac
+            done
+            if [ "$failed" = "1" ]; then
+              echo "::error title=release-ci-gate::本 tag 的平台 CI 未全部通过，禁止发布"
+              exit 1
+            fi
+            if [ "$pending" = "0" ]; then
+              echo "所有 tag CI 门禁通过，继续发布"
+              break
+            fi
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              echo "::error title=release-ci-gate::等待 tag CI 超时，禁止发布"
+              exit 1
+            fi
+            sleep 30
+          done
+
+      # README、文档首页、官网落地页是三个手写版本号的位置，发布前都卡一遍，
+      # 避免「包发了、README/官网还停在上一版」。
+      - name: Verify README, docs home and landing page show this release version
+        run: |
+          set -euo pipefail
+          TAG="${{ inputs.tag || github.ref_name }}"
+          V="${TAG#v}"
+          python3 tests/tools/check_doc_versions.py
+          python3 - "$V" <<'PY'
+          import pathlib, re, sys
+          v = sys.argv[1]
+          for rel in ("website/index.html", "docs/index.md"):
+              text = pathlib.Path(rel).read_text(encoding="utf-8")
+              found = re.findall(r"v\d+\.\d+\.\d+", text)
+              want = "v" + v
+              if not found or set(found) != {want}:
+                  print("::error title=docs-version-drift::%s 版本串是 %s，应为 %s"
+                        % (rel, sorted(set(found)), want))
+                  raise SystemExit(1)
+              print("%s: %d 处都是 %s" % (rel, len(found), want))
+          PY
 
       - name: Verify the version bump policy
         run: |
