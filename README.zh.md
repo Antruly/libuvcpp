@@ -8,12 +8,6 @@
 <p align="center">
   <a href="https://github.com/Antruly/libuvcpp/actions/workflows/ci-dev.yml"><img src="https://github.com/Antruly/libuvcpp/actions/workflows/ci-dev.yml/badge.svg?branch=master" alt="CI · master"></a>
   <a href="https://github.com/Antruly/libuvcpp/releases"><img src="https://img.shields.io/github/v/release/Antruly/libuvcpp?label=release" alt="release"></a>
-  <a href="https://github.com/Antruly/libuvcpp/actions/workflows/ci-dev.yml"><img src="https://github.com/Antruly/libuvcpp/actions/workflows/ci-dev.yml/badge.svg?branch=master" alt="CI · master"></a>
-  <a href="https://github.com/Antruly/libuvcpp/releases"><img src="https://img.shields.io/github/v/release/Antruly/libuvcpp?label=release" alt="release"></a>
-  <a href="https://github.com/Antruly/libuvcpp/actions/workflows/ci-dev.yml"><img src="https://github.com/Antruly/libuvcpp/actions/workflows/ci-dev.yml/badge.svg?branch=master" alt="CI · master"></a>
-  <a href="https://github.com/Antruly/libuvcpp/releases"><img src="https://img.shields.io/github/v/release/Antruly/libuvcpp?label=release" alt="release"></a>
-  <a href="https://github.com/Antruly/libuvcpp/actions/workflows/ci-dev.yml"><img src="https://github.com/Antruly/libuvcpp/actions/workflows/ci-dev.yml/badge.svg?branch=master" alt="CI · master"></a>
-  <a href="https://github.com/Antruly/libuvcpp/releases"><img src="https://img.shields.io/github/v/release/Antruly/libuvcpp?label=release" alt="release"></a>
   <a href="./RELEASE.md"><img src="https://img.shields.io/badge/version-1.16.0-blue.svg" alt="版本"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="许可证：MIT"></a>
 </p>
