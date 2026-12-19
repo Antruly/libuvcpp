@@ -1704,8 +1704,11 @@ size_t uvcpp_h3_connection::stream_pending_bytes(int64_t stream_id) const {
   }
   // WebTransport 的流不经过 nghttp3（`write_wt_stream()` 直接写 QUIC 流），
   // 它的待发字节在 QUIC 连接的发送队列里。没有这一格，调用方看到的永远是 0。
+  // `raw` 也标记 extended CONNECT 的 WebSocket 流，它们仍由 nghttp3 管；
+  // 只有归属 WebTransport 会话的流（wt_session >= 0）才直接写 QUIC。
   std::map<int64_t, stream_rec>::const_iterator it = streams_.find(stream_id);
-  if (it == streams_.end() || !it->second.raw || conn_ == nullptr) return 0;
+  if (it == streams_.end() || it->second.wt_session < 0 || conn_ == nullptr)
+    return 0;
   return conn_->stream_pending_bytes(stream_id);
 }
 
