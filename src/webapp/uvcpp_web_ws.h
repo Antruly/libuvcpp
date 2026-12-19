@@ -216,6 +216,16 @@ class UVCPP_API uvcpp_web_ws_session {
                     const std::string& reason = std::string()) = 0;
   virtual bool is_open() const = 0;
 
+  /**
+   * @brief 发送队列里还没被对端收走的字节数（在途 + 未写出）。
+   *
+   * 与 h1 的 `uvcpp_ws_connection::pending_send_bytes()` 以及 h2/h3 的
+   * `uvcpp_h2_ws_connection::pending_send_bytes()` 同口径：写出之前先看它，
+   * 决定是否还要往这条会话上堆数据（通道份额 / 背压）。h2/h3 的适配器把
+   * 底层连接的计数原样报出来；没有积压记账的实现返回 0。
+   */
+  virtual size_t pending_send_bytes() const { return 0; }
+
   virtual void on_text(std::function<void(const std::string&)> cb)             = 0;
   virtual void on_binary(std::function<void(const uint8_t*, size_t)> cb)       = 0;
   virtual void on_ping(std::function<void(const uint8_t*, size_t)> cb)         = 0;

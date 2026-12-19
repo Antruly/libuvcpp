@@ -123,6 +123,9 @@ class h2_ext_session : public ext_session_base {
     return uvcpp_http_version::HVER_20;
   }
   bool is_open() const override { return ws_ && ws_->is_open(); }
+  size_t pending_send_bytes() const override {
+    return ws_ ? ws_->pending_send_bytes() : 0;
+  }
 
   int send_text(const char* data, size_t len) override {
     if (!ws_) return -1;
@@ -177,6 +180,9 @@ class h3_ext_session : public ext_session_base {
     return uvcpp_http_version::HVER_30;
   }
   bool is_open() const override { return ws_ && ws_->is_open(); }
+  size_t pending_send_bytes() const override {
+    return ws_ ? ws_->pending_send_bytes() : 0;
+  }
 
   int send_text(const char* data, size_t len) override {
     if (!ws_) return -1;
