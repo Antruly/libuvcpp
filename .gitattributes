@@ -43,3 +43,6 @@ tests/tools/doc_line_refs.lock text eol=lf
 *.cmd text eol=crlf
 *.bat text eol=crlf
 *.ps1 text eol=crlf
+
+# CVE 补丁按 LF 应用，Windows 检出时也不要把 CRLF 带进补丁文件。
+cmake/patches/*.patch text eol=lf

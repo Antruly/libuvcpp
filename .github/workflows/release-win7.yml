@@ -25,11 +25,13 @@ jobs:
         include:
           - arch: x64
             mingw_dir: mingw64
+            triplet: x86_64-w64-mingw32
             toolchain_asset: mingw64-gcc8.1.0-toolchain.7z
             openssl_asset: openssl-1.1.1w-mingw64.7z
             package_tag: mingw64
           - arch: x86
             mingw_dir: mingw32
+            triplet: i686-w64-mingw32
             toolchain_asset: mingw32-gcc8.1.0-toolchain.7z
             openssl_asset: openssl-1.1.1w-mingw32.7z
             package_tag: mingw32
@@ -69,8 +71,26 @@ jobs:
       - name: Build with GCC 8.1 and Windows 7 floor
         shell: cmd
         run: |
-          set "APPVEYOR_BUILD_FOLDER=%GITHUB_WORKSPACE%"
-          call build-kit\ci-build-mingw.cmd ${{ matrix.mingw_dir }} ${{ matrix.arch }} build-${{ matrix.mingw_dir }}
+          set "ROOT=%GITHUB_WORKSPACE%"
+          set "PATH=%ROOT%\deps\${{ matrix.mingw_dir }}\bin;%ROOT%\deps\cmake\bin;%PATH%"
+          cd /d "%ROOT%"
+          cmake -S . -B build-${{ matrix.mingw_dir }} -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release ^
+            -DUVCPP_FEATURES=full ^
+            -DUVCPP_REQUIRE_FEATURES=net;ssl;web-server;web-client;web-ws;web-static;http-compress;webapp ^
+            -DUVCPP_WINVER=0x0601 ^
+            -DUVCPP_BUILD_TESTS=OFF ^
+            -DUVCPP_STATIC_RUNTIME=ON ^
+            -DBUILD_SHARED_LIBS=OFF ^
+            -DUVCPP_BUILD_SHARED=ON ^
+            -DUVCPP_BUILD_STATIC=OFF ^
+            -DUVCPP_BUILD_LIBUV_FROM_SOURCE=ON ^
+            -DLIBUV_VERSION=v1.40.0 ^
+            -DZLIB_LIBRARY="%ROOT%\deps\${{ matrix.mingw_dir }}\${{ matrix.triplet }}\lib\libz.a" ^
+            -DZLIB_INCLUDE_DIR="%ROOT%\deps\${{ matrix.mingw_dir }}\${{ matrix.triplet }}\include" ^
+            -DOPENSSL_ROOT_DIR="%ROOT%\deps\openssl-${{ matrix.arch }}" ^
+            -DOPENSSL_USE_STATIC_LIBS=ON || exit /b 1
+          cmake --build "build-${{ matrix.mingw_dir }}" --parallel 4 || exit /b 1
+          cmake --install "build-${{ matrix.mingw_dir }}" --prefix stage || exit /b 1
 
       - name: Import check (no Win8+ APIs)
         shell: pwsh
