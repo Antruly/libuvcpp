@@ -1836,6 +1836,18 @@ uint64_t quic_session::streams_left(bool bidi) const {
               : ngtcp2_conn_get_streams_uni_left2(conn_);
 }
 
+size_t quic_session::stream_pending_bytes(int64_t stream_id) const {
+  std::map<int64_t, stream_send>::const_iterator it = send_q_.find(stream_id);
+  if (it == send_q_.end()) return 0;
+  // `chunks` 里就是这条流还没被对端确认的字节（`settle()` 只丢整块已确认的
+  // 前缀）。块内已确认的那一小段仍算在里面，最多一块（64 KiB）的多报。
+  size_t total = 0;
+  for (size_t i = 0; i < it->second.chunks.size(); ++i) {
+    total += it->second.chunks[i].size();
+  }
+  return total;
+}
+
 int quic_session::send_datagram(const uint8_t* data, size_t len) {
   if (conn_ == nullptr) return UV_ENOTCONN;
   if (data == nullptr || len == 0) return UV_EINVAL;

@@ -359,6 +359,15 @@ class UVCPP_API uvcpp_quic_connection {
    */
   uint64_t streams_left(bool bidi) const;
 
+  /**
+   * @brief 一条流的发送队列里还剩多少字节（排队 + 已交出去未确认）。
+   *
+   * 与 h3 连接上已有的 `stream_pending_bytes(stream_id)` 同口径，给直接
+   * 写在 QUIC 流上的数据（例如 WebTransport 的可靠流）做背压用；流不存在
+   * 或已经收场时返回 0。
+   */
+  size_t stream_pending_bytes(int64_t stream_id) const;
+
   // -----------------------------------------------------------------
   // DATAGRAM（RFC 9221，#53）
   // -----------------------------------------------------------------

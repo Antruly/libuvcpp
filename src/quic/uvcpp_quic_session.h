@@ -437,6 +437,16 @@ class quic_session {
    */
   uint64_t streams_left(bool bidi) const;
 
+  /**
+   * @brief 一条流的发送队列里还剩多少字节（还没被对端确认的）。
+   *
+   * 包含已交给 ngtcp2 但尚未确认的部分，与 WebSocket 连接的
+   * `pending_send_bytes()` 同口径：调用方在写之前看它做背压判断，不必等
+   * `write_stream()` 说队列满了（它也不会说 —— 它只会一直收下）。
+   * 流不存在或连接没起来时返回 0。
+   */
+  size_t stream_pending_bytes(int64_t stream_id) const;
+
   // -----------------------------------------------------------------
   // DATAGRAM（RFC 9221，#53）
   // -----------------------------------------------------------------
