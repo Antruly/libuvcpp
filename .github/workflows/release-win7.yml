@@ -38,6 +38,17 @@ jobs:
         with:
           ref: ${{ inputs.tag }}
 
+      - name: Normalize patch line endings
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git config core.autocrlf false
+          Get-ChildItem cmake/patches/*.patch | ForEach-Object {
+            $text = [System.IO.File]::ReadAllText($_.FullName)
+            $text = $text -replace "`r`n", "`n"
+            [System.IO.File]::WriteAllText($_.FullName, $text)
+          }
+
       - name: Fetch pinned toolchain and OpenSSL 1.1.1w
         shell: pwsh
         run: |
