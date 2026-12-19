@@ -2058,6 +2058,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#release-gates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Release gates
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-six-legs" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2305,6 +2316,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#release-gates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Release gates
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-six-legs" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2516,6 +2538,25 @@ on one platform, and the fix is to re-run just that one. <code>publish</code> up
 <code>gh release upload --clobber</code>, and edits the Release rather than erroring if it already exists.</p>
 <p><code>dry_run: true</code> builds and packages everything and then reports what <em>would</em> be published,
 without touching any public ref. Use it to rehearse.</p>
+<h2 id="release-gates">Release gates<a class="headerlink" href="#release-gates" title="Permanent link">&para;</a></h2>
+<p><code>publish</code> does not run just because the six build legs succeeded. It has to pass, in order:</p>
+<ol>
+<li><strong>Tag CI gate</strong> — polls the five workflows triggered by the same tag
+   (<code>CI · Linux · Ubuntu</code>, <code>CI · Windows · MSVC</code>, <code>CI · Windows · MinGW-w64</code>, <code>CI · macOS</code>,
+   <code>Legacy source profiles</code>) and fails if any is red/cancelled/timed out (45-minute wait cap).
+   A red CI therefore blocks the Release even though CI and Release are separate workflows.</li>
+<li><strong>Version bump policy</strong> — <code>check_version_bump.py</code> against the previous reachable <code>v*</code> tag.</li>
+<li><strong>README and website version sync</strong> — <code>check_doc_versions.py</code> for both READMEs, plus
+   <code>website/index.html</code> and <code>docs/index.md</code> must show exactly the release version. Bump the
+   version header, READMEs, docs home and landing page in the same release commit.</li>
+<li><strong>Release notes</strong> — <code>release_notes.py</code> requires the <code>## vX.Y.Z</code> section in <code>RELEASE.md</code>
+   and a tag matching <code>src/uvcpp/uvcpp_version.h</code>.</li>
+<li><strong>Package checks</strong> — every zip carries the debug artifacts, and no package contains
+   Oracle client binaries.</li>
+</ol>
+<p>The <code>Website</code> workflow publishes <code>website/</code> to the <code>gh-pages</code> root on the same tag push, and
+the <code>Documentation Site</code> workflow republishes <code>/guide</code>; keeping their version strings in the
+release commit is what makes the published site say the new version.</p>
 <h2 id="the-six-legs">The six legs<a class="headerlink" href="#the-six-legs" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -2529,7 +2570,7 @@ without touching any public ref. Use it to rehearse.</p>
 <tr>
 <td><code>mingw-x64</code></td>
 <td><code>windows-latest</code></td>
-<td>MSYS2 MINGW64 (GCC)</td>
+<td>MSYS2 UCRT64 (GCC)</td>
 </tr>
 <tr>
 <td><code>mingw-arm64</code></td>
