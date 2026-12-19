@@ -223,7 +223,7 @@ src/http2/uvcpp_h2_connection.h:173-173 09d78433e2a134da 09d78433e2a134da -
 src/http2/uvcpp_h2_connection.h:176-176 8e316629a3defbc3 8e316629a3defbc3 -
 src/http2/uvcpp_h2_connection.h:179-179 abd17862eef98ff0 abd17862eef98ff0 -
 src/http2/uvcpp_h2_connection.h:181-193 df26cdaf2451de4d 0a89ed93c999839c 8f07fe0c931c8d1e
-src/http2/uvcpp_h2_connection.h:245-245 d09f4b4b176afd28 d09f4b4b176afd28 -
+src/http2/uvcpp_h2_connection.h:254-254 d09f4b4b176afd28 d09f4b4b176afd28 -
 src/http2/uvcpp_h2_connection.h:29-29 24a0ea5ff3bfa408 24a0ea5ff3bfa408 -
 src/http2/uvcpp_h2_connection.h:36-36 3e409f60925aba65 3e409f60925aba65 -
 src/http2/uvcpp_h2_connection.h:48-48 fe2f6bada61f4694 fe2f6bada61f4694 -
@@ -283,8 +283,8 @@ src/http2/uvcpp_h2_session.h:447-447 b26b7fa21b71d855 b26b7fa21b71d855 -
 src/http2/uvcpp_h2_session.h:460-460 e2a6c4304987a704 e2a6c4304987a704 -
 src/http2/uvcpp_h2_session.h:462-462 d3cbd4c4874c6d68 d3cbd4c4874c6d68 -
 src/http2/uvcpp_h2_session.h:464-464 36695cafa252b51c 36695cafa252b51c -
-src/http2/uvcpp_h2_session.h:497-497 ebc2aa6300d31fbe ebc2aa6300d31fbe -
-src/http2/uvcpp_h2_session.h:563-563 e201513f9abbb72c e201513f9abbb72c -
+src/http2/uvcpp_h2_session.h:504-504 ebc2aa6300d31fbe ebc2aa6300d31fbe -
+src/http2/uvcpp_h2_session.h:570-570 e201513f9abbb72c e201513f9abbb72c -
 src/http2/uvcpp_h2_session.h:63-63 1fb5658340ced869 1fb5658340ced869 -
 src/http2/uvcpp_h2_session.h:70-70 7999f4fb6ee9ccbe 7999f4fb6ee9ccbe -
 src/http2/uvcpp_h2_session.h:71-71 d09f4b4b176afd28 d09f4b4b176afd28 -
@@ -297,7 +297,7 @@ src/http3/uvcpp_h3_connection.h:1-22 baefa51e8402a630 2f92f71c8631781b dd4effc43
 src/http3/uvcpp_h3_connection.h:113-113 f54dbea2a67d09ae f54dbea2a67d09ae -
 src/http3/uvcpp_h3_connection.h:145-145 0e88580a566c9c9f 0e88580a566c9c9f -
 src/http3/uvcpp_h3_connection.h:287-287 572c571054f39928 572c571054f39928 -
-src/http3/uvcpp_h3_connection.h:507-507 8caa7bfb8317b7e6 8caa7bfb8317b7e6 -
+src/http3/uvcpp_h3_connection.h:516-516 8caa7bfb8317b7e6 8caa7bfb8317b7e6 -
 src/http3/uvcpp_h3_connection.h:76-76 9b03d9b65861ee38 9b03d9b65861ee38 -
 src/http3/uvcpp_h3_session.h:108-108 f62d2312011db710 f62d2312011db710 -
 src/http3/uvcpp_h3_session.h:359-359 3a3f70a5cbf75467 3a3f70a5cbf75467 -

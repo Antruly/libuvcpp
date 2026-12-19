@@ -701,6 +701,11 @@ void uvcpp_h2_connection::notify_disconnect() {
   if (cbs_.on_disconnect) cbs_.on_disconnect(*this);
 }
 
+size_t uvcpp_h2_connection::stream_pending_bytes(int32_t stream_id) const {
+  if (session_ == nullptr) return 0;
+  return session_->out_pending_bytes(stream_id);
+}
+
 }  // namespace uvcpp
 
 #endif  // UVCPP_NGHTTP2_ENABLE

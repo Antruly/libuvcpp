@@ -1697,6 +1697,11 @@ bool uvcpp_h3_connection::is_drained() const {
   return session_ != nullptr && session_->is_drained();
 }
 
+size_t uvcpp_h3_connection::stream_pending_bytes(int64_t stream_id) const {
+  if (session_ == nullptr) return 0;
+  return session_->out_pending_bytes(stream_id);
+}
+
 bool uvcpp_h3_connection::peer_goaway_received() const { return peer_goaway_; }
 
 int64_t uvcpp_h3_connection::peer_goaway_last_stream_id() const {

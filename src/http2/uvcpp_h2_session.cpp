@@ -1761,6 +1761,12 @@ uvcpp_h2_stream* uvcpp_h2_session::find_stream(int32_t stream_id) {
 
 size_t uvcpp_h2_session::stream_count() const { return impl_->streams.size(); }
 
+size_t uvcpp_h2_session::out_pending_bytes(int32_t stream_id) const {
+  auto it = impl_->out_streams.find(stream_id);
+  if (it == impl_->out_streams.end()) return 0;
+  return it->second.queued_bytes;
+}
+
 int uvcpp_h2_session::last_error() const { return impl_->last_error; }
 
 // =========================================================================

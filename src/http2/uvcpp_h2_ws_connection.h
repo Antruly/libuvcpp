@@ -87,6 +87,15 @@ class UVCPP_API uvcpp_h2_ws_connection {
   bool is_open() const { return !closed_; }
   int32_t stream_id() const { return sid_; }
 
+  /**
+   * @brief 这条会话已经排给 h2 流、还没交给 nghttp2 的帧字节数。
+   *
+   * 就是 `send_binary()` / `send_text()` 撞上 `UV_ENOBUFS`
+   * （`max_out_stream_bytes()`，默认 4 MiB）之前被计入的那个数：写之前先看
+   * 它就能做背压与通道份额。连接已不在或会话关闭时返回 0。
+   */
+  size_t pending_send_bytes() const;
+
  private:
   uvcpp_h2_ws_connection(uvcpp_h2_connection* h2, int32_t sid, callbacks cbs);
 

@@ -277,12 +277,116 @@ void test_destroy_in_frame_callback() {
   uvcpp_test::wait_until(&loop, [] { return false; }, 50);  // let teardown run
 }
 
+void test_ws_pending_send_bytes() {
+  uvcpp_loop loop;
+
+  uvcpp_ssl_context server_ctx(tls_mode::SERVER, tls_version::TLS_1_3);
+  if (!server_ctx.generate_self_signed("localhost", 2048)) {
+    check(false, "pending: server cert");
+    return;
+  }
+  uvcpp_ssl_context client_ctx(tls_mode::CLIENT, tls_version::TLS_1_3);
+  client_ctx.set_verify_mode(tls_verify_mode::NONE);
+
+  uvcpp_quic_server server(&loop);
+  server.set_ssl_context(&server_ctx);
+  if (server.bind("127.0.0.1", 0) != 0) {
+    check(false, "pending: server bind");
+    return;
+  }
+
+  std::unique_ptr<uvcpp_h3_connection>    srv_h3;
+  std::unique_ptr<uvcpp_h3_ws_connection> srv_ws;
+  std::size_t server_bytes = 0;
+
+  const int lrc = server.listen([&](uvcpp_quic_connection* c) {
+    srv_h3.reset(new uvcpp_h3_connection(c, /*server_side=*/true));
+    uvcpp_h3_connection::callbacks cbs;
+    cbs.on_connect_request = [&](uvcpp_h3_connection& h3,
+                                 const h3_request& req) {
+      uvcpp_h3_ws_connection::callbacks wc;
+      wc.on_text = [&](const std::string&) {};
+      wc.on_binary = [&](const uint8_t*, size_t n) { server_bytes += n; };
+      srv_ws = uvcpp_h3_ws_connection::accept(h3, req, wc);
+      if (srv_ws == nullptr) ++g_fail;
+    };
+    cbs.on_error = [&](uvcpp_h3_connection&, int) { ++g_fail; };
+    cbs.on_disconnect = [&](uvcpp_h3_connection&) { srv_ws.reset(); };
+    if (srv_h3->start(cbs) != 0) ++g_fail;
+  });
+  check(lrc == 0, "pending: server listen");
+  if (lrc != 0) return;
+  const int port = server.configured_port();
+  check(port > 0, "pending: server port");
+
+  uvcpp_quic_client client(&loop);
+  client.set_ssl_context(&client_ctx);
+  bool connected = false;
+  const int crc = client.connect("127.0.0.1", port,
+                                 [&](int status) { connected = status == 0; });
+  check(crc == 0, "pending: client connect");
+  if (crc != 0) return;
+
+  std::unique_ptr<uvcpp_h3_connection> cli_h3;
+  cli_h3.reset(new uvcpp_h3_connection(client.connection(),
+                                       /*server_side=*/false));
+  uvcpp_h3_connection::callbacks cc;
+  cc.on_error = [&](uvcpp_h3_connection&, int) { ++g_fail; };
+  cc.on_disconnect = [&](uvcpp_h3_connection&) {};
+  check(cli_h3->start(cc) == 0, "pending: client h3 start");
+  check(uvcpp_test::wait_until(&loop, [&] { return connected; }, kDeadlineMs),
+        "pending: 握手完成");
+
+  uvcpp_h3_ws_connection::callbacks wc;
+  wc.on_text = [&](const std::string&) {};
+  std::unique_ptr<uvcpp_h3_ws_connection> cli_ws;
+  check(uvcpp_test::wait_until(
+            &loop,
+            [&] {
+              cli_ws = uvcpp_h3_ws_connection::connect(*cli_h3, "/pending",
+                                                       "localhost", wc);
+              return cli_ws != nullptr;
+            },
+            kDeadlineMs),
+        "pending: 客户端 connect websocket");
+  if (cli_ws == nullptr) return;
+
+  check(cli_ws->pending_send_bytes() == 0,
+        "pending: 没有待发数据时 pending_send_bytes 为 0");
+
+  // 单个 512 KiB 二进制消息，超过 QUIC 初值 256 KiB 的流控窗口：尾巴留在 h3
+  // 连接的应用队列（out_pending）里，send 返回后 pending_send_bytes() 必须
+  // 立刻看得见 —— 那个队列就是 write_stream_data() 判 4 MiB 上界用的数。
+  const std::size_t kBig = 512 * 1024;
+  std::string big(kBig, 'x');
+  const int rc = cli_ws->send_binary(big.data(), big.size());
+  check(rc == 0,
+        "pending: 512 KiB 发送被受理（rc=" + std::to_string(rc) + "）");
+  const std::size_t queued = cli_ws->pending_send_bytes();
+  check(queued > 0 && queued <= kBig + 64,
+        "pending: send 返回后立刻看见被迫排队的尾巴（" +
+            std::to_string(queued) + " / " + std::to_string(kBig) + "）");
+  const bool drained = uvcpp_test::wait_until(
+      &loop, [&] { return cli_ws->pending_send_bytes() == 0; }, kDeadlineMs);
+  check(drained, "pending: 对端读取后队列回落到 0");
+  const bool got_all = uvcpp_test::wait_until(
+      &loop, [&] { return server_bytes == kBig; }, kDeadlineMs);
+  check(got_all,
+        "pending: 对端收到整条消息（" + std::to_string(server_bytes) + "）");
+
+  cli_ws.reset();
+  cli_h3.reset();
+  srv_h3.reset();
+  uvcpp_test::wait_until(&loop, [] { return false; }, 50);  // let teardown run
+}
+
 }  // namespace
 
 int main() {
   std::cout << "WebSocket over HTTP/3 (#53)" << std::endl;
   test_ws();
   test_destroy_in_frame_callback();
+  test_ws_pending_send_bytes();
   if (g_fail != 0) {
     std::cerr << g_fail << " check(s) failed" << std::endl;
     return 1;

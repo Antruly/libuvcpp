@@ -101,6 +101,16 @@ class UVCPP_API uvcpp_h3_ws_connection {
   bool is_open() const { return !closed_; }
   int64_t stream_id() const { return sid_; }
 
+  /**
+   * @brief 这条会话压在 h3 连接里的帧字节数（待交给 nghttp3 的 + 已交给
+   * nghttp3 但 QUIC 还没确认的）。
+   *
+   * 与 h1 的 `uvcpp_ws_connection::pending_send_bytes()` 同口径：写之前先看它
+   * 就能做背压与通道份额（`send_binary()` / `send_text()` 的 4 MiB 上界只判
+   * 前者）。连接已不在时返回 0。
+   */
+  size_t pending_send_bytes() const;
+
  private:
   uvcpp_h3_ws_connection(uvcpp_h3_connection* h3, int64_t sid, callbacks cbs);
 

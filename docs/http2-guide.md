@@ -396,8 +396,8 @@ void doc_h2_client_submit(uvcpp::uvcpp_h2_connection* conn) {
 
 对端的观测口：`peer_max_concurrent_streams()`（`src/http2/uvcpp_h2_session.h:447-447`）、
 `peer_goaway_received()` / `peer_goaway_error_code()` / `peer_goaway_last_stream_id()`
-（`:460-460` / `:462-462` / `:464-464`）、`goaway_code()`（`:497-497`）、`stream_count()`、
-`peer_window_size()`（`:563-563`，对端在**发送方向**给这条流留的窗口；流不存在与窗口
+（`:460-460` / `:462-462` / `:464-464`）、`goaway_code()`（`:504-504`）、`stream_count()`、
+`peer_window_size()`（`:570-570`，对端在**发送方向**给这条流留的窗口；流不存在与窗口
 恰好用尽**都**返回 0，想区分先用 `find_stream()`）。
 
 ### 背压：三个口子与它们的边界
@@ -512,7 +512,7 @@ if (rv < 0) {                        // src/http2/uvcpp_h2_session.cpp:988-988
 
 **`run_completed()` 只在没有写在飞的时候调**，而且 `done` 跑起来之后**一个字都不能
 写成员** —— `done` 跑的是用户代码，它可能再补一笔写
-（`src/http2/uvcpp_h2_connection.h:245-245`）。
+（`src/http2/uvcpp_h2_connection.h:254-254`）。
 
 **`content-length` 校验只在服务端请求方向做。** 客户端侧的响应头只挡连接专属头，
 不校验 `content-length`（`src/http2/uvcpp_h2_session.cpp:517-517`）。
