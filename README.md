@@ -10,11 +10,11 @@
   <a href="https://github.com/Antruly/libuvcpp/actions/workflows/ci-windows-msvc.yml"><img src="https://github.com/Antruly/libuvcpp/actions/workflows/ci-windows-msvc.yml/badge.svg" alt="CI · Windows · MSVC"></a>
   <a href="https://github.com/Antruly/libuvcpp/actions/workflows/ci-mingw64.yml"><img src="https://github.com/Antruly/libuvcpp/actions/workflows/ci-mingw64.yml/badge.svg" alt="CI · Windows · MinGW-w64"></a>
   <a href="https://github.com/Antruly/libuvcpp/actions/workflows/ci-macos.yml"><img src="https://github.com/Antruly/libuvcpp/actions/workflows/ci-macos.yml/badge.svg" alt="CI · macOS"></a>
-  <a href="./RELEASE.md"><img src="https://img.shields.io/badge/version-1.15.2--dev-blue.svg" alt="version"></a>
+  <a href="./RELEASE.md"><img src="https://img.shields.io/badge/version-1.17.0-blue.svg" alt="version"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
 </p>
 
-**Version**: `1.15.2-dev` · **Author**: `zhuweiye` · **License**: MIT
+**Version**: `1.17.0` · **Author**: `zhuweiye` · **License**: MIT
 
 <p align="center">
   <strong>English</strong> · <a href="./README.zh.md">中文</a>
@@ -32,14 +32,6 @@
 - **One stack, from socket to service.** TCP/UDP, TLS, HTTP/1.1, HTTP/2, HTTP/3, WebSocket, routing, middleware, static files and uploads.
 - **Production modules when you need them.** SQLite/MySQL/PostgreSQL/ODBC, single-table ORM, Redis, JSON, gRPC, SOAP/WSDL and a C ABI for FFI.
 - **Small core, opt-in surface.** Start with the event loop; turn on web, TLS, HTTP/3 or the database layer with one CMake switch.
-
-## What's new in 1.15.1
-
-This is a Windows 7 compatibility patch; the 1.15.0 public API and ABI are unchanged.
-
-- **Win7 builds pin libuv 1.40.0 automatically** when `UVCPP_WINVER` is `0x0601` or the toolchain targets Windows 7. An explicit libuv 1.45+ is rejected at configure time.
-- **The fetched source and system libuv headers are re-checked**, so a local `FETCHCONTENT_SOURCE_DIR_LIBUV` override cannot sneak in a newer libuv.
-- **Win7 DLLs get an import-table gate** for `GetSystemTimePreciseAsFileTime` and the other Win8+ APIs; a violation fails the build instead of failing on the customer's machine.
 
 ## Quick start
 
@@ -92,20 +84,20 @@ Build it against the installed package, or open [`examples/webapp_demo.cpp`](exa
 
 ### Release packages
 
-The current release is **v1.15.1**. Each zip contains the Release and Debug libraries, public headers, `uvcpp.pc` and the CMake package files.
+The current release is **v1.17.0**. Each zip contains the Release and Debug libraries, public headers, `uvcpp.pc` and the CMake package files.
 
 <!-- downloads:start -->
 | Platform | Package |
 |---|---|
-| Linux x64 | [libuvcpp-1.15.1-linux-x64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.15.1/libuvcpp-1.15.1-linux-x64.zip) |
-| Linux arm64 | [libuvcpp-1.15.1-linux-arm64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.15.1/libuvcpp-1.15.1-linux-arm64.zip) |
-| Windows x64 · MSVC | [libuvcpp-1.15.1-msvc-x64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.15.1/libuvcpp-1.15.1-msvc-x64.zip) |
-| Windows arm64 · MSVC | [libuvcpp-1.15.1-msvc-arm64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.15.1/libuvcpp-1.15.1-msvc-arm64.zip) |
-| Windows x64 · MinGW | [libuvcpp-1.15.1-mingw-x64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.15.1/libuvcpp-1.15.1-mingw-x64.zip) |
-| Windows arm64 · MinGW | [libuvcpp-1.15.1-mingw-arm64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.15.1/libuvcpp-1.15.1-mingw-arm64.zip) |
+| Linux x64 | [libuvcpp-1.17.0-linux-x64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.17.0/libuvcpp-1.17.0-linux-x64.zip) |
+| Linux arm64 | [libuvcpp-1.17.0-linux-arm64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.17.0/libuvcpp-1.17.0-linux-arm64.zip) |
+| Windows x64 · MSVC | [libuvcpp-1.17.0-msvc-x64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.17.0/libuvcpp-1.17.0-msvc-x64.zip) |
+| Windows arm64 · MSVC | [libuvcpp-1.17.0-msvc-arm64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.17.0/libuvcpp-1.17.0-msvc-arm64.zip) |
+| Windows x64 · MinGW | [libuvcpp-1.17.0-mingw-x64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.17.0/libuvcpp-1.17.0-mingw-x64.zip) |
+| Windows arm64 · MinGW | [libuvcpp-1.17.0-mingw-arm64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.17.0/libuvcpp-1.17.0-mingw-arm64.zip) |
 <!-- downloads:end -->
 
-Windows installers: [x64](https://github.com/Antruly/libuvcpp/releases/download/v1.15.1/libuvcpp-1.15.1-msvc-x64-setup.exe) · [arm64](https://github.com/Antruly/libuvcpp/releases/download/v1.15.1/libuvcpp-1.15.1-msvc-arm64-setup.exe). The installer is self-signed, so SmartScreen may warn on first run.
+Windows installers: [x64](https://github.com/Antruly/libuvcpp/releases/download/v1.17.0/libuvcpp-1.17.0-msvc-x64-setup.exe) · [arm64](https://github.com/Antruly/libuvcpp/releases/download/v1.17.0/libuvcpp-1.17.0-msvc-arm64-setup.exe). The installer is self-signed, so SmartScreen may warn on first run.
 
 Debian/Ubuntu and Fedora packages are attached to the release as `.deb` / `.rpm`, and the signed package channels are on GitHub Pages. The zips are self-contained; distro packages link the system `libuv` and `zlib`.
 
@@ -227,7 +219,7 @@ The build guide has the full dependency matrix and the QUIC/OpenSSL 3.2 requirem
 | `UVCPP_TRY_WRITE_MIN_BYTES` | `32768` | Smallest payload for uv_try_write |
 | `UVCPP_ENABLE_UDP_GSO` | `ON on Windows + QUIC` | Windows UDP segmentation offload |
 
-All options below are valid for the v1.15.1 tree. Full descriptions and interactions are in [`docs/build-guide.md`](docs/build-guide.md).
+All options below are valid for the v1.17.0 tree. Full descriptions and interactions are in [`docs/build-guide.md`](docs/build-guide.md).
 
 ## Testing
 
