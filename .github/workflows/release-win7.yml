@@ -1,0 +1,81 @@
+name: Release · Windows 7 MinGW
+
+# 官方 Windows 7 的 MinGW 包（GCC 8.1 + libuv 1.40 + OpenSSL 1.1.1w）由 AppVeyor 的
+# Visual Studio 2015 镜像产出；GitHub 托管 runner 没有 VS2015，但 MinGW 工具链是
+# 可下载的固定档，所以这里用同一份 build-kit 脚本补出 mingw32/mingw64 两个 Win7 包，
+# 并传到已有 Release。VS2015 的 v140 包仍由 .appveyor.yml 在 AppVeyor 构建。
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to attach assets to'
+        required: true
+        default: 'v1.16.0'
+
+permissions:
+  contents: write
+
+jobs:
+  mingw:
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            mingw_dir: mingw64
+            toolchain_asset: mingw64-gcc8.1.0-toolchain.7z
+            openssl_asset: openssl-1.1.1w-mingw64.7z
+            package_tag: mingw64
+          - arch: x86
+            mingw_dir: mingw32
+            toolchain_asset: mingw32-gcc8.1.0-toolchain.7z
+            openssl_asset: openssl-1.1.1w-mingw32.7z
+            package_tag: mingw32
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+
+      - name: Fetch pinned toolchain and OpenSSL 1.1.1w
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $deps = Join-Path $env:GITHUB_WORKSPACE 'deps'
+          New-Item -ItemType Directory -Force -Path $deps | Out-Null
+          $cmakeDir = Join-Path $deps 'cmake'
+          if (!(Test-Path $cmakeDir)) {
+            Invoke-WebRequest -Uri 'https://github.com/Kitware/CMake/releases/download/v3.25.1/cmake-3.25.1-windows-x86_64.zip' -OutFile (Join-Path $deps 'cmake.zip')
+            7z x (Join-Path $deps 'cmake.zip') -o"$deps" -y | Out-Null
+            Rename-Item (Join-Path $deps 'cmake-3.25.1-windows-x86_64') $cmakeDir
+          }
+          Invoke-WebRequest -Uri 'https://github.com/Antruly/libuvcpp/releases/download/v1.8.3/${{ matrix.toolchain_asset }}' -OutFile (Join-Path $deps 'mingw.7z')
+          7z x (Join-Path $deps 'mingw.7z') -o"$deps" -y | Out-Null
+          Invoke-WebRequest -Uri 'https://github.com/Antruly/libuvcpp/releases/download/v1.8.3/${{ matrix.openssl_asset }}' -OutFile (Join-Path $deps 'openssl-prefix.7z')
+          7z x (Join-Path $deps 'openssl-prefix.7z') -o"$deps" -y | Out-Null
+
+      - name: Build with GCC 8.1 and Windows 7 floor
+        shell: cmd
+        run: |
+          set "APPVEYOR_BUILD_FOLDER=%GITHUB_WORKSPACE%"
+          call build-kit\ci-build-mingw.cmd ${{ matrix.mingw_dir }} ${{ matrix.arch }} build-${{ matrix.mingw_dir }}
+
+      - name: Import check (no Win8+ APIs)
+        shell: pwsh
+        run: |
+          & powershell -NoProfile -ExecutionPolicy Bypass -File build-kit\ci-import-check.ps1 `
+            -Toolchain mingw -BuildDir "build-${{ matrix.mingw_dir }}" `
+            -Arch "${{ matrix.arch }}" -MingwDir "deps\${{ matrix.mingw_dir }}"
+
+      - name: Package
+        shell: cmd
+        run: 7z a uvcpp-win7-${{ matrix.arch }}-${{ matrix.package_tag }}.zip .\stage\* -r
+
+      - name: Upload to release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release upload "${{ inputs.tag }}" "uvcpp-win7-${{ matrix.arch }}-${{ matrix.package_tag }}.zip" --clobber
