@@ -71,8 +71,8 @@ jobs:
       - name: Build with GCC 8.1 and Windows 7 floor
         shell: cmd
         run: |
-          set "ROOT=%GITHUB_WORKSPACE%"
-          set "PATH=%ROOT%\deps\${{ matrix.mingw_dir }}\bin;%ROOT%\deps\cmake\bin;%PATH%"
+          set "ROOT=%GITHUB_WORKSPACE:\=/%"
+          set "PATH=%ROOT%/deps/${{ matrix.mingw_dir }}/bin;%ROOT%/deps/cmake/bin;%PATH%"
           cd /d "%ROOT%"
           cmake -S . -B build-${{ matrix.mingw_dir }} -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release ^
             -DUVCPP_FEATURES=full ^
@@ -85,9 +85,9 @@ jobs:
             -DUVCPP_BUILD_STATIC=OFF ^
             -DUVCPP_BUILD_LIBUV_FROM_SOURCE=ON ^
             -DLIBUV_VERSION=v1.40.0 ^
-            -DZLIB_LIBRARY="%ROOT%\deps\${{ matrix.mingw_dir }}\${{ matrix.triplet }}\lib\libz.a" ^
-            -DZLIB_INCLUDE_DIR="%ROOT%\deps\${{ matrix.mingw_dir }}\${{ matrix.triplet }}\include" ^
-            -DOPENSSL_ROOT_DIR="%ROOT%\deps\openssl-${{ matrix.arch }}" ^
+            -DZLIB_LIBRARY="%ROOT%/deps/${{ matrix.mingw_dir }}/${{ matrix.triplet }}/lib/libz.a" ^
+            -DZLIB_INCLUDE_DIR="%ROOT%/deps/${{ matrix.mingw_dir }}/${{ matrix.triplet }}/include" ^
+            -DOPENSSL_ROOT_DIR="%ROOT%/deps/openssl-${{ matrix.arch }}" ^
             -DOPENSSL_USE_STATIC_LIBS=ON || exit /b 1
           cmake --build "build-${{ matrix.mingw_dir }}" --parallel 4 || exit /b 1
           cmake --install "build-${{ matrix.mingw_dir }}" --prefix stage || exit /b 1
