@@ -1698,8 +1698,15 @@ bool uvcpp_h3_connection::is_drained() const {
 }
 
 size_t uvcpp_h3_connection::stream_pending_bytes(int64_t stream_id) const {
-  if (session_ == nullptr) return 0;
-  return session_->out_pending_bytes(stream_id);
+  if (session_ != nullptr) {
+    const size_t h3_bytes = session_->out_pending_bytes(stream_id);
+    if (h3_bytes != 0) return h3_bytes;
+  }
+  // WebTransport 的流不经过 nghttp3（`write_wt_stream()` 直接写 QUIC 流），
+  // 它的待发字节在 QUIC 连接的发送队列里。没有这一格，调用方看到的永远是 0。
+  std::map<int64_t, stream_rec>::const_iterator it = streams_.find(stream_id);
+  if (it == streams_.end() || !it->second.raw || conn_ == nullptr) return 0;
+  return conn_->stream_pending_bytes(stream_id);
 }
 
 bool uvcpp_h3_connection::peer_goaway_received() const { return peer_goaway_; }

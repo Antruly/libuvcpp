@@ -349,6 +349,11 @@ uint64_t uvcpp_quic_connection::streams_left(bool bidi) const {
   return impl_->session->streams_left(bidi);
 }
 
+size_t uvcpp_quic_connection::stream_pending_bytes(int64_t stream_id) const {
+  if (impl_->session == nullptr) return 0;
+  return impl_->session->stream_pending_bytes(stream_id);
+}
+
 int uvcpp_quic_connection::send_datagram(const char* data, size_t len) {
   if (impl_->session == nullptr) return UV_ENOTCONN;
   return impl_->session->send_datagram(
