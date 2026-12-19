@@ -1,4 +1,4 @@
-/**
+﻿/**
  * @file src/db/uvcpp_db_rich_types.h
  * @brief 富类型的**共用**解析：带时区的文本 → epoch 微秒，PG 数组文本 → 子值。
  * @author zhuweiye

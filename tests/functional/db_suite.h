@@ -1164,6 +1164,14 @@ inline void test_savepoint(harness& h, const std::string& table) {
       const uvcpp_db_status rb = h.db->rollback();
       std::cout << "  [记] 事务外 SAVEPOINT 之后 ROLLBACK -> "
                 << uvcpp::uvcpp_db_status_name(rb) << std::endl;
+      if (!uvcpp::uvcpp_db_ok(rb)) {
+        // ODBC 驱动可能让隐式 SAVEPOINT 在数据源里开了事务，而本后端的
+        // in_transaction_ 仍为 false，事务级 rollback() 会直接拒绝；补发一条
+        // 普通 SQL ROLLBACK 把连接收拾干净，避免污染后面的流式/批量用例。
+        const uvcpp_db_status rb2 = h.db->execute("ROLLBACK");
+        std::cout << "  [记] 补发 SQL ROLLBACK -> "
+                  << uvcpp::uvcpp_db_status_name(rb2) << std::endl;
+      }
     }
     h.check(h.db->is_open(), "事务外 SAVEPOINT 之后连接还活着");
   }

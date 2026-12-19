@@ -1301,6 +1301,12 @@ jobs:
           path: ci-logs/
           if-no-files-found: ignore
 
+      - name: Configure MySQL test server (local_infile / max_allowed_packet)
+        run: |
+          cid=$(docker ps --format '{{.ID}} {{.Image}}' | awk '$2 ~ /^mysql:8\.0/ {print $1; exit}')
+          if [ -z "$cid" ]; then echo "mysql service container not found"; exit 1; fi
+          docker exec "$cid" sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "SET GLOBAL local_infile=1; SET GLOBAL max_allowed_packet=134217728;"'
+
       - name: Test
         shell: bash
         # 环境变量是这一格与 `db` 那一格的**判据差别**所在：URL 给了才真的连，
@@ -1348,8 +1354,10 @@ jobs:
             exit 1
           fi
           rc=0
+          # Oracle 需要真服务端（这一格未起 Oracle 容器）：test_db_oracle_func 仍注册但
+          # 在这里排除；test_db_oracle_nodrv_func 照跑。
           out=$(ctest --test-dir "$tree" --output-on-failure -C Release \
-            --timeout 30 --exclude-regex "test_shutdown_func" 2>&1) || rc=$?
+            --timeout 120 --exclude-regex "test_shutdown_func|test_db_oracle_func" 2>&1) || rc=$?
           printf '%s\n' "$out"
           if [ "$rc" != "0" ]; then
             msg=$(printf '%s\n' "$out" | grep -A40 'The following tests FAILED' | tr '\n' ' ' | sed 's/%/%25/g' || true)

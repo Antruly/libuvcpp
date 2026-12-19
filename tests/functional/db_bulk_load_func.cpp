@@ -293,8 +293,10 @@ int main() {
   const char* require = std::getenv("UVCPP_DB_TEST_REQUIRE");
   const bool need = require != nullptr && *require != '\0';
 
-  // ---- SQLite：永远真跑 --------------------------------------------------
-  {
+  // ---- SQLite：编进来就真跑；SQLite 后端显式关闭的构建里跳过 --------
+  if (uvcpp::uvcpp_db_drivers().find("sqlite") == std::string::npos) {
+    skip("SQLite bulk_load：这份构建没有 SQLite 后端（未判定）");
+  } else {
     uvcpp_db_test::scratch_file db_file("bulk-load");
     uvcpp_db_client db;
     const uvcpp_db_status st = db.open(db_file.url());

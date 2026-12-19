@@ -34,21 +34,21 @@ jobs:
 
       - uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
+          msystem: UCRT64
           update: false
           # 最后两个是 1.7.0 起加的：发布腿的 db 模块这一版**三个后端全开**
           # （MySQL/PG 走 `UVCPP_DB_RUNTIME_LOAD=ON`），而运行时加载省掉的是**链接**、
           # 省不掉**编译** —— 头必须在（见 `.github/scripts/win-client-headers.sh`
           # 头部那段）。这一格是"发布产物用的那条工具链"，所以它也要有。
           install: >-
-            mingw-w64-x86_64-gcc
-            mingw-w64-x86_64-cmake
-            mingw-w64-x86_64-ninja
-            mingw-w64-x86_64-openssl
-            mingw-w64-x86_64-python
-            mingw-w64-x86_64-libmariadbclient
-            mingw-w64-x86_64-postgresql
-            mingw-w64-x86_64-mongo-c-driver
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-openssl
+            mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-libmariadbclient
+            mingw-w64-ucrt-x86_64-postgresql
+            mingw-w64-ucrt-x86_64-mongo-c-driver
 
       - name: Configure & Build
         run: |

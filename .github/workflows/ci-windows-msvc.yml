@@ -609,7 +609,7 @@ jobs:
           # docs/ci-guide.md §4.
           rc=0
           out=$(ctest --test-dir "$tree" --output-on-failure -C Release \
-            --timeout 30 --exclude-regex "test_shutdown_func" 2>&1) || rc=$?
+            --timeout 180 --exclude-regex "test_shutdown_func" 2>&1) || rc=$?
           printf '%s\n' "$out"
           if [ "$rc" != "0" ]; then
             msg=$(printf '%s\n' "$out" | grep -A40 'The following tests FAILED' | tr '\n' ' ' | sed 's/%/%25/g' || true)

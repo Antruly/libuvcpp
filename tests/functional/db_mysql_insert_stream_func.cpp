@@ -68,7 +68,18 @@ int main() {
     std::fprintf(stderr, "open 失败：%s\n", db.last_error().c_str());
     return 1;
   }
-  db.execute("SET GLOBAL max_allowed_packet = 128 * 1024 * 1024");
+  // max_allowed_packet 是全局变量，新连接才读到新值：设置后重连再跑。
+  if (!uvcpp::uvcpp_db_ok(
+          db.execute("SET GLOBAL max_allowed_packet = 128 * 1024 * 1024"))) {
+    std::fprintf(stderr, "SET GLOBAL max_allowed_packet 失败：%s\n",
+                 db.last_error().c_str());
+    return 1;
+  }
+  db.close();
+  if (!uvcpp::uvcpp_db_ok(db.open(url))) {
+    std::fprintf(stderr, "reopen 失败：%s\n", db.last_error().c_str());
+    return 1;
+  }
   db.execute("DROP TABLE IF EXISTS uvcpp_insert_stream_t");
   check(uvcpp::uvcpp_db_ok(db.execute(
             "CREATE TABLE uvcpp_insert_stream_t ("

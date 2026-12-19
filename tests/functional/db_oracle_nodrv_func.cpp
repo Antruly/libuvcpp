@@ -162,8 +162,16 @@ int main() {
   } else {
     std::cout << "-- 同一进程里 " << other_label << " 照常可用 --" << std::endl;
     uvcpp::uvcpp_db_client other;
-    check(other.open(other_url) == uvcpp_db_status::OK,
-          other_label + " 后端照常打开");
+    if (other_label == "SQLite") {
+      check(other.open(other_url) == uvcpp_db_status::OK,
+            other_label + " 后端照常打开");
+    } else {
+      // 非 SQLite 对照只验「驱动仍可用、没被 Oracle 的缺库拖下水」；
+      // 127.0.0.1:1 本来就连不上，OPEN_FAILED 是预期，不是 NO_DRIVER。
+      const uvcpp_db_status ost = other.open(other_url);
+      check(ost != uvcpp_db_status::NO_DRIVER,
+            other_label + " 后端驱动仍可用（连接失败属于预期，不是 NO_DRIVER）");
+    }
     if (other_label == "SQLite") {
       check(other.execute("CREATE TABLE uvcpp_oracle_nodrv "
                           "(k INTEGER PRIMARY KEY, v TEXT)") ==

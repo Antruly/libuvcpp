@@ -167,6 +167,9 @@ if(NOT UVCPP_ENABLE_DB_SQLITE)
   # 后端编进来时才有意义；一起摘掉，否则 db-servers 档（SQLITE=OFF，只测
   # mysql/postgres/odbc）会注册它，并在 ctest 里以 no_driver 失败。
   list(FILTER FUNC_SOURCES EXCLUDE REGEX "/[^/]*(db|orm)_sqlite[^/]*\.cpp$")
+  # 这条只用 sqlite::memory: 验「SQLite insert_stream 返回 UNSUPPORTED」，
+  # SQLite 后端关着时同样没有前提，一并摘掉。
+  list(FILTER FUNC_SOURCES EXCLUDE REGEX "/[^/]*db_insert_stream_unsupported[^/]*\\.cpp$")
 endif()
 if(NOT UVCPP_ENABLE_DB_MYSQL)
   list(FILTER FUNC_SOURCES EXCLUDE REGEX "/[^/]*db_mysql[^/]*\.cpp$")
