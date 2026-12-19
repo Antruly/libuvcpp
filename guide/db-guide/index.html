@@ -4133,9 +4133,9 @@ BLOB 100 MB 往返 SHA-256 <code>85a38859…</code>、最大 RSS 6,924 KiB。<co
 </tr>
 <tr>
 <td>Oracle（OCI 11g 子集）</td>
-<td><strong>不支持</strong> —— <code>src/db/uvcpp_db_oracle.cpp</code> 的 <code>oracle_driver</code> 没有覆盖 <code>query_stream()</code>，落回基类默认实现</td>
-<td><strong>不支持</strong>（11g 兼容禁 <code>OCILob*</code>）—— 同文件没有覆盖 <code>read_blob</code> / <code>write_blob</code></td>
-<td><code>query_stream</code> / <code>read_blob</code> / <code>write_blob</code> → <code>UNSUPPORTED</code></td>
+<td>支持 —— <code>src/db/uvcpp_db_oracle.cpp</code> 的 <code>query_stream()</code>（<code>OCIStmtFetch2</code> 逐行；列描述/定义与 <code>fetch_all()</code> 共用 <code>describe_and_define()</code>）</td>
+<td>支持（<code>DBMS_LOB</code>，11g 兼容）—— 同文件的 <code>read_blob()</code> / <code>write_blob()</code>，用 <code>ROWID</code> 字符串行键；不碰 <code>OCILob*</code></td>
+<td>其它列类型 / 非法行键是 <code>BAD_ARG</code>；没有 <code>UNSUPPORTED</code> 的 LOB 通路</td>
 </tr>
 <tr>
 <td>MongoDB / Redis</td>
@@ -4147,19 +4147,28 @@ BLOB 100 MB 往返 SHA-256 <code>85a38859…</code>、最大 RSS 6,924 KiB。<co
 </table>
 <p><strong>这张表按实现写，不按愿望写。</strong> 有几处需要说清楚：</p>
 <ul>
-<li><strong>Oracle 的行级那一格是"不支持"</strong>，不是"支持"。<code>src/db/uvcpp_db_driver.h</code>
-  的基类 <code>query_stream()</code> 默认实现写的就是"这个后端不支持逐行流式查询" +
-  <code>UNSUPPORTED</code>，<code>oracle_driver</code> 没有覆盖它。<code>docs/db-oracle.md</code> §4 也写明 11g
-  兼容承诺不碰 <code>OCILob*</code>。要让 Oracle 真支持行级，得先有一版走 <code>OCIStmtFetch2</code>
-  逐行取结果的实现 —— 那是实现改动，不在文档这一单里。</li>
+<li><strong>Oracle 的行级流式已经实现</strong>：<code>oracle_driver::query_stream()</code> 走
+  <code>OCIStmtFetch2</code> 逐行，回调返回 <code>false</code> 立即停（剩余行不读、返回 <code>OK</code>、连接仍可用）。
+  真机（19c）实测 10 万行 <code>和=10000100000</code>、0.40s，读到第 100 行叫停后同连接
+  <code>SELECT COUNT(*)</code> 仍是 100000。
+  一处<strong>有意的限制</strong>：流式过程中撞上 <code>ORA-01406</code>（值比缓冲长）不回退重取 ——
+  已交给回调的行收不回来，重来会重复投递，所以报 <code>EXEC_FAILED</code> 并提示改用 <code>query()</code>。</li>
+<li><strong>Oracle 的字段级 LOB 已经实现</strong>：<code>oracle_driver::read_blob()</code> / <code>write_blob()</code>
+  走 SQL 层的 <code>DBMS_LOB.GETLENGTH</code> / <code>SUBSTR</code> / <code>TRIM</code> / <code>WRITEAPPEND</code> +
+  <code>HEXTORAW</code>，不碰 <code>OCILob*</code>，保持 11g 兼容。行键是 <strong>ROWID 字符串</strong>（Oracle
+  没有整数 rowid）；行必须已经存在且 LOB 列不是 NULL（用 <code>EMPTY_BLOB()</code> /
+  <code>EMPTY_CLOB()</code> 初始化），<code>write_blob()</code> 不替调用方建行。支持 BLOB / CLOB /
+  NCLOB；写入语义是<strong>覆盖整列</strong>，先 <code>TRIM</code> 再从 0 追加。用例覆盖 8 MiB BLOB
+  和 1 MiB 中文 CLOB 的逐字节往返；Oracle 特有的 4000 字节 SQL 返回值、32767
+  字节绑定等上限在实现里按 <code>chunk_size</code> 再切块，调用方不需要手工对齐。</li>
 <li><strong>MongoDB / Redis 不在 <code>uvcpp_db_client</code> 的后端清单里</strong>：<code>uvcpp_db_driver_known()</code>
   只认 sqlite / mysql / postgres / odbc / oracle，所以 <code>mongodb://</code> / <code>redis://</code>
   在 <code>open()</code> 上就是 <code>BAD_URL</code>（"scheme 不存在"），根本没有 <code>query_stream()</code> 可调。
   那一行表达的是"这条轴不适用"，不是"调了之后返回 <code>UNSUPPORTED</code>"。</li>
-<li><strong>"字段级 LOB"一列按 API 拆开读</strong>：SQLite 是唯一同时实现了读（<code>read_blob</code>）与
-  写（<code>write_blob</code>）的后端；MySQL / PostgreSQL / ODBC 只有<strong>写入侧</strong>的 chunked
-  入口（<code>insert_stream()</code>），<code>read_blob</code> / <code>write_blob</code> 三个都没有 —— 调用它们
-  拿到 <code>UNSUPPORTED</code>，回读一个大字段会整格进内存。</li>
+<li><strong>"字段级 LOB"一列按 API 拆开读</strong>：SQLite 与 Oracle 同时实现了读
+  （<code>read_blob</code>）与写（<code>write_blob</code>）；MySQL / PostgreSQL / ODBC 只有<strong>写入侧</strong>的
+  chunked 入口（<code>insert_stream()</code>），<code>read_blob</code> / <code>write_blob</code> 三个都没有 ——
+  调用它们拿到 <code>UNSUPPORTED</code>，回读一个大字段会整格进内存。</li>
 <li><strong><code>UNSUPPORTED</code> 的文案一律来自基类 <code>uvcpp_db_driver</code></strong>（"这个后端不支持逐行流式
   查询" / "……字段级 BLOB 读取" / "……字段级 BLOB 写入"），<strong>不含后端名</strong>。要判
   "是哪一家"，用 <code>driver_name()</code>，不要去解析错误串。<code>test_stream_support_matrix()</code>
@@ -4168,8 +4177,9 @@ BLOB 100 MB 往返 SHA-256 <code>85a38859…</code>、最大 RSS 6,924 KiB。<co
 <p>用例把这张表钉在 <code>tests/functional/db_suite.h</code> 的 <code>test_stream_support_matrix()</code>：
 四个 SQL 后端各跑一遍，声明支持行级的真跑一次 1 万行 + 中途停止；声明支持的字段级
 真跑一次 1 MiB 往返；声明不支持的真发一次调用、断言 <code>UNSUPPORTED</code> 且没有一行/一块
-被读或被写。Oracle 那条不跑 <code>db_suite.h</code> 那一套（理由见 <code>db_oracle_func.cpp</code> 文件头），
-它自己的 <code>UNSUPPORTED</code> 判据单挂在 <code>db_oracle_func.cpp</code> 里。</p>
+被读或被写。Oracle 不跑 <code>db_suite.h</code> 那一套（理由见 <code>db_oracle_func.cpp</code> 文件头），
+它自己的 <code>read_blob</code> / <code>write_blob</code> 判据单挂在 <code>db_oracle_func.cpp</code> 里，覆盖
+8 MiB BLOB 和 1 MiB 中文 CLOB 的逐字节往返。</p>
 <h3 id="34-c-includecapiuvcpp_c_dbh153">3.4 C 接口（<code>include/capi/uvcpp_c_db.h</code>，1.5.3 起）<a class="headerlink" href="#34-c-includecapiuvcpp_c_dbh153" title="Permanent link">&para;</a></h3>
 <p>C# / Rust / Python 的 <code>ctypes</code> 用数据库模块<strong>不必</strong>先写一层 C++。这一片是上面几组的
 C 面，一格一格对着：</p>
@@ -4435,9 +4445,9 @@ C 面，一格一格对着：</p>
 <p><strong>这一节的标题说的是 SQLite / MySQL / PostgreSQL 三家</strong>，ODBC 单独放在紧接着的
 「ODBC 换了一列」里。ODBC <strong>已经进了同一个共用套件</strong>
 （<code>tests/functional/db_odbc_func.cpp</code>；方言按 <code>Driver=</code> 认出来的驱动族挑，读数见
-下面表格的最后一行），而<strong>本仓</strong>跑过的那条路是 ODBC 到 SQLite。SQL Server 那一族
-本仓量不到（<a href="#11-没做的如实列出">§11</a> 说了为什么，以及<strong>下游一个私有项目的 CI
-已经把它跑到了哪一步</strong>）。读到"三个后端"、"三家"时，ODBC 不在里面。</p>
+下面表格的 ODBC 两行），<strong>本仓两条路都跑过</strong>：ODBC 到 SQLite，以及 ODBC 到
+SQL Server 2022（FreeTDS；2026-12-14 本机容器，读数见 <a href="#11-没做的如实列出">§11</a>）。
+读到"三个后端"、"三家"时，ODBC 不在里面。</p>
 </blockquote>
 <h3 id="testsfunctionaldb_suiteh">钉住的一致（共用套件 <code>tests/functional/db_suite.h</code>，三家各跑一遍）<a class="headerlink" href="#testsfunctionaldb_suiteh" title="Permanent link">&para;</a></h3>
 <p>本机实测的读数（数字各不相同是<strong>设计如此</strong>，见下面"三处真不一样"）：</p>
@@ -4462,6 +4472,12 @@ C 面，一格一格对着：</p>
 <td>181</td>
 <td>3</td>
 <td><code>原生时间类型标签</code>、<code>last_insert_id</code>、<code>外键约束</code></td>
+</tr>
+<tr>
+<td>ODBC（到 SQL Server 2022）</td>
+<td>369</td>
+<td>0</td>
+<td>——（ODBC 专属另 73 通过 / 2 不适用：自增值能报、<code>SQL_ATTR_ACCESS_MODE</code> 不被驱动实现）</td>
 </tr>
 <tr>
 <td>MySQL</td>
@@ -4563,45 +4579,46 @@ SQLite 本来就没有日期类型，PostgreSQL 的文本格式恰好就是这�
 <tr>
 <th>项</th>
 <th>ODBC 到 SQLite（sqliteodbc，跑过）</th>
-<th>ODBC 到 SQL Server（<strong>本仓没量</strong>）</th>
+<th>ODBC 到 SQL Server 2022（FreeTDS，2026-12-14 跑过）</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>$1</code> 占位符</td>
 <td><strong>不接受</strong>（<code>parameter marker count incorrect</code>）</td>
-<td>——</td>
+<td><strong>不接受</strong>；FreeTDS 在准备阶段不报，绑定前按参数个数拒（<code>BIND_FAILED</code>）</td>
 </tr>
 <tr>
 <td>语法错 / 表不存在</td>
 <td>报 <code>EXEC_FAILED</code>：<code>SQLPrepare</code> 只<strong>登记</strong>，不解析 SQL</td>
-<td>——</td>
+<td>报 <code>EXEC_FAILED</code>，错误原话来自驱动</td>
 </tr>
 <tr>
 <td>自增主键</td>
 <td><code>INTEGER PRIMARY KEY AUTOINCREMENT</code></td>
-<td>——</td>
+<td><code>INT IDENTITY(1,1) PRIMARY KEY</code></td>
 </tr>
 <tr>
 <td>定点（钱）</td>
 <td>没有，<code>TEXT</code> 存字符串</td>
-<td>——</td>
+<td><code>DECIMAL(18,2)</code>，原生定点</td>
 </tr>
 <tr>
 <td>外键</td>
 <td>连接里不开 <code>PRAGMA foreign_keys</code> → <strong>不</strong>强制</td>
-<td>——</td>
+<td>强制；两边类型要逐字相同（<code>INT IDENTITY</code> 不能用 <code>BIGINT</code> 引用）</td>
 </tr>
 <tr>
 <td><code>last_insert_id()</code></td>
 <td>没有这条路 → 不适用</td>
-<td>——</td>
+<td>有；走 <code>@@IDENTITY</code>，触发器里的插入会改掉它</td>
 </tr>
 </tbody>
 </table>
-<p>右列的破折号<strong>不是"待填"</strong>，是"<strong>本仓</strong>量不到" —— 跑这一列要一台真 SQL Server，而
-本仓的 CI 里没有、也不该有（见 §11）。这些列声明写在 <code>odbc_mssql_dialect</code> 里，等着
-一台真库来对。</p>
+<p>右列不是"待填"：2026-12-14 本机用 FreeTDS 1.3.17 + SQL Server 2022 CU22 容器
+真跑过共用套件（369 通过 / 0 失败 / 0 不适用），ODBC 专属 73 通过 / 2 不适用。
+但它<strong>不在仓库 CI 常驻</strong>（runner 上没有 SQL Server），所以这是一次本地读数，
+不是每次提交都复验的保证；复现方式见 §11。</p>
 <p>第二行那条是 <code>dialect::prepares_eagerly()</code> 这个钩子存在的理由：<code>SQLPrepare</code> 是当下
 解析 SQL、还是只把语句登记下来等 <code>SQLExecute</code> 才报错，是驱动的自由。套件不假定它，
 只按声明的能力判返回码 —— 说"预处理阶段失败"的地方在这类驱动上报的是 <code>EXEC_FAILED</code>，
@@ -4891,27 +4908,19 @@ Windows 上走的是 <code>UVCPP_DB_SQLITE_FROM_SOURCE</code>（MSYS2 若装了
 <hr />
 <h2 id="11">11. 没做的（如实列出）<a class="headerlink" href="#11" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>ODBC 到 SQL Server 本身 —— <em>本仓</em>没量，但下游的 CI 已经跑到"真库上执行查询"
-  这一步了。</strong> 先说本仓这一半：这个后端进了共用套件（<code>db_odbc_func.cpp</code>，
-  <code>UVCPP_DB_TEST_ODBC_URL</code>），但本仓跑过的那条路是 ODBC 到 SQLite（sqliteodbc，
-  Ubuntu，驱动管理器 unixODBC）。SQL Server 那一族的方言（<code>odbc_mssql_dialect</code>）在
-  <strong>本仓的测试集里一次都没执行过</strong> —— 这里加不进去：跑它要一台真 SQL Server，而
-  CI 里没有。
-  再说另一半，因为它比"完全没验过"要强，不写出来会让人误判成熟度：<strong>下游那个
-  私有项目</strong>（这个后端存在的理由就是它）的 CI 里有一段"探得到就跑、探不到就跳过"
-  的步骤，在 Windows runner 上找到 SQL Server LocalDB 与一个能连它的 ODBC 驱动
-  时，会让它打出来的包<strong>真的建一条连接、真的执行查询、真的把结果读回来</strong>
-  （<code>SELECT DB_NAME(), CONVERT(varchar(30), GETDATE(), 120), @@VERSION</code>，走的就是
-  本库的 ODBC 后端），并且另外用一份夹具库把两条业务口径（会员统计、引车员检测
-  统计）的数字逐个对过 —— 那是 <code>odbc_mssql_dialect</code> 第一次落到真 SQL Server 上。
-  <strong>但那是另一个仓库的 CI</strong>：本仓既不能复现它、也不该把"某台机器上恰好有
-  LocalDB"写成自己的一条判据。所以两句话一起成立：<strong>方言在真库上跑通过（下游
-  验的），而本仓这一列读数仍然是空的</strong>。下面的表说的就是后者。</li>
-<li><strong>ODBC 到 SQL Server 那些</strong>逐条<strong>读数</strong>（<code>IDENTITY</code> / <code>DATETIME2</code> / <code>BIT</code> 落成
-  什么类型、<code>$1</code> 占位符在 mssql 方言下写成什么、DSN 形式的连接串）。这些是上面
-  那条"本仓没量"的具体条目：真去跑真库时，红的第一条先怀疑那份方言的写法，而不是
-  后端本身。<strong>在这一列被谁真量出来之前，别把"ODBC 到 SQL Server"当成与另外三家
-  同等"验证过"的后端。</strong></li>
+<li><strong>ODBC 到 SQL Server —— 本仓已量过一次，但没有常驻在仓库 CI 里。</strong> 2026-12-14
+  在本机用 FreeTDS 1.3.17 + SQL Server 2022 CU22 容器（Linux，Developer Edition）
+  跑了 <code>db_odbc_func</code>：共用套件 <strong>369 通过 / 0 失败 / 0 不适用</strong>，ODBC 专属
+  <strong>73 通过 / 0 失败 / 2 不适用</strong>（两条是驱动本身不实现的自增值/<code>SQL_ATTR_ACCESS_MODE</code>
+  分支）。读数是本地口径，不是 CI 结论；仓库 CI 里仍然只有 ODBC 到 SQLite，
+  因为 runner 上没有 SQL Server 服务端。要复现就起一个 SQL Server 2022 容器，
+  把 <code>UVCPP_DB_TEST_ODBC_URL</code> 指过去（<code>Driver=FreeTDS;Server=…;Port=…</code>）。
+  这说明方言在真库上跑通过，但不等于每次都有人在跑；别把这一次读数当成 CI 的
+  永久保证。</li>
+<li><strong>ODBC 到 SQL Server 的逐条读数</strong>（<code>IDENTITY</code> / <code>DATETIME2</code> / <code>BIT</code> 落成什么
+  类型、<code>$1</code> 占位符在 mssql 方言下写成什么、DSN 形式的连接串）已经由上面那次
+  真库运行覆盖；<code>db_odbc_func.cpp</code> 文件头把每一条的判据和现象写在了对应的方言
+  注释里。没有真库时它们仍会被跳过，所以本仓 CI 的绿色不替这一列背书。</li>
 <li><strong>ODBC 的 <code>last_insert_id()</code>（除了 SQL Server 那一族）。</strong> 它发的就是
   <code>SCOPE_IDENTITY()</code>，别的数据源不认，如实返回 <code>UNSUPPORTED</code>（实测：sqliteodbc 上
   报 <code>UNSUPPORTED</code> 并留下原因，不是编一个 0 出来）。别的数据源要报自增值，得先有
@@ -5044,7 +5053,7 @@ MongoDB ORM 或 C ABI 暴露；支持矩阵与未验证项见
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.16.0"}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.17.0"}</script>
     
     
       <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>

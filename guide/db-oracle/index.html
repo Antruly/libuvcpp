@@ -2461,11 +2461,24 @@ SDK）：</p>
 </tr>
 <tr>
 <td><code>BLOB</code> / <code>CLOB</code>（长）</td>
-<td>——</td>
-<td><strong>二期</strong>：需要 <code>OCILob*</code>，不在 11.1 的承诺清单里</td>
+<td><code>query()</code> 走字符串通道，受 1 MiB 缓冲上限；分块用 <code>read_blob</code> / <code>write_blob</code></td>
+<td>字段级 LOB 走 SQL 层 <code>DBMS_LOB</code>，不碰 <code>OCILob*</code>，保持 11g 兼容</td>
 </tr>
 </tbody>
 </table>
+<p><strong>字段级 LOB</strong>（<code>read_blob()</code> / <code>write_blob()</code>）与 <code>query()</code> 分开：</p>
+<ul>
+<li>行键是 <strong>ROWID 字符串</strong>（Oracle 没有整数 rowid）；行必须已经存在，LOB 列必须
+  已经用 <code>EMPTY_BLOB()</code> / <code>EMPTY_CLOB()</code> 初始化成非 NULL 定位器，<code>write_blob()</code>
+  不会替你建行。</li>
+<li>支持 BLOB / CLOB / NCLOB。<code>write_blob()</code> 的语义是<strong>覆盖整列</strong>：先 <code>TRIM</code> 成
+  0，再按块 <code>WRITEAPPEND</code>；失败会回滚整次写。</li>
+<li>实现按服务端的 SQL 上限自动再切块：BLOB 一次 <code>HEXTORAW</code> 绑定最大 16383
+  字节、CLOB 一次绑定最大 32767 字节、<code>DBMS_LOB.SUBSTR</code> 一次最多返回 4000
+  字节；调用方的 <code>chunk_size</code> 只是上界，不需要手工对齐这些数字。</li>
+<li>用例覆盖 8 MiB BLOB 与 1 MiB 中文 CLOB 的逐字节往返；<code>read_blob()</code> 的
+  回调提前停止是成功，写入 reader 提前结束是失败，不补零。</li>
+</ul>
 <p><strong>金额请存 <code>VARCHAR2</code> 或 <code>NUMBER</code> 然后自己当文本处理</strong>：本模块没有定点类型，
 <code>NUMBER(18,2)</code> 读回来是 <code>DOUBLE</code>，与 MySQL/PG 后端一条口径（见
 <a href="../db-guide/"><code>db-guide.md</code></a> 的「类型与精度」）。</p>
@@ -2506,8 +2519,11 @@ API 清单与 11.2 的语法下限写成的），不是实测读数。把这套�
 <ul>
 <li><strong>NUMBER 走字符串</strong>：精度与格式化取决于会话 NLS（已固定），但没有 <code>SQLT_VNU</code>
   那种二进制精度。要精确的定点场景请把列建成文本，或在 SQL 里显式 <code>TO_CHAR</code>。</li>
-<li><strong>LOB 二期</strong>：<code>BLOB</code>/长 <code>CLOB</code> 不接（要 <code>OCILob*</code>，不在 11.1 的清单里）。
-  <code>RAW(2000)</code> 以内的二进制列走 hex 通道，可以往返。</li>
+<li><strong>LOB 查询与字段级分开</strong>：<code>query()</code> 仍走 OCI 字符串通道，单列缓冲上限
+  1 MiB；大 BLOB / CLOB 用 <code>read_blob()</code> / <code>write_blob()</code>（<code>DBMS_LOB</code>，11g
+  兼容）。字段级写入要求已有非 NULL 的 LOB 定位器，不替调用方建行；BLOB
+  一次绑定 16383 字节、CLOB 一次 32767 字节等上限由实现内部再切块。
+  <code>RAW(2000)</code> 以内的二进制列仍走 hex 通道，可以往返。</li>
 <li><strong>没有语句超时</strong>：<code>set_timeout_ms()</code> 在 Oracle 上只记录、不下发 —— OCI 的
   <code>OCI_ATTR_CALL_TIMEOUT</code> 是 12c 才有的，服务端的 <code>RESOURCE_MANAGER</code> 不是本库
   能设的东西。</li>
@@ -2629,7 +2645,7 @@ magic static，同一个进程里成功加载过一次之后，再设环境变�
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.16.0"}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.17.0"}</script>
     
     
       <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>

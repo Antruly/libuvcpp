@@ -3050,8 +3050,8 @@ done)</code> → 最后一块 <code>end_stream = true</code>。三处要点：</
 （默认 60 s），既不是 h1 服务器自带的，也不覆盖 h2 连接。</p>
 <p>对端的观测口：<code>peer_max_concurrent_streams()</code>（<code>src/http2/uvcpp_h2_session.h:447-447</code>）、
 <code>peer_goaway_received()</code> / <code>peer_goaway_error_code()</code> / <code>peer_goaway_last_stream_id()</code>
-（<code>:460-460</code> / <code>:462-462</code> / <code>:464-464</code>）、<code>goaway_code()</code>（<code>:497-497</code>）、<code>stream_count()</code>、
-<code>peer_window_size()</code>（<code>:563-563</code>，对端在<strong>发送方向</strong>给这条流留的窗口；流不存在与窗口
+（<code>:460-460</code> / <code>:462-462</code> / <code>:464-464</code>）、<code>goaway_code()</code>（<code>:504-504</code>）、<code>stream_count()</code>、
+<code>peer_window_size()</code>（<code>:570-570</code>，对端在<strong>发送方向</strong>给这条流留的窗口；流不存在与窗口
 恰好用尽<strong>都</strong>返回 0，想区分先用 <code>find_stream()</code>）。</p>
 <h3 id="_5">背压：三个口子与它们的边界<a class="headerlink" href="#_5" title="Permanent link">&para;</a></h3>
 <table>
@@ -3182,7 +3182,7 @@ done)</code> → 最后一块 <code>end_stream = true</code>。三处要点：</
 框架的流式响应会等一个永远不来的回调（<code>src/http2/uvcpp_h2_session.h:414-414</code>）。</p>
 <p><strong><code>run_completed()</code> 只在没有写在飞的时候调</strong>，而且 <code>done</code> 跑起来之后<strong>一个字都不能
 写成员</strong> —— <code>done</code> 跑的是用户代码，它可能再补一笔写
-（<code>src/http2/uvcpp_h2_connection.h:245-245</code>）。</p>
+（<code>src/http2/uvcpp_h2_connection.h:254-254</code>）。</p>
 <p><strong><code>content-length</code> 校验只在服务端请求方向做。</strong> 客户端侧的响应头只挡连接专属头，
 不校验 <code>content-length</code>（<code>src/http2/uvcpp_h2_session.cpp:517-517</code>）。</p>
 <hr />
@@ -3333,7 +3333,7 @@ done)</code> → 最后一块 <code>end_stream = true</code>。三处要点：</
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.16.0"}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": "v1.17.0"}</script>
     
     
       <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
