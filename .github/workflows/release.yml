@@ -196,7 +196,7 @@ jobs:
 
       - uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
+          msystem: UCRT64  # MSYS2 已把 libmariadbclient/postgresql/unixodbc 移出 mingw64 仓，UCRT64 是官方替代
           update: false
           # 最后两个是 1.7.0 起的：发布包要带 db 模块的 MySQL/PG 两个后端，而
           # `UVCPP_DB_RUNTIME_LOAD=ON` 省掉的是**链接**、省不掉**编译** ——
@@ -222,15 +222,15 @@ jobs:
           # `libbson2.dll`（2.x 的 SONAME 去掉了 `-1.0`）—— 那两个**不进包**，
           # 下面那条导入表白名单会拦。
           install: >-
-            mingw-w64-x86_64-gcc
-            mingw-w64-x86_64-cmake
-            mingw-w64-x86_64-ninja
-            mingw-w64-x86_64-openssl
-            mingw-w64-x86_64-python
-            mingw-w64-x86_64-libmariadbclient
-            mingw-w64-x86_64-postgresql
-            mingw-w64-x86_64-unixodbc
-            mingw-w64-x86_64-mongo-c-driver
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-openssl
+            mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-libmariadbclient
+            mingw-w64-ucrt-x86_64-postgresql
+            mingw-w64-ucrt-x86_64-unixodbc
+            mingw-w64-ucrt-x86_64-mongo-c-driver
 
       - name: Configure & Build
         run: |
