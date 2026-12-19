@@ -250,6 +250,14 @@ const unsigned int kErrLocalInfileMariaDisabled = 4166;
 const int kMaxRetries = 3;
 const int kRetryBaseDelayMs = 50;
 
+/// 预处理语句读结果时每列的预分配上限。`MYSQL_FIELD::length` 是列的**最大**
+/// 字节数：`LONGBLOB` / `JSON`（内部即 LONGBLOB）报 `4294967295`（4 GiB），
+/// 照它 `resize` 会让每列吃掉 4 GiB（`mysql_stmt_bind_result` 还会碰整块内存）。
+/// 这里只预分配上限以内的缓冲，真实值超出时由 `mysql_stmt_fetch` 返回
+/// `MYSQL_DATA_TRUNCATED` 置位 `error[i]`，再用 `mysql_stmt_fetch_column`
+/// 按 `lengths[i]` 补取全长 —— 既不会爆内存，也绝不截断。
+const size_t kMaxResultPrealloc = 64 * 1024;
+
 /// 裸通道（`mysql_query`，文本协议）上的失败该报哪个返回码。
 ///
 /// 文本协议是服务端**一步**做完"解析 + 执行"，两种错从同一个出口回来，只能按
@@ -693,7 +701,12 @@ uvcpp_db_status read_prepared_raw(MYSQL_STMT* stmt, uvcpp_db_raw_result* out,
     binds[i].is_null = &is_null[i];
     binds[i].error = &error[i];
     binds[i].buffer_type = MYSQL_TYPE_STRING;
-    const unsigned long max_len = fields[i].length > 0 ? fields[i].length : 1024;
+    const unsigned long max_len =
+        fields[i].length > 0
+            ? (fields[i].length < kMaxResultPrealloc
+                   ? fields[i].length
+                   : static_cast<unsigned long>(kMaxResultPrealloc))
+            : 1024;
     buffers[i].resize(static_cast<size_t>(max_len) + 1);
     binds[i].buffer = buffers[i].data();
     binds[i].buffer_length = static_cast<unsigned long>(buffers[i].size());
@@ -746,9 +759,12 @@ uvcpp_db_status read_prepared_raw(MYSQL_STMT* stmt, uvcpp_db_raw_result* out,
         }
         continue;
       }
+      const size_t safe_len =
+          static_cast<size_t>(lengths[i]) < buffers[i].size()
+              ? static_cast<size_t>(lengths[i])
+              : buffers[i].size();
       b.set_owned_cell(r, i, static_cast<const char*>(binds[i].buffer),
-                       static_cast<size_t>(lengths[i]), false,
-                       raw_type_from_field(f), native, format);
+                       safe_len, false, raw_type_from_field(f), native, format);
     }
     ++r;
   }
@@ -2232,7 +2248,11 @@ class mysql_driver : public uvcpp_db_driver {
         binds[i].buffer_length = static_cast<unsigned long>(sizeof(MYSQL_TIME));
       } else {
         const unsigned long max_len =
-            fields[i].length > 0 ? fields[i].length : 1024;
+            fields[i].length > 0
+                ? (fields[i].length < kMaxResultPrealloc
+                       ? fields[i].length
+                       : static_cast<unsigned long>(kMaxResultPrealloc))
+                : 1024;
         buffers[i].resize(static_cast<size_t>(max_len) + 1);
         binds[i].buffer = buffers[i].data();
         binds[i].buffer_length = static_cast<unsigned long>(buffers[i].size());
@@ -2274,7 +2294,9 @@ class mysql_driver : public uvcpp_db_driver {
           continue;
         }
         row.push(value_from_column(
-            static_cast<const unsigned char*>(binds[i].buffer), lengths[i],
+            static_cast<const unsigned char*>(binds[i].buffer),
+            lengths[i] < binds[i].buffer_length ? lengths[i]
+                                                : binds[i].buffer_length,
             fields[i]));
       }
       if (!on_row(names, row)) {
@@ -2605,7 +2627,11 @@ class mysql_driver : public uvcpp_db_driver {
         // 单独开缓冲，还得处理 DECIMAL 这种没有定宽的 —— 收益是省几百字节的
         // 一次转换，代价是每加一种类型就多一处要维护的 switch。
         const unsigned long max_len =
-            fields[i].length > 0 ? fields[i].length : 1024;
+            fields[i].length > 0
+                ? (fields[i].length < kMaxResultPrealloc
+                       ? fields[i].length
+                       : static_cast<unsigned long>(kMaxResultPrealloc))
+                : 1024;
         buffers[i].resize(static_cast<size_t>(max_len) + 1);
         binds[i].buffer = buffers[i].data();
         binds[i].buffer_length = static_cast<unsigned long>(buffers[i].size());
@@ -2651,7 +2677,9 @@ class mysql_driver : public uvcpp_db_driver {
           continue;
         }
         dst.push(value_from_column(
-            static_cast<const unsigned char*>(binds[i].buffer), lengths[i],
+            static_cast<const unsigned char*>(binds[i].buffer),
+            lengths[i] < binds[i].buffer_length ? lengths[i]
+                                                : binds[i].buffer_length,
             fields[i]));
       }
       ++rows;
