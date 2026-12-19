@@ -13,7 +13,7 @@
 // 生成类似于其它项目的版本宏与字符串
 
 #define UVCPP_VERSION_MAJOR 1
-#define UVCPP_VERSION_MINOR 17
+#define UVCPP_VERSION_MINOR 16
 #define UVCPP_VERSION_PATCH 0
 
 // 0 = 非发布版；1 = 发布版

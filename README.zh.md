@@ -1,4 +1,4 @@
-<p align="center">
+﻿<p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/logo-horizontal-color-dark.png">
     <img src="./docs/assets/logo-horizontal-color.png" alt="libuvcpp — 基于 libuv 的现代 C++11 封装库" width="760" height="292">
@@ -10,11 +10,11 @@
   <a href="https://github.com/Antruly/libuvcpp/actions/workflows/ci-windows-msvc.yml"><img src="https://github.com/Antruly/libuvcpp/actions/workflows/ci-windows-msvc.yml/badge.svg" alt="CI · Windows · MSVC"></a>
   <a href="https://github.com/Antruly/libuvcpp/actions/workflows/ci-mingw64.yml"><img src="https://github.com/Antruly/libuvcpp/actions/workflows/ci-mingw64.yml/badge.svg" alt="CI · Windows · MinGW-w64"></a>
   <a href="https://github.com/Antruly/libuvcpp/actions/workflows/ci-macos.yml"><img src="https://github.com/Antruly/libuvcpp/actions/workflows/ci-macos.yml/badge.svg" alt="CI · macOS"></a>
-  <a href="./RELEASE.md"><img src="https://img.shields.io/badge/version-1.17.0-blue.svg" alt="版本"></a>
+  <a href="./RELEASE.md"><img src="https://img.shields.io/badge/version-1.16.0-blue.svg" alt="版本"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="许可证：MIT"></a>
 </p>
 
-**版本**：`1.17.0` · **作者**：`zhuweiye` · **许可证**：MIT
+**版本**：`1.16.0` · **作者**：`zhuweiye` · **许可证**：MIT
 
 <p align="center">
   <a href="./README.md">English</a> · <strong>中文</strong>
@@ -84,20 +84,20 @@ int main() {
 
 ### 发布包
 
-当前版本是 **v1.17.0**。每个 zip 都包含 Release 与 Debug 两档库、公开头文件、`uvcpp.pc` 与 CMake 包配置。
+当前版本是 **v1.16.0**。每个 zip 都包含 Release 与 Debug 两档库、公开头文件、`uvcpp.pc` 与 CMake 包配置。
 
 <!-- downloads:start -->
 | 平台 | 包 |
 |---|---|
-| Linux x64 | [libuvcpp-1.17.0-linux-x64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.17.0/libuvcpp-1.17.0-linux-x64.zip) |
-| Linux arm64 | [libuvcpp-1.17.0-linux-arm64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.17.0/libuvcpp-1.17.0-linux-arm64.zip) |
-| Windows x64 · MSVC | [libuvcpp-1.17.0-msvc-x64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.17.0/libuvcpp-1.17.0-msvc-x64.zip) |
-| Windows arm64 · MSVC | [libuvcpp-1.17.0-msvc-arm64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.17.0/libuvcpp-1.17.0-msvc-arm64.zip) |
-| Windows x64 · MinGW | [libuvcpp-1.17.0-mingw-x64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.17.0/libuvcpp-1.17.0-mingw-x64.zip) |
-| Windows arm64 · MinGW | [libuvcpp-1.17.0-mingw-arm64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.17.0/libuvcpp-1.17.0-mingw-arm64.zip) |
+| Linux x64 | [libuvcpp-1.16.0-linux-x64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.16.0/libuvcpp-1.16.0-linux-x64.zip) |
+| Linux arm64 | [libuvcpp-1.16.0-linux-arm64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.16.0/libuvcpp-1.16.0-linux-arm64.zip) |
+| Windows x64 · MSVC | [libuvcpp-1.16.0-msvc-x64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.16.0/libuvcpp-1.16.0-msvc-x64.zip) |
+| Windows arm64 · MSVC | [libuvcpp-1.16.0-msvc-arm64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.16.0/libuvcpp-1.16.0-msvc-arm64.zip) |
+| Windows x64 · MinGW | [libuvcpp-1.16.0-mingw-x64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.16.0/libuvcpp-1.16.0-mingw-x64.zip) |
+| Windows arm64 · MinGW | [libuvcpp-1.16.0-mingw-arm64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.16.0/libuvcpp-1.16.0-mingw-arm64.zip) |
 <!-- downloads:end -->
 
-Windows 安装包：[x64](https://github.com/Antruly/libuvcpp/releases/download/v1.17.0/libuvcpp-1.17.0-msvc-x64-setup.exe) · [arm64](https://github.com/Antruly/libuvcpp/releases/download/v1.17.0/libuvcpp-1.17.0-msvc-arm64-setup.exe)。安装包使用自签名证书，首次运行 SmartScreen 可能提示未知发布者。
+Windows 安装包：[x64](https://github.com/Antruly/libuvcpp/releases/download/v1.16.0/libuvcpp-1.16.0-msvc-x64-setup.exe) · [arm64](https://github.com/Antruly/libuvcpp/releases/download/v1.16.0/libuvcpp-1.16.0-msvc-arm64-setup.exe)。安装包使用自签名证书，首次运行 SmartScreen 可能提示未知发布者。
 
 Debian/Ubuntu 与 Fedora 的 `.deb` / `.rpm` 也附在 Release 里，GitHub Pages 上另有签名的软件源。zip 包是自包含的；发行版包链接系统的 `libuv` 与 `zlib`。
 
@@ -219,7 +219,7 @@ ctest --test-dir build --output-on-failure
 | `UVCPP_TRY_WRITE_MIN_BYTES` | `32768` | 尝试 uv_try_write 的最小负载 |
 | `UVCPP_ENABLE_UDP_GSO` | `Windows + QUIC 时 ON` | Windows UDP 分段卸载 |
 
-以上选项适用于 v1.17.0；完整说明与相互依赖见 [`docs/build-guide.md`](docs/build-guide.md)。
+以上选项适用于 v1.16.0；完整说明与相互依赖见 [`docs/build-guide.md`](docs/build-guide.md)。
 
 ## 测试
 

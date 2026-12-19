@@ -1,4 +1,4 @@
-<p align="center">
+﻿<p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/logo-horizontal-color-dark.png">
     <img src="./docs/assets/logo-horizontal-color.png" alt="libuvcpp — Modern C++11 wrapper for libuv" width="760" height="292">
@@ -10,11 +10,11 @@
   <a href="https://github.com/Antruly/libuvcpp/actions/workflows/ci-windows-msvc.yml"><img src="https://github.com/Antruly/libuvcpp/actions/workflows/ci-windows-msvc.yml/badge.svg" alt="CI · Windows · MSVC"></a>
   <a href="https://github.com/Antruly/libuvcpp/actions/workflows/ci-mingw64.yml"><img src="https://github.com/Antruly/libuvcpp/actions/workflows/ci-mingw64.yml/badge.svg" alt="CI · Windows · MinGW-w64"></a>
   <a href="https://github.com/Antruly/libuvcpp/actions/workflows/ci-macos.yml"><img src="https://github.com/Antruly/libuvcpp/actions/workflows/ci-macos.yml/badge.svg" alt="CI · macOS"></a>
-  <a href="./RELEASE.md"><img src="https://img.shields.io/badge/version-1.17.0-blue.svg" alt="version"></a>
+  <a href="./RELEASE.md"><img src="https://img.shields.io/badge/version-1.16.0-blue.svg" alt="version"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
 </p>
 
-**Version**: `1.17.0` · **Author**: `zhuweiye` · **License**: MIT
+**Version**: `1.16.0` · **Author**: `zhuweiye` · **License**: MIT
 
 <p align="center">
   <strong>English</strong> · <a href="./README.zh.md">中文</a>
@@ -84,20 +84,20 @@ Build it against the installed package, or open [`examples/webapp_demo.cpp`](exa
 
 ### Release packages
 
-The current release is **v1.17.0**. Each zip contains the Release and Debug libraries, public headers, `uvcpp.pc` and the CMake package files.
+The current release is **v1.16.0**. Each zip contains the Release and Debug libraries, public headers, `uvcpp.pc` and the CMake package files.
 
 <!-- downloads:start -->
 | Platform | Package |
 |---|---|
-| Linux x64 | [libuvcpp-1.17.0-linux-x64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.17.0/libuvcpp-1.17.0-linux-x64.zip) |
-| Linux arm64 | [libuvcpp-1.17.0-linux-arm64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.17.0/libuvcpp-1.17.0-linux-arm64.zip) |
-| Windows x64 · MSVC | [libuvcpp-1.17.0-msvc-x64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.17.0/libuvcpp-1.17.0-msvc-x64.zip) |
-| Windows arm64 · MSVC | [libuvcpp-1.17.0-msvc-arm64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.17.0/libuvcpp-1.17.0-msvc-arm64.zip) |
-| Windows x64 · MinGW | [libuvcpp-1.17.0-mingw-x64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.17.0/libuvcpp-1.17.0-mingw-x64.zip) |
-| Windows arm64 · MinGW | [libuvcpp-1.17.0-mingw-arm64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.17.0/libuvcpp-1.17.0-mingw-arm64.zip) |
+| Linux x64 | [libuvcpp-1.16.0-linux-x64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.16.0/libuvcpp-1.16.0-linux-x64.zip) |
+| Linux arm64 | [libuvcpp-1.16.0-linux-arm64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.16.0/libuvcpp-1.16.0-linux-arm64.zip) |
+| Windows x64 · MSVC | [libuvcpp-1.16.0-msvc-x64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.16.0/libuvcpp-1.16.0-msvc-x64.zip) |
+| Windows arm64 · MSVC | [libuvcpp-1.16.0-msvc-arm64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.16.0/libuvcpp-1.16.0-msvc-arm64.zip) |
+| Windows x64 · MinGW | [libuvcpp-1.16.0-mingw-x64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.16.0/libuvcpp-1.16.0-mingw-x64.zip) |
+| Windows arm64 · MinGW | [libuvcpp-1.16.0-mingw-arm64.zip](https://github.com/Antruly/libuvcpp/releases/download/v1.16.0/libuvcpp-1.16.0-mingw-arm64.zip) |
 <!-- downloads:end -->
 
-Windows installers: [x64](https://github.com/Antruly/libuvcpp/releases/download/v1.17.0/libuvcpp-1.17.0-msvc-x64-setup.exe) · [arm64](https://github.com/Antruly/libuvcpp/releases/download/v1.17.0/libuvcpp-1.17.0-msvc-arm64-setup.exe). The installer is self-signed, so SmartScreen may warn on first run.
+Windows installers: [x64](https://github.com/Antruly/libuvcpp/releases/download/v1.16.0/libuvcpp-1.16.0-msvc-x64-setup.exe) · [arm64](https://github.com/Antruly/libuvcpp/releases/download/v1.16.0/libuvcpp-1.16.0-msvc-arm64-setup.exe). The installer is self-signed, so SmartScreen may warn on first run.
 
 Debian/Ubuntu and Fedora packages are attached to the release as `.deb` / `.rpm`, and the signed package channels are on GitHub Pages. The zips are self-contained; distro packages link the system `libuv` and `zlib`.
 
@@ -219,7 +219,7 @@ The build guide has the full dependency matrix and the QUIC/OpenSSL 3.2 requirem
 | `UVCPP_TRY_WRITE_MIN_BYTES` | `32768` | Smallest payload for uv_try_write |
 | `UVCPP_ENABLE_UDP_GSO` | `ON on Windows + QUIC` | Windows UDP segmentation offload |
 
-All options below are valid for the v1.17.0 tree. Full descriptions and interactions are in [`docs/build-guide.md`](docs/build-guide.md).
+All options below are valid for the v1.16.0 tree. Full descriptions and interactions are in [`docs/build-guide.md`](docs/build-guide.md).
 
 ## Testing
 
