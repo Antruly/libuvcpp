@@ -19,6 +19,29 @@
 
 **libuvcpp** 是一个基于 libuv 的现代 C++ 封装库，提供简洁的面向对象接口来使用 libuv 的异步 I/O 功能。
 
+## v1.17.0 重点 (Highlights)
+
+> **状态：1.17.0 发布版。** 本版为每条连接补上按流 / 按会话的待发字节探针，让宿主
+> 侧的 WebTransport、h2/h3 WebSocket 与宿主 web 会话都能按通道限额；同时折进
+> v1.16.0 的 WebTransport SETTINGS 通告（浏览器侧才能建起 WebTransport）与数据库
+> 线。公开 API 只新增访问器，保持源码与二进制兼容。
+
+- **QUIC 按流待发字节**：`uvcpp_quic_session::stream_pending_bytes(stream_id)` /
+  `uvcpp_quic_connection::stream_pending_bytes(stream_id)` 返回该流发送队列里尚未
+  被对端确认的字节数；`uvcpp_h3_connection::stream_pending_bytes(stream_id)` 对
+  nghttp3 流照旧，对 WebTransport 的 raw 流（由 `write_wt_stream()` 直接写 QUIC
+  发送队列）回落到 QUIC 层的计数，此前这类流恒为 0，调用方无法做背压。
+- **WebSocket over h2 / h3**：两条连接适配器新增 `pending_send_bytes()`，统计
+  nghttp2 / nghttp3 流上尚未发出的字节。
+- **宿主 web 会话**：`uvcpp_web_ws_session` 新增传输无关的 `pending_send_bytes()`。
+- **WebTransport SETTINGS（1.16.0）**：服务端在 HTTP/3 SETTINGS 里以六个 draft
+  codepoint 通告 WebTransport，并解析对端通告值；nghttp3 构建副本打补丁支持。
+- **数据库线（1.16.0）**：Oracle OCI 后端、行级流式与 `COPY`/`LOAD DATA` 批量导入、
+  事务保存点、存储过程与 OUT 参数、富类型映射、MySQL `?sslmode=`。
+- **验证**：下游 moLink 的 `h2_ws_backlog_test`、`wt_loopback_test` 在停转事件循环
+  后打满会话，分别断言 h2 WebSocket 文件 256 KiB 块拒收与 WebTransport 可靠流
+  640 KiB 窗口 / 控制越界关闭；去掉探针后对应用例失败。
+
 ## v1.15.1 重点 (Highlights)
 
 > **状态：1.15.1 补丁版。** 本版只修复 Windows 7 目标下的构建依赖选择：由
