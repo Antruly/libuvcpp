@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file tests/functional/db_bulk_load_func.cpp
  * @brief `bulk_load()`：SQLite / MySQL / PostgreSQL 三家同一个接口，各自的快路。
  *
@@ -211,10 +211,20 @@ void run_backend(uvcpp_db_client& db, const std::string& label,
         db.bulk_load(table, {"id", "code", "v"}, rows,
                      uvcpp::uvcpp_db_batch_options(), &affected);
     check(!uvcpp::uvcpp_db_ok(st), "唯一键冲突的坏行让 bulk_load 失败");
-    check(db.last_error().find("[row 4]") == 0 ||
-              db.last_error().find("row 5") != std::string::npos ||
-              db.last_error().find("line 5") != std::string::npos,
-          "错误串里指出了第 5 行（1 基，实得：" + db.last_error() + "）");
+    const std::string why = db.last_error();
+    // MySQL 8.0 的 LOAD DATA 重复键 warning 原文是 "Duplicate entry ... for
+    // key ..."，不带 "at row N"（MariaDB 才带）；所以要么看到第 5 行的行号，
+    // 要么看到服务端重复键 warning 本身与「warning/跳过」的汇总。
+    const bool names_row =
+        why.find("[row 4]") == 0 || why.find("row 5") != std::string::npos ||
+        why.find("line 5") != std::string::npos;
+    const bool server_duplicate =
+        why.find("Duplicate entry") != std::string::npos &&
+        (why.find("warning") != std::string::npos ||
+         why.find("行被跳过") != std::string::npos);
+    check(names_row || server_duplicate,
+          "错误串指出第 5 行，或带服务端重复键 warning 与跳过行数（实得：" +
+              why + "）");
     check(count_rows(db, table) == 0, "atomic=true 时表里一行都不留（回滚）");
   }
 
@@ -354,3 +364,4 @@ int main() {
               failures, skipped);
   return failures == 0 ? 0 : 1;
 }
+﻿
