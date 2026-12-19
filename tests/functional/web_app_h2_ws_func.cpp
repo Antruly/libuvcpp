@@ -20,6 +20,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <vector>
 
 #include <uv.h>
 
@@ -55,6 +56,11 @@ void check(bool ok, const std::string& what) {
 
 const int kDeadlineMs = 8000;
 
+/// One message far larger than the default 64 KiB HTTP/2 stream window, so
+/// the tail is stuck in the connection's outbound queue when send_binary()
+/// returns.
+const std::size_t kBurst = 256u * 1024;
+
 // =========================================================================
 // 服务端：app + 后台线程
 // =========================================================================
@@ -68,6 +74,10 @@ struct TestApp {
   std::string message_seen;
   int         close_seen    = 0;
   int         transport_seen = 0;  ///< 2 = h2, 3 = h3
+  std::size_t pending_before = 1;
+  std::size_t pending_after  = 0;
+  std::size_t burst_bytes    = 0;
+  bool        burst_accepted = false;
 
   void build() {
     app.set_host("127.0.0.1")
@@ -87,6 +97,28 @@ struct TestApp {
                 s.transport() == uvcpp_http_version::HVER_30 ? 3 : 2;
           }
           s.on_text([this, &s](const std::string& m) {
+            if (m == "burst") {
+              // 发一条超过流控窗口的消息：send 返回时尾巴必须已经记在
+              // pending_send_bytes() 里（这次要证的探针）。
+              const std::size_t before = s.pending_send_bytes();
+              std::vector<uint8_t> blob(kBurst, 'x');
+              const bool accepted =
+                  s.send_binary(blob.data(), blob.size()) == 0;
+              const std::size_t after = s.pending_send_bytes();
+              std::lock_guard<std::mutex> lk(mu);
+              pending_before = before;
+              burst_bytes = blob.size();
+              burst_accepted = accepted;
+              pending_after = after;
+              return;
+            }
+            if (m == "pending") {
+              // 对端读完之后回一份采样，供主线程判断队列已经排空。
+              const std::string reply =
+                  "p=" + std::to_string(s.pending_send_bytes());
+              s.send_text(reply.data(), reply.size());
+              return;
+            }
             {
               std::lock_guard<std::mutex> lk(mu);
               message_seen = m;
@@ -142,7 +174,9 @@ void test_app_h2_ws() {
   uvcpp_h2_ws_connection::callbacks wc;
   std::string client_got;
   int         client_close = 0;
+  std::size_t client_binary = 0;
   wc.on_text  = [&](const std::string& m) { client_got = m; };
+  wc.on_binary = [&](const uint8_t*, size_t n) { client_binary += n; };
   wc.on_close = [&](ws_close_code, const std::string&) { ++client_close; };
 
   // 对端 SETTINGS 到达之前 `connect()` 返回 nullptr（不会留下半条流），
@@ -189,6 +223,37 @@ void test_app_h2_ws() {
     std::lock_guard<std::mutex> lk(t.mu);
     check(t.message_seen == "hello-app-h2", "服务端收到文本");
   }
+
+  {
+    const int rc = ws->send_text("burst", 5);
+    check(rc == 0, "发送 burst 请求（rc=" + std::to_string(rc) + "）");
+  }
+  const bool burst_got = uvcpp_test::wait_until(
+      &loop, [&] { return client_binary == kBurst; }, kDeadlineMs);
+  check(burst_got, "对端收到整条 " + std::to_string(kBurst) +
+                       " 字节消息（实际 " + std::to_string(client_binary) + "）");
+  {
+    std::lock_guard<std::mutex> lk(t.mu);
+    check(t.pending_before == 0,
+          "pending: 空闲时会话的 pending_send_bytes 为 0（实际 " +
+              std::to_string(t.pending_before) + "）");
+    check(t.burst_accepted, "pending: 大块消息发送被受理");
+    check(t.pending_after > 0 && t.pending_after <= kBurst + 64,
+          "pending: send 返回后立刻看得见排队字节（" +
+              std::to_string(t.pending_after) + " / " +
+              std::to_string(kBurst) + "）");
+  }
+
+  // 对端读完后队列必须回落：向服务端要一次采样，直到拿到 p=0。
+  bool settled = false;
+  for (int attempt = 0; attempt < 40 && !settled; ++attempt) {
+    client_got.clear();
+    if (ws->send_text("pending", 7) != 0) break;
+    uvcpp_test::wait_until(&loop, [&] { return !client_got.empty(); }, 500);
+    settled = client_got == "p=0";
+  }
+  check(settled, "pending: 对端读取后队列回落到 0（最后采样 \"" +
+                     client_got + "\"）");
 
   check(ws->close(ws_close_code::NORMAL, "bye") == 0, "发送 Close");
   const bool server_saw_close = uvcpp_test::wait_until(
